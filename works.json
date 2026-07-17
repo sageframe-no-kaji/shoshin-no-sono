@@ -377,13 +377,6 @@
           "strength": null,
           "articulated_in": "three-hours",
           "note": "The Shu-Ha-Ri progression made shippable: three hours, 278 tests, 99% coverage."
-        },
-        {
-          "target": "kanyo",
-          "type": "descends_from",
-          "strength": null,
-          "articulated_in": null,
-          "note": "The Kanyō-to-Hōzō delta—six weeks to three hours—is the practitioner-progression evidence."
         }
       ],
       "images": {
