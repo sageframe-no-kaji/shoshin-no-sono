@@ -290,6 +290,133 @@ export const placeNameLayer = (peaks, towns, opts) => {
   return placeLabels(items, opts.obstacles);
 };
 
+// ── Range names (session 10) ────────────────────────────────────────────────
+
+/** Range-name ink — the atlas's second-read register: lighter than work labels,
+ * so a range name is read second, never first. NOT a register color — an
+ * annotation tone like the horizon grey. */
+const RANGE_FAINT = '#8A857C';
+/** Parent-range and native-script ink — quieter still (the ghost tone). */
+const RANGE_GHOST = '#9A958B';
+
+/**
+ * Split a family display name into roman + native script: "Shōjiki (正直)" →
+ * { roman: "Shōjiki", native: "正直" }; a name without a parenthetical keeps
+ * native null.
+ * @param {string} name
+ * @returns {{ roman: string, native: string | null }}
+ */
+export const splitRangeName = (name) => {
+  const m = /^(.*?)\s*\((.+)\)\s*$/.exec(name || '');
+  return m ? { roman: m[1], native: m[2] } : { roman: name || '', native: null };
+};
+
+/**
+ * A range as the name layer consumes it — the family metadata plus its placed
+ * member positions. `childPts` carries the descendant members' positions so a
+ * parent's name can span its whole territory (Kṣetra-Ops has no direct
+ * members; its name spans Shōjiki + Nen).
+ * @typedef {Object} RangeNameInput
+ * @property {string} id
+ * @property {string} name
+ * @property {string | null} parent
+ * @property {{ x: number, y: number }[]} pts own peak-role member positions
+ * @property {{ x: number, y: number }[]} childPts descendant members' positions
+ */
+
+/** @typedef {LabelOpts & { rangeNameScale: number, rangeNameInk: number }} RangeNameOpts */
+
+/** Bounding box of a point set. @param {{x:number,y:number}[]} pts */
+const bbox = (pts) => {
+  let x1 = Infinity;
+  let y1 = Infinity;
+  let x2 = -Infinity;
+  let y2 = -Infinity;
+  for (const p of pts) {
+    if (p.x < x1) x1 = p.x;
+    if (p.y < y1) y1 = p.y;
+    if (p.x > x2) x2 = p.x;
+    if (p.y > y2) y2 = p.y;
+  }
+  return { x1, y1, x2, y2 };
+};
+
+/** The cream halo attributes labels use to read over ink. @param {LabelOpts} opts @param {number} w */
+const haloAttrs = (opts, w) =>
+  opts.hachure
+    ? ` filter="url(#lblglow)"`
+    : ` paint-order="stroke" stroke="${REGISTER.paper}" stroke-width="${w.toFixed(1)}" stroke-linejoin="round"`;
+
+/**
+ * The range-name layer (session 10's naming axis, the A-variant lock): a
+ * top-level range's name runs ARCED along its spine — letterspaced Spectral
+ * caps in the faint second-read ink, the native script set after it in the
+ * ghost tone; a child range's name sits straight beneath its group, tighter;
+ * a parent's name spans its whole territory above, widest-tracked and
+ * quietest. Never enclosure — the name and the shared landform do all the
+ * binding. Subordinate to work labels by construction (lighter ink, drawn
+ * beneath the collision-checked place-name layer).
+ * @param {RangeNameInput[]} ranges
+ * @param {RangeNameOpts} opts
+ * @returns {string}
+ */
+export const rangeNameLayer = (ranges, opts) => {
+  const sc = opts.rangeNameScale;
+  const ink = opts.rangeNameInk;
+  if (sc <= 0 || ink <= 0) return '';
+  let defs = '';
+  let out = '';
+  for (const r of ranges) {
+    const { roman, native } = splitRangeName(r.name);
+    const label = roman.toUpperCase();
+    const hasChildren = r.childPts.length > 0;
+    if (hasChildren) {
+      // Parent — one name spanning the union of its territory, widest-tracked
+      // and quietest. It replaces the arc: a parent is named once, above the
+      // whole holding. Name hierarchy only; never an enclosure line.
+      const u = bbox([...r.pts, ...r.childPts]);
+      const fs = 11.5 * sc;
+      out +=
+        `<text x="${((u.x1 + u.x2) / 2).toFixed(1)}" y="${(u.y1 - 44 * sc).toFixed(1)}" text-anchor="middle" ` +
+        `font-family="Spectral, Georgia, serif" font-size="${fs.toFixed(1)}" fill="${RANGE_GHOST}" ` +
+        `opacity="${ink.toFixed(2)}" style="letter-spacing:0.5em;"${haloAttrs(opts, 3 * sc)}>${label}</text>`;
+    } else if (r.pts.length > 0 && r.parent != null) {
+      // Child range — straight beneath its group, tighter tracked, the name
+      // hierarchy that lets a parent read as territory containing named groups.
+      const b = bbox(r.pts);
+      const fs = 9.5 * sc;
+      const x = (b.x1 + b.x2) / 2;
+      const y = b.y2 + 34;
+      const nat = native
+        ? `<tspan dx="${(5 * sc).toFixed(1)}" font-family="${NATIVE_STACK}" font-size="${(fs * 1.1).toFixed(1)}" fill="${RANGE_GHOST}" style="letter-spacing:0.14em;">${native}</tspan>`
+        : '';
+      out +=
+        `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" font-family="Spectral, Georgia, serif" ` +
+        `font-size="${fs.toFixed(1)}" fill="${RANGE_FAINT}" opacity="${ink.toFixed(2)}" style="letter-spacing:0.22em;"` +
+        `${haloAttrs(opts, 3 * sc)}>${label}${nat}</text>`;
+    } else if (r.pts.length > 0) {
+      // Top-level range — arced along the spine, the classical atlas practice:
+      // the name follows the landform it names.
+      const b = bbox(r.pts);
+      const cx = (b.x1 + b.x2) / 2;
+      const half = Math.max((b.x2 - b.x1) / 2 + 24, 52);
+      const span = half * 2;
+      const topY = b.y1 - 30 * sc;
+      const sag = Math.min(26, Math.max(8, span * 0.1));
+      const fs = Math.min(15, 10 + span * 0.015) * sc;
+      defs += `<path id="rgn-${r.id}" d="M${(cx - half).toFixed(1)} ${topY.toFixed(1)} Q${cx.toFixed(1)} ${(topY - sag).toFixed(1)} ${(cx + half).toFixed(1)} ${topY.toFixed(1)}"/>`;
+      const nat = native
+        ? `<tspan font-family="${NATIVE_STACK}" font-size="${(fs * 1.1).toFixed(1)}" fill="${RANGE_GHOST}" style="letter-spacing:0.18em;"> ${native}</tspan>`
+        : '';
+      out +=
+        `<text font-family="Spectral, Georgia, serif" font-size="${fs.toFixed(1)}" fill="${RANGE_FAINT}" ` +
+        `opacity="${ink.toFixed(2)}" style="letter-spacing:0.32em;"${haloAttrs(opts, 3 * sc)}>` +
+        `<textPath href="#rgn-${r.id}" startOffset="50%" text-anchor="middle">${label}${nat}</textPath></text>`;
+    }
+  }
+  return defs ? `<defs>${defs}</defs>${out}` : out;
+};
+
 /** Heightfield units → feet: an importance-9 summit (height ≈ 9) reads ≈ 9000 ft. */
 export const FEET_PER_UNIT = 1000;
 /** Elevation labels land on ROUND contours (every 1000 ft), like a real topo map. */

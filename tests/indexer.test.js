@@ -233,3 +233,76 @@ describe('loadWorks', () => {
     await expect(loadWorks('/missing.json')).rejects.toThrowError(/HTTP 404/);
   });
 });
+
+describe('the family (range) API — schema v5/v5.1', () => {
+  /** A small family fixture: a parent range with one child, a bonded pair, and
+   * a rangeless work. Cast to any for the same reason as the main fixture.
+   * @type {any} */
+  const famFixture = {
+    work_groups: [{ id: 'tools', number: 1, name: 'Tools', intro: '' }],
+    works: [
+      { id: 'kanyo', group: 'tools', media: [], themes: [], status: 'shipped', sort_order_within_group: 10, relationships: [], family: 'kanyo', peak: 'peak' },
+      { id: 'viewer', group: 'tools', media: [], themes: [], status: 'shipped', sort_order_within_group: 20, relationships: [], family: 'kanyo', peak: 'sub-peak' },
+      { id: 'palana', group: 'tools', media: [], themes: [], status: 'shipped', sort_order_within_group: 30, relationships: [], family: 'shojiki', peak: 'peak' },
+      { id: 'forteller', group: 'tools', media: [], themes: [], status: 'shipped', sort_order_within_group: 40, relationships: [], family: 'shojiki', peak: 'sub-peak', peak_of: 'palana' },
+      { id: 'lone', group: 'tools', media: [], themes: [], status: 'shipped', sort_order_within_group: 50, relationships: [] },
+    ],
+    families: [
+      { id: 'kanyo', name: 'Kanyō', closeness: 'bonded', peak_id: 'kanyo', parent: null, description: null, color: '#8A6D3B' },
+      { id: 'ops', name: 'Ops', closeness: 'suite', peak_id: null, parent: null, description: null, color: null },
+      { id: 'shojiki', name: 'Shōjiki (正直)', closeness: 'suite', peak_id: 'palana', parent: 'ops', description: null, color: null },
+    ],
+  };
+  const fam = createIndexer(famFixture);
+
+  it('families() returns the block in catalog order; getFamily resolves', () => {
+    expect(fam.families().map((f) => f.id)).toEqual(['kanyo', 'ops', 'shojiki']);
+    expect(fam.getFamily('shojiki')?.parent).toBe('ops');
+    expect(fam.getFamily('ghost')).toBeUndefined();
+  });
+
+  it('familyMembers gathers claiming works; rangeless works claim nothing', () => {
+    expect(fam.familyMembers('kanyo').map((w) => w.id)).toEqual(['kanyo', 'viewer']);
+    expect(fam.familyMembers('ops')).toEqual([]);
+    expect(fam.familyMembers('ghost')).toEqual([]);
+  });
+
+  it('familyChildren resolves one level of nesting', () => {
+    expect(fam.familyChildren('ops').map((f) => f.id)).toEqual(['shojiki']);
+    expect(fam.familyChildren('kanyo')).toEqual([]);
+  });
+
+  it('a pre-v5 catalog (no families block) answers empty everywhere', () => {
+    const plain = createIndexer(fixture);
+    expect(plain.families()).toEqual([]);
+    expect(plain.familyMembers('anything')).toEqual([]);
+    expect(plain.familyChildren('anything')).toEqual([]);
+  });
+
+  it('throws on a work claiming a dangling family', () => {
+    const bad = { ...famFixture, works: [...famFixture.works, { id: 'x', group: 'tools', media: [], themes: [], status: 'shipped', sort_order_within_group: 60, relationships: [], family: 'ghost' }] };
+    expect(() => createIndexer(bad)).toThrowError(/x claims a dangling family ghost/);
+  });
+
+  it('throws on peak_of naming a non-sibling', () => {
+    const works = famFixture.works.map((/** @type {any} */ w) =>
+      w.id === 'forteller' ? { ...w, peak_of: 'kanyo' } : w,
+    );
+    expect(() => createIndexer({ ...famFixture, works })).toThrowError(/peak_of kanyo is not a sibling/);
+  });
+
+  it('throws on a dangling family peak_id, a dangling parent, and two-level nesting', () => {
+    const withFams = (/** @type {any[]} */ families) => ({ ...famFixture, works: famFixture.works.filter((/** @type {any} */ w) => w.family == null), families });
+    expect(() => createIndexer(withFams([{ id: 'f', name: 'F', closeness: 'suite', peak_id: 'ghost', parent: null }]))).toThrowError(/dangling peak_id ghost/);
+    expect(() => createIndexer(withFams([{ id: 'f', name: 'F', closeness: 'suite', peak_id: null, parent: 'ghost' }]))).toThrowError(/dangling parent ghost/);
+    expect(() =>
+      createIndexer(
+        withFams([
+          { id: 'a', name: 'A', closeness: 'suite', peak_id: null, parent: null },
+          { id: 'b', name: 'B', closeness: 'suite', peak_id: null, parent: 'a' },
+          { id: 'c', name: 'C', closeness: 'suite', peak_id: null, parent: 'b' },
+        ]),
+      ),
+    ).toThrowError(/nesting is one level — c → b → a/);
+  });
+});

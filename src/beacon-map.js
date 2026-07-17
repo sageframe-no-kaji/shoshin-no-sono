@@ -25,14 +25,20 @@ const HORIZON_GREY = '#9A958B';
  * stable) the beacon breathes via `emgBeacon`; during the world cross-fade it
  * stays steady so the per-beat re-render can't reset the breath. Weight by
  * `beaconOpacity` (0 hides it).
+ *
+ * `colors` (session 10): the one licensed color signal per range — a member
+ * peak's beacon burns in its family's color when the family carries one
+ * (`families[].color`, muted earth register). Absent entries fall back to the
+ * default amber; the ink register never changes per range.
  * @param {import('./field.js').PositionedPeak[]} peaks
- * @param {{ beaconOpacity: number, beaconImportance: number, pulse?: boolean }} opts
+ * @param {{ beaconOpacity: number, beaconImportance: number, pulse?: boolean, colors?: Record<string, string> }} opts
  */
 export const beaconSvg = (peaks, opts) => {
   const op = opts.beaconOpacity;
   if (op <= 0) return '';
   const anim = opts.pulse ? ' style="animation:emgBeacon 2800ms ease-in-out infinite;"' : '';
   const dial = opts.beaconImportance;
+  const colors = opts.colors ?? {};
   // Quadratic spread by importance: factor = (imp/10)^2. Log compressed the
   // high end so peaks 5–10 all read at ~60–100% — not enough contrast. The
   // power curve drops imp 3 to ~10% and lets imp 9 sit at ~80%, so the
@@ -51,10 +57,11 @@ export const beaconSvg = (peaks, opts) => {
       const opHalo = Math.min(1, 0.18 * scaled).toFixed(3);
       const opGlow = Math.min(1, 0.55 * scaled).toFixed(3);
       const opCore = Math.min(1, 0.95 * scaled).toFixed(3);
+      const hue = colors[p.id] ?? BEACON_AMBER;
       return (
-        `<g${anim}><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${rHalo}" fill="${BEACON_AMBER}" opacity="${opHalo}"/>` +
-        `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${rGlow}" fill="${BEACON_AMBER}" opacity="${opGlow}"/>` +
-        `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${rCore}" fill="${BEACON_AMBER}" opacity="${opCore}"/></g>`
+        `<g${anim}><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${rHalo}" fill="${hue}" opacity="${opHalo}"/>` +
+        `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${rGlow}" fill="${hue}" opacity="${opGlow}"/>` +
+        `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${rCore}" fill="${hue}" opacity="${opCore}"/></g>`
       );
     })
     .join('');

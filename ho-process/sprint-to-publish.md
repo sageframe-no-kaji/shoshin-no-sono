@@ -25,9 +25,22 @@ if an item dies, say so inline and why.
       the confluence); the design session tests lake vs through-flow.
       Session 10's gate is satisfied: nothing takes the ridge — it belongs
       wholly to ranges.
-- [ ] **Session 10 design** — how does a range draw? Prompt authored at
-      `design/claude-design/session-10-family-ranges.md`, composed against the
-      four real test cases (Kanyō, Kekkai, Kṣetra-Ops, Sageframe). ← NEXT STEP
+- [x] **Session 10 design** — RAN 2026-07-17, exported to
+      `design/claude-design/exports/session-10-ranges/`. The synthesis (A+B)
+      is the ruling: a range is ONE summed relief surface — members share a
+      contour field and the ridge is never drawn, it is the crest where the
+      shared contours pinch at the col; closeness is how high the col holds
+      (massif barely dips → suite drops to a common floor → kindred never
+      joins); sub-peaks are shoulders because their col stays high. Range
+      names arc along the spine in a second-read register; range-colored
+      beacons stay a separable option (colors still null).
+- [x] **Session 10 wired into the tester** — same day. The Indexer grew the
+      family API; `src/ranges.js` lays clusters (spine layout, sub-peak
+      nesting, child-range groups, extent-aware scatter) and injects
+      heightfield-only saddle bumps per the closeness ladder; range names +
+      beacon-color plumbing render on the cartography page under a new
+      unlocked `ranges (session 10)` tuner section. By-feel landing of the
+      dials is the practitioner's next look. ← NEXT STEP
 - [ ] **River + city design session** (session 11) — the CI city at the lake,
       six `argues_for` rivers, downhill routing register. Prompt to author
       after session 10 locks the range marks.
@@ -36,9 +49,11 @@ if an item dies, say so inline and why.
       forteller↔palana in Shōjiki — the latter already pair-plus-sub-peak);
       may reduce to "do paired summits share a saddle/col?"
 - [ ] **Implementation** — `src/emergence.js` consumes ordinal-else-conceived
-      (still keys on `conceived`); range grouping and placement pull; the CI
+      (still keys on `conceived`); range grouping and placement pull (LANDED
+      with the session-10 wiring above — dials await the by-feel pass); the CI
       mountain's city + lake; the `argues_for` rivers; the monastery mark on
-      pink-teaming; beacon color per range (`families[].color` currently null).
+      pink-teaming; beacon color per range (`families[].color` still null —
+      the plumbing is in, a color value lights a range's beacons).
 - [ ] **ho-08 close** — sweep the parked edge cases (route-over-islet,
       drowned-works-under-filter, road weight × settlement size) into the close
       or explicitly park them further.

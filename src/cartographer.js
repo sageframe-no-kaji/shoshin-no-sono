@@ -14,6 +14,7 @@
 
 import { matchesFilter } from './filter.js';
 import { computePositions, buildHeightfield, hashSeed, applySeaDatum } from './field.js';
+import { layoutRanges, saddlePeaks } from './ranges.js';
 import {
   townSeat,
   seatDownhill,
@@ -74,7 +75,7 @@ export function relevance(work, state, floor) {
 }
 
 /**
- * @typedef {FieldOpts & {
+ * @typedef {FieldOpts & import('./ranges.js').RangeLayoutOpts & import('./ranges.js').SaddleOpts & {
  *   relevanceFloor?: number,
  *   emergenceScale?: (id: string) => number,
  *   seaFraction?: number,
@@ -103,10 +104,82 @@ export function relevance(work, state, floor) {
  */
 
 /**
+ * Assemble the range layout units from the Indexer's family API (session 10).
+ * Top-level families become units; child families nest one level inside. Only
+ * peak-role works participate (a town in a family would still seat as a town);
+ * a family with no peak members and no children contributes nothing.
+ * @param {Indexer} indexer
+ * @returns {import('./ranges.js').RangeUnit[]}
+ */
+export function rangeUnits(indexer) {
+  /** @param {import('./indexer.js').Family} f @returns {import('./ranges.js').RangeUnit} */
+  const toUnit = (f) => ({
+    id: f.id,
+    closeness: f.closeness,
+    summitId: f.peak_id,
+    members: indexer
+      .familyMembers(f.id)
+      .filter(isPeak)
+      .map((w) => ({
+        id: w.id,
+        importance: w.importance,
+        role: w.peak === 'sub-peak' ? /** @type {'sub-peak'} */ ('sub-peak') : /** @type {'peak'} */ ('peak'),
+        anchorId: w.peak_of ?? f.peak_id ?? null,
+      })),
+    children: indexer
+      .familyChildren(f.id)
+      .map(toUnit)
+      .filter((u) => u.members.length > 0 || u.children.length > 0),
+  });
+  return indexer
+    .families()
+    .filter((f) => f.parent == null)
+    .map(toUnit)
+    .filter((u) => u.members.length > 0 || u.children.length > 0);
+}
+
+/**
+ * @typedef {Object} CartographyRange One family as the render layers consume it
+ * — name/color for the label + beacon layers, member ids to resolve positions
+ * against the placed peaks. Flat list: child ranges appear alongside top-level
+ * ones, carrying `parent`.
+ * @property {string} id
+ * @property {string} name
+ * @property {'bonded' | 'shared-code' | 'suite' | 'kindred'} closeness
+ * @property {string | null} parent
+ * @property {string | null} color
+ * @property {string[]} memberIds peak-role members (session 10 draws these together)
+ */
+
+/**
+ * The flat range metadata for the render layers — every family with peak
+ * members, catalog order, children alongside parents.
+ * @param {Indexer} indexer
+ * @returns {CartographyRange[]}
+ */
+export function rangeMeta(indexer) {
+  return indexer
+    .families()
+    .map((f) => ({
+      id: f.id,
+      name: f.name,
+      closeness: f.closeness,
+      parent: f.parent,
+      color: f.color,
+      memberIds: indexer
+        .familyMembers(f.id)
+        .filter(isPeak)
+        .map((w) => w.id),
+    }))
+    .filter((r) => r.memberIds.length > 0 || indexer.familyChildren(r.id).length > 0);
+}
+
+/**
  * @typedef {Object} CartographyField
  * @property {import('./field.js').PositionedPeak[]} peaks positioned, amplitude-weighted
  * @property {import('./field.js').Heightfield} heightfield
  * @property {number} seed the layout seed used
+ * @property {CartographyRange[]} ranges the family metadata (empty pre-v5 catalogs)
  */
 
 /**
@@ -124,14 +197,45 @@ export function computeField(indexer, state, seed, opts = {}) {
   const floor = opts.relevanceFloor ?? DEFAULT_RELEVANCE_FLOOR;
   const emergenceScale = opts.emergenceScale ?? (() => 1);
   const works = peakWorks(indexer);
+  const units = rangeUnits(indexer);
+
   // Positions come from the full peak set so a peak rises in place — its seat is
   // fixed from frame 0 and does not shift as the others emerge (positions are
-  // seed-only, filter- and emergence-independent).
-  const positioned = computePositions(
-    works.map((w) => ({ id: w.id, importance: w.importance, amplitude: w.importance })),
-    seed,
-    opts,
-  );
+  // seed-only, filter- and emergence-independent). With families in the catalog
+  // (session 10) the placement is range-aware — members lay out adjacent along
+  // their spine and the clusters scatter with the singles; a pre-v5 catalog
+  // takes the plain ho-05 scatter unchanged.
+  /** @type {import('./field.js').PositionedPeak[]} */
+  let positioned;
+  /** @type {import('./ranges.js').RangeConnector[]} */
+  let connectors = [];
+  if (units.length === 0) {
+    positioned = computePositions(
+      works.map((w) => ({ id: w.id, importance: w.importance, amplitude: w.importance })),
+      seed,
+      opts,
+    );
+  } else {
+    /** @type {Set<string>} */
+    const memberIds = new Set();
+    /** @param {import('./ranges.js').RangeUnit} u */
+    const collect = (u) => {
+      for (const m of u.members) memberIds.add(m.id);
+      u.children.forEach(collect);
+    };
+    units.forEach(collect);
+    const singles = works
+      .filter((w) => !memberIds.has(w.id))
+      .map((w) => ({ id: w.id, importance: w.importance }));
+    const layout = layoutRanges(units, singles, seed, opts);
+    connectors = layout.connectors;
+    positioned = works.map((w) => {
+      // Every peak work is a range member or a single; the fallback is defensive.
+      const p = layout.pos.get(w.id) ?? /* v8 ignore next */ { x: 0, y: 0 };
+      return { id: w.id, importance: w.importance, amplitude: w.importance, x: p.x, y: p.y };
+    });
+  }
+
   const weighted = positioned.map((p, i) => ({
     ...p,
     amplitude: works[i].importance * relevance(works[i], state, floor) * emergenceScale(works[i].id),
@@ -141,11 +245,22 @@ export function computeField(indexer, state, seed, opts = {}) {
   // default scale every real peak has amplitude > 0 (importance ≥ 1, floor > 0),
   // so this is a no-op for existing callers.
   const active = weighted.filter((p) => p.amplitude > 0);
-  const heightfield = applySeaDatum(buildHeightfield(active, seed, opts), opts.seaFraction ?? 0, {
-    ruggedness: opts.coastRuggedness ?? 0,
-    seed,
-  });
-  return { peaks: active, heightfield, seed };
+  // The session-10 binding: a low wide saddle bump between each connected pair,
+  // heightfield-only — the shared contours pinch at the col and the ridge is
+  // emergent, never drawn. Saddles ride the endpoints' weighted amplitudes, so
+  // a filtered pair's col sinks with it and a mid-emergence pair has no col
+  // until both members stand.
+  const standing = new Map(active.map((p) => [p.id, p]));
+  const saddles = saddlePeaks(connectors, standing, opts);
+  const heightfield = applySeaDatum(
+    buildHeightfield([...active, ...saddles], seed, opts),
+    opts.seaFraction ?? 0,
+    {
+      ruggedness: opts.coastRuggedness ?? 0,
+      seed,
+    },
+  );
+  return { peaks: active, heightfield, seed, ranges: rangeMeta(indexer) };
 }
 
 /**

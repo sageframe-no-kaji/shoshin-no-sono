@@ -48,6 +48,7 @@ import {
   townLabelSvg,
   placeNameLayer,
   elevationLabelsSvg,
+  rangeNameLayer,
 } from './label-map.js';
 import { beaconSvg, corpusFloorSvg } from './beacon-map.js';
 import { cartoucheSvg } from './cartouche-map.js';
@@ -151,6 +152,20 @@ const tuners = {
   waveWeight: 0.14, // line weight — crest ×1.05, feathers ×0.5/×0.42 (locked)
   waveInk: 0.78, // ink depth — feather opacity (locked)
   waveWild: 0.3, // randomness — per-band wavelength/amplitude variance (locked)
+  // session-10 ranges — the range pass (ACTIVE). Placement gaps, the
+  // saddle-height ladder (how high the col holds per closeness grade — the
+  // one spatial semantic session 10 licensed), and the range-name register.
+  rangePeerGap: 0.42, // peer spacing × (rA + rB), scaled by closeness spread
+  rangeSubNest: 0.75, // sub-peak nest distance × its anchor's radius
+  rangeChildGap: 0.55, // child-range offset × (core extent + child extent)
+  saddleSub: 0.75, // col height: sub-peak → anchor (a shoulder's col stays high)
+  saddleBonded: 0.62, // col: bonded — the massif barely dips
+  saddleShared: 0.48, // col: shared-code — the shared ridge
+  saddleSuite: 0.32, // col: suite — peers on a low common floor
+  saddleWidth: 0.62, // saddle bump radius × the gap it spans
+  rangeNameScale: 1, // range-name type size (0 hides the layer)
+  rangeNameInk: 0.7, // range-name ink strength — read second, never first
+
   roadFollow: 0.7, // road terrain-following strength — least-resistance routing
   roadClear: 3, // road cream casing beyond the rails, per side (locked 2026-07-12)
   trailFollow: 0.35, // trail terrain-following strength — weaker; trails tolerate grade
@@ -229,6 +244,66 @@ const fieldOpts = () => {
     seaFraction: tuners.waveThreshold,
     ...(reserves.length > 0 ? { reserves } : {}),
   };
+};
+
+/**
+ * The range-name layer inputs (session 10): each family with its placed member
+ * positions, plus its children's positions so a parent can span its territory.
+ * Ranges whose members have not risen (mid-emergence) contribute no points and
+ * drop out naturally.
+ * @param {import('./cartographer.js').CartographyField} field
+ * @returns {string}
+ */
+const rangeNamesSvg = (field) => {
+  if (field.ranges.length === 0) return '';
+  /** @type {Map<string, { x: number, y: number }>} */
+  const pos = new Map(field.peaks.map((p) => [p.id, { x: p.x, y: p.y }]));
+  /** @param {string[]} ids @returns {{ x: number, y: number }[]} */
+  const ptsOf = (ids) => {
+    /** @type {{ x: number, y: number }[]} */
+    const pts = [];
+    for (const id of ids) {
+      const p = pos.get(id);
+      if (p) pts.push(p);
+    }
+    return pts;
+  };
+  /** @type {Map<string, string[]>} */
+  const childMembers = new Map();
+  for (const r of field.ranges) {
+    if (r.parent == null) continue;
+    childMembers.set(r.parent, [...(childMembers.get(r.parent) ?? []), ...r.memberIds]);
+  }
+  const inputs = field.ranges
+    .map((r) => ({
+      id: r.id,
+      name: r.name,
+      parent: r.parent,
+      pts: ptsOf(r.memberIds),
+      childPts: ptsOf(childMembers.get(r.id) ?? []),
+    }))
+    .filter((r) => r.pts.length > 0 || r.childPts.length > 0);
+  return rangeNameLayer(inputs, {
+    ...labelOpts(),
+    rangeNameScale: tuners.rangeNameScale,
+    rangeNameInk: tuners.rangeNameInk,
+  });
+};
+
+/**
+ * Per-peak beacon colors from the range metadata — the one licensed color
+ * signal (families[].color, all null until the color pass; amber falls back).
+ * @param {import('./cartographer.js').CartographyField} field
+ * @returns {Record<string, string>}
+ */
+const beaconColors = (field) => {
+  /** @type {Record<string, string>} */
+  const colors = {};
+  for (const r of field.ranges) {
+    if (!r.color) continue;
+    for (const id of r.memberIds) colors[id] = r.color;
+  }
+  return colors;
 };
 
 /** Gap between consecutive town builds in the writing phase (not a by-feel tuner). */
@@ -498,6 +573,7 @@ const stepTerrain = (step) => {
   svg += beaconSvg(field.peaks, {
     beaconOpacity: tuners.beaconOpacity,
     beaconImportance: tuners.beaconImportance,
+    colors: beaconColors(field),
   });
   if (showPeaks) svg += peakDotsSvg(field.peaks);
   return { svg, peaks: field.peaks };
@@ -591,8 +667,10 @@ const render = () => {
     beaconOpacity: tuners.beaconOpacity,
     beaconImportance: tuners.beaconImportance,
     pulse: true,
+    colors: beaconColors(field),
   });
   if (showPeaks) svg += peakDotsSvg(field.peaks); // debug id dots, on toggle
+  svg += rangeNamesSvg(field); // range names — read second, under the work labels
   svg += placeNamesSvg(field, towns); // ALL place names, above everything, collision-checked
   svg += keyG(field); // the face key — junior furniture, under the title block
   svg += cartoucheG(field); // the title block signs last — top-most furniture
@@ -716,7 +794,9 @@ const playWriting = (writeSteps, token, layers) => {
       beaconOpacity: tuners.beaconOpacity,
       beaconImportance: tuners.beaconImportance,
       pulse: true,
+      colors: beaconColors(field),
     }) +
+    rangeNamesSvg(field) +
     (showPeaks ? peakDotsSvg(field.peaks) : '') +
     keyG(field) +
     cartoucheG(field);
@@ -843,6 +923,21 @@ const playEmergence = () => {
  * @type {{title: string, specs: TunerSpec[]}[]}
  */
 const TUNER_SECTIONS = [
+  // session-10 ranges — the ACTIVE section (nothing locked): placement gaps,
+  // the saddle-height ladder, and the range-name register, dialed by feel
+  // against the real ten-range corpus.
+  { title: 'ranges (session 10)', specs: [
+    { key: 'rangePeerGap', label: 'peer gap (× radii)', min: 0.2, max: 1.2, step: 0.02 },
+    { key: 'rangeSubNest', label: 'sub-peak nest (× anchor)', min: 0.3, max: 1.2, step: 0.05 },
+    { key: 'rangeChildGap', label: 'child range gap', min: 0.3, max: 1.5, step: 0.05 },
+    { key: 'saddleSub', label: 'col: sub-peak shoulder', min: 0, max: 1, step: 0.02 },
+    { key: 'saddleBonded', label: 'col: bonded (massif)', min: 0, max: 1, step: 0.02 },
+    { key: 'saddleShared', label: 'col: shared-code', min: 0, max: 1, step: 0.02 },
+    { key: 'saddleSuite', label: 'col: suite (floor)', min: 0, max: 1, step: 0.02 },
+    { key: 'saddleWidth', label: 'saddle width (× gap)', min: 0.2, max: 1.2, step: 0.02 },
+    { key: 'rangeNameScale', label: 'range name size (0 hides)', min: 0, max: 2, step: 0.05 },
+    { key: 'rangeNameInk', label: 'range name ink', min: 0, max: 1, step: 0.05 },
+  ]},
   { title: 'iso', specs: ISO_TUNER_SPECS },
   { title: 'hachure', specs: HACHURE_TUNER_SPECS },
   { title: 'towns', specs: TOWN_TUNER_SPECS },

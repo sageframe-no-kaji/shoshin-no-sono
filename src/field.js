@@ -19,6 +19,10 @@
  * @property {string} id
  * @property {number} importance Drives radius (size of the massif).
  * @property {number} amplitude importance × filter_relevance — drives height.
+ * @property {number} [radius] Massif radius override (ho-08 ranges: saddle
+ *   bumps are wide and low, so their footprint is set from the gap they span,
+ *   not from importance). Absent = the radiusBase + importance × radiusScale
+ *   convention.
  */
 
 /**
@@ -194,7 +198,7 @@ export function preparePeaks(peaks, seed, opts) {
     for (let kk = 2; kk <= 5; kk++) {
       harm.push({ k: kk, a: 0.04 + r() * 0.1, phi: r() * 2 * Math.PI });
     }
-    return { ...p, ell, rot, radius: o.radiusBase + p.importance * o.radiusScale, harm };
+    return { ...p, ell, rot, radius: p.radius ?? (o.radiusBase + p.importance * o.radiusScale), harm };
   });
 }
 

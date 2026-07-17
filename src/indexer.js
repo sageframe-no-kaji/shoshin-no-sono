@@ -73,6 +73,21 @@
  * @property {RawEdge[]} relationships
  * @property {{ preview: { url: string, alt: string } | null, gallery: Array<{ url: string, alt: string, caption?: string | null }> }} images
  * @property {number} sort_order_within_group
+ * @property {string | null} [family] Family (range) membership — schema v5. At most one; null/absent = rangeless.
+ * @property {'peak' | 'sub-peak' | null} [peak] Role within the family — 'sub-peak' draws nested against its anchor.
+ * @property {string | null} [peak_of] v5.1 — the sibling peak a sub-peak nests against when it is not the family's peak_id.
+ * @property {number | null} [ordinal] v5.2 — practitioner-ruled emergence sequence (never re-derive from dates).
+ */
+
+/**
+ * @typedef {Object} Family A named range — schema v5/v5.1 `families` entry.
+ * @property {string} id
+ * @property {string} name
+ * @property {'bonded' | 'shared-code' | 'suite' | 'kindred'} closeness
+ * @property {string | null} peak_id The family's summit work; null for peer families.
+ * @property {string | null} parent A range within a range — one level deep.
+ * @property {string | null} description Range-level verso prose.
+ * @property {string | null} color Beacon color for the range; null until the color pass.
  */
 
 /**
@@ -88,6 +103,7 @@
  * @property {Work[]} works
  * @property {WorkGroup[]} work_groups
  * @property {Record<string, string>} theme_vocabulary
+ * @property {Family[]} [families] Schema v5 ranges — optional so pre-v5 fixtures stand.
  */
 
 /** Symmetric types are stored once on either endpoint; the index mirrors them. */
@@ -131,6 +147,41 @@ export function createIndexer(data) {
         );
       }
     }
+  }
+
+  // The family (range) system — schema v5/v5.1. Same posture as relationships:
+  // referential corruption throws at construction. The validator makes these
+  // unreachable for the shipped catalog; fixtures without a families block are
+  // fine (works then must not claim one).
+  const allFamilies = data.families ?? [];
+  /** @type {Map<string, Family>} */
+  const familyById = new Map(allFamilies.map((f) => [f.id, f]));
+  for (const f of allFamilies) {
+    if (f.peak_id != null && !byId.has(f.peak_id)) {
+      throw new Error(`Indexer: family ${f.id} names a dangling peak_id ${f.peak_id}`);
+    }
+    if (f.parent != null) {
+      const parent = familyById.get(f.parent);
+      if (!parent) throw new Error(`Indexer: family ${f.id} names a dangling parent ${f.parent}`);
+      if (parent.parent != null) {
+        throw new Error(`Indexer: family nesting is one level — ${f.id} → ${f.parent} → ${parent.parent}`);
+      }
+    }
+  }
+  /** @type {Map<string, Work[]>} */
+  const familyMembers = new Map();
+  for (const w of allWorks) {
+    if (w.family == null) continue;
+    if (!familyById.has(w.family)) {
+      throw new Error(`Indexer: ${w.id} claims a dangling family ${w.family}`);
+    }
+    if (w.peak_of != null) {
+      const anchor = byId.get(w.peak_of);
+      if (!anchor || anchor.family !== w.family) {
+        throw new Error(`Indexer: ${w.id} peak_of ${w.peak_of} is not a sibling in ${w.family}`);
+      }
+    }
+    familyMembers.set(w.family, [...(familyMembers.get(w.family) ?? []), w]);
   }
 
   // Normalized edge list. Symmetric types mirror to both endpoints; `succeeds`
@@ -296,6 +347,26 @@ export function createIndexer(data) {
      */
     settlementWeight(workId) {
       return settlementWeights.get(workId) ?? 0;
+    },
+
+    /** All families (ranges), catalog order. @returns {Family[]} */
+    families() {
+      return [...allFamilies];
+    },
+
+    /** @param {string} id @returns {Family | undefined} */
+    getFamily(id) {
+      return familyById.get(id);
+    },
+
+    /** Works claiming this family, catalog order. @param {string} familyId @returns {Work[]} */
+    familyMembers(familyId) {
+      return [...(familyMembers.get(familyId) ?? [])];
+    },
+
+    /** Child ranges of a parent range, catalog order. @param {string} familyId @returns {Family[]} */
+    familyChildren(familyId) {
+      return allFamilies.filter((f) => f.parent === familyId);
     },
 
     /**
