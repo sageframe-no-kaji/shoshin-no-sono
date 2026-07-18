@@ -52,7 +52,7 @@ import {
 } from './label-map.js';
 import { beaconSvg, corpusFloorSvg } from './beacon-map.js';
 import { rangeCrestSvg, familyBeaconColors } from './range-map.js';
-import { reliefSvg } from './relief-map.js';
+import { reliefSvg, reliefRidgesSvg } from './relief-map.js';
 import { cartoucheSvg } from './cartouche-map.js';
 import { faceKeySvg, KEY_RESERVE } from './key-map.js';
 
@@ -481,6 +481,11 @@ const FURNITURE_TUNER_SPECS = [
 
 let showPeaks = false;
 let showRelief = true;
+// The relief plate's mark: false = the profile-line "joy plot" (reliefSvg),
+// true = the ridge-and-fall-line atlas mountains (reliefRidgesSvg). Both read
+// the same heightfield and the same relief dials; the ridge style ignores the
+// per-row dial and takes the field seed for its deterministic stroke jitter.
+let ridgeStyle = false;
 // The writing layer as a whole — towns, their labels, the roads that join
 // companion writings, and the climbs from town to documented peak. Off leaves
 // the pure world of works (peak-to-peak hiking trails stay: those are
@@ -500,13 +505,23 @@ const renderRelief = (field) => {
   if (!el || !plate) return;
   plate.style.display = showRelief ? '' : 'none';
   if (!showRelief) return;
-  const r = reliefSvg(field.heightfield, {
-    rowStep: Math.max(1, Math.round(tuners.reliefRows)),
-    zScale: tuners.reliefHeight,
-    shear: tuners.reliefShear,
-    weight: tuners.reliefWeight,
-    shade: tuners.reliefShade,
-  });
+  // The two styles share the relief dials; the ridge style takes the field
+  // seed for its stroke jitter and ignores the per-row dial (it has no rows).
+  const r = ridgeStyle
+    ? reliefRidgesSvg(field.heightfield, {
+        zScale: tuners.reliefHeight,
+        shear: tuners.reliefShear,
+        weight: tuners.reliefWeight,
+        shade: tuners.reliefShade,
+        seed: field.seed,
+      })
+    : reliefSvg(field.heightfield, {
+        rowStep: Math.max(1, Math.round(tuners.reliefRows)),
+        zScale: tuners.reliefHeight,
+        shear: tuners.reliefShear,
+        weight: tuners.reliefWeight,
+        shade: tuners.reliefShade,
+      });
   el.setAttribute('viewBox', `0 0 ${r.width.toFixed(0)} ${r.height.toFixed(0)}`);
   el.innerHTML = r.svg;
 };
@@ -1236,6 +1251,11 @@ document.getElementById('togglePeaks')?.addEventListener('change', (ev) => {
 
 document.getElementById('toggleRelief')?.addEventListener('change', (ev) => {
   showRelief = ev.target instanceof HTMLInputElement ? ev.target.checked : true;
+  staticRender();
+});
+
+document.getElementById('toggleRidgeStyle')?.addEventListener('change', (ev) => {
+  ridgeStyle = ev.target instanceof HTMLInputElement ? ev.target.checked : false;
   staticRender();
 });
 
