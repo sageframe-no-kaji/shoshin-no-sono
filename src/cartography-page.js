@@ -481,6 +481,11 @@ const FURNITURE_TUNER_SPECS = [
 
 let showPeaks = false;
 let showRelief = true;
+// The writing layer as a whole — towns, their labels, the roads that join
+// companion writings, and the climbs from town to documented peak. Off leaves
+// the pure world of works (peak-to-peak hiking trails stay: those are
+// validates edges between works, not writing).
+let showWriting = true;
 
 /**
  * The relief sketch plate — the same heightfield as an oblique profile-line
@@ -726,10 +731,14 @@ const render = () => {
   const seed = carto.activeSeed();
   const state = gate.currentState();
   const field = computeField(indexer, state, seed, fieldOpts());
-  const towns = computeTowns(indexer, state, field, {
-    ...fieldOpts(),
-    thresholds: [tuners.t1, tuners.t2, tuners.t3],
-  });
+  // Writing off → no towns anywhere downstream: no buildings, no town labels,
+  // no roads, no town-to-peak climbs (hiking trails between peaks remain).
+  const towns = showWriting
+    ? computeTowns(indexer, state, field, {
+        ...fieldOpts(),
+        thresholds: [tuners.t1, tuners.t2, tuners.t3],
+      })
+    : [];
   const layers = gate.currentLayers();
   let svg = layers.hachure ? labelGlowFilter(tuners.labelGlow) : '';
   svg += terrainSvg(field.heightfield);
@@ -861,10 +870,12 @@ const playWriting = (writeSteps, token, layers) => {
   const seed = carto.activeSeed();
   const state = gate.currentState();
   const field = computeField(indexer, state, seed, fieldOpts()); // full terrain, once
-  const allTowns = computeTowns(indexer, state, field, {
-    ...fieldOpts(),
-    thresholds: [tuners.t1, tuners.t2, tuners.t3],
-  });
+  const allTowns = showWriting
+    ? computeTowns(indexer, state, field, {
+        ...fieldOpts(),
+        thresholds: [tuners.t1, tuners.t2, tuners.t3],
+      })
+    : [];
   const byId = new Map(allTowns.map((t) => [t.id, t]));
   // Freeze the terrain once (breathing beacons keep their phase); only `towns` redraws.
   layers.terr.innerHTML =
@@ -966,7 +977,9 @@ const playEmergence = () => {
   // The rename pulse is retired (ho-07.6 Decision 2 — it never read); pulse beats
   // are simply not played, so renamed peaks rise once and stay like the rest.
   const worldSteps = plan.filter((s) => s.kind === 'rise' || s.kind === 'hold');
-  const writeSteps = plan.filter((s) => s.kind === 'arrive');
+  // Writing hidden → the writing phase has nothing to build; the world rises
+  // and the emergence settles straight into the townless resting render.
+  const writeSteps = showWriting ? plan.filter((s) => s.kind === 'arrive') : [];
   const placed = new Set();
 
   /** Append names for any not-yet-placed risen peaks; existing names are untouched. */
@@ -1029,6 +1042,8 @@ const TUNER_SECTIONS = [
     { key: 'crestWeight', label: 'ridge crest (0 hides)', min: 0, max: 2.5, step: 0.05, tip: 'Stroke weight of the drawn ridge line joining a family. 0 removes the crest entirely.' },
     { key: 'crestTicks', label: 'crest ticks (0 none)', min: 0, max: 5, step: 0.1, tip: 'Length of the short downslope ticks on bonded and sub-peak crests. 0 = bare line.' },
     { key: 'rangeBeaconColor', label: 'beacon color (amber → range)', min: 0, max: 1, step: 0.05, tip: 'Mixes family beacons from default amber (0) to their range hue (1). Rangeless peaks stay amber — amber means alone.' },
+    { key: 'rangeNameScale', label: 'range name size (0 hides)', min: 0, max: 2, step: 0.05, tip: 'Type size of the range names — the arced spine names, the child names, and the parent spans all scale together.' },
+    { key: 'rangeNameInk', label: 'range name opacity', min: 0, max: 1, step: 0.05, tip: 'Ink strength of the range names. They are the second-read register — quieter than work labels by design.' },
   ]},
   { title: 'iso', specs: ISO_TUNER_SPECS },
   { title: 'hachure', specs: HACHURE_TUNER_SPECS },
@@ -1204,6 +1219,11 @@ document.getElementById('togglePeaks')?.addEventListener('change', (ev) => {
 
 document.getElementById('toggleRelief')?.addEventListener('change', (ev) => {
   showRelief = ev.target instanceof HTMLInputElement ? ev.target.checked : true;
+  staticRender();
+});
+
+document.getElementById('toggleWriting')?.addEventListener('change', (ev) => {
+  showWriting = ev.target instanceof HTMLInputElement ? ev.target.checked : true;
   staticRender();
 });
 
