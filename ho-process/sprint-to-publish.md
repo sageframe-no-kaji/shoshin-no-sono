@@ -81,6 +81,22 @@ if an item dies, say so inline and why.
       drowned-works-under-filter, road weight × settlement size) into the close
       or explicitly park them further.
 
+## Side — the relief sketch (instrument, off the punch-list path)
+
+- [x] The tester grew a second plate: the build as an oblique pen-and-ink DEM.
+      Two styles landed: the profile engraving (accepted) and a first
+      ridge-and-fall-line attempt (REJECTED 2026-07-18 — outline on empty
+      paper, no tonal mass; the practitioner wants it RENDERED: shadow flanks
+      as dark wash, white summits, real). An agent rework toward tonal fills
+      was stopped mid-flight and discarded — the problem is design, not code.
+- [ ] **Session 12 design (side-session)** — "how does the relief render?"
+      Farmed to Claude Design 2026-07-18: prompt at
+      `design/claude-design/session-12-relief-render.md`, and a standalone
+      harness with the REAL heightfield (seed 12345) + both current renderers
+      inlined uploaded to the design project as
+      `Relief Harness - Session 12.html`. Implementation re-lands the winning
+      system behind the existing `ridge style` toggle.
+
 ## 2. The Verso (ho-08.5)
 
 - [ ] **Verso register design session** (session 11) — typography, density, how a
