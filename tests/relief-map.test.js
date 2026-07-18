@@ -164,4 +164,47 @@ describe('reliefPencilSvg — the pencil-hachure rendered relief (session 12)', 
     expect(svg).toContain(`stroke="${REGISTER.paper}" stroke-width="3.40"`);
     expect(svg).toContain(`stroke="${REGISTER.ink}" stroke-width="1.40"`);
   });
+  it('seaPad surrounds the island with open sea and grows the plate', () => {
+    const hf = island();
+    const tight = reliefPencilSvg(hf, { seed: 3 });
+    const roomy = reliefPencilSvg(hf, { seaPad: 40, seed: 3 }); // 10 cells per side
+    expect(roomy.width).toBe(tight.width + 80);
+    expect(roomy.height).toBeCloseTo(tight.height + 80 * 0.58, 5);
+    // more sea to march through -> more wave-band ink than the tight plate
+    const seaInk = (/** @type {string} */ svg) =>
+      pathsFor(svg, REGISTER.waterInk).reduce((n, d) => n + (d.match(/M/g) ?? []).length, 0);
+    expect(seaInk(roomy.svg)).toBeGreaterThan(seaInk(tight.svg));
+  });
+
+  it('towns seat as block clusters on cream clearings; non-matching towns recede', () => {
+    const hf = island();
+    const towns = [
+      { id: 'alpha', x: 40, y: 52, level: 2, match: true },
+      { id: 'beta', x: 52, y: 40, level: 0, match: false },
+    ];
+    const { svg } = reliefPencilSvg(hf, { towns, seed: 3 });
+    expect(svg).toContain('<ellipse'); // the clearings
+    expect((svg.match(/<rect x=/g) ?? []).length).toBeGreaterThan(4); // blocks (beyond the paper plate rect)
+    expect(svg).toContain(`opacity="0.92"`); // the matching town's blocks
+    expect(svg).toContain(`opacity="0.3"`); // the receded town's blocks
+  });
+
+  it('a town behind the wall is suppressed entirely (occlusion holds for marks)', () => {
+    const back = (/** @type {number} */ _i, /** @type {number} */ j) => Math.max(0, 8 - Math.abs(j - 2) * 3);
+    const town = [{ id: 'hidden', x: 40, y: 8, level: 3, match: true }]; // on the back ridge
+    const open = reliefPencilSvg(mkHf(back, 21, 11), { shear: 0, towns: town, seed: 8 });
+    const walled = reliefPencilSvg(mkHf((i, j) => (j === 10 ? 50 : back(i, j)), 21, 11), { shear: 0, towns: town, seed: 8 });
+    expect(open.svg).toContain('<ellipse');
+    expect(walled.svg).not.toContain('<ellipse');
+    expect(walled.svg).not.toMatch(/<rect [^>]*fill="#2B2B2B"/); // no blocks either
+  });
+
+  it('beacons burn at summits in their resolved hue; glow 0 stays dark', () => {
+    const hf = island();
+    const lit = reliefPencilSvg(hf, { beacons: [{ x: 40, y: 40, hue: '#D4952A', glow: 1 }], seed: 3 });
+    expect(lit.svg).toContain('fill="#D4952A"');
+    expect((lit.svg.match(/<circle/g) ?? []).length).toBe(3); // halo, glow, core
+    const dark = reliefPencilSvg(hf, { beacons: [{ x: 40, y: 40, hue: '#D4952A', glow: 0 }], seed: 3 });
+    expect(dark.svg).not.toContain('<circle');
+  });
 });

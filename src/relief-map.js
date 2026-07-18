@@ -208,6 +208,13 @@ export function reliefSvg(hf, opts) {
  * the DEM alone, every jitter from the seed.
  */
 
+/** @typedef {{ id: string, x: number, y: number, level: number, match: boolean }} ReliefTown
+ * A settlement to seat in the oblique world: recto field-space position, size
+ * band 0–3, and whether it matches the active filter (non-matching recede). */
+/** @typedef {{ x: number, y: number, hue: string, glow: number }} ReliefBeacon
+ * A summit signal-fire: recto field-space position, resolved hue, and the
+ * page-resolved glow strength (the recto's opacity × importance spread). */
+
 const PENCIL_DEFAULTS = {
   zScale: 18,
   foreshorten: 0.58,
@@ -216,6 +223,9 @@ const PENCIL_DEFAULTS = {
   stride: 1,
   crestWeight: 0.6,
   coastWeight: 1,
+  seaPad: 0,
+  towns: /** @type {ReliefTown[]} */ ([]),
+  beacons: /** @type {ReliefBeacon[]} */ ([]),
   seed: 1,
 };
 
@@ -272,6 +282,19 @@ const SEA_WILD = 0.3; // per-band wavelength/amplitude variation
 const SEA_FEATHER_PROB = 0.4;
 const SEA_FEATHER_LEN_PX = 7;
 const SEA_TREMBLE = 0.45; // hand tremble on crest points, px
+
+/** Town clusters: blocks-per-level, scatter radius, and block sizing (px). */
+const TOWN_COUNTS = /** @type {const} */ ([3, 4, 6, 7]);
+const TOWN_SPREAD = /** @type {const} */ ([2.2, 3, 4, 5]);
+const TOWN_BLOCK_W = 1.3;
+const TOWN_BLOCK_H = 1.5;
+const TOWN_LEVEL_GROW = 0.25; // × level added to both block dimensions
+/** Cream clearing under a cluster: spread + this, squashed to the oblique. */
+const TOWN_CLEAR_PAD = 1.5;
+const TOWN_CLEAR_SQUASH = 0.45;
+/** Non-matching towns recede to this opacity (matching draw near-full). */
+const TOWN_MATCH_OP = 0.92;
+const TOWN_FADE_OP = 0.3;
 
 /** The coastline: the shore contour at just-above-datum, cream-cased. */
 const COAST_LEVEL = 0.001;
@@ -489,6 +512,22 @@ function chainSegments(segs) {
 }
 
 /**
+ * Surround a heightfield with `pad` cells of exact-0 open sea on every side —
+ * the "zoom out": the island sits back from the plate edges and the engraved
+ * sea gets room to march. The datum is preserved; max is untouched.
+ * @param {Heightfield} hf @param {number} pad cells of sea to add per side
+ * @returns {Heightfield}
+ */
+function padHeightfield(hf, pad) {
+  const { cols, rows, cell, field, max } = hf;
+  const nc = cols + 2 * pad;
+  const nr = rows + 2 * pad;
+  const nf = new Float64Array(nc * nr); // zero-filled — sea at the exact datum
+  for (let j = 0; j < rows; j++) nf.set(field.subarray(j * cols, (j + 1) * cols), (j + pad) * nc + pad);
+  return { cols: nc, rows: nr, cell, width: hf.width + 2 * pad * cell, height: hf.height + 2 * pad * cell, max, field: nf };
+}
+
+/**
  * Crest chains — N/S local maxima chained left→right along x, DEM only.
  * @param {Heightfield} hf
  * @returns {{ i: number, j: number }[][]}
@@ -559,17 +598,24 @@ function crestChains(hf) {
  *   (1 = the full grid; 2 quarters the density).
  * @property {number} [crestWeight] Drawn crest-line stroke weight.
  * @property {number} [coastWeight] Coastline ink weight (its cream casing rides +2 px).
+ * @property {number} [seaPad] Px of open sea added on every side — the zoom-out margin.
+ * @property {ReliefTown[]} [towns] Settlements to seat on the terrain (recto field space).
+ * @property {ReliefBeacon[]} [beacons] Summit signal-fires (recto field space).
  * @property {number} [seed] Seed for every deterministic jitter — strokes, waves, tremble.
  */
 
 /**
  * Draw the pencil relief.
- * @param {Heightfield} hf
+ * @param {Heightfield} hfIn
  * @param {PencilOpts} [opts]
  * @returns {Relief}
  */
-export function reliefPencilSvg(hf, opts) {
+export function reliefPencilSvg(hfIn, opts) {
   const o = { ...PENCIL_DEFAULTS, ...opts };
+  const padCells = Math.max(0, Math.round(o.seaPad / hfIn.cell));
+  const hf = padCells > 0 ? padHeightfield(hfIn, padCells) : hfIn;
+  // Recto field-space positions (towns, beacons) shift with the sea apron.
+  const markOff = padCells * hfIn.cell;
   const { cols, rows, cell, max } = hf;
   const topPad = max * o.zScale + 8;
   const width = hf.width + o.shear;
@@ -838,6 +884,61 @@ export function reliefPencilSvg(hf, opts) {
     }
     if (arr.length > 0)
       svg += `<path d="${arr.join('')}" fill="none" stroke="${REGISTER.ink}" stroke-width="${o.crestWeight}" opacity="${PENCIL_CREST_OP}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }
+
+  // ── Towns: the writing settled into the oblique world ──────────────────────
+  // Each town is a small cluster of upright ink blocks anchored to the ground
+  // at its recto seat, on a cream clearing (the paint-over mechanism) so it
+  // reads against the hachure. Occlusion is per block; non-matching towns
+  // recede, as on the recto.
+  if (o.towns.length > 0) {
+    const sh = bilinearAt(hf);
+    for (const t of o.towns) {
+      const fi = (t.x + markOff) / cell;
+      const fj = (t.y + markOff) / cell;
+      const seat = project(fi, fj, sh(fi, fj));
+      if (!visible(seat)) continue; // the whole town sits behind nearer terrain
+      const rng = mulberry32(hashSeed(`rtown-${t.id}`, o.seed));
+      const level = Math.max(0, Math.min(TOWN_COUNTS.length - 1, Math.round(t.level)));
+      const spread = TOWN_SPREAD[level];
+      const op = t.match ? TOWN_MATCH_OP : TOWN_FADE_OP;
+      const rx = (spread + TOWN_CLEAR_PAD).toFixed(1);
+      const ry = ((spread + TOWN_CLEAR_PAD) * TOWN_CLEAR_SQUASH).toFixed(1);
+      let g = `<ellipse cx="${seat.x.toFixed(1)}" cy="${seat.y.toFixed(1)}" rx="${rx}" ry="${ry}" fill="${REGISTER.paper}" opacity="0.9"/>`;
+      for (let b = 0; b < TOWN_COUNTS[level]; b++) {
+        const dx = (rng() - 0.5) * 2 * spread;
+        const dy = (rng() - 0.5) * 2 * spread * TOWN_CLEAR_SQUASH; // foreshortened scatter
+        const bfi = fi + dx / cell;
+        const bfj = fj + dy / cell;
+        const bp = project(bfi, bfj, sh(bfi, bfj));
+        if (!visible(bp)) continue;
+        const bw = TOWN_BLOCK_W + TOWN_LEVEL_GROW * level + rng() * 0.5;
+        const bh = TOWN_BLOCK_H + TOWN_LEVEL_GROW * level + rng() * 0.7;
+        g += `<rect x="${(bp.x - bw / 2).toFixed(1)}" y="${(bp.y - bh).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${REGISTER.ink}" opacity="${op}"/>`;
+      }
+      svg += g;
+    }
+  }
+
+  // ── Beacons: the signal-fires burn at the summits of the oblique world ─────
+  // The recto's mark (halo / glow / core in flame amber or the family hue),
+  // drawn smaller for the sketch register; `glow` arrives page-resolved.
+  if (o.beacons.length > 0) {
+    const sh = bilinearAt(hf);
+    for (const b of o.beacons) {
+      if (b.glow <= 0.02) continue;
+      const fi = (b.x + markOff) / cell;
+      const fj = (b.y + markOff) / cell;
+      const p = project(fi, fj, sh(fi, fj));
+      if (!visible(p)) continue;
+      const sizeMul = b.glow > 1 ? Math.sqrt(b.glow) : 1;
+      const cx = p.x.toFixed(1);
+      const cy = p.y.toFixed(1);
+      svg +=
+        `<circle cx="${cx}" cy="${cy}" r="${(6 * sizeMul).toFixed(1)}" fill="${b.hue}" opacity="${Math.min(1, 0.15 * b.glow).toFixed(3)}"/>` +
+        `<circle cx="${cx}" cy="${cy}" r="${(2.4 * sizeMul).toFixed(1)}" fill="${b.hue}" opacity="${Math.min(1, 0.5 * b.glow).toFixed(3)}"/>` +
+        `<circle cx="${cx}" cy="${cy}" r="${(1 * sizeMul).toFixed(1)}" fill="${b.hue}" opacity="${Math.min(1, 0.95 * b.glow).toFixed(3)}"/>`;
+    }
   }
 
   return { svg, width, height };

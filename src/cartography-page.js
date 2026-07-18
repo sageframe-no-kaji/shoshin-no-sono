@@ -50,7 +50,7 @@ import {
   elevationLabelsSvg,
   rangeNameLayer,
 } from './label-map.js';
-import { beaconSvg, corpusFloorSvg } from './beacon-map.js';
+import { beaconSvg, corpusFloorSvg, BEACON_AMBER } from './beacon-map.js';
 import { rangeCrestSvg, familyBeaconColors } from './range-map.js';
 import { reliefSvg, reliefPencilSvg } from './relief-map.js';
 import { cartoucheSvg } from './cartouche-map.js';
@@ -192,6 +192,7 @@ const tuners = {
   reliefShear: 95, // oblique angle — far-edge rightward shift in px (landed 2026-07-18)
   reliefWeight: 0.55, // base profile stroke weight (the mid tone; landed 2026-07-18)
   reliefShade: 0.7, // hillshade strength — 0 uniform lines, 1 full tonal ink + shadow hatching
+  reliefSeaPad: 60, // px of open sea added around the island on the pencil plate — the zoom-out margin
   keyScale: 0.64, // session-9 face key, bottom-left corner (0 hides; the cartouche's junior sibling; landed 2026-07-12)
   keyBorder: 0.45, // hairline on the key's reserve — matches the cartouche's landing (0 = the session-9 unframed lock; locked 2026-07-12)
   keyMargin: 10, // the cream box's gap from the plate's left/bottom edges — close to tight, not tight (locked 2026-07-12)
@@ -318,6 +319,25 @@ const rangeNamesSvg = (field) => {
  * @returns {Record<string, string>}
  */
 const beaconColors = (field) => familyBeaconColors(field.ranges, tuners.rangeBeaconColor);
+
+/**
+ * Resolve the recto's beacon dials into the relief plate's precomputed list —
+ * the same quadratic importance spread beaconSvg applies, done here so the
+ * relief renderer stays a pure marks-in/svg-out component.
+ * @param {import('./cartographer.js').CartographyField} field
+ * @returns {import('./relief-map.js').ReliefBeacon[]}
+ */
+const reliefBeacons = (field) => {
+  const op = tuners.beaconOpacity;
+  if (op <= 0) return [];
+  const colors = beaconColors(field);
+  const dial = tuners.beaconImportance;
+  return field.peaks.map((p) => {
+    const norm = Math.max(0, Math.min(1, p.importance / 10));
+    const glow = op * (1 - dial + dial * norm * norm);
+    return { x: p.x, y: p.y, hue: colors[p.id] ?? BEACON_AMBER, glow };
+  });
+};
 
 /** The drawn ridge crests, in the crest dials' grammar. @param {import('./cartographer.js').CartographyField} field */
 const crestsSvg = (field) =>
@@ -498,10 +518,12 @@ let showWriting = true;
  * The relief sketch plate — the same heightfield as an oblique profile-line
  * DEM (src/relief-map.js), refreshed on every static render. Hidden entirely
  * when toggled off; the emergence leaves it at its last frame and the settle
- * brings it current.
+ * brings it current. The pencil style also seats the towns and burns the
+ * beacons in the oblique world, resolved from the same dials as the recto.
  * @param {import('./cartographer.js').CartographyField} field
+ * @param {import('./cartographer.js').CartographyTown[]} [towns]
  */
-const renderRelief = (field) => {
+const renderRelief = (field, towns = []) => {
   const el = document.getElementById('relief');
   const plate = document.getElementById('reliefPlate');
   if (!el || !plate) return;
@@ -516,6 +538,9 @@ const renderRelief = (field) => {
         shear: tuners.reliefShear,
         crestWeight: tuners.reliefWeight,
         shade: tuners.reliefShade,
+        seaPad: tuners.reliefSeaPad,
+        towns: towns.map((t) => ({ id: t.id, x: t.seat.x, y: t.seat.y, level: t.level, match: t.match })),
+        beacons: reliefBeacons(field),
         seed: field.seed,
       })
     : reliefSvg(field.heightfield, {
@@ -799,7 +824,7 @@ const render = () => {
   svg += keyG(field); // the face key — junior furniture, under the title block
   svg += cartoucheG(field); // the title block signs last — top-most furniture
   map.innerHTML = svg;
-  renderRelief(field); // the sketch DEM follows the same field
+  renderRelief(field, towns); // the sketch DEM follows the same field + towns
   seedOut.textContent = String(seed);
   pinned.textContent = gate.currentSeed() == null ? '(ephemeral — reload reseeds)' : '(pinned by ?seed)';
   renderChips();
@@ -1075,6 +1100,7 @@ const TUNER_SECTIONS = [
     { key: 'reliefShear', label: 'oblique shear', min: 0, max: 200, step: 5, tip: 'How far the far edge shifts right — the oblique viewing angle. 0 = straight-on profile stack.' },
     { key: 'reliefWeight', label: 'profile weight', min: 0.2, max: 1.5, step: 0.05, tip: 'Base ink weight of the profile lines (the mid tone; shading scales it thinner and heavier).' },
     { key: 'reliefShade', label: 'hillshade strength', min: 0, max: 1, step: 0.05, tip: 'The NW-sun shading: 0 = uniform line work; higher separates lit and shadow line weights and hatches the darkest flanks.' },
+    { key: 'reliefSeaPad', label: 'sea margin (pencil)', min: 0, max: 200, step: 10, tip: 'Open sea added around the island on the pencil plate — zoom out to see the whole island framed by water. The profile style ignores it.' },
   ]},
   { title: 'coast & sea', specs: COAST_TUNER_SPECS },
   { title: 'waves', specs: WAVE_TUNER_SPECS },
