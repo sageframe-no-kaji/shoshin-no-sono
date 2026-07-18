@@ -207,4 +207,53 @@ describe('reliefPencilSvg — the pencil-hachure rendered relief (session 12)', 
     const dark = reliefPencilSvg(hf, { beacons: [{ x: 40, y: 40, hue: '#D4952A', glow: 0 }], seed: 3 });
     expect(dark.svg).not.toContain('<circle');
   });
+  it('turn rotates the world: quarter-turn viewBox swaps the axes, marks travel with it', () => {
+    const hf = mkHf((i, j) => Math.max(0, 6 - Math.hypot(i - 10, j - 5) * 1.2), 21, 11);
+    const beacon = [{ x: 40, y: 20, hue: '#D4952A', glow: 1 }];
+    const t0 = reliefPencilSvg(hf, { beacons: beacon, shear: 80, zScale: 18, seed: 3 });
+    const t1 = reliefPencilSvg(hf, { beacons: beacon, shear: 80, zScale: 18, seed: 3, turn: 1 });
+    expect(t0.width).toBe(80 + 80); // 21-col field + shear
+    expect(t1.width).toBe(40 + 80); // the 11-row axis becomes the width
+    expect(t1.svg).not.toBe(t0.svg);
+    expect(t1.svg).toContain('fill="#D4952A"'); // the beacon still burns in the turned world
+    expect(reliefPencilSvg(hf, { beacons: beacon, shear: 80, zScale: 18, seed: 3, turn: 1 }).svg).toBe(t1.svg);
+  });
+
+  it('townScale grows the clusters — bigger blocks at 2x than at 1x', () => {
+    const towns = [{ id: 'alpha', x: 40, y: 52, level: 2, match: true }];
+    const maxBlockH = (/** @type {string} */ svg) =>
+      Math.max(0, ...[...svg.matchAll(/<rect [^>]*height="([\d.]+)" fill="#2B2B2B"/g)].map((m) => Number(m[1])));
+    const small = reliefPencilSvg(island(), { towns, townScale: 1, seed: 3 });
+    const big = reliefPencilSvg(island(), { towns, townScale: 2, seed: 3 });
+    expect(maxBlockH(big.svg)).toBeGreaterThan(maxBlockH(small.svg));
+  });
+
+  it('the coastline draws above the town blocks (the recto law)', () => {
+    const towns = [{ id: 'alpha', x: 40, y: 52, level: 2, match: true }];
+    const { svg } = reliefPencilSvg(island(), { towns, seed: 3 });
+    const firstBlock = svg.search(/<rect [^>]*fill="#2B2B2B"/);
+    const coastInk = svg.indexOf('opacity="0.95"');
+    expect(firstBlock).toBeGreaterThan(-1);
+    expect(coastInk).toBeGreaterThan(firstBlock);
+  });
+
+  it('cliff emphasis changes the hachure on steep ground and 0 restores it', () => {
+    const steepIsland = mkHf((i, j) => Math.max(0, 8 - Math.hypot(i - 10, j - 10) * 2.4), 21, 21);
+    const flat = reliefPencilSvg(steepIsland, { cliff: 0, seed: 3 });
+    const cliffed = reliefPencilSvg(steepIsland, { cliff: 1, seed: 3 });
+    expect(cliffed.svg).not.toBe(flat.svg);
+  });
+
+  it('roads drape as a cream-cased line, trails as a rail with rungs', () => {
+    const across = [{ x: 16, y: 52 }, { x: 40, y: 52 }, { x: 64, y: 52 }];
+    const { svg } = reliefPencilSvg(island(), {
+      roads: [{ id: 'r', pts: across }],
+      trails: [{ id: 't', pts: across.map((p) => ({ x: p.x, y: p.y - 8 })) }],
+      seed: 3,
+    });
+    expect(svg).toContain(`stroke="${REGISTER.paper}" stroke-width="2.6"`); // road casing
+    expect(svg).toContain('stroke-width="0.85"'); // road ink
+    const trailPaths = [...svg.matchAll(/stroke-width="0.45"/g)];
+    expect(trailPaths.length).toBe(2); // rail + rungs
+  });
 });

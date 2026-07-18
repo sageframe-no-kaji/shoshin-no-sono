@@ -567,6 +567,11 @@ export function roadsSvg(edges, hf, opts = {}) {
  */
 export function trailsSvg(edges, hf, opts = {}) {
   if (edges.length === 0) return '';
+  if (hf) {
+    let out = '';
+    for (const r of computeTrailRoutes(edges, hf, opts)) out += railAndRungsSvg(r.pts, opts);
+    return out;
+  }
   /** @type {Map<string, TrailEdge>} */
   const seen = new Map();
   for (const e of edges) {
@@ -581,19 +586,50 @@ export function trailsSvg(edges, hf, opts = {}) {
       ? peakFootPoint(foot.x, foot.y, e.from.x, e.from.y, e.startRadius)
       : e.from;
     if (Math.hypot(foot.x - start.x, foot.y - start.y) < 20) continue;
-    if (hf) {
-      const pts = terrainRoutedPath(hf, start.x, start.y, foot.x, foot.y, {
-        follow: opts.follow ?? 0.35,
-        maxDrift: opts.maxDrift ?? 45,
-        avoid: opts.avoid,
-        minSep: opts.minSep,
-        floor: opts.floor,
-        keepOuts: opts.keepOuts,
-      });
-      out += railAndRungsSvg(chaikin(pts, 2), opts);
-    } else {
-      out += trailTickLadderSvg(start.x, start.y, foot.x, foot.y, strHash(e.id), opts);
-    }
+    out += trailTickLadderSvg(start.x, start.y, foot.x, foot.y, strHash(e.id), opts);
   }
   return out;
+}
+
+/**
+ * @typedef {{ pts: { x: number, y: number }[], id: string }} TrailRoute
+ */
+
+/**
+ * Compute the routed, Chaikin-smoothed trail polylines — exactly the geometry
+ * trailsSvg draws with a heightfield in hand, exposed so other plates (the
+ * relief) can drape the same trails over their own projection and the two can
+ * never disagree about where a trail runs. Deduplicates and trims identically.
+ * @param {TrailEdge[]} edges
+ * @param {Heightfield} hf heightfield for least-resistance routing
+ * @param {RouteOpts & TrailMarkOpts} [opts]
+ * @returns {TrailRoute[]}
+ */
+export function computeTrailRoutes(edges, hf, opts = {}) {
+  /** @type {Map<string, TrailEdge>} */
+  const seen = new Map();
+  for (const e of edges) {
+    if (!seen.has(e.id)) seen.set(e.id, e);
+  }
+  /** @type {TrailRoute[]} */
+  const routes = [];
+  for (const e of seen.values()) {
+    const foot = e.footRadius
+      ? peakFootPoint(e.from.x, e.from.y, e.to.x, e.to.y, e.footRadius)
+      : e.to;
+    const start = e.startRadius
+      ? peakFootPoint(foot.x, foot.y, e.from.x, e.from.y, e.startRadius)
+      : e.from;
+    if (Math.hypot(foot.x - start.x, foot.y - start.y) < 20) continue;
+    const pts = terrainRoutedPath(hf, start.x, start.y, foot.x, foot.y, {
+      follow: opts.follow ?? 0.35,
+      maxDrift: opts.maxDrift ?? 45,
+      avoid: opts.avoid,
+      minSep: opts.minSep,
+      floor: opts.floor,
+      keepOuts: opts.keepOuts,
+    });
+    routes.push({ id: e.id, pts: chaikin(pts, 2) });
+  }
+  return routes;
 }

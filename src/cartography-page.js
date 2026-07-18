@@ -38,7 +38,7 @@ import { settlementSvg, settlementClearingSvg, townInkColor } from './settlement
 import { revealedBlocks } from './settlements.js';
 import { chipVocabulary } from './grid.js';
 import { buildEmergenceTimeline, emergencePlan, scaleFn } from './emergence.js';
-import { computeRoadRoutes, roadsSvgFromRoutes, trailsSvg } from './feature-map.js';
+import { computeRoadRoutes, computeTrailRoutes, roadsSvgFromRoutes, trailsSvg } from './feature-map.js';
 import { waterSvg, coastlineOverlaySvg } from './water-map.js';
 import { REGISTER } from './register.js';
 import {
@@ -193,6 +193,9 @@ const tuners = {
   reliefWeight: 0.55, // base profile stroke weight (the mid tone; landed 2026-07-18)
   reliefShade: 0.7, // hillshade strength — 0 uniform lines, 1 full tonal ink + shadow hatching
   reliefSeaPad: 60, // px of open sea added around the island on the pencil plate — the zoom-out margin
+  reliefCoast: 1.4, // pencil-plate shore line ink weight (its cream casing rides +2px)
+  reliefTownSize: 1.6, // pencil-plate town scale — clusters and blocks together
+  reliefCliff: 0.6, // how hard steep faces read as cliffs — darker, shorter, denser strokes
   keyScale: 0.64, // session-9 face key, bottom-left corner (0 hides; the cartouche's junior sibling; landed 2026-07-12)
   keyBorder: 0.45, // hairline on the key's reserve — matches the cartouche's landing (0 = the session-9 unframed lock; locked 2026-07-12)
   keyMargin: 10, // the cream box's gap from the plate's left/bottom edges — close to tight, not tight (locked 2026-07-12)
@@ -526,32 +529,70 @@ let showWriting = true;
 const renderRelief = (field, towns = []) => {
   const el = document.getElementById('relief');
   const plate = document.getElementById('reliefPlate');
+  const turnsRow = document.getElementById('reliefTurns');
   if (!el || !plate) return;
   plate.style.display = showRelief ? '' : 'none';
+  if (turnsRow) turnsRow.style.display = showRelief && pencilStyle ? '' : 'none';
   if (!showRelief) return;
-  // The two styles share the relief dials; the pencil style takes the field
-  // seed for its stroke jitter, reads rows as stride and weight as crest.
-  const r = pencilStyle
-    ? reliefPencilSvg(field.heightfield, {
-        stride: Math.max(1, Math.round(tuners.reliefRows)),
-        zScale: tuners.reliefHeight,
-        shear: tuners.reliefShear,
-        crestWeight: tuners.reliefWeight,
-        shade: tuners.reliefShade,
-        seaPad: tuners.reliefSeaPad,
-        towns: towns.map((t) => ({ id: t.id, x: t.seat.x, y: t.seat.y, level: t.level, match: t.match })),
-        beacons: reliefBeacons(field),
-        seed: field.seed,
-      })
-    : reliefSvg(field.heightfield, {
-        rowStep: Math.max(1, Math.round(tuners.reliefRows)),
-        zScale: tuners.reliefHeight,
-        shear: tuners.reliefShear,
-        weight: tuners.reliefWeight,
-        shade: tuners.reliefShade,
-      });
+  if (!pencilStyle) {
+    const r = reliefSvg(field.heightfield, {
+      rowStep: Math.max(1, Math.round(tuners.reliefRows)),
+      zScale: tuners.reliefHeight,
+      shear: tuners.reliefShear,
+      weight: tuners.reliefWeight,
+      shade: tuners.reliefShade,
+    });
+    el.setAttribute('viewBox', `0 0 ${r.width.toFixed(0)} ${r.height.toFixed(0)}`);
+    el.innerHTML = r.svg;
+    return;
+  }
+  // The pencil style: the same relief dials (rows = hachure stride, weight =
+  // crest line), the field seed for jitter, and the recto's own marks — towns,
+  // beacons, and the identical routed roads and trails, draped.
+  const floor = tuners.waveThreshold > 0 ? 0.02 * field.heightfield.max : undefined;
+  const roadRoutes = computeRoadRoutes(computeRoadEdges(indexer, towns), field.heightfield, {
+    follow: tuners.roadFollow,
+    floor,
+  });
+  const trailRoutes = computeTrailRoutes(computeTrailEdges(indexer, towns, field.peaks), field.heightfield, {
+    follow: tuners.trailFollow,
+    avoid: roadRoutes.map((r) => r.pts),
+    floor,
+  });
+  const baseOpts = {
+    stride: Math.max(1, Math.round(tuners.reliefRows)),
+    zScale: tuners.reliefHeight,
+    shear: tuners.reliefShear,
+    crestWeight: tuners.reliefWeight,
+    shade: tuners.reliefShade,
+    seaPad: tuners.reliefSeaPad,
+    coastWeight: tuners.reliefCoast,
+    townScale: tuners.reliefTownSize,
+    cliff: tuners.reliefCliff,
+    towns: towns.map((t) => ({ id: t.id, x: t.seat.x, y: t.seat.y, level: t.level, match: t.match })),
+    beacons: reliefBeacons(field),
+    roads: roadRoutes.map((r) => ({ id: r.id, pts: r.pts })),
+    trails: trailRoutes.map((r) => ({ id: r.id, pts: r.pts })),
+    seed: field.seed,
+  };
+  const r = reliefPencilSvg(field.heightfield, baseOpts);
   el.setAttribute('viewBox', `0 0 ${r.width.toFixed(0)} ${r.height.toFixed(0)}`);
   el.innerHTML = r.svg;
+  // The three quarter-turns, smaller and in line below — each lit from its own
+  // upper-left, at half hachure density for speed.
+  for (let k = 1; k <= 3; k++) {
+    const turnEl = document.getElementById(`relief${k}`);
+    if (!turnEl) continue;
+    const t = reliefPencilSvg(field.heightfield, {
+      ...baseOpts,
+      turn: k,
+      stride: Math.max(2, Math.round(tuners.reliefRows) * 2),
+      zScale: Math.max(6, tuners.reliefHeight - 3),
+      shear: 60,
+    });
+    turnEl.setAttribute('viewBox', `0 0 ${t.width.toFixed(0)} ${t.height.toFixed(0)}`);
+    turnEl.innerHTML = t.svg;
+  }
 };
 // ho-A-6.1: showIsos removed. The iso overlay use-case is now "iso layer on
 // AND hachure layer on" via independent gate flags.
@@ -1101,6 +1142,9 @@ const TUNER_SECTIONS = [
     { key: 'reliefWeight', label: 'profile weight', min: 0.2, max: 1.5, step: 0.05, tip: 'Base ink weight of the profile lines (the mid tone; shading scales it thinner and heavier).' },
     { key: 'reliefShade', label: 'hillshade strength', min: 0, max: 1, step: 0.05, tip: 'The NW-sun shading: 0 = uniform line work; higher separates lit and shadow line weights and hatches the darkest flanks.' },
     { key: 'reliefSeaPad', label: 'sea margin (pencil)', min: 0, max: 200, step: 10, tip: 'Open sea added around the island on the pencil plate — zoom out to see the whole island framed by water. The profile style ignores it.' },
+    { key: 'reliefCoast', label: 'shore weight (pencil)', min: 0.3, max: 3, step: 0.1, tip: 'Ink weight of the drawn coastline ringing the island; its cream casing grows with it.' },
+    { key: 'reliefTownSize', label: 'town size (pencil)', min: 0.5, max: 3, step: 0.1, tip: 'Scales the oblique towns — block sizes and cluster spread together.' },
+    { key: 'reliefCliff', label: 'cliff emphasis (pencil)', min: 0, max: 1, step: 0.05, tip: 'Steep faces read as cliffs: strokes shorten, pack denser, and darken as slope approaches vertical. 0 restores the even hachure.' },
   ]},
   { title: 'coast & sea', specs: COAST_TUNER_SPECS },
   { title: 'waves', specs: WAVE_TUNER_SPECS },

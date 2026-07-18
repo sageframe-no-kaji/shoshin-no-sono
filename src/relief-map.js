@@ -214,6 +214,8 @@ export function reliefSvg(hf, opts) {
 /** @typedef {{ x: number, y: number, hue: string, glow: number }} ReliefBeacon
  * A summit signal-fire: recto field-space position, resolved hue, and the
  * page-resolved glow strength (the recto's opacity × importance spread). */
+/** @typedef {{ id: string, pts: { x: number, y: number }[] }} ReliefRoute
+ * A routed recto polyline (road or trail) to drape over the oblique terrain. */
 
 const PENCIL_DEFAULTS = {
   zScale: 18,
@@ -224,8 +226,13 @@ const PENCIL_DEFAULTS = {
   crestWeight: 0.6,
   coastWeight: 1,
   seaPad: 0,
+  townScale: 1,
+  cliff: 0.6,
+  turn: 0,
   towns: /** @type {ReliefTown[]} */ ([]),
   beacons: /** @type {ReliefBeacon[]} */ ([]),
+  roads: /** @type {ReliefRoute[]} */ ([]),
+  trails: /** @type {ReliefRoute[]} */ ([]),
   seed: 1,
 };
 
@@ -259,6 +266,24 @@ const PENCIL_STEPS_SPAN = 4;
 const PENCIL_CREST_WOBBLE = 0.25;
 const PENCIL_CREST_OP = 0.85;
 
+/** The cliff read (practitioner-requested): where the local slope nears or
+ * passes SLOPE_REF (field units per px), the hachure walks shorter steps —
+ * short dense strokes instead of long hairs — and shadow tone deepens. The
+ * `cliff` opt (0..1) scales both effects. */
+const CLIFF_SLOPE_REF = 0.35;
+const CLIFF_STEP_SHRINK = 0.55; // × cliff × steepness taken off the walk step
+const CLIFF_DARKEN = 0.9; // × cliff × steepness added to the darkness
+
+/** Draped routes: roads are a cream-cased ink line; trails a fine rail with
+ * perpendicular rungs (the recto's grammar at the sketch's scale). */
+const ROAD_CASE_W = 2.6;
+const ROAD_INK_W = 0.85;
+const TRAIL_W = 0.45;
+const TRAIL_RUNG_GAP = 7; // px of screen arc between rungs
+const TRAIL_RUNG_HALF = 1; // px half-length of a rung
+/** Sub-cell sampling step (grid cells) when draping a route over the DEM. */
+const DRAPE_STEP = 0.8;
+
 /** Crest extraction (shared grammar with the recto's ranges), all relative to
  * the field max so the look holds across scales: a crest sample must clear its
  * N/S neighbors by MELT and sit above MIN_ELEV; a chain hops at most JUMP rows
@@ -283,14 +308,15 @@ const SEA_FEATHER_PROB = 0.4;
 const SEA_FEATHER_LEN_PX = 7;
 const SEA_TREMBLE = 0.45; // hand tremble on crest points, px
 
-/** Town clusters: blocks-per-level, scatter radius, and block sizing (px). */
+/** Town clusters: blocks-per-level, scatter radius, and block sizing (px) —
+ * all scaled by the townScale opt (the town-size dial). */
 const TOWN_COUNTS = /** @type {const} */ ([3, 4, 6, 7]);
-const TOWN_SPREAD = /** @type {const} */ ([2.2, 3, 4, 5]);
-const TOWN_BLOCK_W = 1.3;
-const TOWN_BLOCK_H = 1.5;
-const TOWN_LEVEL_GROW = 0.25; // × level added to both block dimensions
+const TOWN_SPREAD = /** @type {const} */ ([3, 4.2, 5.6, 7]);
+const TOWN_BLOCK_W = 2.2;
+const TOWN_BLOCK_H = 2.6;
+const TOWN_LEVEL_GROW = 0.45; // × level added to both block dimensions
 /** Cream clearing under a cluster: spread + this, squashed to the oblique. */
-const TOWN_CLEAR_PAD = 1.5;
+const TOWN_CLEAR_PAD = 2;
 const TOWN_CLEAR_SQUASH = 0.45;
 /** Non-matching towns recede to this opacity (matching draw near-full). */
 const TOWN_MATCH_OP = 0.92;
@@ -512,6 +538,38 @@ function chainSegments(segs) {
 }
 
 /**
+ * Rotate a heightfield by k quarter-turns clockwise — the cardinal views: the
+ * same island seen from its other shores, each view lit by its own upper-left
+ * sun (the shade is computed on the rotated grid, so lighting is
+ * viewer-relative, the usual convention for a multi-panel relief).
+ * @param {Heightfield} hf @param {number} k quarter-turns CW (already normalized 1..3)
+ * @returns {Heightfield}
+ */
+function rotateHeightfield(hf, k) {
+  const { cols, rows, cell, field, max } = hf;
+  const nc = k === 2 ? cols : rows;
+  const nr = k === 2 ? rows : cols;
+  const nf = new Float64Array(nc * nr);
+  for (let nj = 0; nj < nr; nj++)
+    for (let ni = 0; ni < nc; ni++) {
+      let oi;
+      let oj;
+      if (k === 1) {
+        oi = nj;
+        oj = rows - 1 - ni;
+      } else if (k === 2) {
+        oi = cols - 1 - ni;
+        oj = rows - 1 - nj;
+      } else {
+        oi = cols - 1 - nj;
+        oj = ni;
+      }
+      nf[nj * nc + ni] = field[oj * cols + oi];
+    }
+  return { cols: nc, rows: nr, cell, width: (nc - 1) * cell, height: (nr - 1) * cell, max, field: nf };
+}
+
+/**
  * Surround a heightfield with `pad` cells of exact-0 open sea on every side —
  * the "zoom out": the island sits back from the plate edges and the engraved
  * sea gets room to march. The datum is preserved; max is untouched.
@@ -599,8 +657,13 @@ function crestChains(hf) {
  * @property {number} [crestWeight] Drawn crest-line stroke weight.
  * @property {number} [coastWeight] Coastline ink weight (its cream casing rides +2 px).
  * @property {number} [seaPad] Px of open sea added on every side — the zoom-out margin.
+ * @property {number} [townScale] Multiplier on town block/cluster sizes — the town-size dial.
+ * @property {number} [cliff] 0..1 — how hard steep faces read as cliffs (short dense dark strokes).
+ * @property {number} [turn] Quarter-turns clockwise (0–3) — the cardinal views.
  * @property {ReliefTown[]} [towns] Settlements to seat on the terrain (recto field space).
  * @property {ReliefBeacon[]} [beacons] Summit signal-fires (recto field space).
+ * @property {ReliefRoute[]} [roads] Routed road polylines to drape (recto field space).
+ * @property {ReliefRoute[]} [trails] Routed trail polylines to drape (recto field space).
  * @property {number} [seed] Seed for every deterministic jitter — strokes, waves, tremble.
  */
 
@@ -612,10 +675,22 @@ function crestChains(hf) {
  */
 export function reliefPencilSvg(hfIn, opts) {
   const o = { ...PENCIL_DEFAULTS, ...opts };
+  const k = ((Math.round(o.turn) % 4) + 4) % 4;
+  const turned = k > 0 ? rotateHeightfield(hfIn, k) : hfIn;
   const padCells = Math.max(0, Math.round(o.seaPad / hfIn.cell));
-  const hf = padCells > 0 ? padHeightfield(hfIn, padCells) : hfIn;
-  // Recto field-space positions (towns, beacons) shift with the sea apron.
+  const hf = padCells > 0 ? padHeightfield(turned, padCells) : turned;
+  // Recto field-space positions (towns, beacons, routes) turn with the world
+  // and shift with the sea apron.
   const markOff = padCells * hfIn.cell;
+  /** @param {number} x @param {number} y @returns {{ x: number, y: number }} */
+  const rot = (x, y) =>
+    k === 0
+      ? { x, y }
+      : k === 1
+        ? { x: hfIn.height - y, y: x }
+        : k === 2
+          ? { x: hfIn.width - x, y: hfIn.height - y }
+          : { x: y, y: hfIn.width - x };
   const { cols, rows, cell, max } = hf;
   const topPad = max * o.zScale + 8;
   const width = hf.width + o.shear;
@@ -788,10 +863,17 @@ export function reliefPencilSvg(hfIn, opts) {
       for (let i = 1; i < cols - 1; i += st) {
         const h = hf.field[j * cols + i];
         if (h <= SEA_EPS) continue;
+        // The cliff read: local slope in field units per px, saturating at the
+        // reference — steep faces darken and walk shorter, denser strokes.
+        const slope =
+          Math.hypot(sh(i + 1, j) - sh(i - 1, j), sh(i, j + 1) - sh(i, j - 1)) / (2 * cell);
+        const steep = Math.min(1, slope / CLIFF_SLOPE_REF) * o.cliff;
         let darkness = 1 - Math.pow(shadeArr[j * cols + i], PENCIL_GAMMA);
         darkness *= 1 - PENCIL_ELEV_BLEACH * Math.pow(h / max, PENCIL_BLEACH_EXP); // snow-bleach the summits
         darkness *= o.shade;
+        darkness = Math.min(1, darkness * (1 + CLIFF_DARKEN * steep));
         if (darkness <= PENCIL_PAPER_FLOOR) continue; // lit faces & caps stay paper
+        const stepLen = PENCIL_STEP * st * (1 - CLIFF_STEP_SHRINK * steep);
         const nMax = darkness > PENCIL_DENSE_CUT ? 4 : darkness > PENCIL_MID_CUT ? 2 : 1;
         for (let t = 0; t < nMax; t++) {
           if (t > 0 && rng() > darkness + PENCIL_EXTRA_KEEP) continue;
@@ -809,8 +891,8 @@ export function reliefPencilSvg(hfIn, opts) {
             ux /= m;
             uy /= m;
             const wob = (rng() - 0.5) * PENCIL_WOBBLE;
-            fi += ux * PENCIL_STEP * st - uy * wob;
-            fj += uy * PENCIL_STEP * st + ux * wob;
+            fi += ux * stepLen - uy * wob;
+            fj += uy * stepLen + ux * wob;
             const hh = sh(fi, fj);
             if (hh <= SEA_EPS || fi < 1 || fi > cols - 2 || fj < 1 || fj > rows - 2) break;
             pts.push(project(fi, fj, hh));
@@ -825,7 +907,142 @@ export function reliefPencilSvg(hfIn, opts) {
     }
   }
 
-  // ── The coastline: shore contour, chained, cream-cased then inked ──────────
+  // ── Drawn crest lines ride on top of the tone ──────────────────────────────
+  {
+    const at = clampAt(hf);
+    const rng = mulberry32(hashSeed('crest', o.seed));
+    /** @type {string[]} */
+    const arr = [];
+    for (const chain of crestChains(hf)) {
+      const pts = chain.map(({ i, j }) => {
+        const p = project(i, j, at(i, j));
+        p.y += (rng() - 0.5) * PENCIL_CREST_WOBBLE;
+        return p;
+      });
+      pushPoly(pts, arr);
+    }
+    if (arr.length > 0)
+      svg += `<path d="${arr.join('')}" fill="none" stroke="${REGISTER.ink}" stroke-width="${o.crestWeight}" opacity="${PENCIL_CREST_OP}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }
+
+  // ── Trails and roads: the recto's routes draped over the terrain ───────────
+  // Trails first, roads paint over them (the recto's rule). Each polyline is
+  // rotated with the world, subdivided to sub-cell steps, grounded on the DEM,
+  // and split by the horizon; a road is a cream-cased ink line, a trail a fine
+  // rail with perpendicular rungs — the recto's grammar at the sketch's scale.
+  if (o.trails.length > 0 || o.roads.length > 0) {
+    const sh = bilinearAt(hf);
+    /** Drape a recto polyline into projected, grounded points. @param {{ x: number, y: number }[]} pts @returns {ProjPt[]} */
+    const drape = (pts) => {
+      /** @type {ProjPt[]} */
+      const out = [];
+      /** @type {{ fi: number, fj: number } | null} */
+      let prev = null;
+      for (const q of pts) {
+        const r = rot(q.x, q.y);
+        const fi = (r.x + markOff) / cell;
+        const fj = (r.y + markOff) / cell;
+        if (prev) {
+          const d = Math.hypot(fi - prev.fi, fj - prev.fj);
+          const n = Math.max(1, Math.ceil(d / DRAPE_STEP));
+          for (let t = 1; t <= n; t++) {
+            const ti = prev.fi + ((fi - prev.fi) * t) / n;
+            const tj = prev.fj + ((fj - prev.fj) * t) / n;
+            out.push(project(ti, tj, sh(ti, tj)));
+          }
+        } else out.push(project(fi, fj, sh(fi, fj)));
+        prev = { fi, fj };
+      }
+      return out;
+    };
+    /** @type {string[]} */
+    const rail = [];
+    /** @type {string[]} */
+    const rung = [];
+    for (const t of o.trails) {
+      const pts = drape(t.pts);
+      pushPoly(pts, rail);
+      let carry = TRAIL_RUNG_GAP;
+      for (let n = 1; n < pts.length; n++) {
+        const a = pts[n - 1];
+        const b = pts[n];
+        if (!visible(a) || !visible(b)) {
+          carry = TRAIL_RUNG_GAP;
+          continue;
+        }
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const seg = Math.hypot(dx, dy);
+        if (seg < 1e-6) continue;
+        const ux = dx / seg;
+        const uy = dy / seg;
+        let along = carry;
+        while (along < seg) {
+          const bx = a.x + ux * along;
+          const by = a.y + uy * along;
+          rung.push(
+            `M${(bx + uy * TRAIL_RUNG_HALF).toFixed(1)} ${(by - ux * TRAIL_RUNG_HALF).toFixed(1)}` +
+              `L${(bx - uy * TRAIL_RUNG_HALF).toFixed(1)} ${(by + ux * TRAIL_RUNG_HALF).toFixed(1)}`,
+          );
+          along += TRAIL_RUNG_GAP;
+        }
+        carry = along - seg;
+      }
+    }
+    if (rail.length > 0)
+      svg += `<path d="${rail.join('')}" fill="none" stroke="${REGISTER.ink}" stroke-width="${TRAIL_W}" opacity="0.75" stroke-linecap="round" stroke-linejoin="round"/>`;
+    if (rung.length > 0)
+      svg += `<path d="${rung.join('')}" fill="none" stroke="${REGISTER.ink}" stroke-width="${TRAIL_W}" opacity="0.75" stroke-linecap="round"/>`;
+    /** @type {string[]} */
+    const roadArr = [];
+    for (const rte of o.roads) pushPoly(drape(rte.pts), roadArr);
+    if (roadArr.length > 0) {
+      const d = roadArr.join('');
+      svg +=
+        `<path d="${d}" fill="none" stroke="${REGISTER.paper}" stroke-width="${ROAD_CASE_W}" stroke-linecap="round" stroke-linejoin="round"/>` +
+        `<path d="${d}" fill="none" stroke="${REGISTER.ink}" stroke-width="${ROAD_INK_W}" opacity="0.9" stroke-linecap="round" stroke-linejoin="round"/>`;
+    }
+  }
+
+  // ── Towns: the writing settled into the oblique world ──────────────────────
+  // Each town is a small cluster of upright ink blocks anchored to the ground
+  // at its recto seat, on a cream clearing (the paint-over mechanism) so it
+  // reads against the hachure. Occlusion is per block; non-matching towns
+  // recede, as on the recto.
+  if (o.towns.length > 0) {
+    const sh = bilinearAt(hf);
+    for (const t of o.towns) {
+      const r = rot(t.x, t.y);
+      const fi = (r.x + markOff) / cell;
+      const fj = (r.y + markOff) / cell;
+      const ground = sh(fi, fj);
+      if (ground <= SEA_EPS) continue; // drowned under the datum — nothing to build on
+      const seat = project(fi, fj, ground);
+      if (!visible(seat)) continue; // the whole town sits behind nearer terrain
+      const rng = mulberry32(hashSeed(`rtown-${t.id}`, o.seed));
+      const level = Math.max(0, Math.min(TOWN_COUNTS.length - 1, Math.round(t.level)));
+      const spread = TOWN_SPREAD[level] * o.townScale;
+      const op = t.match ? TOWN_MATCH_OP : TOWN_FADE_OP;
+      const rx = (spread + TOWN_CLEAR_PAD).toFixed(1);
+      const ry = ((spread + TOWN_CLEAR_PAD) * TOWN_CLEAR_SQUASH).toFixed(1);
+      let g = `<ellipse cx="${seat.x.toFixed(1)}" cy="${seat.y.toFixed(1)}" rx="${rx}" ry="${ry}" fill="${REGISTER.paper}" opacity="0.9"/>`;
+      for (let b = 0; b < TOWN_COUNTS[level]; b++) {
+        const dx = (rng() - 0.5) * 2 * spread;
+        const dy = (rng() - 0.5) * 2 * spread * TOWN_CLEAR_SQUASH; // foreshortened scatter
+        const bfi = fi + dx / cell;
+        const bfj = fj + dy / cell;
+        const bp = project(bfi, bfj, sh(bfi, bfj));
+        if (!visible(bp)) continue;
+        const bw = (TOWN_BLOCK_W + TOWN_LEVEL_GROW * level + rng() * 0.5) * o.townScale;
+        const bh = (TOWN_BLOCK_H + TOWN_LEVEL_GROW * level + rng() * 0.7) * o.townScale;
+        g += `<rect x="${(bp.x - bw / 2).toFixed(1)}" y="${(bp.y - bh).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${REGISTER.ink}" opacity="${op}"/>`;
+      }
+      svg += g;
+    }
+  }
+
+  // ── The coastline rides above the buildings — a chart's shore line is never
+  // interrupted by them (the recto's law); cream-cased then inked ─────────────
   {
     const chains = chainSegments(isoSegments(hf.field, cols, rows, COAST_LEVEL));
     /** @type {string[]} */
@@ -868,58 +1085,6 @@ export function reliefPencilSvg(hfIn, opts) {
     }
   }
 
-  // ── Drawn crest lines ride on top of the tone ──────────────────────────────
-  {
-    const at = clampAt(hf);
-    const rng = mulberry32(hashSeed('crest', o.seed));
-    /** @type {string[]} */
-    const arr = [];
-    for (const chain of crestChains(hf)) {
-      const pts = chain.map(({ i, j }) => {
-        const p = project(i, j, at(i, j));
-        p.y += (rng() - 0.5) * PENCIL_CREST_WOBBLE;
-        return p;
-      });
-      pushPoly(pts, arr);
-    }
-    if (arr.length > 0)
-      svg += `<path d="${arr.join('')}" fill="none" stroke="${REGISTER.ink}" stroke-width="${o.crestWeight}" opacity="${PENCIL_CREST_OP}" stroke-linecap="round" stroke-linejoin="round"/>`;
-  }
-
-  // ── Towns: the writing settled into the oblique world ──────────────────────
-  // Each town is a small cluster of upright ink blocks anchored to the ground
-  // at its recto seat, on a cream clearing (the paint-over mechanism) so it
-  // reads against the hachure. Occlusion is per block; non-matching towns
-  // recede, as on the recto.
-  if (o.towns.length > 0) {
-    const sh = bilinearAt(hf);
-    for (const t of o.towns) {
-      const fi = (t.x + markOff) / cell;
-      const fj = (t.y + markOff) / cell;
-      const seat = project(fi, fj, sh(fi, fj));
-      if (!visible(seat)) continue; // the whole town sits behind nearer terrain
-      const rng = mulberry32(hashSeed(`rtown-${t.id}`, o.seed));
-      const level = Math.max(0, Math.min(TOWN_COUNTS.length - 1, Math.round(t.level)));
-      const spread = TOWN_SPREAD[level];
-      const op = t.match ? TOWN_MATCH_OP : TOWN_FADE_OP;
-      const rx = (spread + TOWN_CLEAR_PAD).toFixed(1);
-      const ry = ((spread + TOWN_CLEAR_PAD) * TOWN_CLEAR_SQUASH).toFixed(1);
-      let g = `<ellipse cx="${seat.x.toFixed(1)}" cy="${seat.y.toFixed(1)}" rx="${rx}" ry="${ry}" fill="${REGISTER.paper}" opacity="0.9"/>`;
-      for (let b = 0; b < TOWN_COUNTS[level]; b++) {
-        const dx = (rng() - 0.5) * 2 * spread;
-        const dy = (rng() - 0.5) * 2 * spread * TOWN_CLEAR_SQUASH; // foreshortened scatter
-        const bfi = fi + dx / cell;
-        const bfj = fj + dy / cell;
-        const bp = project(bfi, bfj, sh(bfi, bfj));
-        if (!visible(bp)) continue;
-        const bw = TOWN_BLOCK_W + TOWN_LEVEL_GROW * level + rng() * 0.5;
-        const bh = TOWN_BLOCK_H + TOWN_LEVEL_GROW * level + rng() * 0.7;
-        g += `<rect x="${(bp.x - bw / 2).toFixed(1)}" y="${(bp.y - bh).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${REGISTER.ink}" opacity="${op}"/>`;
-      }
-      svg += g;
-    }
-  }
-
   // ── Beacons: the signal-fires burn at the summits of the oblique world ─────
   // The recto's mark (halo / glow / core in flame amber or the family hue),
   // drawn smaller for the sketch register; `glow` arrives page-resolved.
@@ -927,9 +1092,12 @@ export function reliefPencilSvg(hfIn, opts) {
     const sh = bilinearAt(hf);
     for (const b of o.beacons) {
       if (b.glow <= 0.02) continue;
-      const fi = (b.x + markOff) / cell;
-      const fj = (b.y + markOff) / cell;
-      const p = project(fi, fj, sh(fi, fj));
+      const r = rot(b.x, b.y);
+      const fi = (r.x + markOff) / cell;
+      const fj = (r.y + markOff) / cell;
+      const ground = sh(fi, fj);
+      if (ground <= SEA_EPS) continue; // the summit is drowned — no fire on open water
+      const p = project(fi, fj, ground);
       if (!visible(p)) continue;
       const sizeMul = b.glow > 1 ? Math.sqrt(b.glow) : 1;
       const cx = p.x.toFixed(1);
