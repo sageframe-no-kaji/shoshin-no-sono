@@ -1104,6 +1104,10 @@ if (savedState?.layers) gate.setLayers(savedState.layers);
 /** @type {Set<string>} section titles currently window-shaded */
 const shaded = new Set(Array.isArray(readStore(SHADE_KEY)) ? readStore(SHADE_KEY) : []);
 
+/** The relief dials live in their own strip directly ABOVE the relief plate
+ * (practitioner-ruled: you adjust what you can see), not in the main panel. */
+const reliefTunersEl = document.getElementById('reliefTuners');
+
 const renderTuners = () => {
   /** @param {TunerSpec} t */
   const tunerRow = (t) =>
@@ -1112,7 +1116,8 @@ const renderTuners = () => {
     `${t.tip ? ` <span class="info" data-tip="${t.tip}">ⓘ</span>` : ''}</span>` +
     `<input type="range" data-key="${t.key}" min="${t.min}" max="${t.max}" step="${t.step}" value="${tuners[t.key]}" />` +
     `<span class="tval" data-val="${t.key}">${tuners[t.key]}</span></label>`;
-  tunersEl.innerHTML = TUNER_SECTIONS.map((s) => {
+  /** @param {{ title: string, specs: TunerSpec[] }} s */
+  const sectionHtml = (s) => {
     const shut = shaded.has(s.title);
     return (
       `<div class="tunersection${shut ? ' shaded' : ''}">` +
@@ -1121,14 +1126,21 @@ const renderTuners = () => {
       s.specs.map(tunerRow).join('') +
       `</div>`
     );
-  }).join('');
+  };
+  const atPlate = (/** @type {{ title: string }} */ s) =>
+    reliefTunersEl != null && s.title === 'relief sketch';
+  tunersEl.innerHTML = TUNER_SECTIONS.filter((s) => !atPlate(s)).map(sectionHtml).join('');
+  if (reliefTunersEl) {
+    reliefTunersEl.innerHTML = TUNER_SECTIONS.filter(atPlate).map(sectionHtml).join('');
+  }
   const allBtn = document.getElementById('shadeAll');
   if (allBtn) allBtn.textContent = shaded.size >= TUNER_SECTIONS.length ? 'Open all' : 'Shade all';
 };
 renderTuners();
 
 // Window-shade: clicking a section title folds its rows away (and remembers).
-tunersEl.addEventListener('click', (ev) => {
+// One handler serves both containers (the main panel and the relief strip).
+const onSectionClick = (/** @type {Event} */ ev) => {
   const title = ev.target instanceof Element ? ev.target.closest('[data-section]') : null;
   if (!(title instanceof HTMLElement) || !title.dataset.section) return;
   const name = title.dataset.section;
@@ -1136,7 +1148,9 @@ tunersEl.addEventListener('click', (ev) => {
   else shaded.add(name);
   writeStore(SHADE_KEY, [...shaded]);
   renderTuners();
-});
+};
+tunersEl.addEventListener('click', onSectionClick);
+reliefTunersEl?.addEventListener('click', onSectionClick);
 
 // Shade all / open all — one button, label follows the state.
 document.getElementById('shadeAll')?.addEventListener('click', () => {
@@ -1162,17 +1176,20 @@ document.getElementById('clearState')?.addEventListener('click', () => {
 });
 if (savedState && stateNote) stateNote.textContent = '(running saved settings)';
 
-tunersEl.addEventListener('input', (ev) => {
+const onTunerInput = (/** @type {Event} */ ev) => {
   const el = ev.target;
   if (!(el instanceof HTMLInputElement) || !el.dataset.key) return;
   const key = el.dataset.key;
   tuners[key] = Number(el.value);
-  const out = tunersEl.querySelector(`[data-val="${key}"]`);
+  const host = ev.currentTarget instanceof HTMLElement ? ev.currentTarget : tunersEl;
+  const out = host.querySelector(`[data-val="${key}"]`);
   if (out) out.textContent = el.value;
   // Dialing a tuner cancels any run and shows the effect on the full map at once;
   // re-watch the emergence with a new value via Reseed (Decision 7 workflow).
   staticRender();
-});
+};
+tunersEl.addEventListener('input', onTunerInput);
+reliefTunersEl?.addEventListener('input', onTunerInput);
 
 /**
  * Layer checkboxes (ho-A-6.1). Two independent toggles — `iso layer` and
