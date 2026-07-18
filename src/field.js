@@ -349,14 +349,20 @@ export function buildHeightfield(peaks, seed, opts) {
  * signature, and the sea floods it by physics (coastline, waterlines, and
  * waves wrap the bay with no renderer knowing why). Mutates the freshly-built
  * heightfield and returns it.
+ * `refMax` (the range pass, 2026-07-17): the height the fraction is taken OF.
+ * Defaults to the field max — but a summed field's max chases whatever peaks
+ * happen to stack (a tight family raised it ~50% and drowned every low
+ * single), so the Cartographer passes the tallest single summit amplitude
+ * instead: sea level then means "this fraction of the tallest mountain" and
+ * holds still no matter how the ranges cluster.
  * @param {Heightfield} hf
- * @param {number} fraction sea level as a fraction of the field max (0 = no sea)
- * @param {{ ruggedness?: number, seed?: number, reserve?: { x: number, y: number, w: number, h: number }, feather?: number }} [opts]
+ * @param {number} fraction sea level as a fraction of refMax (0 = no sea)
+ * @param {{ ruggedness?: number, seed?: number, reserve?: { x: number, y: number, w: number, h: number }, feather?: number, refMax?: number }} [opts]
  * @returns {Heightfield}
  */
 export function applySeaDatum(hf, fraction, opts = {}) {
   if (fraction <= 0 || hf.max <= 0) return hf;
-  const sl = fraction * hf.max;
+  const sl = fraction * (opts.refMax ?? hf.max);
   const ruggedness = opts.ruggedness ?? 0;
   const noise = ruggedness > 0 ? makeCoastNoise((opts.seed ?? 0) >>> 0) : null;
   const amp = ruggedness * sl * 1.2;

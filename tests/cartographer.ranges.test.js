@@ -162,3 +162,32 @@ describe('computeField — the drawn crest segments', () => {
     expect(computeField(plain, empty, 42).crests).toEqual([]);
   });
 });
+
+describe('archived works are off the recto (practitioner-ruled, range pass)', () => {
+  const withArchived = {
+    ...data,
+    works: [
+      ...data.works,
+      { id: 'old-talk', name: 'Old Talk — 2002', group: 'archived', importance: 2, themes: [], media: ['writing'], status: 'archived', sort_order_within_group: 10, relationships: [] },
+      { id: 'old-essay', name: 'Old Essay', group: 'writing', importance: 2, themes: [], media: ['writing'], status: 'archived', sort_order_within_group: 90, relationships: [] },
+    ],
+  };
+  const arch = createIndexer(withArchived);
+
+  it('samples neither archived peaks nor archived writings', () => {
+    const field = computeField(arch, empty, 42);
+    expect(field.peaks.some((p) => p.id === 'old-talk')).toBe(false);
+    expect(field.peaks.map((p) => p.id)).toEqual(['kanyo', 'kanyo-viewer', 'palana', 'forteller', 'satori']);
+  });
+
+  it('keeps the sea datum steady no matter how the families stack (refMax)', () => {
+    // With the datum referenced to the tallest single summit, sea level is
+    // fraction × 7 here — well below every standing peak's own summit.
+    const field = computeField(arch, empty, 42, { seaFraction: 0.18, noiseWeight: 0 });
+    for (const p of field.peaks) {
+      const i = Math.round(p.x / field.heightfield.cell);
+      const j = Math.round(p.y / field.heightfield.cell);
+      expect(field.heightfield.field[j * field.heightfield.cols + i]).toBeGreaterThan(0);
+    }
+  });
+});

@@ -303,13 +303,28 @@ export const placeNameLayer = (peaks, towns, opts) => {
     const lines = wrapLabel(t.name);
     const maxc = Math.max(1, ...lines.map((l) => l.length));
     const h = (lines.length - 1) * LABEL_LINE_HEIGHT * opts.townLabelScale + fs;
+    const w = maxc * fs * 0.5 + 6 + 2 * townCardPad;
+    // Fallbacks, like the peaks': the writing phase draws every town's label
+    // uncollided while it builds, and the resting pass used to silently drop
+    // the losers on settle — the "appeared then disappeared" defect. A town
+    // label now slides further down or off a flank before giving up.
+    const at = (/** @type {number} */ x, /** @type {number} */ y) => ({
+      cx: x,
+      top: y - fs,
+      svg: `<g>${townLabel(x, y, t.name, opts.townLabelScale, opts)}</g>`,
+    });
+    const mainY = townLabelY(t, opts.townLabelGap);
+    const boxH = h + 6 + 2 * townCardPad;
     items.push({
-      cx: t.seat.x,
-      top: townLabelY(t, opts.townLabelGap) - fs,
-      w: maxc * fs * 0.5 + 6 + 2 * townCardPad,
-      h: h + 6 + 2 * townCardPad,
+      ...at(t.seat.x, mainY),
+      w,
+      h: boxH,
       priority: t.importance,
-      svg: townLabelSvg(t, opts),
+      alts: [
+        at(t.seat.x, mainY + boxH + 2), // one full label-box lower
+        at(t.seat.x - (w / 2 + t.extent + 12), t.seat.y + fs * 0.35),
+        at(t.seat.x + (w / 2 + t.extent + 12), t.seat.y + fs * 0.35),
+      ],
     });
   }
   return placeLabels(items, opts.obstacles);

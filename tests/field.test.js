@@ -7,6 +7,7 @@ import {
   heightAt,
   makeNoise,
   buildHeightfield,
+  applySeaDatum,
 } from '../src/field.js';
 
 /** @param {number} n @returns {{ id: string, importance: number, amplitude: number }[]} */
@@ -190,5 +191,17 @@ describe('computePositions — furniture reserve keep-out (ho-08)', () => {
     const same = computePositions(peaks(12), 7);
     expect(free).toEqual(same);
     expect(computePositions(peaks(12), 7, { reserves: [] })).toEqual(same);
+  });
+});
+
+describe('applySeaDatum — the refMax reference (range pass)', () => {
+  it('takes the fraction of refMax when given, of the field max otherwise', () => {
+    const mk = () => buildHeightfield([{ id: 'a', importance: 8, amplitude: 8, x: 500, y: 300 }], 5, { noiseWeight: 0 });
+    const byMax = applySeaDatum(mk(), 0.5);
+    const byRef = applySeaDatum(mk(), 0.5, { refMax: 4 });
+    // Same fraction, smaller reference → lower sea → more mountain left standing.
+    expect(byRef.max).toBeGreaterThan(byMax.max);
+    expect(byMax.max).toBeCloseTo(mk().max * 0.5, 5);
+    expect(byRef.max).toBeCloseTo(mk().max - 2, 5);
   });
 });

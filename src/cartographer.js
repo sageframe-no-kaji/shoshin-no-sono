@@ -52,14 +52,25 @@ export function isPeak(work) {
   return work.group !== TOWN_GROUP;
 }
 
-/** @param {Indexer} indexer @returns {Work[]} */
+/**
+ * Archived works are OFF the recto entirely (practitioner-ruled at the range
+ * pass, 2026-07-17): the pre-history pieces stay catalog and verso citizens,
+ * but they do not enter the sampling — no massif, no town, no beacon, no
+ * label, no weight in the sea datum or the thresholds. The corpus-floor
+ * horizon marker still names where the record begins; the floor works
+ * themselves speak from the verso.
+ * @param {Work} work
+ */
+const sampled = (work) => work.status !== 'archived';
+
+/** Peak works the recto samples (archived excluded). @param {Indexer} indexer @returns {Work[]} */
 export function peakWorks(indexer) {
-  return indexer.works().filter(isPeak);
+  return indexer.works().filter((w) => isPeak(w) && sampled(w));
 }
 
-/** Works that render as towns (the writing group). @param {Indexer} indexer @returns {Work[]} */
+/** Works that render as towns — the writing group, archived excluded. @param {Indexer} indexer @returns {Work[]} */
 export function townWorks(indexer) {
-  return indexer.works().filter((w) => !isPeak(w));
+  return indexer.works().filter((w) => !isPeak(w) && sampled(w));
 }
 
 /**
@@ -278,12 +289,18 @@ export function computeField(indexer, state, seed, opts = {}) {
     if (!a || !b) continue;
     crests.push({ aId: c.a, bId: c.b, grade: c.grade, ax: a.x, ay: a.y, bx: b.x, by: b.y });
   }
+  // The datum references the tallest SINGLE summit, not the summed field —
+  // range clustering stacks the field max and would otherwise raise the sea
+  // over every low-lying single (the drowned-works regression at the range
+  // pass).
+  const refMax = active.reduce((m, p) => Math.max(m, p.amplitude), 0);
   const heightfield = applySeaDatum(
     buildHeightfield([...active, ...saddles], seed, opts),
     opts.seaFraction ?? 0,
     {
       ruggedness: opts.coastRuggedness ?? 0,
       seed,
+      refMax,
     },
   );
   return { peaks: active, heightfield, seed, ranges: rangeMeta(indexer), crests };

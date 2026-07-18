@@ -50,7 +50,19 @@ if an item dies, say so inline and why.
       fallback palette (`families[].color` still wins when written). The
       tuner section slimmed to JUST the expressing controls: crest weight,
       crest ticks, beacon color mix. Saddle field + placement + names ride
-      as fixed support. By-feel landing is the practitioner's next look.
+      as fixed support.
+- [x] **Density triage** — practitioner-ruled 2026-07-17 evening. (1) The
+      ARCHIVED works are off the recto entirely (no massif, town, beacon,
+      label, or weight in any threshold) — the five pre-history pieces are
+      catalog + verso citizens; the corpus-floor horizon line still marks
+      where the record begins, but the visual "pre-history floor" of ho-07.1
+      is now verso-only. (2) The sea datum re-referenced: fraction of the
+      tallest SINGLE summit, not the summed field max — range stacking had
+      raised the waterline ~50% and drowned every low single into open
+      water. (3) Town labels relocate (down, then either flank) before
+      dropping — the emergence drew every town's name and the resting
+      collision pass was silently deleting them ("appeared then
+      disappeared"). By-feel landing is the practitioner's next look.
       ← NEXT STEP
 - [ ] **River + city design session** (session 11) — the CI city at the lake,
       six `argues_for` rivers, downhill routing register. Prompt to author

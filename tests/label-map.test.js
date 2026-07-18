@@ -282,23 +282,29 @@ describe('placeNameLayer', () => {
     expect(placeNameLayer([], [town({ match: false })], nameOpts)).toBe('');
   });
 
-  it('a peak edges out an equal-importance town on a collision (+0.5 priority)', () => {
-    // Same spot, same importance — the peak's box overlaps the town's label box.
+  it('a peak edges out an equal-importance town on a collision — the town relocates (+0.5 priority)', () => {
+    // Same spot, same importance — the peak's box overlaps the town's label
+    // box; the town no longer vanishes (the range-pass fallbacks), it slides.
     const out = placeNameLayer(
       [{ ...peak, importance: 5 }],
       [town({ seat: { x: 100, y: 100 }, extent: 0, name: 'Contender' })],
       nameOpts,
     );
     expect(out).toContain('ALPHA');
-    expect(out).not.toContain('Contender');
+    expect(out).toContain('Contender');
+    const contenderY = Number(/y="([\d.]+)"[^>]*>(?:<tspan[^>]*>)?Contender/.exec(out)?.[1]);
+    expect(contenderY).toBeGreaterThan(100); // pushed off the prime spot, not gone
   });
 
-  it('the higher-importance town wins when two town labels collide', () => {
+  it('the higher-importance town keeps the prime spot; the lesser relocates', () => {
     const a = town({ name: 'Big Essay', importance: 8 });
     const b = town({ name: 'Small Note', importance: 2 });
     const out = placeNameLayer([], [a, b], nameOpts);
     expect(out).toContain('Big Essay');
-    expect(out).not.toContain('Small Note');
+    expect(out).toContain('Small Note'); // relocated, not dropped (range-pass fallbacks)
+    const bigY = Number(/y="([\d.]+)"[^>]*>(?:<tspan[^>]*>)?Big Essay/.exec(out)?.[1]);
+    const noteY = Number(/y="([\d.]+)"[^>]*>(?:<tspan[^>]*>)?Small Note/.exec(out)?.[1]);
+    expect(bigY).toBeLessThan(noteY); // priority holds the prime (upper) position
   });
 
   it('widens a peak box for its native script and tolerates an empty name', () => {
@@ -318,7 +324,10 @@ describe('placeNameLayer', () => {
     expect(clear).toContain('Two');
     const padded = placeNameLayer([], [a, b], { ...nameOpts, hachure: true, labelGlow: 1 });
     expect(padded).toContain('One');
-    expect(padded).not.toContain('Two');
+    expect(padded).toContain('Two'); // collides once padded — and relocates
+    const clearY = Number(/y="([\d.]+)"[^>]*>(?:<tspan[^>]*>)?Two/.exec(clear)?.[1]);
+    const paddedY = Number(/y="([\d.]+)"[^>]*>(?:<tspan[^>]*>)?Two/.exec(padded)?.[1]);
+    expect(paddedY).toBeGreaterThan(clearY); // the glow pad is what forced the move
   });
 });
 
@@ -454,5 +463,18 @@ describe('placeLabels — fallback candidates (the clustered field)', () => {
     const layer = placeNameLayer(peaks, [], { ...opts, peakLabelScale: 0.5, importanceScale: 0.6, townLabelScale: 0.85, townLabelGap: 0 });
     expect(layer).toContain('SUMMIT');
     expect(layer).toContain('SHOULDER');
+  });
+});
+
+describe('town label fallbacks — the writing that appeared then disappeared', () => {
+  it('two towns competing for the same spot both keep their names (one relocates)', () => {
+    const opts = { labelRed: 0, labelGlow: 1, hachure: false, peakLabelScale: 0.5, importanceScale: 0.6, townLabelScale: 0.85, townLabelGap: 0 };
+    const towns = [
+      { seat: { x: 500, y: 300 }, extent: 12, name: 'First Essay', match: true, importance: 6 },
+      { seat: { x: 505, y: 302 }, extent: 12, name: 'Second Essay', match: true, importance: 5 },
+    ];
+    const layer = placeNameLayer([], towns, opts);
+    expect(layer).toContain('First Essay');
+    expect(layer).toContain('Second Essay');
   });
 });
