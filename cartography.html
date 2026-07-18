@@ -131,6 +131,35 @@
         text-transform: uppercase;
         color: #9a5b3c;
         margin-bottom: 0.1rem;
+        cursor: pointer;
+        user-select: none;
+      }
+      /* Window-shade caret: ▾ open, ▸ shaded. Clicking the title toggles. */
+      .tunersection .tsectiontitle::before {
+        content: '▾ ';
+        color: #c7c1b4;
+      }
+      .tunersection.shaded .tsectiontitle::before {
+        content: '▸ ';
+      }
+      .tunersection.shaded .tuner {
+        display: none;
+      }
+      .tunersection .tcount {
+        color: #9a958b;
+        letter-spacing: 0.05em;
+      }
+      /* The per-dial ⓘ — hover for what the dial does (native title tooltip). */
+      .tuner .info {
+        color: #b5af9f;
+        cursor: help;
+        font-style: normal;
+      }
+      .statebar {
+        display: flex;
+        align-items: baseline;
+        gap: 0.6rem;
+        margin: 0 0 0.6rem;
       }
       .tunerlegend {
         font-size: 0.72rem;
@@ -238,8 +267,14 @@
       </div>
       <p class="tunerlegend">
         <span style="opacity: 0.4">greyed</span> = landed in an earlier ho (still movable) ·
-        <span class="star">★</span> = animation timing, reseed to see it
+        <span class="star">★</span> = animation timing, reseed to see it · click a section title
+        to shade it · hover an <span style="color: #b5af9f">ⓘ</span> for what a dial does
       </p>
+      <div class="statebar">
+        <button id="saveState">Save state — lock these settings</button>
+        <button id="clearState" class="chip">Clear saved</button>
+        <span id="stateNote" class="seedline"></span>
+      </div>
       <div class="tuners" id="tuners"></div>
       <div class="reseedbar">
         <button id="reseed">Reseed — replay the emergence (novel layout)</button>

@@ -349,80 +349,124 @@ const nameLayerOpts = () => ({
  * field / ho-07.5 towns / ho-A landings) — greyed but still movable, so any
  * active dials in the current ho are obvious. `reseed`: a pure-animation
  * timing dial whose effect only shows during the emergence, so it needs a
- * reseed to watch (marked with ★).
- * @typedef {{ key: string, label: string, min: number, max: number, step: number, locked?: boolean, reseed?: boolean }} TunerSpec
+ * reseed to watch (marked with ★). `tip`: the one-line explanation behind the
+ * row's ⓘ (native title tooltip) — no double quotes in the text.
+ * @typedef {{ key: string, label: string, min: number, max: number, step: number, locked?: boolean, reseed?: boolean, tip?: string }} TunerSpec
  */
 
 /** Iso-layer terrain field + contour rendering. @type {TunerSpec[]} */
 const ISO_TUNER_SPECS = [
-  { key: 'interval', label: 'ring spacing', min: 0.3, max: 1.5, step: 0.02, locked: true },
-  { key: 'summitExp', label: 'summit sharpness', min: 1.0, max: 3.0, step: 0.05, locked: true },
-  { key: 'noiseWeight', label: 'crenellation', min: 0, max: 2.0, step: 0.05, locked: true },
-  { key: 'radiusBase', label: 'base radius', min: 12, max: 60, step: 2, locked: true },
-  { key: 'radiusScale', label: 'radius × importance', min: 4, max: 40, step: 1, locked: true },
-  { key: 'relevanceFloor', label: 'sink floor (filtered)', min: 0, max: 0.6, step: 0.01, locked: true },
-  { key: 'weightRegular', label: 'line weight (regular)', min: 0.05, max: 1.0, step: 0.05, locked: true },
-  { key: 'weightIndex', label: 'line weight (index)', min: 0.1, max: 2.0, step: 0.05, locked: true },
-  { key: 'floorMarkerOpacity', label: 'corpus-floor marker', min: 0, max: 0.8, step: 0.05, locked: true },
+  { key: 'interval', label: 'ring spacing', min: 0.3, max: 1.5, step: 0.02, locked: true, tip: 'Elevation between contour rings — smaller = more rings, denser terrain.' },
+  { key: 'summitExp', label: 'summit sharpness', min: 1.0, max: 3.0, step: 0.05, locked: true, tip: 'Peak profile falloff. Higher sharpens summits to points; lower rounds them.' },
+  { key: 'noiseWeight', label: 'crenellation', min: 0, max: 2.0, step: 0.05, locked: true, tip: 'Low-ground noise that wrinkles the contours. 0 = smooth idealized hills.' },
+  { key: 'radiusBase', label: 'base radius', min: 12, max: 60, step: 2, locked: true, tip: 'Massif footprint at importance 0 — the base size of every mountain.' },
+  { key: 'radiusScale', label: 'radius × importance', min: 4, max: 40, step: 1, locked: true, tip: 'Extra footprint per importance point — how much the big works spread.' },
+  { key: 'relevanceFloor', label: 'sink floor (filtered)', min: 0, max: 0.6, step: 0.01, locked: true, tip: 'How far a non-matching work sinks when a theme chip is active. 0 flattens it away entirely.' },
+  { key: 'weightRegular', label: 'line weight (regular)', min: 0.05, max: 1.0, step: 0.05, locked: true, tip: 'Ink weight of the regular contour lines.' },
+  { key: 'weightIndex', label: 'line weight (index)', min: 0.1, max: 2.0, step: 0.05, locked: true, tip: 'Ink weight of the heavier index contours (every fifth ring).' },
+  { key: 'floorMarkerOpacity', label: 'corpus-floor marker', min: 0, max: 0.8, step: 0.05, locked: true, tip: 'The dashed horizon line at the base — where the dense record begins (2025). 0 hides it.' },
 ];
 
 /** Hachure-layer streamline rendering (ho-A-6.0). @type {TunerSpec[]} */
 const HACHURE_TUNER_SPECS = [
-  { key: 'hachureSampleStep', label: 'sample stride (px)', min: 2, max: 14, step: 1, locked: true },
-  { key: 'hachureSlopeFloor', label: 'flat threshold', min: 0, max: 0.05, step: 0.001, locked: true },
-  { key: 'hachureSlopeRef', label: 'steep ceiling', min: 0.05, max: 0.8, step: 0.01, locked: true },
-  { key: 'hachureLenBase', label: 'stroke length (min)', min: 0, max: 6, step: 0.1, locked: true },
-  { key: 'hachureLenScale', label: 'stroke length (slope)', min: 0, max: 12, step: 0.1, locked: true },
-  { key: 'hachureWBase', label: 'stroke weight (min)', min: 0.05, max: 1, step: 0.01, locked: true },
-  { key: 'hachureWScale', label: 'stroke weight (slope)', min: 0, max: 2, step: 0.05, locked: true },
-  { key: 'hachurePosJitter', label: 'position jitter (px)', min: 0, max: 2, step: 0.05, locked: true },
-  { key: 'hachureAngleJitter', label: 'angle jitter (rad)', min: 0, max: 0.6, step: 0.01, locked: true },
-  { key: 'hachureImportance', label: 'density by importance', min: 0, max: 1, step: 0.05, locked: true },
-  { key: 'hachureShoreFade', label: 'shore fade (cliffs keep)', min: 0, max: 0.2, step: 0.005, locked: true },
+  { key: 'hachureSampleStep', label: 'sample stride (px)', min: 2, max: 14, step: 1, locked: true, tip: 'Grid stride between hachure strokes — smaller = denser field, slower render.' },
+  { key: 'hachureSlopeFloor', label: 'flat threshold', min: 0, max: 0.05, step: 0.001, locked: true, tip: 'Slope below which no stroke draws — keeps valley floors and plains clean.' },
+  { key: 'hachureSlopeRef', label: 'steep ceiling', min: 0.05, max: 0.8, step: 0.01, locked: true, tip: 'Slope treated as maximum steepness — scales stroke length and weight against it.' },
+  { key: 'hachureLenBase', label: 'stroke length (min)', min: 0, max: 6, step: 0.1, locked: true, tip: 'Stroke length on the gentlest drawn slope.' },
+  { key: 'hachureLenScale', label: 'stroke length (slope)', min: 0, max: 12, step: 0.1, locked: true, tip: 'Added stroke length as the ground steepens.' },
+  { key: 'hachureWBase', label: 'stroke weight (min)', min: 0.05, max: 1, step: 0.01, locked: true, tip: 'Minimum stroke ink weight.' },
+  { key: 'hachureWScale', label: 'stroke weight (slope)', min: 0, max: 2, step: 0.05, locked: true, tip: 'Added stroke weight as the ground steepens — steep faces read darker.' },
+  { key: 'hachurePosJitter', label: 'position jitter (px)', min: 0, max: 2, step: 0.05, locked: true, tip: 'Random offset per stroke — the hand-drawn scatter.' },
+  { key: 'hachureAngleJitter', label: 'angle jitter (rad)', min: 0, max: 0.6, step: 0.01, locked: true, tip: 'Random rotation per stroke, in radians.' },
+  { key: 'hachureImportance', label: 'density by importance', min: 0, max: 1, step: 0.05, locked: true, tip: 'Gates density by local peak height — tall works keep dense hachures, low ground thins. 0 = uniform.' },
+  { key: 'hachureShoreFade', label: 'shore fade (cliffs keep)', min: 0, max: 0.2, step: 0.005, locked: true, tip: 'Hachures fade out approaching the shore; steep cliffs keep theirs.' },
 ];
 
 /** Town placement and building rendering. @type {TunerSpec[]} */
 const TOWN_TUNER_SPECS = [
-  { key: 'anchorBias', label: 'anchor bias (p)', min: 1, max: 6, step: 0.1, locked: true },
-  { key: 'strengthFull', label: 'strength → seated', min: 1, max: 6, step: 0.5, locked: true },
-  { key: 'footOffset', label: 'foot offset', min: 0, max: 160, step: 4, locked: true },
-  { key: 'elongK', label: 'valley elongation', min: 0, max: 12, step: 0.5, locked: true },
-  { key: 'contourFollow', label: 'contour follow', min: 0, max: 1, step: 0.05, locked: true },
-  { key: 'density', label: 'town density', min: 0.5, max: 3, step: 0.1, locked: true },
-  { key: 'extentScale', label: 'density × weight', min: 0, max: 1, step: 0.05, locked: true },
-  { key: 't1', label: 'size: hamlet→village', min: 0.2, max: 1.4, step: 0.05, locked: true },
-  { key: 't2', label: 'size: village→town', min: 0.8, max: 1.8, step: 0.05, locked: true },
-  { key: 't3', label: 'size: town→city', min: 1.0, max: 2.2, step: 0.05, locked: true },
-  { key: 'townInk', label: 'building lightness', min: 0, max: 1, step: 0.02, locked: true },
-  { key: 'townBlockScale', label: 'building size', min: 0.4, max: 1.4, step: 0.02 },
-  { key: 'townClear', label: 'town clearing', min: 0, max: 16, step: 0.5, locked: true },
+  { key: 'anchorBias', label: 'anchor bias (p)', min: 1, max: 6, step: 0.1, locked: true, tip: 'How strongly a writing seats toward its strongest documented peak vs a blend of all its subjects.' },
+  { key: 'strengthFull', label: 'strength → seated', min: 1, max: 6, step: 0.5, locked: true, tip: 'The documents-edge strength at which a town seats fully against its peak.' },
+  { key: 'footOffset', label: 'foot offset', min: 0, max: 160, step: 4, locked: true, tip: 'How far downhill from the summit a town settles — the walk from peak to foot.' },
+  { key: 'elongK', label: 'valley elongation', min: 0, max: 12, step: 0.5, locked: true, tip: 'How much a settlement stretches along the slope it lands on.' },
+  { key: 'contourFollow', label: 'contour follow', min: 0, max: 1, step: 0.05, locked: true, tip: 'How much building rows rotate to follow the contour lines.' },
+  { key: 'density', label: 'town density', min: 0.5, max: 3, step: 0.1, locked: true, tip: 'Buildings per settlement, before weight scaling.' },
+  { key: 'extentScale', label: 'density × weight', min: 0, max: 1, step: 0.05, locked: true, tip: 'Extra buildings with settlement weight — heavier documentation builds bigger.' },
+  { key: 't1', label: 'size: hamlet→village', min: 0.2, max: 1.4, step: 0.05, locked: true, tip: 'Settlement-weight threshold between hamlet and village.' },
+  { key: 't2', label: 'size: village→town', min: 0.8, max: 1.8, step: 0.05, locked: true, tip: 'Settlement-weight threshold between village and town.' },
+  { key: 't3', label: 'size: town→city', min: 1.0, max: 2.2, step: 0.05, locked: true, tip: 'Settlement-weight threshold between town and city (cities get the terracotta landmark).' },
+  { key: 'townInk', label: 'building lightness', min: 0, max: 1, step: 0.02, locked: true, tip: 'Building fill from register ink (0) to a light warm grey (1).' },
+  { key: 'townBlockScale', label: 'building size', min: 0.4, max: 1.4, step: 0.02, tip: 'Building SIZE — each block scales about its own center; seats and street pattern hold.' },
+  { key: 'townClear', label: 'town clearing', min: 0, max: 16, step: 0.5, locked: true, tip: 'Cream clearing around each building so towns read against the terrain ink.' },
 ];
 
 /** Place names, iso elevation labels, town labels, and label treatment. @type {TunerSpec[]} */
 const LABEL_TUNER_SPECS = [
-  { key: 'elevationScale', label: 'iso label size', min: 0.4, max: 2.5, step: 0.05, locked: true },
-  { key: 'peakLabelScale', label: 'peak label size', min: 0.3, max: 1.4, step: 0.05, locked: true },
-  { key: 'importanceScale', label: 'label × importance', min: 0, max: 2, step: 0.05, locked: true },
-  { key: 'townLabelScale', label: 'town label size', min: 0.3, max: 1.4, step: 0.05, locked: true },
-  { key: 'townLabelGap', label: 'town label gap', min: 0, max: 40, step: 1, locked: true },
-  { key: 'labelRed', label: 'label red', min: 0, max: 1.5, step: 0.05, locked: true },
-  { key: 'labelGlow', label: 'label glow', min: 0, max: 3, step: 0.05, locked: true },
+  { key: 'elevationScale', label: 'iso label size', min: 0.4, max: 2.5, step: 0.05, locked: true, tip: 'Size of the USGS-style elevation numerals set along the contours.' },
+  { key: 'peakLabelScale', label: 'peak label size', min: 0.3, max: 1.4, step: 0.05, locked: true, tip: 'Base type size of the peak (work) names.' },
+  { key: 'importanceScale', label: 'label × importance', min: 0, max: 2, step: 0.05, locked: true, tip: 'How much importance scales a name, like a real map. 0 = every name equal.' },
+  { key: 'townLabelScale', label: 'town label size', min: 0.3, max: 1.4, step: 0.05, locked: true, tip: 'Type size of the italic writing names.' },
+  { key: 'townLabelGap', label: 'town label gap', min: 0, max: 40, step: 1, locked: true, tip: 'Gap between a settlement edge and its label.' },
+  { key: 'labelRed', label: 'label red', min: 0, max: 1.5, step: 0.05, locked: true, tip: 'Label color dial: warm dark (0) through terracotta (1) to vivid red (1.5).' },
+  { key: 'labelGlow', label: 'label glow', min: 0, max: 3, step: 0.05, locked: true, tip: 'The cream halo that lifts labels off the ink. On the hachure layer this is the white-box glow — dial down if labels shout.' },
 ];
 
 /** Beacon (signal-fire) rendering at peak summits. @type {TunerSpec[]} */
 const BEACON_TUNER_SPECS = [
-  { key: 'beaconOpacity', label: 'beacon weight', min: 0, max: 5, step: 0.05, locked: true },
-  { key: 'beaconImportance', label: 'beacon by importance', min: 0, max: 1, step: 0.05, locked: true },
+  { key: 'beaconOpacity', label: 'beacon weight', min: 0, max: 5, step: 0.05, locked: true, tip: 'Signal-fire strength. 0 hides beacons; past 1 the glow also grows in size.' },
+  { key: 'beaconImportance', label: 'beacon by importance', min: 0, max: 1, step: 0.05, locked: true, tip: 'Spreads beacon strength by importance — 0 = all equal, 1 = tall works blaze and low ones ember.' },
 ];
 
 /** Emergence animation timings (★ reseed to watch). @type {TunerSpec[]} */
 const EMERGENCE_TUNER_SPECS = [
-  { key: 'beatMs', label: 'rise beat (ms)', min: 80, max: 800, step: 20, reseed: true, locked: true },
-  { key: 'fadeMs', label: 'terrain cross-fade (ms)', min: 0, max: 900, step: 20, reseed: true, locked: true },
-  { key: 'nameDelayMs', label: 'name: when (ms)', min: 0, max: 1200, step: 20, reseed: true, locked: true },
-  { key: 'nameFadeMs', label: 'name: fade (ms)', min: 40, max: 4000, step: 20, reseed: true, locked: true },
-  { key: 'holdMs', label: 'world→writing breath (ms)', min: 0, max: 2000, step: 50, reseed: true, locked: true },
-  { key: 'perHouseMs', label: 'build: ms / house', min: 4, max: 120, step: 2, reseed: true, locked: true },
+  { key: 'beatMs', label: 'rise beat (ms)', min: 80, max: 800, step: 20, reseed: true, locked: true, tip: 'Dwell per rise beat — the tempo of the world coming up.' },
+  { key: 'fadeMs', label: 'terrain cross-fade (ms)', min: 0, max: 900, step: 20, reseed: true, locked: true, tip: 'Cross-fade between one rise beat and the next.' },
+  { key: 'nameDelayMs', label: 'name: when (ms)', min: 0, max: 1200, step: 20, reseed: true, locked: true, tip: 'Delay before a risen peak begins fading its name in.' },
+  { key: 'nameFadeMs', label: 'name: fade (ms)', min: 40, max: 4000, step: 20, reseed: true, locked: true, tip: 'How long a peak name takes to fade in.' },
+  { key: 'holdMs', label: 'world→writing breath (ms)', min: 0, max: 2000, step: 50, reseed: true, locked: true, tip: 'The pause between the world finishing its rise and the writing starting to build.' },
+  { key: 'perHouseMs', label: 'build: ms / house', min: 4, max: 120, step: 2, reseed: true, locked: true, tip: 'Build time per house — hamlets appear quickly, cities take longer.' },
+];
+
+/** Coast, sea level, and waterlines (ho-08). @type {TunerSpec[]} */
+const COAST_TUNER_SPECS = [
+  { key: 'margin', label: 'coast padding', min: 70, max: 220, step: 5, locked: true, tip: 'Keep-out border around the field — the padding that guarantees a sea exists.' },
+  { key: 'waveThreshold', label: 'sea level', min: 0, max: 0.5, step: 0.01, locked: true, tip: 'Sea level as a fraction of the tallest summit. 0 = no sea at all.' },
+  { key: 'coastRuggedness', label: 'coast ruggedness', min: 0, max: 1, step: 0.02, locked: true, tip: 'Coast-band noise — inlets, wobble, and offshore islets.' },
+  { key: 'isoShoreGap', label: 'iso shore gap', min: 0, max: 0.15, step: 0.005, locked: true, tip: 'Coastal plain: the first contour starts this fraction above the shore so it never doubles the coastline.' },
+  { key: 'coastWeight', label: 'coastline weight', min: 0.2, max: 2.5, step: 0.05, locked: true, tip: 'Ink weight of the coastline stroke.' },
+  { key: 'waterlineCount', label: 'waterlines (count)', min: 0, max: 10, step: 1, locked: true, tip: 'Survey-register waterlines ringing the shore.' },
+  { key: 'waveOpacity', label: 'waterline ink', min: 0, max: 1, step: 0.02, locked: true, tip: 'Ink strength of the waterlines.' },
+];
+
+/** The session-7 engraved sea — wave crests and combs. @type {TunerSpec[]} */
+const WAVE_TUNER_SPECS = [
+  { key: 'waveWl', label: 'wavelength', min: 40, max: 220, step: 2, locked: true, tip: 'Wavelength of the crest undulation.' },
+  { key: 'waveAmp', label: 'amplitude', min: 2, max: 24, step: 0.5, locked: true, tip: 'Amplitude of the crest undulation.' },
+  { key: 'waveBand', label: 'band gap', min: 10, max: 40, step: 1, locked: true, tip: 'Gap between crest bands across open water.' },
+  { key: 'waveComb', label: 'comb spacing', min: 1.4, max: 4, step: 0.1, locked: true, tip: 'Spacing of the engraved comb strokes along each crest.' },
+  { key: 'waveCombLen', label: 'comb length', min: 5, max: 40, step: 1, locked: true, tip: 'Length of each comb stroke.' },
+  { key: 'waveWeight', label: 'line weight', min: 0, max: 1, step: 0.02, locked: true, tip: 'Wave line weight — crest slightly heavier, feathers lighter.' },
+  { key: 'waveInk', label: 'ink depth', min: 0, max: 1, step: 0.02, locked: true, tip: 'Feather opacity — how deeply the sea is engraved.' },
+  { key: 'waveWild', label: 'randomness', min: 0, max: 1.2, step: 0.05, locked: true, tip: 'Per-band variance in wavelength and amplitude — a calmer or wilder sea.' },
+];
+
+/** Roads (companion writings) and trails (documents / validates). @type {TunerSpec[]} */
+const ROUTE_TUNER_SPECS = [
+  { key: 'roadFollow', label: 'road: terrain follow', min: 0, max: 1.5, step: 0.05, locked: true, tip: 'How much roads route around terrain (least resistance). 0 = straight lines.' },
+  { key: 'roadClear', label: 'road clearing', min: 0, max: 6, step: 0.05, locked: true, tip: 'Cream casing beside the road rails, per side.' },
+  { key: 'trailFollow', label: 'trail: terrain follow', min: 0, max: 1.5, step: 0.05, locked: true, tip: 'How much trails route around terrain — weaker than roads; trails tolerate grade.' },
+  { key: 'trailWeight', label: 'trail weight', min: 0.2, max: 2, step: 0.05, locked: true, tip: 'Stroke weight of trail rails and rungs alike.' },
+  { key: 'trailTick', label: 'trail tick length', min: 0, max: 6, step: 0.1, locked: true, tip: 'Half-length of the trail rungs.' },
+  { key: 'trailClear', label: 'trail clearing', min: 0, max: 6, step: 0.1, locked: true, tip: 'Cream halo around trails. 0 is the uncased session-5 lock; raise for legibility.' },
+];
+
+/** Map furniture — the cartouche and the face key. @type {TunerSpec[]} */
+const FURNITURE_TUNER_SPECS = [
+  { key: 'cartoucheScale', label: 'cartouche scale', min: 0, max: 1, step: 0.02, locked: true, tip: 'Size of the title cartouche, top-right. 0 hides it.' },
+  { key: 'cartoucheBorder', label: 'cartouche border', min: 0, max: 1.5, step: 0.05, locked: true, tip: 'Hairline on the cartouche reserve. 0 is the unframed open-water lock.' },
+  { key: 'cartoucheChop', label: 'cartouche chop size', min: 0, max: 60, step: 1, locked: true, tip: 'The red seal (chop) edge length. 0 hides the seal.' },
+  { key: 'keyScale', label: 'face key scale', min: 0, max: 1, step: 0.02, locked: true, tip: 'Size of the face key, bottom-left — the cartouche junior. 0 hides it.' },
+  { key: 'keyBorder', label: 'face key border', min: 0, max: 1.5, step: 0.05, locked: true, tip: 'Hairline on the key reserve. 0 is the unframed lock.' },
+  { key: 'keyMargin', label: 'face key corner gap', min: 0, max: 60, step: 1, locked: true, tip: 'The key box gap from the plate corner — close, not tight.' },
 ];
 
 let showPeaks = false;
@@ -933,12 +977,11 @@ const playEmergence = () => {
 };
 
 /**
- * Render the full tuner panel. Six always-visible sections grouped by the
- * thing each dial actually drives: iso terrain rendering, hachure terrain
- * rendering, town placement and buildings, label sizing and treatment,
- * beacon weight, and emergence timing. Replaces the earlier three-section
- * layout (iso/hachure/universal) where "iso" was a grab bag and "universal"
- * was a catch-all.
+ * Render the full tuner panel — one window-shaded section per render class,
+ * the old "features" grab-bag split into coast & sea / waves / roads & trails
+ * / furniture. Click a section title to shade or unshade it (state persists in
+ * localStorage); every row carries an ⓘ whose native tooltip says what the
+ * dial does.
  * @type {{title: string, specs: TunerSpec[]}[]}
  */
 const TUNER_SECTIONS = [
@@ -947,9 +990,9 @@ const TUNER_SECTIONS = [
   // layout/saddle/name dials came off the panel — they never independently
   // read; their landed defaults ride along as fixed support.
   { title: 'ranges (session 10)', specs: [
-    { key: 'crestWeight', label: 'ridge crest (0 hides)', min: 0, max: 2.5, step: 0.05 },
-    { key: 'crestTicks', label: 'crest ticks (0 none)', min: 0, max: 5, step: 0.1 },
-    { key: 'rangeBeaconColor', label: 'beacon color (amber → range)', min: 0, max: 1, step: 0.05 },
+    { key: 'crestWeight', label: 'ridge crest (0 hides)', min: 0, max: 2.5, step: 0.05, tip: 'Stroke weight of the drawn ridge line joining a family. 0 removes the crest entirely.' },
+    { key: 'crestTicks', label: 'crest ticks (0 none)', min: 0, max: 5, step: 0.1, tip: 'Length of the short downslope ticks on bonded and sub-peak crests. 0 = bare line.' },
+    { key: 'rangeBeaconColor', label: 'beacon color (amber → range)', min: 0, max: 1, step: 0.05, tip: 'Mixes family beacons from default amber (0) to their range hue (1). Rangeless peaks stay amber — amber means alone.' },
   ]},
   { title: 'iso', specs: ISO_TUNER_SPECS },
   { title: 'hachure', specs: HACHURE_TUNER_SPECS },
@@ -957,52 +1000,99 @@ const TUNER_SECTIONS = [
   { title: 'labels', specs: LABEL_TUNER_SPECS },
   { title: 'beacons', specs: BEACON_TUNER_SPECS },
   { title: 'emergence', specs: EMERGENCE_TUNER_SPECS },
-  { title: 'features', specs: [
-    { key: 'margin', label: 'coast padding', min: 70, max: 220, step: 5, locked: true },
-    { key: 'waveThreshold', label: 'sea level', min: 0, max: 0.5, step: 0.01, locked: true },
-    { key: 'coastRuggedness', label: 'coast ruggedness (islands, inlets)', min: 0, max: 1, step: 0.02, locked: true },
-    { key: 'isoShoreGap', label: 'iso shore gap (coastal plain)', min: 0, max: 0.15, step: 0.005, locked: true },
-    { key: 'coastWeight', label: 'coastline weight', min: 0.2, max: 2.5, step: 0.05, locked: true },
-    { key: 'waterlineCount', label: 'waterlines (count)', min: 0, max: 10, step: 1, locked: true },
-    { key: 'waveOpacity', label: 'waterline ink', min: 0, max: 1, step: 0.02, locked: true },
-    { key: 'roadFollow', label: 'road: terrain follow', min: 0, max: 1.5, step: 0.05, locked: true },
-    { key: 'roadClear', label: 'road clearing', min: 0, max: 6, step: 0.05, locked: true },
-    { key: 'trailFollow', label: 'trail: terrain follow', min: 0, max: 1.5, step: 0.05, locked: true },
-    { key: 'trailWeight', label: 'trail weight', min: 0.2, max: 2, step: 0.05, locked: true },
-    { key: 'trailTick', label: 'trail tick length', min: 0, max: 6, step: 0.1, locked: true },
-    { key: 'trailClear', label: 'trail clearing (0 = uncased lock)', min: 0, max: 6, step: 0.1, locked: true },
-    { key: 'waveWl', label: 'wave: wavelength', min: 40, max: 220, step: 2, locked: true },
-    { key: 'waveAmp', label: 'wave: amplitude', min: 2, max: 24, step: 0.5, locked: true },
-    { key: 'waveBand', label: 'wave: band gap', min: 10, max: 40, step: 1, locked: true },
-    { key: 'waveComb', label: 'wave: comb spacing', min: 1.4, max: 4, step: 0.1, locked: true },
-    { key: 'waveCombLen', label: 'wave: comb length', min: 5, max: 40, step: 1, locked: true },
-    { key: 'waveWeight', label: 'wave: line weight', min: 0, max: 1, step: 0.02, locked: true },
-    { key: 'waveInk', label: 'wave: ink depth', min: 0, max: 1, step: 0.02, locked: true },
-    { key: 'waveWild', label: 'wave: randomness', min: 0, max: 1.2, step: 0.05, locked: true },
-    { key: 'cartoucheScale', label: 'cartouche scale (0 hides)', min: 0, max: 1, step: 0.02, locked: true },
-    { key: 'cartoucheBorder', label: 'cartouche border (0 = unframed lock)', min: 0, max: 1.5, step: 0.05, locked: true },
-    { key: 'cartoucheChop', label: 'cartouche chop size (0 hides)', min: 0, max: 60, step: 1, locked: true },
-    { key: 'keyScale', label: 'face key scale (0 hides)', min: 0, max: 1, step: 0.02, locked: true },
-    { key: 'keyBorder', label: 'face key border (0 = unframed lock)', min: 0, max: 1.5, step: 0.05, locked: true },
-    { key: 'keyMargin', label: 'face key corner gap', min: 0, max: 60, step: 1, locked: true },
-  ]},
+  { title: 'coast & sea', specs: COAST_TUNER_SPECS },
+  { title: 'waves', specs: WAVE_TUNER_SPECS },
+  { title: 'roads & trails', specs: ROUTE_TUNER_SPECS },
+  { title: 'furniture', specs: FURNITURE_TUNER_SPECS },
 ];
+
+// ── Panel persistence ───────────────────────────────────────────────────────
+// Two localStorage keys: the saved tuner state (the "Save state" lock) and the
+// shaded-section set. Both are tester conveniences — nothing here ships.
+const STATE_KEY = 'shoshin.tester.state.v1';
+const SHADE_KEY = 'shoshin.tester.shaded.v1';
+
+/** @returns {any} parsed JSON from localStorage, or null */
+const readStore = (/** @type {string} */ key) => {
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+};
+const writeStore = (/** @type {string} */ key, /** @type {unknown} */ value) => {
+  try {
+    if (value === null) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* storage unavailable — the panel still works, it just forgets */
+  }
+};
+
+/** The in-code defaults, captured before any saved state is merged in. */
+const TUNER_DEFAULTS = { ...tuners };
+
+// Apply a saved state (the practitioner's locked settings) over the defaults.
+// Only known keys merge, so a stale save survives schema drift harmlessly.
+const savedState = readStore(STATE_KEY);
+if (savedState?.tuners) {
+  for (const [k, v] of Object.entries(savedState.tuners)) {
+    if (k in tuners && typeof v === 'number' && Number.isFinite(v)) tuners[k] = v;
+  }
+}
+if (savedState?.layers) gate.setLayers(savedState.layers);
+
+/** @type {Set<string>} section titles currently window-shaded */
+const shaded = new Set(Array.isArray(readStore(SHADE_KEY)) ? readStore(SHADE_KEY) : []);
 
 const renderTuners = () => {
   /** @param {TunerSpec} t */
   const tunerRow = (t) =>
     `<label class="tuner${t.locked ? ' locked' : ''}">` +
-    `<span class="tname">${t.reseed ? '<span class="star">★</span> ' : ''}${t.label}</span>` +
+    `<span class="tname">${t.reseed ? '<span class="star">★</span> ' : ''}${t.label}` +
+    `${t.tip ? ` <span class="info" title="${t.tip}">ⓘ</span>` : ''}</span>` +
     `<input type="range" data-key="${t.key}" min="${t.min}" max="${t.max}" step="${t.step}" value="${tuners[t.key]}" />` +
     `<span class="tval" data-val="${t.key}">${tuners[t.key]}</span></label>`;
-  tunersEl.innerHTML = TUNER_SECTIONS.map(
-    (s) =>
-      `<div class="tunersection"><span class="tsectiontitle">${s.title}</span>` +
+  tunersEl.innerHTML = TUNER_SECTIONS.map((s) => {
+    const shut = shaded.has(s.title);
+    return (
+      `<div class="tunersection${shut ? ' shaded' : ''}">` +
+      `<span class="tsectiontitle" data-section="${s.title}">${s.title}` +
+      `<span class="tcount">${shut ? ` · ${s.specs.length}` : ''}</span></span>` +
       s.specs.map(tunerRow).join('') +
-      `</div>`,
-  ).join('');
+      `</div>`
+    );
+  }).join('');
 };
 renderTuners();
+
+// Window-shade: clicking a section title folds its rows away (and remembers).
+tunersEl.addEventListener('click', (ev) => {
+  const title = ev.target instanceof Element ? ev.target.closest('[data-section]') : null;
+  if (!(title instanceof HTMLElement) || !title.dataset.section) return;
+  const name = title.dataset.section;
+  if (shaded.has(name)) shaded.delete(name);
+  else shaded.add(name);
+  writeStore(SHADE_KEY, [...shaded]);
+  renderTuners();
+});
+
+// Save state: lock the current dials (and layer toggles) so a reload comes
+// back exactly here. Clear returns to the in-code defaults immediately.
+const stateNote = /** @type {HTMLElement | null} */ (document.getElementById('stateNote'));
+document.getElementById('saveState')?.addEventListener('click', () => {
+  writeStore(STATE_KEY, { tuners: { ...tuners }, layers: gate.currentLayers() });
+  if (stateNote) stateNote.textContent = 'saved — reloads come back to these settings';
+});
+document.getElementById('clearState')?.addEventListener('click', () => {
+  writeStore(STATE_KEY, null);
+  Object.assign(tuners, TUNER_DEFAULTS);
+  renderTuners();
+  staticRender();
+  if (stateNote) stateNote.textContent = 'cleared — back to the in-code defaults';
+});
+if (savedState && stateNote) stateNote.textContent = '(running saved settings)';
 
 tunersEl.addEventListener('input', (ev) => {
   const el = ev.target;
