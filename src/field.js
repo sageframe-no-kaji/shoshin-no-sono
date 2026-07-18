@@ -37,6 +37,14 @@
  * @property {number} [candidates] Best-candidate darts thrown per peak (higher = more even).
  * @property {number} [cell] Heightfield grid resolution in px (smaller = finer).
  * @property {number} [summitExp] Falloff exponent; >1 sharpens the summit.
+ * @property {number} [blendExp] Peak COMPOSITION exponent (the range-pass
+ *   re-land, 2026-07-18): how overlapping peaks combine. 1 = plain sum (the
+ *   ho-05 behavior — heights stack, so a clustered family towers to the sum
+ *   of its members); higher = smooth maximum (real massifs — where mountains
+ *   overlap the terrain takes roughly the taller, a col forms, and a summit's
+ *   height stays ≈ its own amplitude, so height = importance reads true
+ *   map-wide). Default 4. A useful property: at a saddle the col height
+ *   converges to saddleFraction × the lower summit — the dial reads literally.
  * @property {number} [noiseWeight] Amplitude of low-elevation crenellation noise.
  * @property {number} [radiusBase] Massif radius at importance 0.
  * @property {number} [radiusScale] Added radius per importance point.
@@ -59,6 +67,7 @@ const DEFAULTS = {
   candidates: 12,
   cell: 4,
   summitExp: 1.15,
+  blendExp: 4,
   noiseWeight: 0.3,
   radiusBase: 12,
   radiusScale: 8,
@@ -203,10 +212,17 @@ export function preparePeaks(peaks, seed, opts) {
 }
 
 /**
- * Elevation at a single point: sum of per-peak radial profiles plus value noise
- * that attenuates toward summits (crenellation-decays-with-elevation). The
- * profile is sharper-than-Gaussian — exp(−(d/rEff)^summitExp) — to avoid a
- * flat top (Decision 3).
+ * Elevation at a single point: per-peak radial profiles composed by a smooth
+ * maximum (p-norm, `blendExp`), plus value noise that attenuates toward
+ * summits (crenellation-decays-with-elevation). The profile is sharper-than-
+ * Gaussian — exp(−(d/rEff)^summitExp) — to avoid a flat top (Decision 3).
+ *
+ * Composition (re-landed at the range pass): ho-05 summed contributions,
+ * which was fine while peaks scattered wide but let a clustered family stack
+ * to the SUM of its members (Kekkai reached ~30 units ≈ 30,000 ft and the
+ * contour extractor drew every ring of it). The p-norm keeps an isolated
+ * peak's summit exactly its amplitude, lets overlap form a col instead of a
+ * tower, and reduces to the old sum at blendExp 1.
  * @param {number} x
  * @param {number} y
  * @param {PreparedPeak[]} peaks
@@ -216,7 +232,8 @@ export function preparePeaks(peaks, seed, opts) {
  */
 export function heightAt(x, y, peaks, noise, opts) {
   const o = withDefaults(opts);
-  let h = 0;
+  const bp = o.blendExp;
+  let acc = 0; // Σ c^bp — the p-norm accumulator (plain sum at bp 1)
   let summitW = 0; // ~1 at a summit, ~0 in open country — geometric, not height-scaled
   for (const p of peaks) {
     const ddx = x - p.x;
@@ -231,9 +248,11 @@ export function heightAt(x, y, peaks, noise, opts) {
     for (const term of p.harm) wob += term.a * Math.sin(term.k * ang + term.phi);
     const rEff = p.radius * (1 + wob);
     const e = Math.exp(-Math.pow(Math.max(0, d) / rEff, o.summitExp));
-    h += p.amplitude * e;
+    const c = p.amplitude * e;
+    acc += bp === 1 ? c : Math.pow(c, bp);
     if (e > summitW) summitW = e;
   }
+  let h = bp === 1 ? acc : Math.pow(acc, 1 / bp);
   h += noise(x / o.width, y / o.height) * o.noiseWeight * (1 - summitW);
   return h;
 }

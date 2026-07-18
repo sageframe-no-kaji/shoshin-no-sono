@@ -148,9 +148,17 @@ describe('computeField — the emergenceScale hook (ho-07.2)', () => {
       emergenceScale: (id) => (id === 'ho-system' ? 1 : 0),
     });
     expect(onlyHo.peaks.map((p) => p.id)).toEqual(['ho-system']);
-    // a heightfield with one fewer massif is strictly lower at its tallest
+    // The ground where the removed peak stood goes flat. (Under the blendExp
+    // smooth-max the GLOBAL max no longer moves when a distant peak leaves —
+    // the max is the tallest single summit, which is the composition's whole
+    // point — so the assertion samples at the removed summit instead.)
     const both = computeField(indexer, empty, 42);
-    expect(onlyHo.heightfield.max).toBeLessThan(both.heightfield.max);
+    const kanyo = /** @type {import('../src/field.js').PositionedPeak} */ (
+      both.peaks.find((p) => p.id === 'kanyo')
+    );
+    const at = (/** @type {import('../src/field.js').Heightfield} */ hf) =>
+      hf.field[Math.round(kanyo.y / hf.cell) * hf.cols + Math.round(kanyo.x / hf.cell)];
+    expect(at(onlyHo.heightfield)).toBeLessThan(at(both.heightfield) * 0.5);
   });
 
   it('a peak rises in place — its position is unchanged as others emerge', () => {

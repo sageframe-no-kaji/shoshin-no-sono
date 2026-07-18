@@ -72,6 +72,7 @@ const tuners = {
   // ho-06 field
   interval: 0.32,
   summitExp: 1.15,
+  blendExp: 4, // peak composition: 1 = ho-05 sum (families stack to 30,000 ft) → higher = smooth max (height = importance reads true; re-landed 2026-07-18)
   noiseWeight: 0.3,
   radiusBase: 12,
   radiusScale: 8,
@@ -138,7 +139,7 @@ const tuners = {
 
   // ho-08 features (session-5 register)
   margin: 120, // field keep-out border — padded so a sea exists (ho-08 datum; locked 2026-07-11)
-  waveThreshold: 0.3, // sea level × tallest summit — re-landed from 0.18 when the datum re-referenced (the refMax fix made 0.18 read as maximal land: a round island with no coast character; 0.3 restores inlets and stays dry for every work across seeds)
+  waveThreshold: 0.16, // sea level × tallest summit — re-landed twice: 0.18→0.3 at the refMax re-reference, then 0.3→0.16 when blendExp deepened the valleys (soft-max keeps every summit at its own height, so low singles need a lower sea; 0.16 is the highest level where every peak and town stays dry across seeds, and the coast keeps bays and inlets)
   coastRuggedness: 0.52, // coast-band noise: islets and inlets (locked 2026-07-11)
   isoShoreGap: 0.04, // coastal plain: first iso ring starts this fraction of max above the datum (locked)
   coastWeight: 0.7, // coastline stroke weight
@@ -358,6 +359,7 @@ const nameLayerOpts = () => ({
 const ISO_TUNER_SPECS = [
   { key: 'interval', label: 'ring spacing', min: 0.3, max: 1.5, step: 0.02, locked: true, tip: 'Elevation between contour rings — smaller = more rings, denser terrain.' },
   { key: 'summitExp', label: 'summit sharpness', min: 1.0, max: 3.0, step: 0.05, locked: true, tip: 'Peak profile falloff. Higher sharpens summits to points; lower rounds them.' },
+  { key: 'blendExp', label: 'peak blend (1 = sum)', min: 1, max: 8, step: 0.5, tip: 'How overlapping peaks combine. 1 = heights stack (a family towers to the sum of its members); higher = smooth maximum, like real massifs — a summit stays its own height and cols form in the overlap.' },
   { key: 'noiseWeight', label: 'crenellation', min: 0, max: 2.0, step: 0.05, locked: true, tip: 'Low-ground noise that wrinkles the contours. 0 = smooth idealized hills.' },
   { key: 'radiusBase', label: 'base radius', min: 12, max: 60, step: 2, locked: true, tip: 'Massif footprint at importance 0 — the base size of every mountain.' },
   { key: 'radiusScale', label: 'radius × importance', min: 4, max: 40, step: 1, locked: true, tip: 'Extra footprint per importance point — how much the big works spread.' },

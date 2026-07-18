@@ -205,3 +205,45 @@ describe('applySeaDatum — the refMax reference (range pass)', () => {
     expect(byRef.max).toBeCloseTo(mk().max - 2, 5);
   });
 });
+
+describe('heightAt — peak composition (blendExp, the range-pass re-land)', () => {
+  const zero = () => 0;
+  /** Two identical peaks at the same spot — the worst-case overlap. */
+  const twin = () =>
+    preparePeaks(
+      [
+        { id: 'a', x: 500, y: 300, importance: 9, amplitude: 9 },
+        { id: 'b', x: 500, y: 300, importance: 9, amplitude: 9 },
+      ],
+      1,
+    );
+
+  it('an isolated summit keeps exactly its amplitude at any blend', () => {
+    const solo = preparePeaks([{ id: 'p', x: 500, y: 300, importance: 9, amplitude: 7 }], 1);
+    expect(heightAt(500, 300, solo, zero)).toBeCloseTo(7);
+    expect(heightAt(500, 300, solo, zero, { blendExp: 1 })).toBeCloseTo(7);
+    expect(heightAt(500, 300, solo, zero, { blendExp: 8 })).toBeCloseTo(7);
+  });
+
+  it('blendExp 1 reproduces the ho-05 sum; the default smooth-max barely lifts', () => {
+    expect(heightAt(500, 300, twin(), zero, { blendExp: 1 })).toBeCloseTo(18); // stacked
+    // p-norm at p=4: 9 × 2^(1/4) ≈ 10.7 — a col-forming blend, not a tower.
+    expect(heightAt(500, 300, twin(), zero)).toBeCloseTo(9 * Math.pow(2, 0.25), 5);
+    expect(heightAt(500, 300, twin(), zero)).toBeLessThan(11);
+  });
+
+  it('the real corpus stays near height = importance — no more 30,000 ft families', () => {
+    const clustered = preparePeaks(
+      [
+        { id: 'a', x: 500, y: 300, importance: 9, amplitude: 9 },
+        { id: 'b', x: 560, y: 300, importance: 9, amplitude: 9 },
+        { id: 'c', x: 530, y: 350, importance: 9, amplitude: 9 },
+      ],
+      1,
+    );
+    let max = 0;
+    for (let x = 440; x <= 620; x += 4)
+      for (let y = 240; y <= 410; y += 4) max = Math.max(max, heightAt(x, y, clustered, zero));
+    expect(max).toBeLessThan(9 * 1.35); // sum would have neared 20+
+  });
+});
