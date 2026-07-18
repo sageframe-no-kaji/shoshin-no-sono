@@ -126,3 +126,39 @@ describe('computeField over a family catalog', () => {
     expect(field.peaks).toHaveLength(5);
   });
 });
+
+describe('computeField — the drawn crest segments', () => {
+  it('resolves each connector to member positions with its grade', () => {
+    const field = computeField(indexer, empty, 42);
+    const pairs = field.crests.map((c) => [[c.aId, c.bId].sort().join('|'), c.grade]);
+    expect(pairs).toContainEqual(['kanyo|kanyo-viewer', 'sub']);
+    expect(pairs).toContainEqual(['forteller|palana', 'sub']);
+    const kanyoCrest = /** @type {import('../src/cartographer.js').CartographyCrest} */ (
+      field.crests.find((c) => c.bId === 'kanyo-viewer')
+    );
+    const summit = /** @type {import('../src/field.js').PositionedPeak} */ (
+      field.peaks.find((p) => p.id === 'kanyo')
+    );
+    expect(kanyoCrest.ax).toBe(summit.x);
+    expect(kanyoCrest.ay).toBe(summit.y);
+  });
+
+  it('a crest exists only while both members stand (mid-emergence, family-less)', () => {
+    const partial = computeField(indexer, empty, 42, {
+      emergenceScale: (id) => (id === 'kanyo-viewer' ? 0 : 1),
+    });
+    expect(partial.crests.some((c) => c.bId === 'kanyo-viewer')).toBe(false);
+    const plain = createIndexer({
+      ...data,
+      works: data.works.map((/** @type {any} */ w) => {
+        const rest = { ...w };
+        delete rest.family;
+        delete rest.peak;
+        delete rest.peak_of;
+        return rest;
+      }),
+      families: [],
+    });
+    expect(computeField(plain, empty, 42).crests).toEqual([]);
+  });
+});

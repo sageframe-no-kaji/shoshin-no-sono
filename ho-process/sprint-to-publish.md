@@ -39,8 +39,19 @@ if an item dies, say so inline and why.
       nesting, child-range groups, extent-aware scatter) and injects
       heightfield-only saddle bumps per the closeness ladder; range names +
       beacon-color plumbing render on the cartography page under a new
-      unlocked `ranges (session 10)` tuner section. By-feel landing of the
-      dials is the practitioner's next look. ← NEXT STEP
+      unlocked `ranges (session 10)` tuner section.
+- [x] **Range marks re-ruled against real density** — same day, practitioner-
+      ruled. The emergent-only synthesis drowned in the crowded field (the
+      ambient terrain fills every col, so the binding read nowhere and its
+      dials expressed nothing). Ruling: variant B's DRAWN crest is revived —
+      `src/range-map.js` draws the spine connectors in the closeness ladder's
+      line grammar (bold ticked massif → light shared-code → dashed suite
+      tie) — and the beacon color channel goes live with a muted-earth
+      fallback palette (`families[].color` still wins when written). The
+      tuner section slimmed to JUST the expressing controls: crest weight,
+      crest ticks, beacon color mix. Saddle field + placement + names ride
+      as fixed support. By-feel landing is the practitioner's next look.
+      ← NEXT STEP
 - [ ] **River + city design session** (session 11) — the CI city at the lake,
       six `argues_for` rivers, downhill routing register. Prompt to author
       after session 10 locks the range marks.

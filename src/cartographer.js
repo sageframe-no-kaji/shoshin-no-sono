@@ -175,11 +175,25 @@ export function rangeMeta(indexer) {
 }
 
 /**
+ * @typedef {Object} CartographyCrest A drawn ridge segment between two
+ * standing family members — the spine connector resolved to positions, for
+ * src/range-map.js to render in the closeness ladder's line grammar.
+ * @property {string} aId
+ * @property {string} bId
+ * @property {import('./ranges.js').RangeConnector['grade']} grade
+ * @property {number} ax
+ * @property {number} ay
+ * @property {number} bx
+ * @property {number} by
+ */
+
+/**
  * @typedef {Object} CartographyField
  * @property {import('./field.js').PositionedPeak[]} peaks positioned, amplitude-weighted
  * @property {import('./field.js').Heightfield} heightfield
  * @property {number} seed the layout seed used
  * @property {CartographyRange[]} ranges the family metadata (empty pre-v5 catalogs)
+ * @property {CartographyCrest[]} crests spine segments between standing members
  */
 
 /**
@@ -252,6 +266,18 @@ export function computeField(indexer, state, seed, opts = {}) {
   // until both members stand.
   const standing = new Map(active.map((p) => [p.id, p]));
   const saddles = saddlePeaks(connectors, standing, opts);
+  // The drawn crest (the practitioner's post-session-10 ruling): the same
+  // connectors the saddles bind along, resolved to positions for the render
+  // layer. Like the saddles, a crest exists only while both members stand —
+  // it sinks with a filtered pair and grows in with the later riser.
+  /** @type {CartographyCrest[]} */
+  const crests = [];
+  for (const c of connectors) {
+    const a = standing.get(c.a);
+    const b = standing.get(c.b);
+    if (!a || !b) continue;
+    crests.push({ aId: c.a, bId: c.b, grade: c.grade, ax: a.x, ay: a.y, bx: b.x, by: b.y });
+  }
   const heightfield = applySeaDatum(
     buildHeightfield([...active, ...saddles], seed, opts),
     opts.seaFraction ?? 0,
@@ -260,7 +286,7 @@ export function computeField(indexer, state, seed, opts = {}) {
       seed,
     },
   );
-  return { peaks: active, heightfield, seed, ranges: rangeMeta(indexer) };
+  return { peaks: active, heightfield, seed, ranges: rangeMeta(indexer), crests };
 }
 
 /**

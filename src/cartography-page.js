@@ -51,6 +51,7 @@ import {
   rangeNameLayer,
 } from './label-map.js';
 import { beaconSvg, corpusFloorSvg } from './beacon-map.js';
+import { rangeCrestSvg, familyBeaconColors } from './range-map.js';
 import { cartoucheSvg } from './cartouche-map.js';
 import { faceKeySvg, KEY_RESERVE } from './key-map.js';
 
@@ -152,9 +153,15 @@ const tuners = {
   waveWeight: 0.14, // line weight — crest ×1.05, feathers ×0.5/×0.42 (locked)
   waveInk: 0.78, // ink depth — feather opacity (locked)
   waveWild: 0.3, // randomness — per-band wavelength/amplitude variance (locked)
-  // session-10 ranges — the range pass (ACTIVE). Placement gaps, the
-  // saddle-height ladder (how high the col holds per closeness grade — the
-  // one spatial semantic session 10 licensed), and the range-name register.
+  // session-10 ranges. The two marks that carry membership at real density
+  // (practitioner-ruled after the emergent-only synthesis drowned in the
+  // crowded field): the DRAWN crest and the range-colored beacons. These are
+  // the panel's active dials; everything else below is fixed support.
+  crestWeight: 0.9, // the drawn ridge crest — master stroke weight (0 hides)
+  crestTicks: 2, // crest tick half-length (0 = no ticks)
+  rangeBeaconColor: 1, // beacon hue mix: 0 all-amber → 1 full range color
+  // Fixed support (not on the panel — they never independently expressed):
+  // placement gaps, the saddle field under the crest, the name register.
   rangePeerGap: 0.42, // peer spacing × (rA + rB), scaled by closeness spread
   rangeSubNest: 0.75, // sub-peak nest distance × its anchor's radius
   rangeChildGap: 0.55, // child-range offset × (core extent + child extent)
@@ -291,20 +298,21 @@ const rangeNamesSvg = (field) => {
 };
 
 /**
- * Per-peak beacon colors from the range metadata — the one licensed color
- * signal (families[].color, all null until the color pass; amber falls back).
+ * Per-peak beacon colors — the range color channel (src/range-map.js): the
+ * family's catalog color, else its palette hue, mixed toward amber by the
+ * `rangeBeaconColor` dial.
  * @param {import('./cartographer.js').CartographyField} field
  * @returns {Record<string, string>}
  */
-const beaconColors = (field) => {
-  /** @type {Record<string, string>} */
-  const colors = {};
-  for (const r of field.ranges) {
-    if (!r.color) continue;
-    for (const id of r.memberIds) colors[id] = r.color;
-  }
-  return colors;
-};
+const beaconColors = (field) => familyBeaconColors(field.ranges, tuners.rangeBeaconColor);
+
+/** The drawn ridge crests, in the crest dials' grammar. @param {import('./cartographer.js').CartographyField} field */
+const crestsSvg = (field) =>
+  rangeCrestSvg(field.crests, {
+    weight: tuners.crestWeight,
+    ticks: tuners.crestTicks,
+    seed: field.seed,
+  });
 
 /** Gap between consecutive town builds in the writing phase (not a by-feel tuner). */
 const TOWN_GAP_MS = 140;
@@ -569,6 +577,7 @@ const stepTerrain = (step) => {
   });
   let svg = corpusFloorSvg({ floorMarkerOpacity: tuners.floorMarkerOpacity });
   svg += terrainSvg(field.heightfield);
+  svg += crestsSvg(field); // a crest appears with the later of its two risers
   // steady during the cross-fade (no reset)
   svg += beaconSvg(field.peaks, {
     beaconOpacity: tuners.beaconOpacity,
@@ -662,6 +671,7 @@ const render = () => {
   // The island edge always reads: re-stroke the coast ink above the towns —
   // a chart's shore line is never interrupted by its buildings.
   svg += coastlineOverlaySvg(field.heightfield, { coastWeight: tuners.coastWeight });
+  svg += crestsSvg(field); // the drawn ridge — the range's categorical mark
   // signal-fire beacons, breathing at rest
   svg += beaconSvg(field.peaks, {
     beaconOpacity: tuners.beaconOpacity,
@@ -790,6 +800,7 @@ const playWriting = (writeSteps, token, layers) => {
       ? elevationLabelsSvg(field.heightfield, { elevationScale: tuners.elevationScale })
       : '') +
     featuresSvg(field, allTowns) +
+    crestsSvg(field) +
     beaconSvg(field.peaks, {
       beaconOpacity: tuners.beaconOpacity,
       beaconImportance: tuners.beaconImportance,
@@ -923,20 +934,14 @@ const playEmergence = () => {
  * @type {{title: string, specs: TunerSpec[]}[]}
  */
 const TUNER_SECTIONS = [
-  // session-10 ranges — the ACTIVE section (nothing locked): placement gaps,
-  // the saddle-height ladder, and the range-name register, dialed by feel
-  // against the real ten-range corpus.
+  // session-10 ranges — JUST the two marks that express at real density (the
+  // practitioner's ruling): the drawn crest and the beacon color channel. The
+  // layout/saddle/name dials came off the panel — they never independently
+  // read; their landed defaults ride along as fixed support.
   { title: 'ranges (session 10)', specs: [
-    { key: 'rangePeerGap', label: 'peer gap (× radii)', min: 0.2, max: 1.2, step: 0.02 },
-    { key: 'rangeSubNest', label: 'sub-peak nest (× anchor)', min: 0.3, max: 1.2, step: 0.05 },
-    { key: 'rangeChildGap', label: 'child range gap', min: 0.3, max: 1.5, step: 0.05 },
-    { key: 'saddleSub', label: 'col: sub-peak shoulder', min: 0, max: 1, step: 0.02 },
-    { key: 'saddleBonded', label: 'col: bonded (massif)', min: 0, max: 1, step: 0.02 },
-    { key: 'saddleShared', label: 'col: shared-code', min: 0, max: 1, step: 0.02 },
-    { key: 'saddleSuite', label: 'col: suite (floor)', min: 0, max: 1, step: 0.02 },
-    { key: 'saddleWidth', label: 'saddle width (× gap)', min: 0.2, max: 1.2, step: 0.02 },
-    { key: 'rangeNameScale', label: 'range name size (0 hides)', min: 0, max: 2, step: 0.05 },
-    { key: 'rangeNameInk', label: 'range name ink', min: 0, max: 1, step: 0.05 },
+    { key: 'crestWeight', label: 'ridge crest (0 hides)', min: 0, max: 2.5, step: 0.05 },
+    { key: 'crestTicks', label: 'crest ticks (0 none)', min: 0, max: 5, step: 0.1 },
+    { key: 'rangeBeaconColor', label: 'beacon color (amber → range)', min: 0, max: 1, step: 0.05 },
   ]},
   { title: 'iso', specs: ISO_TUNER_SPECS },
   { title: 'hachure', specs: HACHURE_TUNER_SPECS },
