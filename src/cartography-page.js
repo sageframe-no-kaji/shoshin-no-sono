@@ -52,6 +52,7 @@ import {
 } from './label-map.js';
 import { beaconSvg, corpusFloorSvg } from './beacon-map.js';
 import { rangeCrestSvg, familyBeaconColors } from './range-map.js';
+import { reliefSvg } from './relief-map.js';
 import { cartoucheSvg } from './cartouche-map.js';
 import { faceKeySvg, KEY_RESERVE } from './key-map.js';
 
@@ -184,6 +185,12 @@ const tuners = {
   cartoucheScale: 0.75, // session-8 cartouche, top-right corner (0 hides; corner selection parked; landed 2026-07-12)
   cartoucheBorder: 0.45, // hairline on the reserve edge — 0 is the unframed session-8 lock (open-water premise)
   cartoucheChop: 60, // chop edge length in cartouche-local px (0 hides; the seal signs large at right)
+  // The relief sketch (2026-07-18) — the oblique pen-and-ink profile DEM of
+  // the current build, drawn under the map. Its own toggle; these are its dials.
+  reliefRows: 3, // draw every Nth terrain row
+  reliefHeight: 14, // vertical exaggeration (px per field unit)
+  reliefShear: 90, // oblique angle — far-edge rightward shift in px
+  reliefWeight: 0.55, // profile stroke weight
   keyScale: 0.64, // session-9 face key, bottom-left corner (0 hides; the cartouche's junior sibling; landed 2026-07-12)
   keyBorder: 0.45, // hairline on the key's reserve — matches the cartouche's landing (0 = the session-9 unframed lock; locked 2026-07-12)
   keyMargin: 10, // the cream box's gap from the plate's left/bottom edges — close to tight, not tight (locked 2026-07-12)
@@ -472,6 +479,30 @@ const FURNITURE_TUNER_SPECS = [
 ];
 
 let showPeaks = false;
+let showRelief = true;
+
+/**
+ * The relief sketch plate — the same heightfield as an oblique profile-line
+ * DEM (src/relief-map.js), refreshed on every static render. Hidden entirely
+ * when toggled off; the emergence leaves it at its last frame and the settle
+ * brings it current.
+ * @param {import('./cartographer.js').CartographyField} field
+ */
+const renderRelief = (field) => {
+  const el = document.getElementById('relief');
+  const plate = document.getElementById('reliefPlate');
+  if (!el || !plate) return;
+  plate.style.display = showRelief ? '' : 'none';
+  if (!showRelief) return;
+  const r = reliefSvg(field.heightfield, {
+    rowStep: Math.max(1, Math.round(tuners.reliefRows)),
+    zScale: tuners.reliefHeight,
+    shear: tuners.reliefShear,
+    weight: tuners.reliefWeight,
+  });
+  el.setAttribute('viewBox', `0 0 ${r.width.toFixed(0)} ${r.height.toFixed(0)}`);
+  el.innerHTML = r.svg;
+};
 // ho-A-6.1: showIsos removed. The iso overlay use-case is now "iso layer on
 // AND hachure layer on" via independent gate flags.
 
@@ -739,6 +770,7 @@ const render = () => {
   svg += keyG(field); // the face key — junior furniture, under the title block
   svg += cartoucheG(field); // the title block signs last — top-most furniture
   map.innerHTML = svg;
+  renderRelief(field); // the sketch DEM follows the same field
   seedOut.textContent = String(seed);
   pinned.textContent = gate.currentSeed() == null ? '(ephemeral — reload reseeds)' : '(pinned by ?seed)';
   renderChips();
@@ -1002,6 +1034,12 @@ const TUNER_SECTIONS = [
   { title: 'labels', specs: LABEL_TUNER_SPECS },
   { title: 'beacons', specs: BEACON_TUNER_SPECS },
   { title: 'emergence', specs: EMERGENCE_TUNER_SPECS },
+  { title: 'relief sketch', specs: [
+    { key: 'reliefRows', label: 'profile rows (every Nth)', min: 1, max: 8, step: 1, tip: 'Draw every Nth terrain row — smaller = denser engraving, heavier ink.' },
+    { key: 'reliefHeight', label: 'relief height', min: 4, max: 30, step: 1, tip: 'Vertical exaggeration — px of lift per unit of elevation.' },
+    { key: 'reliefShear', label: 'oblique shear', min: 0, max: 200, step: 5, tip: 'How far the far edge shifts right — the oblique viewing angle. 0 = straight-on profile stack.' },
+    { key: 'reliefWeight', label: 'profile weight', min: 0.2, max: 1.5, step: 0.05, tip: 'Ink weight of the profile lines.' },
+  ]},
   { title: 'coast & sea', specs: COAST_TUNER_SPECS },
   { title: 'waves', specs: WAVE_TUNER_SPECS },
   { title: 'roads & trails', specs: ROUTE_TUNER_SPECS },
@@ -1158,6 +1196,11 @@ document.getElementById('reseed')?.addEventListener('click', () => {
 
 document.getElementById('togglePeaks')?.addEventListener('change', (ev) => {
   showPeaks = ev.target instanceof HTMLInputElement ? ev.target.checked : false;
+  staticRender();
+});
+
+document.getElementById('toggleRelief')?.addEventListener('change', (ev) => {
+  showRelief = ev.target instanceof HTMLInputElement ? ev.target.checked : true;
   staticRender();
 });
 

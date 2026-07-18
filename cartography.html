@@ -292,6 +292,7 @@
           <label class="toggle"><input type="checkbox" id="toggleIsoLayer" checked /> iso</label>
           <label class="toggle"><input type="checkbox" id="toggleHachureLayer" /> hachure</label>
         </span>
+        <label class="toggle"><input type="checkbox" id="toggleRelief" checked /> relief sketch</label>
       </div>
       <p class="tunerlegend">
         <span style="opacity: 0.4">greyed</span> = landed in an earlier ho (still movable) ·
@@ -312,6 +313,11 @@
 
       <div class="plate">
         <svg id="map" viewBox="0 0 1000 620" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+      <!-- The pen-and-ink sketch DEM (relief view): the same heightfield as an
+           oblique profile-line relief, updated with every static render. -->
+      <div class="plate" id="reliefPlate" style="margin-top: 0.75rem">
+        <svg id="relief" viewBox="0 0 1090 500" preserveAspectRatio="xMidYMid meet"></svg>
       </div>
     </div>
     <script type="module" src="./src/cartography-page.js"></script>
