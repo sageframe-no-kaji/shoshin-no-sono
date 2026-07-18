@@ -417,3 +417,42 @@ describe('placeLabels — furniture obstacles (ho-08: the cartouche)', () => {
     expect(out).toContain('data-cx="150"');
   });
 });
+
+describe('placeLabels — fallback candidates (the clustered field)', () => {
+  const opts = { labelRed: 0, labelGlow: 1, hachure: false };
+  it('a colliding label takes its first clear alternative instead of dropping', () => {
+    const winner = { cx: 100, top: 100, w: 80, h: 20, priority: 9, svg: '<text>big</text>' };
+    const nudged = {
+      cx: 100, top: 100, w: 80, h: 20, priority: 5, svg: '<text>main</text>',
+      alts: [
+        { cx: 100, top: 110, svg: '<text>still-hits</text>' },
+        { cx: 100, top: 140, svg: '<text>below</text>' },
+      ],
+    };
+    const out = placeLabels([winner, nudged]);
+    expect(out).toContain('big');
+    expect(out).toContain('below');
+    expect(out).not.toContain('main');
+    expect(out).not.toContain('still-hits');
+  });
+
+  it('drops the label only when every candidate collides', () => {
+    const winner = { cx: 100, top: 100, w: 200, h: 100, priority: 9, svg: '<text>big</text>' };
+    const smothered = {
+      cx: 100, top: 110, w: 20, h: 10, priority: 5, svg: '<text>main</text>',
+      alts: [{ cx: 110, top: 120, svg: '<text>alt</text>' }],
+    };
+    const out = placeLabels([winner, smothered]);
+    expect(out).toBe('<text>big</text>');
+  });
+
+  it('nested peaks keep their names — the sub-peak label relocates below or beside', () => {
+    const peaks = [
+      { x: 500, y: 300, name: 'SUMMIT', native: null, importance: 10 },
+      { x: 540, y: 320, name: 'SHOULDER', native: null, importance: 4 },
+    ];
+    const layer = placeNameLayer(peaks, [], { ...opts, peakLabelScale: 0.5, importanceScale: 0.6, townLabelScale: 0.85, townLabelGap: 0 });
+    expect(layer).toContain('SUMMIT');
+    expect(layer).toContain('SHOULDER');
+  });
+});

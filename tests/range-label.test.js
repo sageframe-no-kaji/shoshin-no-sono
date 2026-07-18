@@ -76,3 +76,26 @@ describe('beaconSvg — range colors (session 10)', () => {
     expect(beaconSvg([peak], base)).toContain(BEACON_AMBER);
   });
 });
+
+describe('rangeNameLayer — eponymous suppression', () => {
+  it('says nothing when a member work already carries the range name (Sageframe names both)', () => {
+    const svg = rangeNameLayer(
+      [{ id: 'sageframe', name: 'Sageframe', parent: null, pts, childPts: [], memberNames: ['Sageframe', 'Keisaku'] }],
+      opts,
+    );
+    expect(svg).toBe('');
+  });
+
+  it('still names a range whose members carry different names, case-insensitively matched', () => {
+    const named = rangeNameLayer(
+      [{ id: 'kekkai', name: 'Kekkai (結界)', parent: null, pts, childPts: [], memberNames: ['Sutra', 'Shodō'] }],
+      opts,
+    );
+    expect(named).toContain('KEKKAI');
+    const suppressed = rangeNameLayer(
+      [{ id: 'kanyo', name: 'Kanyō', parent: null, pts, childPts: [], memberNames: ['KANYŌ'] }],
+      opts,
+    );
+    expect(suppressed).toBe('');
+  });
+});

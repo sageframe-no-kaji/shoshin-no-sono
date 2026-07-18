@@ -40,7 +40,9 @@ export function townInkColor(t) {
 }
 
 /**
- * @typedef {{ ink?: string, paper?: string, terra?: string, sep?: number }} SettlementMapOpts
+ * @typedef {{ ink?: string, paper?: string, terra?: string, sep?: number, scale?: number }} SettlementMapOpts
+ * `scale` is the building-size dial: each block scales about its own center,
+ * so the town keeps its seat and street pattern while the buildings shrink.
  */
 
 /**
@@ -51,15 +53,19 @@ export function townInkColor(t) {
  * @param {Block[]} blocks
  * @param {number} [pad] clearing half-width in px (default 16)
  * @param {string} [paper] clearing color (default register paper)
+ * @param {number} [scale] building-size dial — scales each block about its own
+ *   center (seats and spacing hold; only the buildings shrink or grow)
  * @returns {string} SVG fragment
  */
-export function settlementClearingSvg(blocks, pad = 16, paper = REGISTER.paper) {
+export function settlementClearingSvg(blocks, pad = 16, paper = REGISTER.paper, scale = 1) {
   if (blocks.length === 0) return '';
   const sw = round2(pad * 2);
   let svg = '';
   for (const b of blocks) {
+    const w = b.w * scale;
+    const h = b.h * scale;
     svg +=
-      `<rect x="${round2(-b.w / 2)}" y="${round2(-b.h / 2)}" width="${round2(b.w)}" height="${round2(b.h)}" ` +
+      `<rect x="${round2(-w / 2)}" y="${round2(-h / 2)}" width="${round2(w)}" height="${round2(h)}" ` +
       `transform="translate(${round2(b.x)},${round2(b.y)}) rotate(${round2(b.a || 0)})" ` +
       `fill="${paper}" stroke="${paper}" stroke-width="${sw}" stroke-linejoin="round"/>`;
   }
@@ -80,11 +86,14 @@ export function settlementSvg(blocks, opts = {}) {
   const paper = opts.paper ?? REGISTER.paper;
   const terra = opts.terra ?? REGISTER.terra;
   const sep = opts.sep ?? SEP;
+  const scale = opts.scale ?? 1;
   let svg = '';
   for (const b of blocks) {
     const fill = b.terra ? terra : ink;
+    const w = b.w * scale;
+    const h = b.h * scale;
     svg +=
-      `<rect x="${round2(-b.w / 2)}" y="${round2(-b.h / 2)}" width="${round2(b.w)}" height="${round2(b.h)}" ` +
+      `<rect x="${round2(-w / 2)}" y="${round2(-h / 2)}" width="${round2(w)}" height="${round2(h)}" ` +
       `transform="translate(${round2(b.x)},${round2(b.y)}) rotate(${round2(b.a || 0)})" ` +
       `fill="${fill}" stroke="${paper}" stroke-width="${sep}"/>`;
   }

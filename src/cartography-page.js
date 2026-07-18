@@ -83,6 +83,7 @@ const tuners = {
   importanceScale: 0.6, // how much a peak's importance scales its label, like a real map (ho-07.6)
   townLabelScale: 0.85, // town label type — its own dial (ho-07.6)
   townInk: 0.62, // settlement building lightness 0 (ink) → 1 (light warm grey) — ho-07.6's 0.32 re-landed lighter at the ho-08 furniture pass (2026-07-15)
+  townBlockScale: 1, // building SIZE — blocks scale about their own centers; seats and street pattern hold (opened at the range pass, 2026-07-17)
   townClear: 2.5, // cream clearing half-width around the buildings — the last clearing to get a dial (locked 2026-07-15)
 
   // ho-07 towns
@@ -288,6 +289,9 @@ const rangeNamesSvg = (field) => {
       parent: r.parent,
       pts: ptsOf(r.memberIds),
       childPts: ptsOf(childMembers.get(r.id) ?? []),
+      // Work names, so an eponymous range (Sageframe, Kanyō) defers to its
+      // summit's label instead of printing the same name twice.
+      memberNames: r.memberIds.map((id) => indexer.getWork(id)?.name ?? ''),
     }))
     .filter((r) => r.pts.length > 0 || r.childPts.length > 0);
   return rangeNameLayer(inputs, {
@@ -390,6 +394,7 @@ const TOWN_TUNER_SPECS = [
   { key: 't2', label: 'size: village→town', min: 0.8, max: 1.8, step: 0.05, locked: true },
   { key: 't3', label: 'size: town→city', min: 1.0, max: 2.2, step: 0.05, locked: true },
   { key: 'townInk', label: 'building lightness', min: 0, max: 1, step: 0.02, locked: true },
+  { key: 'townBlockScale', label: 'building size', min: 0.4, max: 1.4, step: 0.02 },
   { key: 'townClear', label: 'town clearing', min: 0, max: 16, step: 0.5, locked: true },
 ];
 
@@ -460,10 +465,13 @@ const oneTownSvg = (t, fraction, drawLabel = true) => {
   const fullCount = Math.floor(pos);
   const fade = pos - fullCount; // the in-progress house's opacity
   const ink = townInkColor(tuners.townInk);
+  const scale = tuners.townBlockScale;
   const visible = ordered.slice(0, fullCount);
-  let inner = settlementClearingSvg(visible, tuners.townClear) + settlementSvg(visible, { ink });
+  let inner =
+    settlementClearingSvg(visible, tuners.townClear, undefined, scale) +
+    settlementSvg(visible, { ink, scale });
   if (fullCount < n && fade > 0.001) {
-    inner += `<g opacity="${fade.toFixed(2)}">${settlementSvg([ordered[fullCount]], { ink })}</g>`;
+    inner += `<g opacity="${fade.toFixed(2)}">${settlementSvg([ordered[fullCount]], { ink, scale })}</g>`;
   }
   const g = `<g transform="translate(${t.seat.x.toFixed(1)},${t.seat.y.toFixed(1)})">${inner}</g>`;
   if (!t.match) return `<g opacity="0.1">${g}</g>`;

@@ -95,3 +95,22 @@ describe('townInkColor', () => {
     expect(townInkColor(3.5)).toBe(townInkColor(1));
   });
 });
+
+describe('the building-size dial (range-pass, 2026-07-17)', () => {
+  /** @type {import('../src/settlements.js').Block[]} */
+  const blocks = [{ x: 10, y: -6, w: 8, h: 4, a: 15 }];
+
+  it('scales each block about its own center, leaving the seat pattern alone', () => {
+    const svg = settlementSvg(blocks, { scale: 0.5 });
+    expect(svg).toContain('width="4"');
+    expect(svg).toContain('height="2"');
+    expect(svg).toContain('x="-2"');
+    expect(svg).toContain('translate(10,-6)'); // position untouched
+  });
+
+  it('defaults to full size and drives the clearing outline too', () => {
+    expect(settlementSvg(blocks)).toContain('width="8"');
+    const clearing = settlementClearingSvg(blocks, 3, undefined, 0.5);
+    expect(clearing).toContain('width="4"');
+  });
+});

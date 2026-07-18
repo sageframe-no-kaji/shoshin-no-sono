@@ -211,14 +211,19 @@ export const townLabelSvg = (t, opts) =>
  * @property {number} cx center x @property {number} top box top y
  * @property {number} w box width @property {number} h box height
  * @property {number} priority higher wins a collision @property {string} svg
+ * @property {{ cx: number, top: number, svg: string }[]} [alts] fallback
+ *   placements (same box size) tried in order when the primary collides —
+ *   range clustering (session 10) packs members so tightly that above-the-
+ *   summit labels systematically collide; a nudged label beats a dropped one.
  */
 
 /**
- * Greedy label placement (ho-07.6): place labels by priority, dropping any whose box
- * overlaps one already placed — so text never lands on text. A pragmatic stand-in
- * for ho-09's full collision/leadering layer; here a colliding label is simply
- * omitted rather than nudged or leadered. `obstacles` are pre-placed boxes no
- * label may enter — map furniture like the cartouche's reserve (ho-08).
+ * Greedy label placement (ho-07.6): place labels by priority; a label whose
+ * box overlaps one already placed tries its `alts` in order and is dropped
+ * only when every candidate collides — so text never lands on text. A
+ * pragmatic stand-in for ho-09's full collision/leadering layer. `obstacles`
+ * are pre-placed boxes no label may enter — map furniture like the
+ * cartouche's reserve (ho-08).
  * @param {LabelItem[]} items
  * @param {{x1:number,y1:number,x2:number,y2:number}[]} [obstacles]
  * @returns {string}
@@ -229,11 +234,17 @@ export const placeLabels = (items, obstacles = []) => {
   const placed = [...obstacles];
   let out = '';
   for (const it of ranked) {
-    const box = { x1: it.cx - it.w / 2, y1: it.top, x2: it.cx + it.w / 2, y2: it.top + it.h };
-    const hit = placed.some((p) => !(box.x2 < p.x1 || box.x1 > p.x2 || box.y2 < p.y1 || box.y1 > p.y2));
-    if (hit) continue;
-    placed.push(box);
-    out += it.svg;
+    const candidates = [{ cx: it.cx, top: it.top, svg: it.svg }, ...(it.alts ?? [])];
+    for (const c of candidates) {
+      const box = { x1: c.cx - it.w / 2, y1: c.top, x2: c.cx + it.w / 2, y2: c.top + it.h };
+      const hit = placed.some(
+        (p) => !(box.x2 < p.x1 || box.x1 > p.x2 || box.y2 < p.y1 || box.y1 > p.y2),
+      );
+      if (hit) continue;
+      placed.push(box);
+      out += c.svg;
+      break;
+    }
   }
   return out;
 };
@@ -263,13 +274,27 @@ export const placeNameLayer = (peaks, towns, opts) => {
     const fs = 16.5 * sc;
     const chars = (p.name || '').length;
     const wide = chars * fs * 0.78 + (p.native ? fs * 2.6 : 0); // caps + tracking + native
+    const w = wide + 6 + 2 * peakCardPad;
+    // Fallback placements for the clustered field (session 10): below the
+    // summit, then flanking it. Nested members' above-labels always collide
+    // with their summit's; before ranges every peak stood alone and the
+    // single position never lost.
+    const at = (/** @type {number} */ x, /** @type {number} */ y) => ({
+      cx: x,
+      top: y - fs,
+      svg: peakLabel(x, y, p.name, p.native, sc, opts),
+    });
+    const main = at(p.x, p.y - 12);
     items.push({
-      cx: p.x,
-      top: p.y - 12 - fs,
-      w: wide + 6 + 2 * peakCardPad,
+      ...main,
+      w,
       h: fs + 6 + 2 * peakCardPad,
       priority: p.importance + 0.5, // a work edges out an equal-importance town
-      svg: peakLabel(p.x, p.y - 12, p.name, p.native, sc, opts),
+      alts: [
+        at(p.x, p.y + 14 + fs), // below the beacon
+        at(p.x + w / 2 + 14, p.y + fs * 0.35), // off the right flank
+        at(p.x - w / 2 - 14, p.y + fs * 0.35), // off the left flank
+      ],
     });
   }
   for (const t of towns) {
@@ -322,6 +347,10 @@ export const splitRangeName = (name) => {
  * @property {string | null} parent
  * @property {{ x: number, y: number }[]} pts own peak-role member positions
  * @property {{ x: number, y: number }[]} childPts descendant members' positions
+ * @property {string[]} [memberNames] member WORK names — an eponymous range
+ *   (family named for its summit: Sageframe, Kanyō) suppresses its own label,
+ *   because the summit's work label already names the massif (Mont Blanc
+ *   names both the peak and the range).
  */
 
 /** @typedef {LabelOpts & { rangeNameScale: number, rangeNameInk: number }} RangeNameOpts */
@@ -370,6 +399,10 @@ export const rangeNameLayer = (ranges, opts) => {
     const { roman, native } = splitRangeName(r.name);
     const label = roman.toUpperCase();
     const hasChildren = r.childPts.length > 0;
+    // Eponymous suppression: when a member work already carries the range's
+    // name, the range says nothing — one name on the map, carried by the work.
+    const key = roman.trim().toLowerCase();
+    if ((r.memberNames ?? []).some((n) => (n || '').trim().toLowerCase() === key)) continue;
     if (hasChildren) {
       // Parent — one name spanning the union of its territory, widest-tracked
       // and quietest. It replaces the arc: a parent is named once, above the
