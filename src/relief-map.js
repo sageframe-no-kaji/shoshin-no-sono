@@ -20,7 +20,7 @@
  */
 
 import { REGISTER } from './register.js';
-import { mulberry32 } from './field.js';
+import { mulberry32, hashSeed } from './field.js';
 
 /** @typedef {import('./field.js').Heightfield} Heightfield */
 
@@ -193,102 +193,112 @@ export function reliefSvg(hf, opts) {
   return { svg, width, height };
 }
 
-/* ── The ridge style (2026-07-18) ─────────────────────────────────────────────
+/* ── The pencil relief (2026-07-18, session 12) ──────────────────────────────
  *
- * The second relief form: the hand-drawn-atlas mountain, ridge crests with
- * fall-line strokes running downhill off them — the physiographic sketch and
- * the fantasy-map massif, not the profile-line joy plot. Same oblique
- * projection and the same running-horizon hidden-line removal as reliefSvg;
- * what changes is the mark. A crest is a north-south local maximum chained
- * along x into a drawn ridgeline; from each crest short strokes walk the
- * gradient downhill on both flanks, and the SHADING is carried by those
- * strokes — dense, long, heavy on the SE (shadow) flank, sparse, short, faint
- * on the NW (lit) flank against the same NW sun. No fills: stroke density and
- * weight are the tone, exactly as in the profile style.
+ * The relief's rendered form — the session-12 design winner, replacing the
+ * rejected first ridge attempt (crest + sparse fall strokes: outline on empty
+ * paper, no tonal mass). Tone is drawn, not filled: seeded PENCIL HACHURE —
+ * short fall-line strokes walking the gradient downhill, laid dense and dark
+ * on the shadow flanks and thinning to bare paper on the lit faces and the
+ * snow-bleached summits. A cream-cased drawn coastline rings the land; the
+ * sea carries the committed engraved register (crest bands parallel to shore
+ * with feather combs) foreshortened into the oblique and hidden behind nearer
+ * terrain; drawn crest lines ride on top. Same oblique projection and
+ * running-horizon hidden-line removal as reliefSvg; every mark derives from
+ * the DEM alone, every jitter from the seed.
  */
 
-/** Ridge tunables shared with RELIEF_DEFAULTS carry the same values; seed drives
- * the stroke jitter (mulberry32 — reproducible, never Math.random). */
-const RIDGE_DEFAULTS = {
-  zScale: 14,
-  foreshorten: 0.62,
-  shear: 90,
-  weight: 0.4,
-  shade: 0.7,
+const PENCIL_DEFAULTS = {
+  zScale: 18,
+  foreshorten: 0.58,
+  shear: 80,
+  shade: 0.95,
+  stride: 1,
+  crestWeight: 0.6,
+  coastWeight: 1,
   seed: 1,
 };
 
-/** Crest extraction, all relative to the field max so the look holds across
- * scales: a crest sample must clear its N/S neighbors by MELT and sit above
- * MIN_ELEV; a chain hops at most JUMP rows column-to-column with elevations
- * within CLOSE, and must run at least MIN_CHAIN samples to draw. */
+/** Shade→darkness shaping: darkness = 1 − shade^GAMMA, then the summit bleach. */
+const PENCIL_GAMMA = 0.72;
+/** How completely the highest ground bleaches toward paper (the snow-cap read). */
+const PENCIL_ELEV_BLEACH = 0.78;
+/** Elevation curve of the bleach — high powers keep it to the true summits. */
+const PENCIL_BLEACH_EXP = 1.7;
+/** Below this darkness a sample lays no stroke — lit faces and caps stay paper. */
+const PENCIL_PAPER_FLOOR = 0.09;
+/** Hachure buckets: [darkness floor, stroke width, opacity], dark → light. */
+const PENCIL_TONES = /** @type {const} */ ([
+  [0.5, 0.52, 0.72], // dark — the shadow flanks
+  [0.3, 0.42, 0.5], // mid
+  [-Infinity, 0.34, 0.28], // light — the last strokes before bare paper
+]);
+/** Strokes per launch cell: darkness above these cuts lays up to 4 / 2. */
+const PENCIL_DENSE_CUT = 0.55;
+const PENCIL_MID_CUT = 0.3;
+/** Chance margin an extra stroke survives — rng() must beat darkness + this. */
+const PENCIL_EXTRA_KEEP = 0.12;
+/** Launch jitter within the stride cell, walk step, and per-step wobble. */
+const PENCIL_JITTER = 0.95;
+const PENCIL_STEP = 0.55;
+const PENCIL_WOBBLE = 0.32;
+/** Stroke length in walk steps: MIN + darkness × SPAN. */
+const PENCIL_STEPS_MIN = 3;
+const PENCIL_STEPS_SPAN = 4;
+/** The drawn crest line's seeded wobble in px, and its ink opacity. */
+const PENCIL_CREST_WOBBLE = 0.25;
+const PENCIL_CREST_OP = 0.85;
+
+/** Crest extraction (shared grammar with the recto's ranges), all relative to
+ * the field max so the look holds across scales: a crest sample must clear its
+ * N/S neighbors by MELT and sit above MIN_ELEV; a chain hops at most JUMP rows
+ * column-to-column with elevations within CLOSE, and runs at least MIN_CHAIN
+ * samples to draw. */
 const CREST_MIN_ELEV = 0.08; // × max — below this is foothill, not ridge
 const CREST_MELT = 0.001; // × max — how much a crest must top its N/S neighbors
-//   (tiny: smooth massifs top their neighbors only slightly; minElev, not melt,
-//   keeps the low crenellated foothills out — melt only breaks flat-ground ties)
 const CREST_CLOSE = 0.16; // × max — column-to-column elevation continuity
 const CREST_JUMP = 2; // rows a chain may wander per column
 const CREST_MIN_CHAIN = 4; // samples — shorter chains are noise, dropped
-/** Crest silhouette weight (× base) and its slight drawn wobble in px. */
-const CREST_WF = 1.5;
-const CREST_WOBBLE = 0.5;
 
-/** Fall-line walk: launch a walker off each crest sample by FLANK_OFFSET rows
- * to each flank, then descend STEP grid units per step for a seeded count of
- * steps, wobbling by WOBBLE px. Density and length ride the flank darkness. */
-const FALL_FLANK_OFFSET = 0.7;
-const FALL_STEP = 1.0;
-const FALL_STEPS_MIN = 3;
-const FALL_STEPS_MAX = 9;
-const FALL_WOBBLE = 0.35;
-/** The lit flank keeps this floor of its samples even at full chiaroscuro, so
- * the NW side reads as sparse strokes rather than empty paper. */
-const FALL_LIT_FLOOR = 0.15;
-/** Shade below this routes a stroke to the shadow bucket; at/above, the lit. */
-const FALL_SHADOW_CUT = 0.5;
-/** Fall bucket weights (× base) and opacities: shadow heavy, lit faint, and
- * the symmetric mid used when the shade dial is at 0. */
-const FALL_SHADOW_WF = 1.2;
-const FALL_LIT_WF = 0.5;
-const FALL_MID_WF = 1.0;
-const FALL_SHADOW_OP = 0.85;
-const FALL_LIT_OP = 0.4;
-const FALL_MID_OP = 0.6;
+/** The engraved sea: crest bands are iso-lines of distance-to-shore, spaced
+ * BAND px starting GAP px out, each a seeded sine of the along-crest arc; a
+ * feather comb of short seaward strokes subsamples the bands. */
+const SEA_COAST_GAP_PX = 13;
+const SEA_BAND_PX = 11;
+const SEA_BANDS = 22;
+const SEA_WAVELENGTH_PX = 42;
+const SEA_AMP_PX = 2;
+const SEA_WILD = 0.3; // per-band wavelength/amplitude variation
+const SEA_FEATHER_PROB = 0.4;
+const SEA_FEATHER_LEN_PX = 7;
+const SEA_TREMBLE = 0.45; // hand tremble on crest points, px
 
-/** Rule a waterline every Nth grid row across the calm sea. */
-const SEA_ROW_STEP = 4;
+/** The coastline: the shore contour at just-above-datum, cream-cased. */
+const COAST_LEVEL = 0.001;
+/** A coast point hides only inside a covered run at least this long — brief
+ * flickers behind a foothill are bridged so the near shore stays one line. */
+const COAST_MIN_HIDE = 7;
+/** Cream casing width added around the coast ink. */
+const COAST_CASE_PX = 2;
+
+/** @typedef {{ x: number, y: number, fj: number }} ProjPt projected screen point */
 
 /**
- * @typedef {Object} RidgeOpts
- * @property {number} [zScale] Px of lift per field unit — the vertical exaggeration.
- * @property {number} [foreshorten] Depth compression (0..1) — how flat the view angle is.
- * @property {number} [shear] Rightward shift of the FAR edge in px — the oblique angle.
- * @property {number} [weight] Base stroke weight (the fall-line mid tone).
- * @property {number} [shade] Chiaroscuro strength 0..1 — 0 is symmetric minimal
- *   strokes, 1 is dense/heavy shadow flank against sparse/faint lit flank.
- * @property {number} [seed] Seed for the deterministic stroke jitter.
- */
-
-/**
- * Draw the ridge-style relief.
+ * Clamped grid accessor.
  * @param {Heightfield} hf
- * @param {RidgeOpts} [opts]
- * @returns {Relief}
+ * @returns {(i: number, j: number) => number}
  */
-export function reliefRidgesSvg(hf, opts) {
-  const o = { ...RIDGE_DEFAULTS, ...opts };
-  const { cols, rows, cell } = hf;
-  const topPad = hf.max * o.zScale + 8;
-  const width = hf.width + o.shear;
-  const height = topPad + hf.height * o.foreshorten + 10;
-  const rnd = mulberry32(o.seed >>> 0);
+const clampAt = (hf) => (i, j) =>
+  hf.field[Math.max(0, Math.min(hf.rows - 1, j)) * hf.cols + Math.max(0, Math.min(hf.cols - 1, i))];
 
-  const at = (/** @type {number} */ i, /** @type {number} */ j) =>
-    hf.field[Math.max(0, Math.min(rows - 1, j)) * cols + Math.max(0, Math.min(cols - 1, i))];
-
-  /** Bilinear height at a continuous grid coordinate — the fall walk needs it
-   * between samples. @param {number} fi @param {number} fj */
-  const sampleH = (fi, fj) => {
+/**
+ * Bilinear sample of the heightfield at a continuous grid coordinate.
+ * @param {Heightfield} hf
+ * @returns {(fi: number, fj: number) => number}
+ */
+const bilinearAt = (hf) => {
+  const at = clampAt(hf);
+  return (fi, fj) => {
     const i0 = Math.floor(fi);
     const j0 = Math.floor(fj);
     const tx = fi - i0;
@@ -299,43 +309,291 @@ export function reliefRidgesSvg(hf, opts) {
     const d = at(i0 + 1, j0 + 1);
     return (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty;
   };
+};
 
-  /**
-   * Hillshade at a continuous sample against the NW sun — the same analytic
-   * shade reliefSvg uses, so the two styles model the light identically.
-   * @param {number} fi @param {number} fj
-   */
-  const shadeAt = (fi, fj) => {
-    const gx = ((sampleH(fi + 1, fj) - sampleH(fi - 1, fj)) / (2 * cell)) * SHADE_SLOPE;
-    const gy = ((sampleH(fi, fj + 1) - sampleH(fi, fj - 1)) / (2 * cell)) * SHADE_SLOPE;
-    const inv = 1 / Math.hypot(gx, gy, 1);
-    const dot = -gx * inv * LIGHT.x + -gy * inv * LIGHT.y + inv * LIGHT.z;
-    return Math.max(0, Math.min(1, dot));
+/**
+ * Analytic NW-sun hillshade precomputed over the whole grid — the same light
+ * reliefSvg models per sample. 1 = fully lit, 0 = deepest shadow.
+ * @param {Heightfield} hf
+ * @returns {Float64Array}
+ */
+function computeShade(hf) {
+  const { cols, rows, cell } = hf;
+  const at = clampAt(hf);
+  const out = new Float64Array(cols * rows);
+  for (let j = 0; j < rows; j++)
+    for (let i = 0; i < cols; i++) {
+      const gx = ((at(i + 1, j) - at(i - 1, j)) / (2 * cell)) * SHADE_SLOPE;
+      const gy = ((at(i, j + 1) - at(i, j - 1)) / (2 * cell)) * SHADE_SLOPE;
+      const inv = 1 / Math.hypot(gx, gy, 1);
+      const dot = -gx * inv * LIGHT.x + -gy * inv * LIGHT.y + inv * LIGHT.z;
+      out[j * cols + i] = dot < 0 ? 0 : dot > 1 ? 1 : dot;
+    }
+  return out;
+}
+
+/**
+ * Chamfer distance-to-shore over the sea in cell units — the sea's iso-field
+ * (land cells are 0). Two-pass 3-4 chamfer with Borgefors weights.
+ * @param {Heightfield} hf
+ * @returns {Float64Array}
+ */
+function shoreDist(hf) {
+  const { cols, rows, field } = hf;
+  const N = cols * rows;
+  const BIG = 1e6;
+  const d = new Float64Array(N);
+  for (let k = 0; k < N; k++) d[k] = field[k] > SEA_EPS ? 0 : BIG;
+  const A = 0.9619;
+  const B = 1.3604;
+  /** @type {[number, number, number][]} */
+  const fwd = [
+    [-1, 0, A],
+    [-1, -1, B],
+    [0, -1, A],
+    [1, -1, B],
+  ];
+  /** @type {[number, number, number][]} */
+  const bwd = [
+    [1, 0, A],
+    [1, 1, B],
+    [0, 1, A],
+    [-1, 1, B],
+  ];
+  /** @param {number} i @param {number} j @param {number} idx @param {[number, number, number][]} off */
+  const relax = (i, j, idx, off) => {
+    for (const [dx, dy, w] of off) {
+      const x = i + dx;
+      const y = j + dy;
+      if (x < 0 || y < 0 || x >= cols || y >= rows) continue;
+      const v = d[y * cols + x] + w;
+      if (v < d[idx]) d[idx] = v;
+    }
   };
+  for (let j = 0; j < rows; j++)
+    for (let i = 0; i < cols; i++) {
+      const idx = j * cols + i;
+      if (d[idx] !== 0) relax(i, j, idx, fwd);
+    }
+  for (let j = rows - 1; j >= 0; j--)
+    for (let i = cols - 1; i >= 0; i--) {
+      const idx = j * cols + i;
+      if (d[idx] !== 0) relax(i, j, idx, bwd);
+    }
+  return d;
+}
 
-  /** Project a continuous (fi, fj, h) to screen — the shared oblique math. @param {number} fi @param {number} fj @param {number} h */
+/**
+ * Marching squares over a scalar grid: the unordered crossing segments
+ * [x0, y0, x1, y1] (continuous grid coords) of the iso-line at `level`.
+ * @param {Float64Array} field @param {number} cols @param {number} rows @param {number} level
+ * @returns {[number, number, number, number][]}
+ */
+function isoSegments(field, cols, rows, level) {
+  /** @type {[number, number, number, number][]} */
+  const segs = [];
+  const at = (/** @type {number} */ i, /** @type {number} */ j) => field[j * cols + i];
+  for (let j = 0; j < rows - 1; j++)
+    for (let i = 0; i < cols - 1; i++) {
+      const a = at(i, j); // TL
+      const b = at(i + 1, j); // TR
+      const c = at(i + 1, j + 1); // BR
+      const e = at(i, j + 1); // BL
+      const A = a > level;
+      const Bv = b > level;
+      const C = c > level;
+      const E = e > level;
+      /** @type {[number, number][]} */
+      const edges = [];
+      if (A !== Bv) edges.push([i + (level - a) / (b - a), j]); // top
+      if (Bv !== C) edges.push([i + 1, j + (level - b) / (c - b)]); // right
+      if (C !== E) edges.push([i + (level - e) / (c - e), j + 1]); // bottom
+      if (A !== E) edges.push([i, j + (level - a) / (e - a)]); // left
+      if (edges.length === 2) segs.push([edges[0][0], edges[0][1], edges[1][0], edges[1][1]]);
+      else if (edges.length === 4) {
+        // saddle cell — pair top/left and right/bottom
+        segs.push([edges[0][0], edges[0][1], edges[3][0], edges[3][1]]);
+        segs.push([edges[1][0], edges[1][1], edges[2][0], edges[2][1]]);
+      }
+    }
+  return segs;
+}
+
+/**
+ * Chain unordered iso-segments into continuous polylines (so the shore is one
+ * stroke with round joins, not a bead of round-capped fragments).
+ * @param {[number, number, number, number][]} segs
+ * @returns {[number, number][][]}
+ */
+function chainSegments(segs) {
+  const key = (/** @type {number} */ x, /** @type {number} */ y) => Math.round(x * 50) + ',' + Math.round(y * 50);
+  /** @type {Map<string, { idx: number, from: [number, number], to: [number, number] }[]>} */
+  const adj = new Map();
+  segs.forEach((s, idx) => {
+    /** @type {[[number, number], [number, number]][]} */
+    const both = [
+      [[s[0], s[1]], [s[2], s[3]]],
+      [[s[2], s[3]], [s[0], s[1]]],
+    ];
+    for (const [p, q] of both) {
+      const k = key(p[0], p[1]);
+      if (!adj.has(k)) adj.set(k, []);
+      /** @type {{ idx: number, from: [number, number], to: [number, number] }[]} */ (adj.get(k)).push({
+        idx,
+        from: p,
+        to: q,
+      });
+    }
+  });
+  /** @type {Set<number>} */
+  const used = new Set();
+  /** @type {[number, number][][]} */
+  const chains = [];
+  /** Consume unused segments outward from a point, one link at a time.
+   * @param {[number, number]} startPt @returns {[number, number][]} */
+  const walkFrom = (startPt) => {
+    /** @type {[number, number][]} */
+    const pts = [];
+    let k = key(startPt[0], startPt[1]);
+    for (;;) {
+      const list = adj.get(k) || [];
+      let nx = null;
+      for (const e of list)
+        if (!used.has(e.idx)) {
+          nx = e;
+          break;
+        }
+      if (!nx) break;
+      used.add(nx.idx);
+      pts.push(nx.to);
+      k = key(nx.to[0], nx.to[1]);
+    }
+    return pts;
+  };
+  // Walk BOTH directions from each seed segment: marching squares hands the
+  // segments back in row-major order with a consistent winding, so a one-way
+  // walk would fragment a straight shore into 2-point stubs (and stub-length
+  // covered runs would defeat the coast's occlusion gap-bridging).
+  segs.forEach((s, idx) => {
+    if (used.has(idx)) return;
+    used.add(idx);
+    /** @type {[number, number]} */
+    const from = [s[0], s[1]];
+    /** @type {[number, number]} */
+    const to = [s[2], s[3]];
+    const fwd = walkFrom(to);
+    const bwd = walkFrom(from);
+    chains.push([...bwd.reverse(), from, to, ...fwd]);
+  });
+  return chains;
+}
+
+/**
+ * Crest chains — N/S local maxima chained left→right along x, DEM only.
+ * @param {Heightfield} hf
+ * @returns {{ i: number, j: number }[][]}
+ */
+function crestChains(hf) {
+  const { cols, rows, max } = hf;
+  const at = clampAt(hf);
+  const minElev = CREST_MIN_ELEV * max;
+  const melt = CREST_MELT * max;
+  const close = CREST_CLOSE * max;
+  /** @type {number[][]} crest samples per column */
+  const crestCols = [];
+  for (let i = 0; i < cols; i++) {
+    /** @type {number[]} */
+    const js = [];
+    for (let j = 1; j < rows - 1; j++) {
+      const h = at(i, j);
+      if (h <= minElev) continue;
+      if (h > at(i, j - 1) + melt && h > at(i, j + 1) + melt) js.push(j);
+    }
+    crestCols.push(js);
+  }
+  /** @type {Set<number>} */
+  const used = new Set();
+  /** @type {{ i: number, j: number }[][]} */
+  const chains = [];
+  for (let i = 0; i < cols; i++)
+    for (const j0 of crestCols[i]) {
+      if (used.has(i * rows + j0)) continue;
+      /** @type {{ i: number, j: number }[]} */
+      const chain = [];
+      let ci = i;
+      let cj = j0;
+      for (;;) {
+        const k = ci * rows + cj;
+        if (used.has(k)) break;
+        used.add(k);
+        chain.push({ i: ci, j: cj });
+        const next = crestCols[ci + 1];
+        if (!next) break;
+        let best = -1;
+        let bestDj = Infinity;
+        for (const nj of next) {
+          if (used.has((ci + 1) * rows + nj)) continue;
+          const dj = Math.abs(nj - cj);
+          if (dj > CREST_JUMP || dj >= bestDj) continue;
+          if (Math.abs(at(ci + 1, nj) - at(ci, cj)) > close) continue;
+          bestDj = dj;
+          best = nj;
+        }
+        if (best < 0) break;
+        ci += 1;
+        cj = best;
+      }
+      if (chain.length >= CREST_MIN_CHAIN) chains.push(chain);
+    }
+  return chains;
+}
+
+/**
+ * @typedef {Object} PencilOpts
+ * @property {number} [zScale] Px of lift per field unit — the vertical exaggeration.
+ * @property {number} [foreshorten] Depth compression (0..1) — how flat the view angle is.
+ * @property {number} [shear] Rightward shift of the FAR edge in px — the oblique angle.
+ * @property {number} [shade] Hachure strength 0..1 — 0 is a quiet plate (sea,
+ *   coast, crests on bare paper), 1 is full chiaroscuro.
+ * @property {number} [stride] Launch a hachure walker every Nth grid cell
+ *   (1 = the full grid; 2 quarters the density).
+ * @property {number} [crestWeight] Drawn crest-line stroke weight.
+ * @property {number} [coastWeight] Coastline ink weight (its cream casing rides +2 px).
+ * @property {number} [seed] Seed for every deterministic jitter — strokes, waves, tremble.
+ */
+
+/**
+ * Draw the pencil relief.
+ * @param {Heightfield} hf
+ * @param {PencilOpts} [opts]
+ * @returns {Relief}
+ */
+export function reliefPencilSvg(hf, opts) {
+  const o = { ...PENCIL_DEFAULTS, ...opts };
+  const { cols, rows, cell, max } = hf;
+  const topPad = max * o.zScale + 8;
+  const width = hf.width + o.shear;
+  const height = topPad + hf.height * o.foreshorten + 12;
+
+  /** The shared oblique projection. @param {number} fi @param {number} fj @param {number} h @returns {ProjPt} */
   const project = (fi, fj, h) => {
     const depth = fj >= rows - 1 ? 0 : (rows - 1 - fj) / Math.max(1, rows - 1);
-    const baseY = topPad + fj * cell * o.foreshorten;
-    return { x: fi * cell + depth * o.shear, y: baseY - h * o.zScale, fj };
+    return { x: fi * cell + depth * o.shear, y: topPad + fj * cell * o.foreshorten - h * o.zScale, fj };
   };
 
-  // The running horizon, snapshot per row (ho-08 hidden-line, ridge form): a
+  // The running horizon, snapshot per row (ho-08 hidden-line, mark form): a
   // point at grid row j is occluded by any NEARER terrain (rows > j) that
-  // projects higher in its screen column. reliefSvg carries one evolving
-  // horizon because it draws whole rows front-to-back; ridge marks land at
-  // arbitrary rows, so we snapshot the horizon BEFORE folding each row in and
-  // test a mark against the snapshot for its own row.
+  // projects higher in its screen column. Marks land at arbitrary rows, so we
+  // snapshot the horizon BEFORE folding each row in and test a mark against
+  // the snapshot for its own row.
   const spanW = Math.ceil(width) + 2;
   /** @type {Float64Array[]} horizonAt[j] = min screen-y over rows nearer than j */
   const horizonAt = new Array(rows);
   const running = new Float64Array(spanW).fill(Infinity);
   /**
    * Rasterize a projected profile segment into the running horizon — every
-   * integer column the segment spans takes the interpolated screen-y (min).
-   * A terrain row is a CONTINUOUS silhouette, so its horizon must fill the gaps
-   * between grid samples; otherwise a stroke that wanders to a fractional
-   * column between samples slips through an unfilled slot and never occludes.
+   * integer column the segment spans takes the interpolated screen-y (min),
+   * so fractional-column marks can't slip between grid samples.
    * @param {{x: number, y: number}} a @param {{x: number, y: number}} b
    */
   const raster = (a, b) => {
@@ -343,8 +601,7 @@ export function reliefRidgesSvg(hf, opts) {
     let y0 = a.y;
     let x1 = b.x;
     let y1 = b.y;
-    // Terrain rows always run left→right, but raster is a general segment helper
-    // — the swap keeps it correct if ever fed a reversed pair.
+    // Terrain rows always run left→right; the swap keeps raster general.
     /* v8 ignore start */
     if (x1 < x0) {
       [x0, x1] = [x1, x0];
@@ -368,7 +625,7 @@ export function reliefRidgesSvg(hf, opts) {
     }
   }
 
-  /** Is a projected point visible — clear of the horizon of everything nearer? @param {{x: number, y: number, fj: number}} p */
+  /** Is a projected point clear of the horizon of everything nearer? @param {ProjPt} p */
   const visible = (p) => {
     const col = Math.round(p.x);
     /* v8 ignore next */
@@ -380,9 +637,9 @@ export function reliefRidgesSvg(hf, opts) {
   /**
    * Emit a projected polyline into a bucket, split wherever the horizon hides
    * it — a stroke never draws through nearer terrain.
-   * @param {{x: number, y: number, fj: number}[]} pts @param {string[]} bucket
+   * @param {ProjPt[]} pts @param {string[]} bucket
    */
-  const emitPoly = (pts, bucket) => {
+  const pushPoly = (pts, bucket) => {
     let run = '';
     let count = 0;
     const flush = () => {
@@ -401,169 +658,187 @@ export function reliefRidgesSvg(hf, opts) {
     flush();
   };
 
-  const max = hf.max;
-  /** @type {string[]} */
-  const crest = [];
-  /** @type {string[]} */
-  const fallShadow = [];
-  /** @type {string[]} */
-  const fallLit = [];
-  /** @type {string[]} */
-  const fallMid = [];
-  /** @type {string[]} */
-  const sea = [];
+  let svg = `<rect x="0" y="0" width="${width.toFixed(0)}" height="${height.toFixed(0)}" fill="${REGISTER.paper}"/>`;
 
-  // ── Sea: sparse ruled waterlines, so the land rises out of calm water ──────
-  for (let j = 0; j < rows; j += SEA_ROW_STEP) {
-    /** @type {{x: number, y: number, fj: number}[]} */
-    let waterRun = [];
-    const flushWater = () => {
-      if (waterRun.length >= 2) emitPoly(waterRun, sea);
-      waterRun = [];
+  // ── The engraved sea: crest bands (iso-lines of shore distance) + combs ────
+  {
+    const dfield = shoreDist(hf);
+    const dAt = (/** @type {number} */ x, /** @type {number} */ y) => {
+      x = Math.max(0, Math.min(cols - 1, x));
+      y = Math.max(0, Math.min(rows - 1, y));
+      const i0 = Math.floor(x);
+      const j0 = Math.floor(y);
+      const tx = x - i0;
+      const ty = y - j0;
+      const i1 = Math.min(cols - 1, i0 + 1);
+      const j1 = Math.min(rows - 1, j0 + 1);
+      const a = dfield[j0 * cols + i0];
+      const b = dfield[j0 * cols + i1];
+      const c = dfield[j1 * cols + i0];
+      const e = dfield[j1 * cols + i1];
+      return (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + e * tx) * ty;
     };
-    for (let i = 0; i < cols; i++) {
-      if (hf.field[j * cols + i] <= SEA_EPS) waterRun.push(project(i, j, 0));
-      else flushWater();
+    /** Seaward unit normal of the shore-distance field. @param {number} x @param {number} y @returns {[number, number]} */
+    const normal = (x, y) => {
+      const gx = dAt(x + 0.6, y) - dAt(x - 0.6, y);
+      const gy = dAt(x, y + 0.6) - dAt(x, y - 0.6);
+      const m = Math.hypot(gx, gy) || 1;
+      return [gx / m, gy / m];
+    };
+    const rng = mulberry32(hashSeed('sea', o.seed));
+    const coastGap = SEA_COAST_GAP_PX / cell;
+    const band = SEA_BAND_PX / cell;
+    /** @type {string[]} */
+    const crest = [];
+    /** @type {string[]} */
+    const feath = [];
+    for (let k = 0; k < SEA_BANDS; k++) {
+      const level = coastGap + k * band;
+      // Per-band character (wavelength, amplitude) off its own stable stream.
+      const r = mulberry32((Math.imul(o.seed, 2654435761) ^ (k * 40503)) >>> 0);
+      const wl = SEA_WAVELENGTH_PX * (1 + (r() - 0.5) * 0.5 * SEA_WILD);
+      const amp = SEA_AMP_PX * (1 + (r() - 0.5) * SEA_WILD);
+      for (const [x0, y0, x1, y1] of isoSegments(dfield, cols, rows, level)) {
+        /** Sine-displaced, hand-trembled crest point. @param {number} x @param {number} y */
+        const disp = (x, y) => {
+          const [nx, ny] = normal(x, y);
+          const s = x * cell * -ny + y * cell * nx; // along-crest arc proxy (px)
+          const u = amp * Math.sin((2 * Math.PI * s) / wl);
+          const p = project(x + nx * (u / cell), y + ny * (u / cell), 0);
+          p.y += (rng() - 0.5) * SEA_TREMBLE;
+          return p;
+        };
+        const p0 = disp(x0, y0);
+        const p1 = disp(x1, y1);
+        if (visible(p0) && visible(p1))
+          crest.push(`M${p0.x.toFixed(1)} ${p0.y.toFixed(1)}L${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`);
+        if (rng() < SEA_FEATHER_PROB) {
+          const mx = (x0 + x1) / 2;
+          const my = (y0 + y1) / 2;
+          const [nx, ny] = normal(mx, my);
+          const flen = SEA_FEATHER_LEN_PX / cell;
+          const a = project(mx, my, 0);
+          const b = project(mx + nx * flen, my + ny * flen, 0);
+          if (visible(a) && visible(b))
+            feath.push(`M${a.x.toFixed(1)} ${a.y.toFixed(1)}L${b.x.toFixed(1)} ${b.y.toFixed(1)}`);
+        }
+      }
     }
-    flushWater();
+    if (feath.length > 0)
+      svg += `<path d="${feath.join('')}" fill="none" stroke="${REGISTER.waterInk}" stroke-width="0.3" opacity="0.42" stroke-linecap="round"/>`;
+    if (crest.length > 0)
+      svg += `<path d="${crest.join('')}" fill="none" stroke="${REGISTER.waterInk}" stroke-width="0.42" opacity="0.7" stroke-linecap="round"/>`;
   }
 
-  // ── Crests + fall lines: only where there is terrain to model ──────────────
-  if (max > 0) {
-    const minElev = CREST_MIN_ELEV * max;
-    const melt = CREST_MELT * max;
-    const close = CREST_CLOSE * max;
-    // Crest samples per column (a column may host several ridge crossings).
-    /** @type {number[][]} */
-    const crestCols = [];
-    for (let i = 0; i < cols; i++) {
-      /** @type {number[]} */
-      const js = [];
-      for (let j = 1; j < rows - 1; j++) {
-        const h = at(i, j);
-        if (h <= minElev) continue;
-        if (h > at(i, j - 1) + melt && h > at(i, j + 1) + melt) js.push(j);
-      }
-      crestCols.push(js);
-    }
-
-    // Chain crest samples left→right into ridgelines: from each unused sample,
-    // hop to the nearest in-continuity crest in the next column until none fits.
-    /** @type {Set<number>} */
-    const used = new Set();
-    /** @type {{ i: number, j: number }[][]} */
-    const chains = [];
-    for (let i = 0; i < cols; i++) {
-      for (const j0 of crestCols[i]) {
-        if (used.has(i * rows + j0)) continue;
-        /** @type {{ i: number, j: number }[]} */
-        const chain = [];
-        let ci = i;
-        let cj = j0;
-        for (;;) {
-          const key = ci * rows + cj;
-          if (used.has(key)) break;
-          used.add(key);
-          chain.push({ i: ci, j: cj });
-          const next = crestCols[ci + 1];
-          if (!next) break;
-          let best = -1;
-          let bestDj = Infinity;
-          for (const nj of next) {
-            if (used.has((ci + 1) * rows + nj)) continue;
-            const dj = Math.abs(nj - cj);
-            if (dj > CREST_JUMP || dj >= bestDj) continue;
-            if (Math.abs(at(ci + 1, nj) - at(ci, cj)) > close) continue;
-            bestDj = dj;
-            best = nj;
-          }
-          if (best < 0) break;
-          ci += 1;
-          cj = best;
-        }
-        if (chain.length >= CREST_MIN_CHAIN) chains.push(chain);
-      }
-    }
-
-    for (const chain of chains) {
-      // The drawn crest: the chain projected with a fine seeded wobble so it
-      // reads as a pen line, not a plotted one.
-      /** @type {{x: number, y: number, fj: number}[]} */
-      const crestPts = [];
-      for (const { i, j } of chain) {
-        const p = project(i, j, at(i, j));
-        p.y += (rnd() - 0.5) * CREST_WOBBLE;
-        crestPts.push(p);
-      }
-      emitPoly(crestPts, crest);
-
-      // Fall lines off both flanks of each crest sample. The south (SE) flank
-      // faces away from the NW sun into shadow — kept dense, long, heavy; the
-      // north (NW) flank is lit — kept sparse, short, faint. That asymmetry IS
-      // the shading, and the shade dial scales it (0 = symmetric minimal).
-      for (const { i, j } of chain) {
-        for (const dir of /** @type {const} */ ([1, -1])) {
-          let fi = i;
-          let fj = j + FALL_FLANK_OFFSET * dir;
-          const s = shadeAt(fi, fj);
-          const darkness = 1 - s;
-          const keep =
-            o.shade <= 0 ? 0.5 : (1 - o.shade) * 0.5 + o.shade * (FALL_LIT_FLOOR + (1 - FALL_LIT_FLOOR) * darkness);
-          if (rnd() >= keep) continue;
-          const lengthFrac = o.shade <= 0 ? 0.5 : (1 - o.shade) * 0.5 + o.shade * darkness;
-          const steps = FALL_STEPS_MIN + Math.round((FALL_STEPS_MAX - FALL_STEPS_MIN) * lengthFrac);
-          /** @type {{x: number, y: number, fj: number}[]} */
-          const walk = [project(fi, fj, sampleH(fi, fj))];
-          for (let s2 = 0; s2 < steps; s2++) {
-            const gx = sampleH(fi + 0.5, fj) - sampleH(fi - 0.5, fj);
-            const gy = sampleH(fi, fj + 0.5) - sampleH(fi, fj - 0.5);
+  // ── The pencil hachure: fall-line strokes; density and darkness ARE the tone
+  {
+    const shadeArr = computeShade(hf);
+    const sh = bilinearAt(hf);
+    const rng = mulberry32(hashSeed('pencil', o.seed));
+    /** @type {string[][]} one path bucket per tone, dark → light */
+    const buckets = PENCIL_TONES.map(() => []);
+    const st = Math.max(1, Math.round(o.stride));
+    for (let j = 1; j < rows - 1; j += st)
+      for (let i = 1; i < cols - 1; i += st) {
+        const h = hf.field[j * cols + i];
+        if (h <= SEA_EPS) continue;
+        let darkness = 1 - Math.pow(shadeArr[j * cols + i], PENCIL_GAMMA);
+        darkness *= 1 - PENCIL_ELEV_BLEACH * Math.pow(h / max, PENCIL_BLEACH_EXP); // snow-bleach the summits
+        darkness *= o.shade;
+        if (darkness <= PENCIL_PAPER_FLOOR) continue; // lit faces & caps stay paper
+        const nMax = darkness > PENCIL_DENSE_CUT ? 4 : darkness > PENCIL_MID_CUT ? 2 : 1;
+        for (let t = 0; t < nMax; t++) {
+          if (t > 0 && rng() > darkness + PENCIL_EXTRA_KEEP) continue;
+          let fi = i + (rng() - 0.5) * PENCIL_JITTER * st;
+          let fj = j + (rng() - 0.5) * PENCIL_JITTER * st;
+          const steps = PENCIL_STEPS_MIN + Math.round(darkness * PENCIL_STEPS_SPAN);
+          /** @type {ProjPt[]} */
+          const pts = [project(fi, fj, sh(fi, fj))];
+          for (let s = 0; s < steps; s++) {
+            const gx = sh(fi + 0.5, fj) - sh(fi - 0.5, fj);
+            const gy = sh(fi, fj + 0.5) - sh(fi, fj - 0.5);
             let ux = -gx;
             let uy = -gy;
-            const mag = Math.hypot(ux, uy);
-            // A walker launched off the crest is always on a slope; this guards
-            // the rare dead-flat shoulder, pushing on downhill along the flank.
-            /* v8 ignore start */
-            if (mag < 1e-6) {
-              ux = 0;
-              uy = dir;
-            } /* v8 ignore stop */ else {
-              ux /= mag;
-              uy /= mag;
-            }
-            const wob = (rnd() - 0.5) * FALL_WOBBLE;
-            fi += ux * FALL_STEP - uy * wob;
-            fj += uy * FALL_STEP + ux * wob;
-            const h = sampleH(fi, fj);
-            if (h <= SEA_EPS || fi < 0 || fi > cols - 1 || fj < 0 || fj > rows - 1) break;
-            walk.push(project(fi, fj, h));
+            const m = Math.hypot(ux, uy) || 1;
+            ux /= m;
+            uy /= m;
+            const wob = (rng() - 0.5) * PENCIL_WOBBLE;
+            fi += ux * PENCIL_STEP * st - uy * wob;
+            fj += uy * PENCIL_STEP * st + ux * wob;
+            const hh = sh(fi, fj);
+            if (hh <= SEA_EPS || fi < 1 || fi > cols - 2 || fj < 1 || fj > rows - 2) break;
+            pts.push(project(fi, fj, hh));
           }
-          const bucket = o.shade <= 0 ? fallMid : darkness >= 1 - FALL_SHADOW_CUT ? fallShadow : fallLit;
-          emitPoly(walk, bucket);
+          pushPoly(pts, buckets[darkness > PENCIL_TONES[0][0] ? 0 : darkness > PENCIL_TONES[1][0] ? 1 : 2]);
         }
       }
+    for (let t = PENCIL_TONES.length - 1; t >= 0; t--) {
+      // paint light → dark so the shadow mass sits on top
+      if (buckets[t].length === 0) continue;
+      svg += `<path d="${buckets[t].join('')}" fill="none" stroke="${REGISTER.ink}" stroke-width="${PENCIL_TONES[t][1]}" opacity="${PENCIL_TONES[t][2]}" stroke-linecap="round"/>`;
     }
   }
 
-  let svg = `<rect x="0" y="0" width="${width.toFixed(0)}" height="${height.toFixed(0)}" fill="${REGISTER.paper}"/>`;
-  if (sea.length > 0) {
-    svg += `<path d="${sea.join('')}" fill="none" stroke="${REGISTER.waterInk}" stroke-width="${(o.weight * 0.7).toFixed(2)}" opacity="0.4" stroke-linecap="round"/>`;
+  // ── The coastline: shore contour, chained, cream-cased then inked ──────────
+  {
+    const chains = chainSegments(isoSegments(hf.field, cols, rows, COAST_LEVEL));
+    /** @type {string[]} */
+    const arr = [];
+    for (const chain of chains) {
+      const pts = chain.map(([x, y]) => project(x, y, 0));
+      const cov = pts.map((p) => !visible(p));
+      // Gap-bridging occlusion: only a sustained covered run (a real peak in
+      // front) hides the shore; brief flickers behind a foothill are bridged
+      // so the near shore reads as one continuous line, not a bead of dashes.
+      for (let i = 0; i < cov.length; ) {
+        if (!cov[i]) {
+          i += 1;
+          continue;
+        }
+        let j = i;
+        while (j < cov.length && cov[j]) j += 1;
+        if (j - i < COAST_MIN_HIDE) for (let k = i; k < j; k++) cov[k] = false;
+        i = j;
+      }
+      let run = '';
+      let count = 0;
+      for (let k = 0; k < pts.length; k++) {
+        if (cov[k]) {
+          if (count >= 2) arr.push(run);
+          run = '';
+          count = 0;
+          continue;
+        }
+        run += `${count === 0 ? 'M' : 'L'}${pts[k].x.toFixed(1)} ${pts[k].y.toFixed(1)}`;
+        count += 1;
+      }
+      if (count >= 2) arr.push(run);
+    }
+    if (arr.length > 0) {
+      const d = arr.join('');
+      svg +=
+        `<path d="${d}" fill="none" stroke="${REGISTER.paper}" stroke-width="${(o.coastWeight + COAST_CASE_PX).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>` +
+        `<path d="${d}" fill="none" stroke="${REGISTER.ink}" stroke-width="${o.coastWeight.toFixed(2)}" stroke-linecap="round" stroke-linejoin="round" opacity="0.95"/>`;
+    }
   }
-  // Fall strokes paint light → dark so the shadow flank sits on top; the shade
-  // dial lerps each bucket's weight/opacity back toward the uniform mid.
-  /** @type {[string[], number, number][]} */
-  const fallBuckets = [
-    [fallLit, FALL_LIT_WF, FALL_LIT_OP],
-    [fallMid, FALL_MID_WF, FALL_MID_OP],
-    [fallShadow, FALL_SHADOW_WF, FALL_SHADOW_OP],
-  ];
-  for (const [buf, wfBase, opBase] of fallBuckets) {
-    if (buf.length === 0) continue;
-    const wf = 1 + (wfBase - 1) * o.shade;
-    const op = FALL_MID_OP + (opBase - FALL_MID_OP) * o.shade;
-    svg += `<path d="${buf.join('')}" fill="none" stroke="${REGISTER.ink}" stroke-width="${(o.weight * wf).toFixed(2)}" opacity="${op.toFixed(2)}" stroke-linecap="round"/>`;
+
+  // ── Drawn crest lines ride on top of the tone ──────────────────────────────
+  {
+    const at = clampAt(hf);
+    const rng = mulberry32(hashSeed('crest', o.seed));
+    /** @type {string[]} */
+    const arr = [];
+    for (const chain of crestChains(hf)) {
+      const pts = chain.map(({ i, j }) => {
+        const p = project(i, j, at(i, j));
+        p.y += (rng() - 0.5) * PENCIL_CREST_WOBBLE;
+        return p;
+      });
+      pushPoly(pts, arr);
+    }
+    if (arr.length > 0)
+      svg += `<path d="${arr.join('')}" fill="none" stroke="${REGISTER.ink}" stroke-width="${o.crestWeight}" opacity="${PENCIL_CREST_OP}" stroke-linecap="round" stroke-linejoin="round"/>`;
   }
-  if (crest.length > 0) {
-    svg += `<path d="${crest.join('')}" fill="none" stroke="${REGISTER.ink}" stroke-width="${(o.weight * CREST_WF).toFixed(2)}" opacity="0.9" stroke-linecap="round" stroke-linejoin="round"/>`;
-  }
+
   return { svg, width, height };
 }

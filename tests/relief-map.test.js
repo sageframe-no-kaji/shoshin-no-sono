@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { reliefSvg, reliefRidgesSvg } from '../src/relief-map.js';
+import { reliefSvg, reliefPencilSvg } from '../src/relief-map.js';
 import { REGISTER } from '../src/register.js';
 
 /**
@@ -85,85 +85,83 @@ describe('reliefSvg — the shaded pen-and-ink profile relief', () => {
   });
 });
 
-describe('reliefRidgesSvg — the ridge-and-fall-line atlas mountains', () => {
-  /** An E-W ridge: a crest at row 5 falling off symmetrically to N and S. @param {number} cols */
-  const ewRidge = (cols = 31) => mkHf((_i, j) => Math.max(0, 8 - Math.abs(j - 5) * 2), cols, 11);
+describe('reliefPencilSvg — the pencil-hachure rendered relief (session 12)', () => {
+  /** A round island: a central peak falling to the exact-0 sea before the rim. */
+  const island = (cols = 21, rows = 21) =>
+    mkHf((i, j) => Math.max(0, 8 - Math.hypot(i - 10, j - 10) * 1.2), cols, rows);
 
-  /** Ink paths with their weight and subpath (M) count. The crest path is the
-   * only one carrying stroke-linejoin; fall buckets differ by weight. @param {string} svg */
-  const inkPaths = (svg) =>
-    [...svg.matchAll(/<path d="([^"]*)"[^>]*stroke="#2B2B2B" stroke-width="([\d.]+)"([^>]*)>/g)].map((m) => ({
-      d: m[1],
-      w: Number(m[2]),
-      m: (m[1].match(/M/g) ?? []).length,
-      crest: m[3].includes('stroke-linejoin'),
-    }));
+  /** Total subpath (M) count across every ink-colored path. @param {string} svg */
+  const inkSubpaths = (svg) => pathsFor(svg, REGISTER.ink).reduce((n, d) => n + (d.match(/M/g) ?? []).length, 0);
 
-  it('is deterministic from (hf, seed)', () => {
-    const hf = ewRidge();
-    expect(reliefRidgesSvg(hf, { seed: 9 }).svg).toBe(reliefRidgesSvg(hf, { seed: 9 }).svg);
+  it('is deterministic from (hf, seed); a different seed redraws', () => {
+    const hf = island();
+    expect(reliefPencilSvg(hf, { seed: 9 }).svg).toBe(reliefPencilSvg(hf, { seed: 9 }).svg);
+    expect(reliefPencilSvg(hf, { seed: 1 }).svg).not.toBe(reliefPencilSvg(hf, { seed: 2 }).svg);
   });
 
-  it('a different seed jitters the strokes to a different drawing', () => {
-    const hf = ewRidge();
-    expect(reliefRidgesSvg(hf, { seed: 1 }).svg).not.toBe(reliefRidgesSvg(hf, { seed: 2 }).svg);
+  it('an island draws all four systems: engraved sea, hachure tone, cased coast, crest', () => {
+    const { svg } = reliefPencilSvg(island(), { seed: 3 });
+    expect(pathsFor(svg, REGISTER.waterInk).length).toBeGreaterThan(0); // wave bands/combs
+    expect(pathsFor(svg, REGISTER.paper).length).toBeGreaterThan(0); // the coast's cream casing
+    expect(svg).toContain('opacity="0.95"'); // the coast ink over it
+    expect(svg).toContain('opacity="0.85"'); // the drawn crest line
+    expect(pathsFor(svg, REGISTER.ink).length).toBeGreaterThan(2); // hachure buckets + coast + crest
   });
 
-  it('draws crest strokes for a ridge and none for a flat sea (only waterlines)', () => {
-    const ridge = reliefRidgesSvg(ewRidge(), { seed: 3 });
-    // The crest path is the one marked with stroke-linejoin.
-    expect(ridge.svg).toContain('stroke-linejoin="round"');
-    expect(pathsFor(ridge.svg, REGISTER.ink).length).toBeGreaterThan(0);
-
-    const sea = reliefRidgesSvg(mkHf(() => 0), { seed: 3 });
-    expect(pathsFor(sea.svg, REGISTER.ink)).toHaveLength(0);
-    expect(sea.svg).not.toContain('stroke-linejoin');
-    expect(pathsFor(sea.svg, REGISTER.waterInk).length).toBeGreaterThan(0);
+  it('a flat sea or a flat plateau renders bare paper — no landform, no marks', () => {
+    // Sea: no land → no shore to comb, no coast, no crests, no hachure.
+    expect(reliefPencilSvg(mkHf(() => 0)).svg).not.toContain('<path');
+    // Plateau: every sample is summit — fully snow-bleached; no shore in-grid.
+    expect(reliefPencilSvg(mkHf(() => 5)).svg).not.toContain('<path');
   });
 
-  it('the NW sun models the ridge: fall strokes are denser and heavier on the SE flank than the NW', () => {
-    // A near-orthographic view (tiny zScale, shear 0) exposes BOTH flanks so
-    // the shading can be compared side by side — at full exaggeration the crest
-    // occludes its own NW (back) slope, which is itself part of the look but
-    // would leave nothing to compare. The two non-crest ink paths are the two
-    // flank buckets, distinct by weight.
-    const { svg } = reliefRidgesSvg(ewRidge(), { shade: 1, shear: 0, zScale: 0.5, seed: 4 });
-    const fall = inkPaths(svg)
-      .filter((p) => !p.crest)
-      .sort((a, b) => a.w - b.w);
-    expect(fall).toHaveLength(2); // lit (light) and shadow (heavy)
-    const [lit, shadow] = fall;
-    expect(shadow.w).toBeGreaterThan(lit.w); // SE flank strokes are heavier
-    expect(shadow.m).toBeGreaterThan(lit.m); // and there are more of them
+  it('the NW sun models the tone: an east-falling slope hachures dark, a sun-facing one stays near paper', () => {
+    const shadow = reliefPencilSvg(mkHf((i) => (10 - i) * 2 + 1), { seed: 4 });
+    const lit = reliefPencilSvg(mkHf((i) => i * 2 + 1), { seed: 4 });
+    expect(inkSubpaths(shadow.svg)).toBeGreaterThan(inkSubpaths(lit.svg));
+    expect(shadow.svg).toContain(`stroke="${REGISTER.ink}" stroke-width="0.52"`); // the dark bucket
   });
 
-  it('the shade dial changes the drawing — 0 is symmetric, 1 is full chiaroscuro', () => {
-    const hf = ewRidge();
-    const flat = reliefRidgesSvg(hf, { shade: 0, shear: 0, zScale: 0.5, seed: 6 });
-    const chiaro = reliefRidgesSvg(hf, { shade: 1, shear: 0, zScale: 0.5, seed: 6 });
-    expect(flat.svg).not.toBe(chiaro.svg);
-    // Shade 0 pools every fall stroke into one symmetric bucket (mid weight);
-    // shade 1 splits them into a heavy shadow and a faint lit bucket.
-    expect(inkPaths(flat.svg).filter((p) => !p.crest)).toHaveLength(1);
-    expect(inkPaths(chiaro.svg).filter((p) => !p.crest).length).toBeGreaterThan(1);
+  it('shade 0 is the quiet plate: no hachure at all, the coast and crest still drawn', () => {
+    const { svg } = reliefPencilSvg(island(), { shade: 0, seed: 5 });
+    for (const w of ['0.52', '0.42', '0.34']) expect(svg).not.toContain(`stroke="${REGISTER.ink}" stroke-width="${w}"`);
+    expect(svg).toContain('opacity="0.85"'); // crest
+    expect(svg).toContain('opacity="0.95"'); // coast ink
+  });
+
+  it('the stride dial thins the hachure (2 lays fewer strokes than 1)', () => {
+    const hf = island();
+    const dense = inkSubpaths(reliefPencilSvg(hf, { seed: 6 }).svg);
+    const thin = inkSubpaths(reliefPencilSvg(hf, { stride: 2, seed: 6 }).svg);
+    expect(dense).toBeGreaterThan(thin);
+    expect(thin).toBeGreaterThan(0);
+  });
+
+  it('a tall front wall suppresses every back-terrain mark (the running horizon)', () => {
+    const back = (/** @type {number} */ _i, /** @type {number} */ j) => Math.max(0, 8 - Math.abs(j - 2) * 3);
+    const open = reliefPencilSvg(mkHf(back, 21, 11), { shear: 0, seed: 8 });
+    const walled = reliefPencilSvg(mkHf((i, j) => (j === 10 ? 50 : back(i, j)), 21, 11), { shear: 0, seed: 8 });
+    expect(inkSubpaths(open.svg)).toBeGreaterThan(0);
+    expect(inkSubpaths(walled.svg)).toBe(0); // the wall hides every farther mark
   });
 
   it('sizes the viewBox from the field, the shear, and the exaggerated relief', () => {
-    const r = reliefRidgesSvg(mkHf(() => 5), { shear: 90, zScale: 14 });
-    expect(r.width).toBe(40 + 90);
-    expect(r.height).toBeCloseTo(5 * 14 + 8 + 40 * 0.62 + 10, 5);
+    const r = reliefPencilSvg(mkHf(() => 5), { shear: 80, zScale: 18 });
+    expect(r.width).toBe(40 + 80);
+    expect(r.height).toBeCloseTo(5 * 18 + 8 + 40 * 0.58 + 12, 5);
   });
 
-  it('a tall front wall suppresses the back-terrain strokes (the running horizon)', () => {
-    // A back ridge (crest at row 2) that draws on its own; a 50-unit wall on the
-    // front row. shear 0 keeps the wall square in front, so it occludes the
-    // whole back range.
-    const back = (/** @type {number} */ _i, /** @type {number} */ j) => Math.max(0, 8 - Math.abs(j - 2) * 3);
-    const open = reliefRidgesSvg(mkHf(back, 21, 11), { shear: 0, seed: 8 });
-    const walled = reliefRidgesSvg(mkHf((i, j) => (j === 10 ? 50 : back(i, j)), 21, 11), { shear: 0, seed: 8 });
-    const inkSubpaths = (/** @type {string} */ svg) =>
-      pathsFor(svg, REGISTER.ink).reduce((n, d) => n + (d.match(/M/g) ?? []).length, 0);
-    expect(inkSubpaths(open.svg)).toBeGreaterThan(0);
-    expect(inkSubpaths(walled.svg)).toBe(0); // the wall hides every farther mark
+  it('a saddle shore (two diagonal cells) still draws a coastline and its sea', () => {
+    // TL/BR high, TR/BL sea in one cell square — the marching-squares 4-edge case.
+    const hf = mkHf((i, j) => ((i === 5 && j === 5) || (i === 6 && j === 6) ? 2 : 0), 21, 21);
+    const { svg } = reliefPencilSvg(hf, { seed: 7 });
+    expect(pathsFor(svg, REGISTER.paper).length).toBeGreaterThan(0); // cased coast survived
+    expect(pathsFor(svg, REGISTER.waterInk).length).toBeGreaterThan(0); // sea bands march out
+  });
+
+  it('the coastline is cream-cased: a paper stroke 2px wider under the ink weight', () => {
+    const { svg } = reliefPencilSvg(island(), { coastWeight: 1.4, seed: 9 });
+    expect(svg).toContain(`stroke="${REGISTER.paper}" stroke-width="3.40"`);
+    expect(svg).toContain(`stroke="${REGISTER.ink}" stroke-width="1.40"`);
   });
 });
