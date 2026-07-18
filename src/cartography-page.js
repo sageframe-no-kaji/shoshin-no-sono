@@ -138,7 +138,7 @@ const tuners = {
 
   // ho-08 features (session-5 register)
   margin: 120, // field keep-out border — padded so a sea exists (ho-08 datum; locked 2026-07-11)
-  waveThreshold: 0.18,
+  waveThreshold: 0.3, // sea level × tallest summit — re-landed from 0.18 when the datum re-referenced (the refMax fix made 0.18 read as maximal land: a round island with no coast character; 0.3 restores inlets and stays dry for every work across seeds)
   coastRuggedness: 0.52, // coast-band noise: islets and inlets (locked 2026-07-11)
   isoShoreGap: 0.04, // coastal plain: first iso ring starts this fraction of max above the datum (locked)
   coastWeight: 0.7, // coastline stroke weight
@@ -1051,7 +1051,7 @@ const renderTuners = () => {
   const tunerRow = (t) =>
     `<label class="tuner${t.locked ? ' locked' : ''}">` +
     `<span class="tname">${t.reseed ? '<span class="star">★</span> ' : ''}${t.label}` +
-    `${t.tip ? ` <span class="info" title="${t.tip}">ⓘ</span>` : ''}</span>` +
+    `${t.tip ? ` <span class="info" data-tip="${t.tip}">ⓘ</span>` : ''}</span>` +
     `<input type="range" data-key="${t.key}" min="${t.min}" max="${t.max}" step="${t.step}" value="${tuners[t.key]}" />` +
     `<span class="tval" data-val="${t.key}">${tuners[t.key]}</span></label>`;
   tunersEl.innerHTML = TUNER_SECTIONS.map((s) => {
@@ -1064,6 +1064,8 @@ const renderTuners = () => {
       `</div>`
     );
   }).join('');
+  const allBtn = document.getElementById('shadeAll');
+  if (allBtn) allBtn.textContent = shaded.size >= TUNER_SECTIONS.length ? 'Open all' : 'Shade all';
 };
 renderTuners();
 
@@ -1074,6 +1076,14 @@ tunersEl.addEventListener('click', (ev) => {
   const name = title.dataset.section;
   if (shaded.has(name)) shaded.delete(name);
   else shaded.add(name);
+  writeStore(SHADE_KEY, [...shaded]);
+  renderTuners();
+});
+
+// Shade all / open all — one button, label follows the state.
+document.getElementById('shadeAll')?.addEventListener('click', () => {
+  if (shaded.size >= TUNER_SECTIONS.length) shaded.clear();
+  else for (const s of TUNER_SECTIONS) shaded.add(s.title);
   writeStore(SHADE_KEY, [...shaded]);
   renderTuners();
 });
