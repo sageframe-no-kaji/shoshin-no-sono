@@ -71,22 +71,22 @@ const tunersEl = /** @type {HTMLElement} */ (document.getElementById('tuners'));
 /** @type {Record<string, number>} */
 const tuners = {
   // ho-06 field
-  interval: 0.32,
+  interval: 0.34, // by-feel landed 2026-07-18 (practitioner state)
   summitExp: 1.15,
-  blendExp: 4, // peak composition: 1 = ho-05 sum (families stack to 30,000 ft) → higher = smooth max (height = importance reads true; re-landed 2026-07-18)
+  blendExp: 3.5, // peak composition: 1 = ho-05 sum → higher = smooth max; practitioner landed 3.5 by feel (2026-07-18)
   noiseWeight: 0.3,
   radiusBase: 12,
   radiusScale: 8,
   relevanceFloor: 0.45,
   // register line weights — landed at 0.15 / 0.4 by feel (ho-07.6), locked
-  weightRegular: 0.15,
+  weightRegular: 0.1, // by-feel landed 2026-07-18 (was 0.15)
   weightIndex: 0.35,
   peakLabelScale: 0.5, // peak label BASE type size (ho-07.6)
   importanceScale: 0.6, // how much a peak's importance scales its label, like a real map (ho-07.6)
-  townLabelScale: 0.85, // town label type — its own dial (ho-07.6)
+  townLabelScale: 0.6, // town label type — re-landed by feel 2026-07-18 (ho-07.6's 0.85)
   townInk: 0.62, // settlement building lightness 0 (ink) → 1 (light warm grey) — ho-07.6's 0.32 re-landed lighter at the ho-08 furniture pass (2026-07-15)
-  townBlockScale: 1, // building SIZE — blocks scale about their own centers; seats and street pattern hold (opened at the range pass, 2026-07-17)
-  townClear: 2.5, // cream clearing half-width around the buildings — the last clearing to get a dial (locked 2026-07-15)
+  townBlockScale: 0.64, // building SIZE — blocks scale about their own centers; landed 0.64 by feel 2026-07-18
+  townClear: 1.5, // cream clearing half-width around the buildings — re-landed 1.5 with the smaller blocks (2026-07-18; was 2.5)
 
   // ho-07 towns
   anchorBias: 4,
@@ -119,7 +119,7 @@ const tuners = {
   // ho-A-6.0 hachure renderer (sidequest off ho-06) — by-feel landings against the
   // real corpus, screenshot at seed=12345 (Reflect pending).
   hachureSampleStep: 2,
-  hachureSlopeFloor: 0.005,
+  hachureSlopeFloor: 0.027, // by-feel landed 2026-07-18 (was 0.005 — flats now stay much cleaner)
   hachureSlopeRef: 0.05,
   hachureLenBase: 3.8,
   hachureLenScale: 5,
@@ -132,17 +132,17 @@ const tuners = {
   // Label + beacon + overlay dials (ho-A-6.0) — landed values from the
   // by-feel pass and locked as the sidequest baseline.
   labelRed: 0,           // muted dark — user dialed back from terracotta
-  labelGlow: 1.0,        // matches the filter dilation baseline
+  labelGlow: 0.5,        // halo weight — halved by feel 2026-07-18 (the white boxes shouted over hachures at 1.0)
   beaconImportance: 0.6, // landed at 0.6 — full spread was too aggressive on low-imp peaks
   // ho-A-6.1: isoOverlayWeight retired. Independent layers means the iso
   // renderer uses weightRegular/weightIndex directly when its layer is on.
   hachureImportance: 0.6, // density gates at log-scaled local elevation
 
   // ho-08 features (session-5 register)
-  margin: 120, // field keep-out border — padded so a sea exists (ho-08 datum; locked 2026-07-11)
-  waveThreshold: 0.16, // sea level × tallest summit — re-landed twice: 0.18→0.3 at the refMax re-reference, then 0.3→0.16 when blendExp deepened the valleys (soft-max keeps every summit at its own height, so low singles need a lower sea; 0.16 is the highest level where every peak and town stays dry across seeds, and the coast keeps bays and inlets)
-  coastRuggedness: 0.52, // coast-band noise: islets and inlets (locked 2026-07-11)
-  isoShoreGap: 0.04, // coastal plain: first iso ring starts this fraction of max above the datum (locked)
+  margin: 105, // field keep-out border — re-landed 105 by feel 2026-07-18 (ho-08's 120)
+  waveThreshold: 0.08, // sea level × tallest summit — practitioner landed 0.08 by feel 2026-07-18 (bigger island, more land; the earlier 0.16 was the highest-safe bound, anything lower is safer still)
+  coastRuggedness: 0.64, // coast-band noise: islets and inlets — re-landed 0.64 by feel 2026-07-18 (ho-08's 0.52)
+  isoShoreGap: 0.02, // coastal plain: first iso ring above the datum — re-landed 0.02 by feel 2026-07-18
   coastWeight: 0.7, // coastline stroke weight
   waterlineCount: 10, // survey-register waterlines (locked 2026-07-11)
   waveOpacity: 0.5, // waterline ink strength
@@ -173,8 +173,8 @@ const tuners = {
   saddleShared: 0.48, // col: shared-code — the shared ridge
   saddleSuite: 0.32, // col: suite — peers on a low common floor
   saddleWidth: 0.62, // saddle bump radius × the gap it spans
-  rangeNameScale: 1, // range-name type size (0 hides the layer)
-  rangeNameInk: 0.7, // range-name ink strength — read second, never first
+  rangeNameScale: 1.05, // range-name type size (0 hides) — landed by feel 2026-07-18
+  rangeNameInk: 0.8, // range-name ink strength — read second, never first; landed 2026-07-18
 
   roadFollow: 0.7, // road terrain-following strength — least-resistance routing
   roadClear: 3, // road cream casing beyond the rails, per side (locked 2026-07-12)
@@ -188,9 +188,9 @@ const tuners = {
   // The relief sketch (2026-07-18) — the oblique pen-and-ink profile DEM of
   // the current build, drawn under the map. Its own toggle; these are its dials.
   reliefRows: 1, // draw every Nth terrain row (1 = the full grid — the tight engraving)
-  reliefHeight: 14, // vertical exaggeration (px per field unit)
-  reliefShear: 90, // oblique angle — far-edge rightward shift in px
-  reliefWeight: 0.4, // base profile stroke weight (the mid tone)
+  reliefHeight: 19, // vertical exaggeration (px per field unit) — landed by feel 2026-07-18
+  reliefShear: 95, // oblique angle — far-edge rightward shift in px (landed 2026-07-18)
+  reliefWeight: 0.55, // base profile stroke weight (the mid tone; landed 2026-07-18)
   reliefShade: 0.7, // hillshade strength — 0 uniform lines, 1 full tonal ink + shadow hatching
   keyScale: 0.64, // session-9 face key, bottom-left corner (0 hides; the cartouche's junior sibling; landed 2026-07-12)
   keyBorder: 0.45, // hairline on the key's reserve — matches the cartouche's landing (0 = the session-9 unframed lock; locked 2026-07-12)
@@ -367,7 +367,7 @@ const nameLayerOpts = () => ({
 const ISO_TUNER_SPECS = [
   { key: 'interval', label: 'ring spacing', min: 0.3, max: 1.5, step: 0.02, locked: true, tip: 'Elevation between contour rings — smaller = more rings, denser terrain.' },
   { key: 'summitExp', label: 'summit sharpness', min: 1.0, max: 3.0, step: 0.05, locked: true, tip: 'Peak profile falloff. Higher sharpens summits to points; lower rounds them.' },
-  { key: 'blendExp', label: 'peak blend (1 = sum)', min: 1, max: 8, step: 0.5, tip: 'How overlapping peaks combine. 1 = heights stack (a family towers to the sum of its members); higher = smooth maximum, like real massifs — a summit stays its own height and cols form in the overlap.' },
+  { key: 'blendExp', label: 'peak blend (1 = sum)', min: 1, max: 8, step: 0.5, locked: true, tip: 'How overlapping peaks combine. 1 = heights stack (a family towers to the sum of its members); higher = smooth maximum, like real massifs — a summit stays its own height and cols form in the overlap.' },
   { key: 'noiseWeight', label: 'crenellation', min: 0, max: 2.0, step: 0.05, locked: true, tip: 'Low-ground noise that wrinkles the contours. 0 = smooth idealized hills.' },
   { key: 'radiusBase', label: 'base radius', min: 12, max: 60, step: 2, locked: true, tip: 'Massif footprint at importance 0 — the base size of every mountain.' },
   { key: 'radiusScale', label: 'radius × importance', min: 4, max: 40, step: 1, locked: true, tip: 'Extra footprint per importance point — how much the big works spread.' },
@@ -405,7 +405,7 @@ const TOWN_TUNER_SPECS = [
   { key: 't2', label: 'size: village→town', min: 0.8, max: 1.8, step: 0.05, locked: true, tip: 'Settlement-weight threshold between village and town.' },
   { key: 't3', label: 'size: town→city', min: 1.0, max: 2.2, step: 0.05, locked: true, tip: 'Settlement-weight threshold between town and city (cities get the terracotta landmark).' },
   { key: 'townInk', label: 'building lightness', min: 0, max: 1, step: 0.02, locked: true, tip: 'Building fill from register ink (0) to a light warm grey (1).' },
-  { key: 'townBlockScale', label: 'building size', min: 0.4, max: 1.4, step: 0.02, tip: 'Building SIZE — each block scales about its own center; seats and street pattern hold.' },
+  { key: 'townBlockScale', label: 'building size', min: 0.4, max: 1.4, step: 0.02, locked: true, tip: 'Building SIZE — each block scales about its own center; seats and street pattern hold.' },
   { key: 'townClear', label: 'town clearing', min: 0, max: 16, step: 0.5, locked: true, tip: 'Cream clearing around each building so towns read against the terrain ink.' },
 ];
 
@@ -1054,11 +1054,11 @@ const TUNER_SECTIONS = [
   // layout/saddle/name dials came off the panel — they never independently
   // read; their landed defaults ride along as fixed support.
   { title: 'ranges (session 10)', specs: [
-    { key: 'crestWeight', label: 'ridge crest (0 hides)', min: 0, max: 2.5, step: 0.05, tip: 'Stroke weight of the drawn ridge line joining a family. 0 removes the crest entirely.' },
-    { key: 'crestTicks', label: 'crest ticks (0 none)', min: 0, max: 5, step: 0.1, tip: 'Length of the short downslope ticks on bonded and sub-peak crests. 0 = bare line.' },
-    { key: 'rangeBeaconColor', label: 'beacon color (amber → range)', min: 0, max: 1, step: 0.05, tip: 'Mixes family beacons from default amber (0) to their range hue (1). Rangeless peaks stay amber — amber means alone.' },
-    { key: 'rangeNameScale', label: 'range name size (0 hides)', min: 0, max: 2, step: 0.05, tip: 'Type size of the range names — the arced spine names, the child names, and the parent spans all scale together.' },
-    { key: 'rangeNameInk', label: 'range name opacity', min: 0, max: 1, step: 0.05, tip: 'Ink strength of the range names. They are the second-read register — quieter than work labels by design.' },
+    { key: 'crestWeight', label: 'ridge crest (0 hides)', min: 0, max: 2.5, step: 0.05, locked: true, tip: 'Stroke weight of the drawn ridge line joining a family. 0 removes the crest entirely.' },
+    { key: 'crestTicks', label: 'crest ticks (0 none)', min: 0, max: 5, step: 0.1, locked: true, tip: 'Length of the short downslope ticks on bonded and sub-peak crests. 0 = bare line.' },
+    { key: 'rangeBeaconColor', label: 'beacon color (amber → range)', min: 0, max: 1, step: 0.05, locked: true, tip: 'Mixes family beacons from default amber (0) to their range hue (1). Rangeless peaks stay amber — amber means alone.' },
+    { key: 'rangeNameScale', label: 'range name size (0 hides)', min: 0, max: 2, step: 0.05, locked: true, tip: 'Type size of the range names — the arced spine names, the child names, and the parent spans all scale together.' },
+    { key: 'rangeNameInk', label: 'range name opacity', min: 0, max: 1, step: 0.05, locked: true, tip: 'Ink strength of the range names. They are the second-read register — quieter than work labels by design.' },
   ]},
   { title: 'iso', specs: ISO_TUNER_SPECS },
   { title: 'hachure', specs: HACHURE_TUNER_SPECS },
@@ -1113,6 +1113,13 @@ if (savedState?.tuners) {
   for (const [k, v] of Object.entries(savedState.tuners)) {
     if (k in tuners && typeof v === 'number' && Number.isFinite(v)) tuners[k] = v;
   }
+}
+// The tester boots with BOTH terrain layers on — the practitioner's landed
+// working state (2026-07-18). An explicit ?iso/?hachure/?render URL key wins,
+// and a saved state (below) wins over this. The Gate's own default — iso-only,
+// the v1.0 visitor experience — is deliberately untouched; revisit at ship.
+if (!/[?&](iso|hachure|render)\b/.test(window.location.search)) {
+  gate.setLayers({ hachure: true });
 }
 if (savedState?.layers) gate.setLayers(savedState.layers);
 
