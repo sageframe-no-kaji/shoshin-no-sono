@@ -187,10 +187,11 @@ const tuners = {
   cartoucheChop: 60, // chop edge length in cartouche-local px (0 hides; the seal signs large at right)
   // The relief sketch (2026-07-18) — the oblique pen-and-ink profile DEM of
   // the current build, drawn under the map. Its own toggle; these are its dials.
-  reliefRows: 3, // draw every Nth terrain row
+  reliefRows: 1, // draw every Nth terrain row (1 = the full grid — the tight engraving)
   reliefHeight: 14, // vertical exaggeration (px per field unit)
   reliefShear: 90, // oblique angle — far-edge rightward shift in px
-  reliefWeight: 0.55, // profile stroke weight
+  reliefWeight: 0.4, // base profile stroke weight (the mid tone)
+  reliefShade: 0.7, // hillshade strength — 0 uniform lines, 1 full tonal ink + shadow hatching
   keyScale: 0.64, // session-9 face key, bottom-left corner (0 hides; the cartouche's junior sibling; landed 2026-07-12)
   keyBorder: 0.45, // hairline on the key's reserve — matches the cartouche's landing (0 = the session-9 unframed lock; locked 2026-07-12)
   keyMargin: 10, // the cream box's gap from the plate's left/bottom edges — close to tight, not tight (locked 2026-07-12)
@@ -499,6 +500,7 @@ const renderRelief = (field) => {
     zScale: tuners.reliefHeight,
     shear: tuners.reliefShear,
     weight: tuners.reliefWeight,
+    shade: tuners.reliefShade,
   });
   el.setAttribute('viewBox', `0 0 ${r.width.toFixed(0)} ${r.height.toFixed(0)}`);
   el.innerHTML = r.svg;
@@ -1038,7 +1040,8 @@ const TUNER_SECTIONS = [
     { key: 'reliefRows', label: 'profile rows (every Nth)', min: 1, max: 8, step: 1, tip: 'Draw every Nth terrain row — smaller = denser engraving, heavier ink.' },
     { key: 'reliefHeight', label: 'relief height', min: 4, max: 30, step: 1, tip: 'Vertical exaggeration — px of lift per unit of elevation.' },
     { key: 'reliefShear', label: 'oblique shear', min: 0, max: 200, step: 5, tip: 'How far the far edge shifts right — the oblique viewing angle. 0 = straight-on profile stack.' },
-    { key: 'reliefWeight', label: 'profile weight', min: 0.2, max: 1.5, step: 0.05, tip: 'Ink weight of the profile lines.' },
+    { key: 'reliefWeight', label: 'profile weight', min: 0.2, max: 1.5, step: 0.05, tip: 'Base ink weight of the profile lines (the mid tone; shading scales it thinner and heavier).' },
+    { key: 'reliefShade', label: 'hillshade strength', min: 0, max: 1, step: 0.05, tip: 'The NW-sun shading: 0 = uniform line work; higher separates lit and shadow line weights and hatches the darkest flanks.' },
   ]},
   { title: 'coast & sea', specs: COAST_TUNER_SPECS },
   { title: 'waves', specs: WAVE_TUNER_SPECS },

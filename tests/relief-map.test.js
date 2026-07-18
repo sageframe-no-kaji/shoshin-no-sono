@@ -20,42 +20,57 @@ const mkHf = (fn, cols = 11, rows = 11, cell = 4) => {
   return { field, cols, rows, cell, width: (cols - 1) * cell, height: (rows - 1) * cell, max };
 };
 
-/** Count path starts in a d attribute for the given stroke color. @param {string} svg @param {string} color */
-const pathFor = (svg, color) => {
-  const m = new RegExp(`<path d="([^"]*)"[^>]*stroke="${color}"`).exec(svg);
-  return m ? m[1] : null;
-};
+/** All d attributes drawn in the given stroke color. @param {string} svg @param {string} color */
+const pathsFor = (svg, color) =>
+  [...svg.matchAll(new RegExp(`<path d="([^"]*)"[^>]*stroke="${color}"`, 'g'))].map((m) => m[1]);
 
-describe('reliefSvg — the pen-and-ink profile relief', () => {
-  it('a flat sea draws only the water stroke; a flat plateau only the land stroke', () => {
+describe('reliefSvg — the shaded pen-and-ink profile relief', () => {
+  it('a flat sea draws only the water stroke; a flat plateau only land ink', () => {
     const seaOnly = reliefSvg(mkHf(() => 0));
-    expect(pathFor(seaOnly.svg, REGISTER.waterInk)).toBeTruthy();
-    expect(pathFor(seaOnly.svg, REGISTER.ink)).toBeNull();
+    expect(pathsFor(seaOnly.svg, REGISTER.waterInk).length).toBeGreaterThan(0);
+    expect(pathsFor(seaOnly.svg, REGISTER.ink)).toHaveLength(0);
     const landOnly = reliefSvg(mkHf(() => 5));
-    expect(pathFor(landOnly.svg, REGISTER.ink)).toBeTruthy();
-    expect(pathFor(landOnly.svg, REGISTER.waterInk)).toBeNull();
+    expect(pathsFor(landOnly.svg, REGISTER.ink).length).toBeGreaterThan(0);
+    expect(pathsFor(landOnly.svg, REGISTER.waterInk)).toHaveLength(0);
   });
 
   it('draws every sampled row when nothing occludes (11 rows at step 3 → 4 profiles)', () => {
     const { svg } = reliefSvg(mkHf(() => 5), { rowStep: 3 });
-    const d = /** @type {string} */ (pathFor(svg, REGISTER.ink));
-    expect((d.match(/M/g) ?? []).length).toBe(4);
+    const starts = pathsFor(svg, REGISTER.ink).join('').match(/M/g) ?? [];
+    expect(starts).toHaveLength(4);
   });
 
   it('a tall front wall hides every farther profile (the running horizon)', () => {
     const wall = mkHf((i, j) => (j === 10 ? 50 : 1));
     // shear 0: the oblique shift would otherwise (correctly) expose the back
     // rows around the wall's flank — here we isolate the horizon itself.
-    const { svg } = reliefSvg(wall, { rowStep: 3, shear: 0 });
-    const d = /** @type {string} */ (pathFor(svg, REGISTER.ink));
-    expect((d.match(/M/g) ?? []).length).toBe(1); // only the wall itself
+    const { svg } = reliefSvg(wall, { rowStep: 3, shear: 0, shade: 0 });
+    const starts = pathsFor(svg, REGISTER.ink).join('').match(/M/g) ?? [];
+    expect(starts).toHaveLength(1); // only the wall itself
   });
 
   it('splits a shoreline row into water and land strokes that share the boundary', () => {
     const half = mkHf((i) => (i < 5 ? 0 : 6));
     const { svg } = reliefSvg(half, { rowStep: 20 }); // one row
-    expect(pathFor(svg, REGISTER.waterInk)).toBeTruthy();
-    expect(pathFor(svg, REGISTER.ink)).toBeTruthy();
+    expect(pathsFor(svg, REGISTER.waterInk).length).toBeGreaterThan(0);
+    expect(pathsFor(svg, REGISTER.ink).length).toBeGreaterThan(0);
+  });
+
+  it('shade 0 is uniform line work — one ink stroke, no hatching, base weight', () => {
+    const ramp = mkHf((i) => (10 - i) * 2 + 1);
+    const { svg } = reliefSvg(ramp, { shade: 0, weight: 1.2 });
+    expect(pathsFor(svg, REGISTER.ink)).toHaveLength(1);
+    expect(svg).toContain('stroke-width="1.20"');
+  });
+
+  it('the NW sun models the relief: a SE-falling slope goes to shadow ink + hatching, a NW-falling one stays lit', () => {
+    const shadowSide = reliefSvg(mkHf((i) => (10 - i) * 2 + 1)); // falls toward the east
+    const litSide = reliefSvg(mkHf((i) => i * 2 + 1)); // rises toward the east — faces the sun
+    // Shadow flank: more than one ink pass (tone + hatch), heavier maximum weight.
+    const widths = (/** @type {string} */ svg) =>
+      [...svg.matchAll(/stroke="#2B2B2B" stroke-width="([\d.]+)"/g)].map((m) => Number(m[1]));
+    expect(pathsFor(shadowSide.svg, REGISTER.ink).length).toBeGreaterThan(1);
+    expect(Math.max(...widths(shadowSide.svg))).toBeGreaterThan(Math.max(...widths(litSide.svg)));
   });
 
   it('sizes the viewBox from the field, the shear, and the exaggerated relief', () => {
@@ -64,10 +79,8 @@ describe('reliefSvg — the pen-and-ink profile relief', () => {
     expect(r.height).toBeCloseTo(5 * 14 + 8 + 40 * 0.62 + 10, 5);
   });
 
-  it('is deterministic and honors the weight dial', () => {
-    const hf = mkHf((i, j) => (i + j) % 4);
-    const a = reliefSvg(hf, { weight: 1.2 });
-    expect(reliefSvg(hf, { weight: 1.2 }).svg).toBe(a.svg);
-    expect(a.svg).toContain('stroke-width="1.20"');
+  it('is deterministic', () => {
+    const hf = mkHf((i, j) => ((i + j) % 4) + 1);
+    expect(reliefSvg(hf).svg).toBe(reliefSvg(hf).svg);
   });
 });
