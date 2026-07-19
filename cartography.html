@@ -102,8 +102,24 @@
       }
       .tuner .tval {
         min-width: 2.5rem;
+        width: 3.4rem;
         font-variant-numeric: tabular-nums;
         color: #2b2b2b;
+        font: inherit;
+        background: transparent;
+        border: none;
+        border-bottom: 1px dashed #d8d2c6;
+        padding: 0;
+      }
+      .tuner .tval:focus {
+        outline: none;
+        border-bottom-color: #9a5b3c;
+      }
+      /* the spinners waste the narrow column */
+      .tuner .tval::-webkit-outer-spin-button,
+      .tuner .tval::-webkit-inner-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
       }
       /* Locked (landed in a prior ho): greyed, but still movable. */
       .tuner.locked {

@@ -203,11 +203,10 @@ const tuners = {
   keyBorder: 0.45, // hairline on the key's reserve — matches the cartouche's landing (0 = the session-9 unframed lock; locked 2026-07-12)
   keyMargin: 10, // the cream box's gap from the plate's left/bottom edges — close to tight, not tight (locked 2026-07-12)
   // The session-13c wind rose (B2b "deep cut") — bottom-right open water,
-  // subordinate to the cartouche, peer of the key. Provisional until the
-  // practitioner's by-feel pass.
-  roseScale: 0.4, // 0 hides; 0.4 ≈ a 114px disc on the 1000×620 sheet
-  roseBorder: 0.45, // hairline on the disc reserve — the furniture voice
-  roseMargin: 14, // disc gap from the plate's right/bottom edges
+  // subordinate to the cartouche, peer of the key.
+  roseScale: 0.3, // 0 hides (landed by feel 2026-07-19)
+  roseBorder: 0.6, // hairline on the disc reserve (landed by feel 2026-07-19)
+  roseMargin: 10, // disc gap from the plate's right/bottom edges (landed by feel 2026-07-19)
 };
 
 /** The session-8 cartouche dropped into the top-right sea corner (the
@@ -1271,7 +1270,7 @@ const renderTuners = () => {
     `<span class="tname">${t.reseed ? '<span class="star">★</span> ' : ''}${t.label}` +
     `${t.tip ? ` <span class="info" data-tip="${t.tip}">ⓘ</span>` : ''}</span>` +
     `<input type="range" data-key="${t.key}" min="${t.min}" max="${t.max}" step="${t.step}" value="${tuners[t.key]}" />` +
-    `<span class="tval" data-val="${t.key}">${tuners[t.key]}</span></label>`;
+    `<input class="tval" data-val="${t.key}" type="number" step="${t.step}" value="${tuners[t.key]}" /></label>`;
   /** @param {{ title: string, specs: TunerSpec[] }} s */
   const sectionHtml = (s) => {
     const shut = shaded.has(s.title);
@@ -1338,14 +1337,37 @@ const onTunerInput = (/** @type {Event} */ ev) => {
   const key = el.dataset.key;
   tuners[key] = Number(el.value);
   const host = ev.currentTarget instanceof HTMLElement ? ev.currentTarget : tunersEl;
-  const out = host.querySelector(`[data-val="${key}"]`);
-  if (out) out.textContent = el.value;
+  const out = host.querySelector(`input[data-val="${key}"]`);
+  if (out instanceof HTMLInputElement) out.value = el.value;
   // Dialing a tuner cancels any run and shows the effect on the full map at once;
   // re-watch the emergence with a new value via Reseed (Decision 7 workflow).
   staticRender();
 };
 tunersEl.addEventListener('input', onTunerInput);
 reliefTunersEl?.addEventListener('input', onTunerInput);
+
+// The typed lane (practitioner-requested: sliders drag a full re-render per
+// tick — typing commits once). The value box fires on 'change' (Enter/blur):
+// the number lands in the tuners, the sibling slider follows, one render.
+// Typed values are NOT clamped to the slider's range — the box is the escape
+// hatch past a dial's endstops.
+const onTunerType = (/** @type {Event} */ ev) => {
+  const el = ev.target;
+  if (!(el instanceof HTMLInputElement) || !el.dataset.val) return;
+  const key = el.dataset.val;
+  const v = Number(el.value);
+  if (!Number.isFinite(v)) {
+    el.value = String(tuners[key]); // reject garbage, restore the live value
+    return;
+  }
+  tuners[key] = v;
+  const host = ev.currentTarget instanceof HTMLElement ? ev.currentTarget : tunersEl;
+  const slider = host.querySelector(`input[data-key="${key}"]`);
+  if (slider instanceof HTMLInputElement) slider.value = String(v);
+  staticRender();
+};
+tunersEl.addEventListener('change', onTunerType);
+reliefTunersEl?.addEventListener('change', onTunerType);
 
 /**
  * Layer checkboxes (ho-A-6.1). Two independent toggles — `iso layer` and
