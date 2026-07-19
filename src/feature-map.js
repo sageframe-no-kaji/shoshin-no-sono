@@ -592,9 +592,9 @@ export function trailsSvg(edges, hf, opts = {}) {
 }
 
 const SB_GRADE_REF = 0.05; // field units per px — grade where legs begin
-const SB_LEG_PX = 13; // target leg length along the run
-const SB_AMP_PX = 7; // base perpendicular amplitude at reference grade
-const SB_AMP_CAP = 14; // amplitude ceiling however steep the face
+const SB_LEG_PX = 8; // target leg length along the run (tightened 2026-07-19)
+const SB_AMP_PX = 9; // base perpendicular amplitude at reference grade
+const SB_AMP_CAP = 16; // amplitude ceiling however steep the face
 
 /**
  * Grade-earned switchbacks (the ho-08 parked field question, answered when
@@ -637,7 +637,10 @@ export function switchbackPts(hf, pts, strength) {
       const by = a.y + (b.y - a.y) * t;
       if (g === legs) out.push(b);
       else {
-        out.push({ x: bx + px * amp * flip, y: by + py * amp * flip });
+        // The apex lands TWICE: Chaikin rounds every single corner, but a
+        // doubled vertex pins it — the hairpin survives as a hairpin.
+        const apex = { x: bx + px * amp * flip, y: by + py * amp * flip };
+        out.push(apex, { x: apex.x, y: apex.y });
         flip = -flip;
       }
     }
