@@ -439,4 +439,12 @@ describe('switchbackPts — grade-earned zigzags (the ho-08 field question)', ()
   it('strength 0 is the pre-switchback lock — identity', () => {
     expect(switchbackPts(mk(), steepRun, 0)).toBe(steepRun);
   });
+
+  it('the zipper dial multiplies hairpins over the same climb', () => {
+    const hf = mk();
+    const loose = switchbackPts(hf, steepRun, 1, 1);
+    const zipper = switchbackPts(hf, steepRun, 1, 2);
+    expect(zipper.length).toBeGreaterThan(loose.length);
+  });
 });
+

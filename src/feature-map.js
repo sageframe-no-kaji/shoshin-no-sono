@@ -562,7 +562,7 @@ export function roadsSvg(edges, hf, opts = {}) {
  * its foot; `startRadius` pulls the origin forward off its summit.
  * @param {TrailEdge[]} edges
  * @param {Heightfield} [hf] heightfield for least-resistance routing
- * @param {RouteOpts & TrailMarkOpts & { switchback?: number }} [opts]
+ * @param {RouteOpts & TrailMarkOpts & { switchback?: number, switchbackTight?: number }} [opts]
  * @returns {string}
  */
 export function trailsSvg(edges, hf, opts = {}) {
@@ -607,9 +607,11 @@ const SB_AMP_CAP = 16; // amplitude ceiling however steep the face
  * @param {Heightfield} hf
  * @param {{ x: number, y: number }[]} pts routed waypoints (pre-smoothing)
  * @param {number} strength 0 disables — the pre-switchback lock
+ * @param {number} [tight] the zipper dial — divides the leg length: 1 = the
+ *   8px base, 2 = 4px legs (twice the hairpins over the same climb)
  * @returns {{ x: number, y: number }[]}
  */
-export function switchbackPts(hf, pts, strength) {
+export function switchbackPts(hf, pts, strength, tight = 1) {
   if (strength <= 0 || pts.length < 2) return pts;
   /** @type {{ x: number, y: number }[]} */
   const out = [pts[0]];
@@ -628,7 +630,7 @@ export function switchbackPts(hf, pts, strength) {
     // Steep run: break into legs, offsetting each midpoint perpendicular to
     // the climb, sides alternating — the zigzag is the climb's own record.
     const amp = Math.min(SB_AMP_CAP, SB_AMP_PX * Math.min(2.5, over - 0.5) * strength);
-    const legs = Math.max(2, Math.round(len / SB_LEG_PX));
+    const legs = Math.max(2, Math.round((len / SB_LEG_PX) * Math.max(0.1, tight)));
     const px = -(b.y - a.y) / len;
     const py = (b.x - a.x) / len;
     for (let g = 1; g <= legs; g++) {
@@ -659,7 +661,7 @@ export function switchbackPts(hf, pts, strength) {
  * never disagree about where a trail runs. Deduplicates and trims identically.
  * @param {TrailEdge[]} edges
  * @param {Heightfield} hf heightfield for least-resistance routing
- * @param {RouteOpts & TrailMarkOpts & { switchback?: number }} [opts]
+ * @param {RouteOpts & TrailMarkOpts & { switchback?: number, switchbackTight?: number }} [opts]
  * @returns {TrailRoute[]}
  */
 export function computeTrailRoutes(edges, hf, opts = {}) {
@@ -686,7 +688,10 @@ export function computeTrailRoutes(edges, hf, opts = {}) {
       floor: opts.floor,
       keepOuts: opts.keepOuts,
     });
-    routes.push({ id: e.id, pts: chaikin(switchbackPts(hf, pts, opts.switchback ?? 0), 2) });
+    routes.push({
+      id: e.id,
+      pts: chaikin(switchbackPts(hf, pts, opts.switchback ?? 0, opts.switchbackTight ?? 1), 2),
+    });
   }
   return routes;
 }

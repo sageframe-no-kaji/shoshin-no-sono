@@ -181,6 +181,7 @@ const tuners = {
   roadClear: 3, // road cream casing beyond the rails, per side (locked 2026-07-12)
   trailFollow: 0.35, // trail terrain-following strength — weaker; trails tolerate grade
   trailSwitchback: 0.8, // grade-earned switchbacks on steep runs (ho-08's parked field question; 0 = the pre-switchback lock)
+  trailSwitchTight: 1.6, // the zipper dial — multiplies hairpins per climb (1 = 8px legs; landed 2026-07-19)
   trailWeight: 0.7, // single stroke weight, rail and rungs alike
   trailTick: 2.2, // rung half-length in px
   trailClear: 1.6, // cream halo width — 0 is the session-5 uncased lock; >0 is the legibility dial
@@ -526,6 +527,7 @@ const ROUTE_TUNER_SPECS = [
   { key: 'roadClear', label: 'road clearing', min: 0, max: 6, step: 0.05, locked: true, tip: 'Cream casing beside the road rails, per side.' },
   { key: 'trailFollow', label: 'trail: terrain follow', min: 0, max: 1.5, step: 0.05, locked: true, tip: 'How much trails route around terrain — weaker than roads; trails tolerate grade.' },
   { key: 'trailSwitchback', label: 'trail: switchbacks', min: 0, max: 1.5, step: 0.05, tip: "Zigzag legs where a trail's grade turns steep — earned by slope, never drawn on flat ground. 0 restores the straight-climb lock." },
+  { key: 'trailSwitchTight', label: 'trail: zipper', min: 0.3, max: 4, step: 0.1, tip: 'Hairpins per climb — divides the switchback leg length. Crank it for a zipper; type past 4 if the zipper must sing.' },
   { key: 'trailWeight', label: 'trail weight', min: 0.2, max: 2, step: 0.05, locked: true, tip: 'Stroke weight of trail rails and rungs alike.' },
   { key: 'trailTick', label: 'trail tick length', min: 0, max: 6, step: 0.1, locked: true, tip: 'Half-length of the trail rungs.' },
   { key: 'trailClear', label: 'trail clearing', min: 0, max: 6, step: 0.1, locked: true, tip: 'Cream halo around trails. 0 is the uncased session-5 lock; raise for legibility.' },
@@ -599,6 +601,7 @@ const renderRelief = (field, towns = []) => {
   const trailRoutes = computeTrailRoutes(computeTrailEdges(indexer, towns, field.peaks), field.heightfield, {
     follow: tuners.trailFollow,
     switchback: tuners.trailSwitchback,
+    switchbackTight: tuners.trailSwitchTight,
     avoid: roadRoutes.map((r) => r.pts),
     floor,
   });
@@ -852,6 +855,7 @@ const featuresSvg = (field, towns) => {
     trailsSvg(computeTrailEdges(indexer, towns, field.peaks), field.heightfield, {
       follow: tuners.trailFollow,
       switchback: tuners.trailSwitchback,
+      switchbackTight: tuners.trailSwitchTight,
       weight: tuners.trailWeight,
       tickHalf: tuners.trailTick,
       clear: tuners.trailClear,
