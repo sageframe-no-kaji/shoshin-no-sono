@@ -112,6 +112,18 @@ if an item dies, say so inline and why.
 - [ ] **Build** — gazetteer + legend + survey notes/colophon, all from Indexer
       queries; retire the grid (supersedes ho-03's surface, forward-only).
 
+## 2.5 The Survey Office (ho-08.6, inserted 2026-07-19)
+
+- [ ] **ho-08.6 authored** — `ho-process/hos/ho-08.6-the-survey-office.md`: the
+      keisaku status page — status board of all projects (availability +
+      in_production from keisaku's public projection, live upstream since
+      keisaku ho-09.1) AND the public demonstration of keisaku's data
+      design/flow. Linked FROM the keisaku peak on the map; lives on/off the
+      verso. Schema cross (schema.json + validate + Indexer) can start now;
+      the verso door waits on ho-08.5.
+- [ ] **Think decisions** — name/door, verso-section vs sibling surface, how
+      much keisaku shows, badge grammar (all logged in the ho doc).
+
 ## 3. Interaction layer (ho-09) — ties front and back
 
 - [ ] Click-through from map marks to canonical homes.
