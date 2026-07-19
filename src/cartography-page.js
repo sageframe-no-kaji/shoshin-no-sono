@@ -55,7 +55,7 @@ import { rangeCrestSvg, familyBeaconColors } from './range-map.js';
 import { reliefSvg, reliefPencilSvg } from './relief-map.js';
 import { cartoucheSvg } from './cartouche-map.js';
 import { faceKeySvg, KEY_RESERVE } from './key-map.js';
-import { roseSvg, ROSE_SIZE, ROSE_RESERVE_R } from './rose-map.js';
+import { roseSvg, ROSE_RESERVE_R } from './rose-map.js';
 
 const indexer = createIndexer(await loadWorks('./works.json'));
 const gate = createGate(window);
@@ -180,6 +180,7 @@ const tuners = {
   roadFollow: 0.7, // road terrain-following strength — least-resistance routing
   roadClear: 3, // road cream casing beyond the rails, per side (locked 2026-07-12)
   trailFollow: 0.35, // trail terrain-following strength — weaker; trails tolerate grade
+  trailSwitchback: 0.8, // grade-earned switchbacks on steep runs (ho-08's parked field question; 0 = the pre-switchback lock)
   trailWeight: 0.7, // single stroke weight, rail and rungs alike
   trailTick: 2.2, // rung half-length in px
   trailClear: 1.6, // cream halo width — 0 is the session-5 uncased lock; >0 is the legibility dial
@@ -240,10 +241,17 @@ const keyG = (/** @type {import('./cartographer.js').CartographyField} */ field)
 const roseG = (/** @type {import('./cartographer.js').CartographyField} */ field) => {
   const rs = tuners.roseScale;
   if (rs <= 0) return '';
+  // Drawn at final size, no transform: the module keeps ink weight and
+  // hachure spacing screen-constant while the geometry scales (the 13c
+  // scale-floor cure — a smaller rose gets the same burin, not a finer one).
   const r = roseRect();
-  // The local disc spans [C−R, C+R]; shift so the disc lands exactly on roseRect.
-  const off = (ROSE_SIZE / 2 - ROSE_RESERVE_R) * rs;
-  return `<g transform="translate(${(r.x - off).toFixed(1)},${(r.y - off).toFixed(1)}) scale(${rs})">${roseSvg({ seed: field.seed, border: tuners.roseBorder })}</g>`;
+  return roseSvg({
+    cx: r.x + r.w / 2,
+    cy: r.y + r.h / 2,
+    radius: r.w / 2,
+    seed: field.seed,
+    border: tuners.roseBorder,
+  });
 };
 
 /** The rose disc's bounding square in field coordinates — placement anchor
@@ -518,6 +526,7 @@ const ROUTE_TUNER_SPECS = [
   { key: 'roadFollow', label: 'road: terrain follow', min: 0, max: 1.5, step: 0.05, locked: true, tip: 'How much roads route around terrain (least resistance). 0 = straight lines.' },
   { key: 'roadClear', label: 'road clearing', min: 0, max: 6, step: 0.05, locked: true, tip: 'Cream casing beside the road rails, per side.' },
   { key: 'trailFollow', label: 'trail: terrain follow', min: 0, max: 1.5, step: 0.05, locked: true, tip: 'How much trails route around terrain — weaker than roads; trails tolerate grade.' },
+  { key: 'trailSwitchback', label: 'trail: switchbacks', min: 0, max: 1.5, step: 0.05, tip: "Zigzag legs where a trail's grade turns steep — earned by slope, never drawn on flat ground. 0 restores the straight-climb lock." },
   { key: 'trailWeight', label: 'trail weight', min: 0.2, max: 2, step: 0.05, locked: true, tip: 'Stroke weight of trail rails and rungs alike.' },
   { key: 'trailTick', label: 'trail tick length', min: 0, max: 6, step: 0.1, locked: true, tip: 'Half-length of the trail rungs.' },
   { key: 'trailClear', label: 'trail clearing', min: 0, max: 6, step: 0.1, locked: true, tip: 'Cream halo around trails. 0 is the uncased session-5 lock; raise for legibility.' },
@@ -590,6 +599,7 @@ const renderRelief = (field, towns = []) => {
   });
   const trailRoutes = computeTrailRoutes(computeTrailEdges(indexer, towns, field.peaks), field.heightfield, {
     follow: tuners.trailFollow,
+    switchback: tuners.trailSwitchback,
     avoid: roadRoutes.map((r) => r.pts),
     floor,
   });
@@ -842,6 +852,7 @@ const featuresSvg = (field, towns) => {
   return (
     trailsSvg(computeTrailEdges(indexer, towns, field.peaks), field.heightfield, {
       follow: tuners.trailFollow,
+      switchback: tuners.trailSwitchback,
       weight: tuners.trailWeight,
       tickHalf: tuners.trailTick,
       clear: tuners.trailClear,
@@ -1039,6 +1050,10 @@ const playWriting = (writeSteps, token, layers) => {
     keyG(field) +
     roseG(field) +
     cartoucheG(field);
+  // The world is frozen for the writing phase, so the relief plate can come
+  // current NOW instead of waiting out the whole house-by-house build (it
+  // used to sit empty for the duration on a first visit).
+  renderRelief(field, allTowns);
 
   /** @type {import('./cartographer.js').CartographyTown[]} */
   const built = [];

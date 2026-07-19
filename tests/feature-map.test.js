@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   strHash,
+  switchbackPts,
   curvedPath,
   roadPathSvg,
   trailTickLadderSvg,
@@ -393,5 +394,49 @@ describe('trailsSvg', () => {
       { from: { x: 0, y: 50 }, to: { x: 200, y: 50 }, id: 'p3|p4' },
     ]);
     expect((svg.match(/<path /g) ?? []).length).toBeGreaterThan(2);
+  });
+});
+
+// ── switchbackPts ────────────────────────────────────────────────────────────
+
+describe('switchbackPts — grade-earned zigzags (the ho-08 field question)', () => {
+  /** A heightfield: flat sea west, a steep wall rising eastward from x=40. */
+  const mk = () => {
+    const cols = 26;
+    const rows = 26;
+    const cell = 4;
+    const field = new Float64Array(cols * rows);
+    for (let j = 0; j < rows; j++)
+      for (let i = 0; i < cols; i++) field[j * cols + i] = Math.max(0, (i * cell - 40) * 0.2);
+    return { field, cols, rows, cell, width: (cols - 1) * cell, height: (rows - 1) * cell, max: 12 };
+  };
+  const flatRun = [
+    { x: 4, y: 50 },
+    { x: 16, y: 50 },
+    { x: 28, y: 50 },
+  ];
+  const steepRun = [
+    { x: 44, y: 50 },
+    { x: 70, y: 50 },
+    { x: 96, y: 50 },
+  ];
+
+  it('leaves flat ground untouched — a zigzag not earned by slope is decoration', () => {
+    expect(switchbackPts(mk(), flatRun, 1)).toEqual(flatRun);
+  });
+
+  it('breaks a steep run into alternating legs, endpoints preserved', () => {
+    const out = switchbackPts(mk(), steepRun, 1);
+    expect(out.length).toBeGreaterThan(steepRun.length);
+    expect(out[0]).toEqual(steepRun[0]);
+    expect(out[out.length - 1]).toEqual(steepRun[steepRun.length - 1]);
+    // legs alternate across the climb line y=50
+    const offs = out.filter((p) => Math.abs(p.y - 50) > 1).map((p) => Math.sign(p.y - 50));
+    expect(offs.length).toBeGreaterThan(1);
+    expect(new Set(offs).size).toBe(2);
+  });
+
+  it('strength 0 is the pre-switchback lock — identity', () => {
+    expect(switchbackPts(mk(), steepRun, 0)).toBe(steepRun);
   });
 });

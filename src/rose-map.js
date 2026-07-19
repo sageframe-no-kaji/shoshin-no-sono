@@ -29,15 +29,15 @@
 import { REGISTER } from './register.js';
 import { mulberry32, hashSeed } from './field.js';
 
-/** The local plate: ROSE_SIZE × ROSE_SIZE with the hub at the center. */
-export const ROSE_SIZE = 340;
-/** The cream disc reserve radius in local px — the footprint the page's
- * keep-out rect bounds (major tip 126 + length jitter + drawn air). */
+/** The reference disc radius: the 13c study's geometry (major tip 126 +
+ * length jitter + drawn air). Geometry scales from this; INK DOES NOT — the
+ * rose draws at final size with screen-constant stroke weights and hachure
+ * spacing, the way a smaller engraved rose gets the same burin, not a finer
+ * one (the 13c scale-floor cure: at 0.4× a scaled plate washed to hairlines).
+ */
 export const ROSE_RESERVE_R = 142;
 
-const C = ROSE_SIZE / 2;
-
-/* ── B2b, frozen from the 13c study (seed 1360 reproduces the plate) ─────── */
+/* ── B2b, frozen from the 13c study (geometry at gs=1, seed 1360) ────────── */
 const BOW = 0.42; // concavity of the carved flanks (toward the spine)
 const TREMBLE = 0.35; // hand tremble on every drawn edge, px
 const LEN_JIT = 4; // per-point tip-length jitter, px (minors take 0.7×)
@@ -62,11 +62,11 @@ const CARVE_SAMPLES = 10; // bezier flank sampling
 /** @param {number} n */
 const f1 = (n) => (Math.round(n * 10) / 10).toString();
 
-/** Point at a compass angle (degrees, 0 = up) and radius from the hub.
- * @param {number} ang @param {number} rad @returns {Pt} */
-const V = (ang, rad) => {
+/** Point at a compass angle (degrees, 0 = up) and radius from a center.
+ * @param {number} cx @param {number} cy @param {number} ang @param {number} rad @returns {Pt} */
+const V = (cx, cy, ang, rad) => {
   const a = (ang * Math.PI) / 180;
-  return { x: C + rad * Math.sin(a), y: C - rad * Math.cos(a) };
+  return { x: cx + rad * Math.sin(a), y: cy - rad * Math.cos(a) };
 };
 /** @param {Pt} a @param {Pt} b @returns {Pt} */
 const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
@@ -100,13 +100,13 @@ const jitPath = (pts, rng, amp) => {
 /**
  * A slightly out-of-round ring — the drawn circle of a hand, not a compass
  * (the tool): n radius samples, each wobbled.
- * @param {number} r @param {() => number} rng @param {number} amp
+ * @param {number} cx @param {number} cy @param {number} r @param {() => number} rng @param {number} amp
  */
-const wobbleRing = (r, rng, amp) => {
+const wobbleRing = (cx, cy, r, rng, amp) => {
   const n = 44;
   /** @type {Pt[]} */
   const pts = [];
-  for (let i = 0; i < n; i++) pts.push(V((i / n) * 360, r + (rng() - 0.5) * 2 * amp));
+  for (let i = 0; i < n; i++) pts.push(V(cx, cy, (i / n) * 360, r + (rng() - 0.5) * 2 * amp));
   pts.push(pts[0]);
   return jitPath(pts, rng, 0) + 'Z';
 };
@@ -162,14 +162,14 @@ const hachure = (poly, step, dirAng, rng) => {
  * A carved spike: concave bezier flanks bowed toward the spine, sampled into
  * polylines. `shadow` is the left facet (tip → left base → valley midpoint) —
  * the half the light never reaches.
- * @param {number} ang @param {number} tipR @param {number} half @param {number} valleyR
+ * @param {number} cx @param {number} cy @param {number} ang @param {number} tipR @param {number} half @param {number} valleyR
  */
-const carve = (ang, tipR, half, valleyR) => {
-  const tip = V(ang, tipR);
-  const bL = V(ang - half, valleyR);
-  const bR = V(ang + half, valleyR);
+const carve = (cx, cy, ang, tipR, half, valleyR) => {
+  const tip = V(cx, cy, ang, tipR);
+  const bL = V(cx, cy, ang - half, valleyR);
+  const bR = V(cx, cy, ang + half, valleyR);
   const M = mid(bL, bR);
-  const spineMid = V(ang, (tipR + valleyR) / 2);
+  const spineMid = V(cx, cy, ang, (tipR + valleyR) / 2);
   const cL = lerp(mid(tip, bL), spineMid, BOW);
   const cR = lerp(mid(tip, bR), spineMid, BOW);
   /** @type {Pt[]} */
@@ -185,6 +185,10 @@ const carve = (ang, tipR, half, valleyR) => {
 
 /**
  * @typedef {Object} RoseOpts
+ * @property {number} [cx] Disc center x, in the caller's coordinates.
+ * @property {number} [cy] Disc center y.
+ * @property {number} [radius] Disc radius in final px — geometry scales to it;
+ *   ink weight, hachure spacing, and tremble stay screen-constant.
  * @property {number} [seed] Seed for every jitter — share the field seed so
  *   the rose's hand matches the sheet's.
  * @property {number} [border] Hairline weight on the cream disc's edge — the
@@ -194,20 +198,24 @@ const carve = (ang, tipR, half, valleyR) => {
  */
 
 /**
- * Draw the wind rose.
+ * Draw the wind rose at final size.
  * @param {RoseOpts} [opts]
- * @returns {string} SVG content for a ROSE_SIZE × ROSE_SIZE local plate
+ * @returns {string} SVG content, centered on (cx, cy)
  */
 export function roseSvg(opts = {}) {
+  const radius = opts.radius ?? ROSE_RESERVE_R;
+  const cx = opts.cx ?? radius;
+  const cy = opts.cy ?? radius;
   const seed = opts.seed ?? 1;
   const border = opts.border ?? 0;
   const chopHref = opts.chopHref ?? './sf-chop-terra.png';
+  const gs = radius / ROSE_RESERVE_R; // geometry scale — the ink never scales
   const rng = mulberry32(hashSeed('B2b', seed));
 
   // The cream disc reserve — the waves part around the rose, never beneath.
-  let s = `<circle cx="${C}" cy="${C}" r="${ROSE_RESERVE_R}" fill="${REGISTER.paper}"/>`;
+  let s = `<circle cx="${f1(cx)}" cy="${f1(cy)}" r="${f1(radius)}" fill="${REGISTER.paper}"/>`;
   if (border > 0)
-    s += `<circle cx="${C}" cy="${C}" r="${ROSE_RESERVE_R}" fill="none" stroke="${REGISTER.ink}" stroke-width="${border}" opacity="0.75"/>`;
+    s += `<circle cx="${f1(cx)}" cy="${f1(cy)}" r="${f1(radius)}" fill="none" stroke="${REGISTER.ink}" stroke-width="${border}" opacity="0.75"/>`;
 
   // Points: 8 minors first (terracotta facets — the distributed accent),
   // then 8 majors (ink), every tip length seeded off its neighbors'.
@@ -215,7 +223,8 @@ export function roseSvg(opts = {}) {
   const build = (n, rot, tipR, half, jit) => {
     /** @type {ReturnType<typeof carve>[]} */
     const out = [];
-    for (let k = 0; k < n; k++) out.push(carve(rot + (k * 360) / n, tipR + (rng() - 0.5) * 2 * jit, half, VALLEY_R));
+    for (let k = 0; k < n; k++)
+      out.push(carve(cx, cy, rot + (k * 360) / n, (tipR + (rng() - 0.5) * 2 * jit) * gs, half, VALLEY_R * gs));
     return out;
   };
   const minors = build(8, 22.5, MINOR_R, MINOR_HALF, LEN_JIT * 0.7);
@@ -242,9 +251,11 @@ export function roseSvg(opts = {}) {
 
   // The hub: cream disc, a hand-drawn ring, and the chop where the fleur
   // would go — the one seat of honor, given to the maker's mark.
-  s += `<circle cx="${C}" cy="${C}" r="${HUB_R}" fill="${REGISTER.paper}"/>`;
-  s += `<path d="${wobbleRing(HUB_R, rng, TREMBLE * 1.3)}" fill="none" stroke="${REGISTER.ink}" stroke-width="0.9" opacity="1"/>`;
+  const hubR = HUB_R * gs;
+  const chopR = CHOP_R * gs;
+  s += `<circle cx="${f1(cx)}" cy="${f1(cy)}" r="${f1(hubR)}" fill="${REGISTER.paper}"/>`;
+  s += `<path d="${wobbleRing(cx, cy, hubR, rng, TREMBLE * 1.3)}" fill="none" stroke="${REGISTER.ink}" stroke-width="0.9" opacity="1"/>`;
   if (chopHref)
-    s += `<image href="${chopHref}" x="${f1(C - CHOP_R)}" y="${f1(C - CHOP_R)}" width="${CHOP_R * 2}" height="${CHOP_R * 2}" opacity="0.92" preserveAspectRatio="xMidYMid meet"/>`;
+    s += `<image href="${chopHref}" x="${f1(cx - chopR)}" y="${f1(cy - chopR)}" width="${f1(chopR * 2)}" height="${f1(chopR * 2)}" opacity="0.92" preserveAspectRatio="xMidYMid meet"/>`;
   return s;
 }

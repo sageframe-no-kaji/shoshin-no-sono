@@ -562,7 +562,7 @@ export function roadsSvg(edges, hf, opts = {}) {
  * its foot; `startRadius` pulls the origin forward off its summit.
  * @param {TrailEdge[]} edges
  * @param {Heightfield} [hf] heightfield for least-resistance routing
- * @param {RouteOpts & TrailMarkOpts} [opts]
+ * @param {RouteOpts & TrailMarkOpts & { switchback?: number }} [opts]
  * @returns {string}
  */
 export function trailsSvg(edges, hf, opts = {}) {
@@ -591,6 +591,60 @@ export function trailsSvg(edges, hf, opts = {}) {
   return out;
 }
 
+const SB_GRADE_REF = 0.05; // field units per px — grade where legs begin
+const SB_LEG_PX = 13; // target leg length along the run
+const SB_AMP_PX = 7; // base perpendicular amplitude at reference grade
+const SB_AMP_CAP = 14; // amplitude ceiling however steep the face
+
+/**
+ * Grade-earned switchbacks (the ho-08 parked field question, answered when
+ * the oblique relief made grade visible): wherever a routed trail's grade
+ * exceeds SB_GRADE_REF, the run breaks into zigzag legs — perpendicular
+ * offsets alternating sides, amplitude growing with the grade and the
+ * `strength` dial. On flat ground nothing changes (ho-08's verdict stands:
+ * a zigzag not earned by slope is decoration). Deterministic: the alternation
+ * seeds from the endpoints, no rng.
+ * @param {Heightfield} hf
+ * @param {{ x: number, y: number }[]} pts routed waypoints (pre-smoothing)
+ * @param {number} strength 0 disables — the pre-switchback lock
+ * @returns {{ x: number, y: number }[]}
+ */
+export function switchbackPts(hf, pts, strength) {
+  if (strength <= 0 || pts.length < 2) return pts;
+  /** @type {{ x: number, y: number }[]} */
+  const out = [pts[0]];
+  let flip = 1;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1];
+    const b = pts[i];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (len < 1e-6) continue;
+    const grade = Math.abs(sampleHf(hf, b.x, b.y) - sampleHf(hf, a.x, a.y)) / len;
+    const over = grade / SB_GRADE_REF;
+    if (over <= 1) {
+      out.push(b);
+      continue;
+    }
+    // Steep run: break into legs, offsetting each midpoint perpendicular to
+    // the climb, sides alternating — the zigzag is the climb's own record.
+    const amp = Math.min(SB_AMP_CAP, SB_AMP_PX * Math.min(2.5, over - 0.5) * strength);
+    const legs = Math.max(2, Math.round(len / SB_LEG_PX));
+    const px = -(b.y - a.y) / len;
+    const py = (b.x - a.x) / len;
+    for (let g = 1; g <= legs; g++) {
+      const t = g / legs;
+      const bx = a.x + (b.x - a.x) * t;
+      const by = a.y + (b.y - a.y) * t;
+      if (g === legs) out.push(b);
+      else {
+        out.push({ x: bx + px * amp * flip, y: by + py * amp * flip });
+        flip = -flip;
+      }
+    }
+  }
+  return out;
+}
+
 /**
  * @typedef {{ pts: { x: number, y: number }[], id: string }} TrailRoute
  */
@@ -602,7 +656,7 @@ export function trailsSvg(edges, hf, opts = {}) {
  * never disagree about where a trail runs. Deduplicates and trims identically.
  * @param {TrailEdge[]} edges
  * @param {Heightfield} hf heightfield for least-resistance routing
- * @param {RouteOpts & TrailMarkOpts} [opts]
+ * @param {RouteOpts & TrailMarkOpts & { switchback?: number }} [opts]
  * @returns {TrailRoute[]}
  */
 export function computeTrailRoutes(edges, hf, opts = {}) {
@@ -629,7 +683,7 @@ export function computeTrailRoutes(edges, hf, opts = {}) {
       floor: opts.floor,
       keepOuts: opts.keepOuts,
     });
-    routes.push({ id: e.id, pts: chaikin(pts, 2) });
+    routes.push({ id: e.id, pts: chaikin(switchbackPts(hf, pts, opts.switchback ?? 0), 2) });
   }
   return routes;
 }

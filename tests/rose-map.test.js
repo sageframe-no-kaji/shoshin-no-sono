@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { roseSvg, ROSE_SIZE, ROSE_RESERVE_R } from '../src/rose-map.js';
+import { roseSvg, ROSE_RESERVE_R } from '../src/rose-map.js';
 import { REGISTER } from '../src/register.js';
 
 describe('roseSvg — the session-13c wind rose (B2b, deep cut)', () => {
@@ -40,9 +40,16 @@ describe('roseSvg — the session-13c wind rose (B2b, deep cut)', () => {
     expect(bare).not.toContain('stroke-width="0.45"');
   });
 
-  it('chopHref "" omits the image; the local plate size is the exported constant', () => {
+  it('chopHref "" omits the image', () => {
     expect(roseSvg({ seed: 3, chopHref: '' })).not.toContain('<image');
-    expect(ROSE_SIZE).toBe(340);
-    expect(ROSE_RESERVE_R).toBeLessThan(ROSE_SIZE / 2);
+  });
+
+  it('draws at final size with screen-constant ink: a half-size rose keeps its stroke widths', () => {
+    const small = roseSvg({ seed: 3, radius: ROSE_RESERVE_R / 2, cx: 100, cy: 100 });
+    expect(small).toContain('r="71"'); // the disc at the asked radius
+    expect(small).toContain('stroke-width="0.5"'); // the hachure burin, unscaled
+    expect(small).toContain('stroke-width="1"'); // the edge pen, unscaled
+    // and the geometry really is smaller: the hub ring shrinks with it
+    expect(small).toContain(`r="${(34 / 2).toFixed(0)}"`);
   });
 });
