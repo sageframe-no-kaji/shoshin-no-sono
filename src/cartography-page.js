@@ -55,6 +55,7 @@ import { rangeCrestSvg, familyBeaconColors } from './range-map.js';
 import { reliefSvg, reliefPencilSvg } from './relief-map.js';
 import { cartoucheSvg } from './cartouche-map.js';
 import { faceKeySvg, KEY_RESERVE } from './key-map.js';
+import { roseSvg, ROSE_SIZE, ROSE_RESERVE_R } from './rose-map.js';
 
 const indexer = createIndexer(await loadWorks('./works.json'));
 const gate = createGate(window);
@@ -200,6 +201,12 @@ const tuners = {
   keyScale: 0.64, // session-9 face key, bottom-left corner (0 hides; the cartouche's junior sibling; landed 2026-07-12)
   keyBorder: 0.45, // hairline on the key's reserve — matches the cartouche's landing (0 = the session-9 unframed lock; locked 2026-07-12)
   keyMargin: 10, // the cream box's gap from the plate's left/bottom edges — close to tight, not tight (locked 2026-07-12)
+  // The session-13c wind rose (B2b "deep cut") — bottom-right open water,
+  // subordinate to the cartouche, peer of the key. Provisional until the
+  // practitioner's by-feel pass.
+  roseScale: 0.4, // 0 hides; 0.4 ≈ a 114px disc on the 1000×620 sheet
+  roseBorder: 0.45, // hairline on the disc reserve — the furniture voice
+  roseMargin: 14, // disc gap from the plate's right/bottom edges
 };
 
 /** The session-8 cartouche dropped into the top-right sea corner (the
@@ -224,6 +231,28 @@ const keyG = (/** @type {import('./cartographer.js').CartographyField} */ field)
   const x = r.x - KEY_RESERVE.x * ks;
   const y = r.y - KEY_RESERVE.y * ks;
   return `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) scale(${ks})">${faceKeySvg({ seed: field.seed, border: tuners.keyBorder })}</g>`;
+};
+
+/** The session-13c wind rose dropped into the bottom-right sea corner —
+ * diagonal from the cartouche, across the sheet from the key: each corner of
+ * open water carries at most one piece of furniture. Draws after the key
+ * (its senior) and before the cartouche (the title still signs last). */
+const roseG = (/** @type {import('./cartographer.js').CartographyField} */ field) => {
+  const rs = tuners.roseScale;
+  if (rs <= 0) return '';
+  const r = roseRect();
+  // The local disc spans [C−R, C+R]; shift so the disc lands exactly on roseRect.
+  const off = (ROSE_SIZE / 2 - ROSE_RESERVE_R) * rs;
+  return `<g transform="translate(${(r.x - off).toFixed(1)},${(r.y - off).toFixed(1)}) scale(${rs})">${roseSvg({ seed: field.seed, border: tuners.roseBorder })}</g>`;
+};
+
+/** The rose disc's bounding square in field coordinates — placement anchor
+ * and content keep-out, like the key's cream box. */
+const roseRect = () => {
+  const rs = tuners.roseScale;
+  const m = tuners.roseMargin;
+  const size = 2 * ROSE_RESERVE_R * rs;
+  return { x: 1000 - m - size, y: 620 - m - size, w: size, h: size };
 };
 
 /** The face key's cream-box footprint in field coordinates — the BOX is the
@@ -251,6 +280,7 @@ const furnitureReserves = () => {
   const cs = tuners.cartoucheScale;
   if (cs > 0) rects.push({ x: 1000 - 320 * cs - 16, y: 16, w: 320 * cs, h: 200 * cs });
   if (tuners.keyScale > 0) rects.push(keyRect());
+  if (tuners.roseScale > 0) rects.push(roseRect());
   return rects;
 };
 
@@ -501,6 +531,9 @@ const FURNITURE_TUNER_SPECS = [
   { key: 'keyScale', label: 'face key scale', min: 0, max: 1, step: 0.02, locked: true, tip: 'Size of the face key, bottom-left — the cartouche junior. 0 hides it.' },
   { key: 'keyBorder', label: 'face key border', min: 0, max: 1.5, step: 0.05, locked: true, tip: 'Hairline on the key reserve. 0 is the unframed lock.' },
   { key: 'keyMargin', label: 'face key corner gap', min: 0, max: 60, step: 1, locked: true, tip: 'The key box gap from the plate corner — close, not tight.' },
+  { key: 'roseScale', label: 'wind rose scale', min: 0, max: 1, step: 0.02, tip: 'Size of the session-13c wind rose, bottom-right open water. 0 hides it.' },
+  { key: 'roseBorder', label: 'wind rose border', min: 0, max: 1.5, step: 0.05, tip: 'Hairline on the rose disc reserve — the furniture voice. 0 omits it.' },
+  { key: 'roseMargin', label: 'wind rose corner gap', min: 0, max: 60, step: 1, tip: 'The rose disc gap from the plate corner.' },
 ];
 
 let showPeaks = false;
@@ -873,6 +906,7 @@ const render = () => {
   svg += rangeNamesSvg(field); // range names — read second, under the work labels
   svg += placeNamesSvg(field, towns); // ALL place names, above everything, collision-checked
   svg += keyG(field); // the face key — junior furniture, under the title block
+  svg += roseG(field); // the wind rose — the sheet's third furniture
   svg += cartoucheG(field); // the title block signs last — top-most furniture
   map.innerHTML = svg;
   renderRelief(field, towns); // the sketch DEM follows the same field + towns
@@ -1003,6 +1037,7 @@ const playWriting = (writeSteps, token, layers) => {
     rangeNamesSvg(field) +
     (showPeaks ? peakDotsSvg(field.peaks) : '') +
     keyG(field) +
+    roseG(field) +
     cartoucheG(field);
 
   /** @type {import('./cartographer.js').CartographyTown[]} */
