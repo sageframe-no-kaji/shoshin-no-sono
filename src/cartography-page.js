@@ -195,6 +195,7 @@ const tuners = {
   reliefSeaPad: 60, // px of open sea added around the island on the pencil plate — the zoom-out margin
   reliefCoast: 1.4, // pencil-plate shore line ink weight (its cream casing rides +2px)
   reliefTownSize: 1.6, // pencil-plate town scale — clusters and blocks together
+  reliefTownInk: 0.45, // pencil-plate building fill: 0 register ink → 1 light warm grey (the recto's ramp)
   reliefCliff: 0.6, // how hard steep faces read as cliffs — darker, shorter, denser strokes
   keyScale: 0.64, // session-9 face key, bottom-left corner (0 hides; the cartouche's junior sibling; landed 2026-07-12)
   keyBorder: 0.45, // hairline on the key's reserve — matches the cartouche's landing (0 = the session-9 unframed lock; locked 2026-07-12)
@@ -568,6 +569,7 @@ const renderRelief = (field, towns = []) => {
     seaPad: tuners.reliefSeaPad,
     coastWeight: tuners.reliefCoast,
     townScale: tuners.reliefTownSize,
+    townInk: tuners.reliefTownInk,
     cliff: tuners.reliefCliff,
     towns: towns.map((t) => ({ id: t.id, x: t.seat.x, y: t.seat.y, level: t.level, match: t.match })),
     beacons: reliefBeacons(field),
@@ -1144,6 +1146,7 @@ const TUNER_SECTIONS = [
     { key: 'reliefSeaPad', label: 'sea margin (pencil)', min: 0, max: 200, step: 10, tip: 'Open sea added around the island on the pencil plate — zoom out to see the whole island framed by water. The profile style ignores it.' },
     { key: 'reliefCoast', label: 'shore weight (pencil)', min: 0.3, max: 3, step: 0.1, tip: 'Ink weight of the drawn coastline ringing the island; its cream casing grows with it.' },
     { key: 'reliefTownSize', label: 'town size (pencil)', min: 0.5, max: 3, step: 0.1, tip: 'Scales the oblique towns — block sizes and cluster spread together.' },
+    { key: 'reliefTownInk', label: 'town color (pencil)', min: 0, max: 1, step: 0.02, tip: 'Building fill from register ink (0) to a light warm grey (1) — the same ramp as the recto’s building lightness.' },
     { key: 'reliefCliff', label: 'cliff emphasis (pencil)', min: 0, max: 1, step: 0.05, tip: 'Steep faces read as cliffs: strokes shorten, pack denser, and darken as slope approaches vertical. 0 restores the even hachure.' },
   ]},
   { title: 'coast & sea', specs: COAST_TUNER_SPECS },

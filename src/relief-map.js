@@ -21,6 +21,7 @@
 
 import { REGISTER } from './register.js';
 import { mulberry32, hashSeed } from './field.js';
+import { townInkColor } from './settlement-map.js';
 
 /** @typedef {import('./field.js').Heightfield} Heightfield */
 
@@ -227,6 +228,7 @@ const PENCIL_DEFAULTS = {
   coastWeight: 1,
   seaPad: 0,
   townScale: 1,
+  townInk: 0, // 0 = register ink → 1 = light warm grey, the recto's townInkColor ramp
   cliff: 0.6,
   turn: 0,
   towns: /** @type {ReliefTown[]} */ ([]),
@@ -327,6 +329,12 @@ const COAST_LEVEL = 0.001;
 /** A coast point hides only inside a covered run at least this long — brief
  * flickers behind a foothill are bridged so the near shore stays one line. */
 const COAST_MIN_HIDE = 7;
+/** The shore contour sits at ground level, so it z-fights the flat sea row
+ * just in front of it: wherever the crossing lands within CLEAR_EPS of that
+ * row's screen line, whole stretches read "hidden" and the shore gaps. The
+ * visibility probe lifts the coast by this much — enough to win the tie with
+ * water at its own level, far too little to see past real terrain in front. */
+const COAST_PROBE_LIFT = 0.6;
 /** Cream casing width added around the coast ink. */
 const COAST_CASE_PX = 2;
 
@@ -658,6 +666,7 @@ function crestChains(hf) {
  * @property {number} [coastWeight] Coastline ink weight (its cream casing rides +2 px).
  * @property {number} [seaPad] Px of open sea added on every side — the zoom-out margin.
  * @property {number} [townScale] Multiplier on town block/cluster sizes — the town-size dial.
+ * @property {number} [townInk] Building fill 0..1 — register ink toward light warm grey (the recto's townInkColor ramp).
  * @property {number} [cliff] 0..1 — how hard steep faces read as cliffs (short dense dark strokes).
  * @property {number} [turn] Quarter-turns clockwise (0–3) — the cardinal views.
  * @property {ReliefTown[]} [towns] Settlements to seat on the terrain (recto field space).
@@ -1023,6 +1032,7 @@ export function reliefPencilSvg(hfIn, opts) {
       const level = Math.max(0, Math.min(TOWN_COUNTS.length - 1, Math.round(t.level)));
       const spread = TOWN_SPREAD[level] * o.townScale;
       const op = t.match ? TOWN_MATCH_OP : TOWN_FADE_OP;
+      const blockInk = townInkColor(o.townInk);
       const rx = (spread + TOWN_CLEAR_PAD).toFixed(1);
       const ry = ((spread + TOWN_CLEAR_PAD) * TOWN_CLEAR_SQUASH).toFixed(1);
       let g = `<ellipse cx="${seat.x.toFixed(1)}" cy="${seat.y.toFixed(1)}" rx="${rx}" ry="${ry}" fill="${REGISTER.paper}" opacity="0.9"/>`;
@@ -1035,7 +1045,7 @@ export function reliefPencilSvg(hfIn, opts) {
         if (!visible(bp)) continue;
         const bw = (TOWN_BLOCK_W + TOWN_LEVEL_GROW * level + rng() * 0.5) * o.townScale;
         const bh = (TOWN_BLOCK_H + TOWN_LEVEL_GROW * level + rng() * 0.7) * o.townScale;
-        g += `<rect x="${(bp.x - bw / 2).toFixed(1)}" y="${(bp.y - bh).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${REGISTER.ink}" opacity="${op}"/>`;
+        g += `<rect x="${(bp.x - bw / 2).toFixed(1)}" y="${(bp.y - bh).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${blockInk}" opacity="${op}"/>`;
       }
       svg += g;
     }
@@ -1049,7 +1059,7 @@ export function reliefPencilSvg(hfIn, opts) {
     const arr = [];
     for (const chain of chains) {
       const pts = chain.map(([x, y]) => project(x, y, 0));
-      const cov = pts.map((p) => !visible(p));
+      const cov = pts.map((p) => !visible({ x: p.x, y: p.y - COAST_PROBE_LIFT, fj: p.fj }));
       // Gap-bridging occlusion: only a sustained covered run (a real peak in
       // front) hides the shore; brief flickers behind a foothill are bridged
       // so the near shore reads as one continuous line, not a bead of dashes.

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { reliefSvg, reliefPencilSvg } from '../src/relief-map.js';
+import { townInkColor } from '../src/settlement-map.js';
 import { REGISTER } from '../src/register.js';
 
 /**
@@ -185,7 +186,7 @@ describe('reliefPencilSvg — the pencil-hachure rendered relief (session 12)', 
     const { svg } = reliefPencilSvg(hf, { towns, seed: 3 });
     expect(svg).toContain('<ellipse'); // the clearings
     expect((svg.match(/<rect x=/g) ?? []).length).toBeGreaterThan(4); // blocks (beyond the paper plate rect)
-    expect(svg).toContain(`opacity="0.92"`); // the matching town's blocks
+    expect(svg).toContain(`fill="${townInkColor(0)}" opacity="0.92"`); // the matching town's blocks, at ink 0
     expect(svg).toContain(`opacity="0.3"`); // the receded town's blocks
   });
 
@@ -196,7 +197,7 @@ describe('reliefPencilSvg — the pencil-hachure rendered relief (session 12)', 
     const walled = reliefPencilSvg(mkHf((i, j) => (j === 10 ? 50 : back(i, j)), 21, 11), { shear: 0, towns: town, seed: 8 });
     expect(open.svg).toContain('<ellipse');
     expect(walled.svg).not.toContain('<ellipse');
-    expect(walled.svg).not.toMatch(/<rect [^>]*fill="#2B2B2B"/); // no blocks either
+    expect(walled.svg).not.toMatch(/<rect [^>]*fill="rgb/); // no blocks either
   });
 
   it('beacons burn at summits in their resolved hue; glow 0 stays dark', () => {
@@ -222,7 +223,7 @@ describe('reliefPencilSvg — the pencil-hachure rendered relief (session 12)', 
   it('townScale grows the clusters — bigger blocks at 2x than at 1x', () => {
     const towns = [{ id: 'alpha', x: 40, y: 52, level: 2, match: true }];
     const maxBlockH = (/** @type {string} */ svg) =>
-      Math.max(0, ...[...svg.matchAll(/<rect [^>]*height="([\d.]+)" fill="#2B2B2B"/g)].map((m) => Number(m[1])));
+      Math.max(0, ...[...svg.matchAll(/<rect [^>]*height="([\d.]+)" fill="rgb/g)].map((m) => Number(m[1])));
     const small = reliefPencilSvg(island(), { towns, townScale: 1, seed: 3 });
     const big = reliefPencilSvg(island(), { towns, townScale: 2, seed: 3 });
     expect(maxBlockH(big.svg)).toBeGreaterThan(maxBlockH(small.svg));
@@ -231,7 +232,7 @@ describe('reliefPencilSvg — the pencil-hachure rendered relief (session 12)', 
   it('the coastline draws above the town blocks (the recto law)', () => {
     const towns = [{ id: 'alpha', x: 40, y: 52, level: 2, match: true }];
     const { svg } = reliefPencilSvg(island(), { towns, seed: 3 });
-    const firstBlock = svg.search(/<rect [^>]*fill="#2B2B2B"/);
+    const firstBlock = svg.search(/<rect [^>]*fill="rgb/);
     const coastInk = svg.indexOf('opacity="0.95"');
     expect(firstBlock).toBeGreaterThan(-1);
     expect(coastInk).toBeGreaterThan(firstBlock);
@@ -255,5 +256,20 @@ describe('reliefPencilSvg — the pencil-hachure rendered relief (session 12)', 
     expect(svg).toContain('stroke-width="0.85"'); // road ink
     const trailPaths = [...svg.matchAll(/stroke-width="0.45"/g)];
     expect(trailPaths.length).toBe(2); // rail + rungs
+  });
+  it('a low flat shelf keeps a continuous shore — the coast never loses the z-fight with its own sea', () => {
+    // The crossing lands a hair short of the next (sea) row line: without the
+    // probe lift the whole front shore reads "hidden" behind level water.
+    const shelf = mkHf((_i, j) => (j <= 5 ? 0.05 : 0), 21, 11);
+    const { svg } = reliefPencilSvg(shelf, { seed: 3 });
+    expect(svg).toContain('opacity="0.95"'); // the coast ink is drawn
+  });
+
+  it('townInk lightens the blocks through the recto ramp', () => {
+    const towns = [{ id: 'alpha', x: 40, y: 52, level: 2, match: true }];
+    const dark = reliefPencilSvg(island(), { towns, townInk: 0, seed: 3 });
+    const light = reliefPencilSvg(island(), { towns, townInk: 1, seed: 3 });
+    expect(dark.svg).toContain(`fill="${townInkColor(0)}"`);
+    expect(light.svg).toContain(`fill="${townInkColor(1)}"`);
   });
 });
