@@ -126,7 +126,7 @@ if an item dies, say so inline and why.
 
 ## 3. Interaction layer (ho-09) — ties front and back
 
-- [ ] **The dynamic star (design session 15, queued)** — the theme navigator:
+- [ ] **The dynamic star (design session 15) — PROMPT AUTHORED 2026-07-19 (`design/claude-design/session-15-theme-navigator.md`)** — the theme navigator:
       the pinkteaming-navigator mechanic as an instrument — eight arms at live
       theme weights, click-an-arm drives the Gate's theme filter, the active
       arm sets full-ink. This is the session-13 prompt's data semantics
