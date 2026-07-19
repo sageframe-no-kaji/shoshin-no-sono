@@ -193,9 +193,9 @@ const tuners = {
   reliefWeight: 0.55, // base profile stroke weight (the mid tone; landed 2026-07-18)
   reliefShade: 0.7, // hillshade strength — 0 uniform lines, 1 full tonal ink + shadow hatching
   reliefSeaPad: 60, // px of open sea added around the island on the pencil plate — the zoom-out margin
-  reliefCoast: 1.4, // pencil-plate shore line ink weight (its cream casing rides +2px)
-  reliefTownSize: 1.6, // pencil-plate town scale — clusters and blocks together
-  reliefTownInk: 0.45, // pencil-plate building fill: 0 register ink → 1 light warm grey (the recto's ramp)
+  reliefCoast: 0.8, // pencil-plate shore line ink weight (cream casing rides +2px; landed by feel 2026-07-18)
+  reliefTownSize: 1.6, // pencil-plate town scale — clusters and blocks together (landed by feel 2026-07-18)
+  reliefTownInk: 0.5, // pencil-plate building fill: 0 register ink → 1 light warm grey (landed by feel 2026-07-18)
   reliefCliff: 0.6, // how hard steep faces read as cliffs — darker, shorter, denser strokes
   keyScale: 0.64, // session-9 face key, bottom-left corner (0 hides; the cartouche's junior sibling; landed 2026-07-12)
   keyBorder: 0.45, // hairline on the key's reserve — matches the cartouche's landing (0 = the session-9 unframed lock; locked 2026-07-12)
@@ -581,21 +581,29 @@ const renderRelief = (field, towns = []) => {
   el.setAttribute('viewBox', `0 0 ${r.width.toFixed(0)} ${r.height.toFixed(0)}`);
   el.innerHTML = r.svg;
   // The three quarter-turns, smaller and in line below — each lit from its own
-  // upper-left, at half hachure density for speed.
-  for (let k = 1; k <= 3; k++) {
-    const turnEl = document.getElementById(`relief${k}`);
-    if (!turnEl) continue;
-    const t = reliefPencilSvg(field.heightfield, {
-      ...baseOpts,
-      turn: k,
-      stride: Math.max(2, Math.round(tuners.reliefRows) * 2),
-      zScale: Math.max(6, tuners.reliefHeight - 3),
-      shear: 60,
-    });
-    turnEl.setAttribute('viewBox', `0 0 ${t.width.toFixed(0)} ${t.height.toFixed(0)}`);
-    turnEl.innerHTML = t.svg;
-  }
+  // upper-left, at half hachure density. Deferred behind a short debounce (the
+  // session-12 harness pattern: live on the big plate, the turns catch up on
+  // release) so dial-dragging stays responsive — four synchronous plates per
+  // input tick made the turns lag enough to read as dead.
+  clearTimeout(turnsTimer);
+  turnsTimer = setTimeout(() => {
+    for (let k = 1; k <= 3; k++) {
+      const turnEl = document.getElementById(`relief${k}`);
+      if (!turnEl) continue;
+      const t = reliefPencilSvg(field.heightfield, {
+        ...baseOpts,
+        turn: k,
+        stride: Math.max(2, Math.round(tuners.reliefRows) * 2),
+        zScale: Math.max(6, tuners.reliefHeight - 3),
+        shear: Math.round(tuners.reliefShear * 0.65),
+      });
+      turnEl.setAttribute('viewBox', `0 0 ${t.width.toFixed(0)} ${t.height.toFixed(0)}`);
+      turnEl.innerHTML = t.svg;
+    }
+  }, 220);
 };
+/** Debounce handle for the quarter-turn renders (see renderRelief). */
+let turnsTimer = /** @type {ReturnType<typeof setTimeout> | undefined} */ (undefined);
 // ho-A-6.1: showIsos removed. The iso overlay use-case is now "iso layer on
 // AND hachure layer on" via independent gate flags.
 
