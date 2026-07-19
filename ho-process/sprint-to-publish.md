@@ -126,6 +126,13 @@ if an item dies, say so inline and why.
 
 ## 3. Interaction layer (ho-09) — ties front and back
 
+- [ ] **The dynamic star (design session 15, queued)** — the theme navigator:
+      the pinkteaming-navigator mechanic as an instrument — eight arms at live
+      theme weights, click-an-arm drives the Gate's theme filter, the active
+      arm sets full-ink. This is the session-13 prompt's data semantics
+      returning as a NEW instrument (ho-09/verso territory), NOT a reopening
+      of the furniture rose — the supersession boundary is recorded in
+      design/claude-design/session-13-wind-rose-outcome.md.
 - [ ] Click-through from map marks to canonical homes.
 - [ ] Card overlays; "read more" resolves to gazetteer anchors on the verso.
 - [ ] The flip — the gesture that turns the map over and back.
