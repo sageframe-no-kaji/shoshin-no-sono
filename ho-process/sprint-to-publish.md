@@ -64,7 +64,7 @@ if an item dies, say so inline and why.
       collision pass was silently deleting them ("appeared then
       disappeared"). By-feel landing is the practitioner's next look.
       ← NEXT STEP
-- [ ] **River + city design session** (session 11) — the CI city at the lake,
+- [ ] **River + city design session** (session 11) — PROMPT AUTHORED 2026-07-19 (`design/claude-design/session-11-rivers-and-city.md`); the CI city at the lake,
       six `argues_for` rivers, downhill routing register. Prompt to author
       after session 10 locks the range marks.
 - [ ] **`paired_with` twin-peaks call** — the last unmet "done means" bullet of
@@ -99,7 +99,7 @@ if an item dies, say so inline and why.
 
 ## 2. The Verso (ho-08.5)
 
-- [ ] **Verso register design session** (session 11) — typography, density, how a
+- [ ] **Verso register design session** (session 14 — renumbered 2026-07-19; 11 is the rivers) — typography, density, how a
       member roll reads. Much lighter than the face sessions: type and layout only.
 - [ ] **Author the ho-08.5 per-ho doc** — content spec is the practitioner's draft:
       top-to-bottom the way the territory is organized. *The Ranges* (all ten:
