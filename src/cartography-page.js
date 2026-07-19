@@ -180,7 +180,7 @@ const tuners = {
   roadFollow: 0.7, // road terrain-following strength — least-resistance routing
   roadClear: 3, // road cream casing beyond the rails, per side (locked 2026-07-12)
   trailFollow: 0.35, // trail terrain-following strength — weaker; trails tolerate grade
-  trailSwitchback: 0.8, // grade-earned switchbacks on steep runs (ho-08's parked field question; 0 = the pre-switchback lock)
+  trailSwitchback: 1.2, // grade-earned switchbacks on steep runs (ho-08's parked field question; 0 = the pre-switchback lock; landed by feel 2026-07-19)
   trailSwitchTight: 1.6, // the zipper dial — multiplies hairpins per climb (1 = 8px legs; landed 2026-07-19)
   trailWeight: 0.7, // single stroke weight, rail and rungs alike
   trailTick: 2.2, // rung half-length in px
