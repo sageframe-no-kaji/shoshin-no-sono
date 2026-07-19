@@ -629,7 +629,9 @@ export function switchbackPts(hf, pts, strength, tight = 1) {
     }
     // Steep run: break into legs, offsetting each midpoint perpendicular to
     // the climb, sides alternating — the zigzag is the climb's own record.
-    const amp = Math.min(SB_AMP_CAP, SB_AMP_PX * Math.min(2.5, over - 0.5) * strength);
+    // Full base amplitude the moment the gate opens (the old over−0.5 ramp
+    // left barely-steep runs with a swing too small to read at recto zoom).
+    const amp = Math.min(SB_AMP_CAP, SB_AMP_PX * Math.min(2.5, over) * strength);
     const legs = Math.max(2, Math.round((len / SB_LEG_PX) * Math.max(0.1, tight)));
     const px = -(b.y - a.y) / len;
     const py = (b.x - a.x) / len;
