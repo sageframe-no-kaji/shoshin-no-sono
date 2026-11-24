@@ -22,7 +22,7 @@
         "software"
       ],
       "status": "in-development",
-      "repo": "https://github.com/sageframe-no-kaji/shoshin-no-sono.git",
+      "repo": "https://github.com/sageframe-no-kaji/shoshin-no-sono",
       "license": "MIT",
       "deployment": [
         {
@@ -45,7 +45,7 @@
       "availability": "published",
       "usage": "me",
       "_keisaku": {
-        "generated_at": "2026-11-17T15:26:25",
+        "generated_at": "2026-11-24T17:07:18",
         "generator_version": "1",
         "sources": {
           "readme": "README.md",
