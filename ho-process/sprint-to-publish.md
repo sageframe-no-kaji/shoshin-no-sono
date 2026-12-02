@@ -123,14 +123,16 @@ trail the launch. Required path, in order: close ho-08 (§1) → the verso (§2)
       hitoiki, zfs-actually and sageframe-net sit. The distinction this
       carries: the Interference range PRODUCES the writing; the Constructive
       Interference capital is the DISCUSSION of it.
-- [ ] **Author the rivers / lake / capital ho** (ho-08.x) — its own per-ho
-      doc; independent review advised (it deforms the heightfield everything
-      else stands on). Must settle: how the capital is seated under the
-      Interference range before the projection delivers that range; `outlet`
-      as something the Indexer can query (resident/collected, venue size);
-      a rule that keeps town seats apart (edge-less towns coincide today);
-      per-seed proof that each river reaches the lake or the sea downhill.
-      ← NEXT STEP
+- [x] **Author the rivers / lake / capital ho** — AUTHORED 2026-12-02 and
+      SPLIT in two: `ho-process/hos/ho-08.1-the-water.md` (lake, rivers, field
+      deformations) and `ho-process/hos/ho-08.2-the-capital-and-the-towns.md`
+      (the capital, venues, boroughs). Ruled the same day (practitioner): not
+      every river reaches the lake — mountain lakes and other outlets are
+      fine; towns never land on one another — towns that would become
+      Voronoi neighbourhoods or boroughs of one town; one antagonist review
+      covers both hos, after ho-08.2 is built.
+- [ ] **Build ho-08.1 — the water.** ← NEXT STEP
+- [ ] **Build ho-08.2 — the capital and the towns**, then the joint review.
 - [ ] **`paired_with` twin-peaks call** — the last unmet "done means" bullet of
       ho-08. Data-sharpened: 3 edges, two inside ranges (sutra↔shodō in Kekkai,
       forteller↔palana in Shōjiki — the latter already pair-plus-sub-peak);
