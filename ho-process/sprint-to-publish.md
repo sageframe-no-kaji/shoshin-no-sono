@@ -131,7 +131,11 @@ trail the launch. Required path, in order: close ho-08 (§1) → the verso (§2)
       fine; towns never land on one another — towns that would become
       Voronoi neighbourhoods or boroughs of one town; one antagonist review
       covers both hos, after ho-08.2 is built.
-- [ ] **Build ho-08.1 — the water.** ← NEXT STEP
+- [x] **Build ho-08.1 — the water.** BUILT 2026-12-02 (`176b032`): lake,
+      rivers, mountain lakes, the seed proofs, the tester dials. Every
+      deformation dial defaults to zero.
+- [ ] **Land ho-08.1's dials by feel** and move the proofs and defaults to the
+      landed values. ← NEXT STEP
 - [ ] **Build ho-08.2 — the capital and the towns**, then the joint review.
 - [ ] **`paired_with` twin-peaks call** — the last unmet "done means" bullet of
       ho-08. Data-sharpened: 3 edges, two inside ranges (sutra↔shodō in Kekkai,
