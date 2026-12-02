@@ -62,11 +62,22 @@ if an item dies, say so inline and why.
       water. (3) Town labels relocate (down, then either flank) before
       dropping — the emergence drew every town's name and the resting
       collision pass was silently deleting them ("appeared then
-      disappeared"). By-feel landing is the practitioner's next look.
-      ← NEXT STEP
-- [ ] **River + city design session** (session 11) — PROMPT AUTHORED 2026-07-19 (`design/claude-design/session-11-rivers-and-city.md`); the CI city at the lake,
-      six `argues_for` rivers, downhill routing register. Prompt to author
-      after session 10 locks the range marks.
+      disappeared"). By-feel landing DONE 2026-07-18 (the saved state landed
+      as code defaults).
+- [ ] **River + city design session** (session 11) — prompt authored
+      2026-07-19 (`design/claude-design/session-11-rivers-and-city.md`); RAN
+      2026-07-20, exported to
+      `design/claude-design/exports/session-11-rivers-and-city/`. Three
+      panels on one landform: **A Pooled** (single tapering line, lake at the
+      CI city, lakeshore blocks), **B Through-flow** (double-bank line, rivers
+      braid past the city to the sea, quay + bridge), **C Widening** (the
+      sea's crest-and-feather pulled inland, river broadens at the city, no
+      closed lake). The session recommends A, on two DEM-only dialable
+      deformations (valley funnel, confluence basin). A would be a named
+      exception to session 2's "lakes rejected — too geometric, and no
+      meaning in the grammar" (still enforced in `src/water-map.js`).
+      AWAITING THE PRACTITIONER'S RULING — recorded 2026-12-02; stays
+      unchecked until ruled. ← NEXT STEP
 - [ ] **`paired_with` twin-peaks call** — the last unmet "done means" bullet of
       ho-08. Data-sharpened: 3 edges, two inside ranges (sutra↔shodō in Kekkai,
       forteller↔palana in Shōjiki — the latter already pair-plus-sub-peak);
@@ -89,18 +100,34 @@ if an item dies, say so inline and why.
       paper, no tonal mass; the practitioner wants it RENDERED: shadow flanks
       as dark wash, white summits, real). An agent rework toward tonal fills
       was stopped mid-flight and discarded — the problem is design, not code.
-- [ ] **Session 12 design (side-session)** — "how does the relief render?"
+- [x] **Session 12 design (side-session)** — "how does the relief render?"
       Farmed to Claude Design 2026-07-18: prompt at
       `design/claude-design/session-12-relief-render.md`, and a standalone
       harness with the REAL heightfield (seed 12345) + both current renderers
       inlined uploaded to the design project as
-      `Relief Harness - Session 12.html`. Implementation re-lands the winning
-      system behind the existing `ridge style` toggle.
+      `Relief Harness - Session 12.html`. CLOSED 2026-07-19 — the pencil relief
+      landed behind the toggle (`reliefPencilSvg` in `src/relief-map.js`:
+      hachure tone, engraved sea, cased coastline, crest lines, sea margin,
+      towns, beacons, draped roads/trails, cardinal quarter-turns, cliff
+      emphasis), all dialed and landed by feel.
+- [x] **The relief plate's home — RULED 2026-07-25 (practitioner): THE VERSO.**
+      The oblique DEM is not instrument-only; it ships on the back of the map.
+      This had never been written down — it lived only in conversation — and it
+      is a design INPUT to session 14, not a follow-up: "how does a member roll
+      read as type" is a different question once the page carries a rendered
+      relief plate. Placement work, not build work — `src/relief-map.js` is
+      already built, tested and dialed. Open at session 14: how large, where in
+      the verso's vertical order, and whether it is one plate or a per-range
+      detail. ← FOLDED INTO SESSION 14 BELOW
 
 ## 2. The Verso (ho-08.5)
 
 - [ ] **Verso register design session** (session 14 — renumbered 2026-07-19; 11 is the rivers) — typography, density, how a
       member roll reads. Much lighter than the face sessions: type and layout only.
+      **Scope now includes the relief plate** (ruled 2026-07-25, above): the
+      verso is a text page with a rendered oblique DEM on it, and the prompt
+      must say so — size, position in the vertical order, one plate vs
+      per-range detail, and how the type register holds beside it.
 - [ ] **Author the ho-08.5 per-ho doc** — content spec is the practitioner's draft:
       top-to-bottom the way the territory is organized. *The Ranges* (all ten:
       closeness, portfolio-register description, member roll — summit with amber
@@ -114,7 +141,7 @@ if an item dies, say so inline and why.
 
 ## 2.5 The Survey Office (ho-08.6, inserted 2026-07-19)
 
-- [ ] **ho-08.6 authored** — `ho-process/hos/ho-08.6-the-survey-office.md`: the
+- [x] **ho-08.6 authored** (2026-07-19, `5a05b8b`) — `ho-process/hos/ho-08.6-the-survey-office.md`: the
       keisaku status page — status board of all projects (availability +
       in_production from keisaku's public projection, live upstream since
       keisaku ho-09.1) AND the public demonstration of keisaku's data
