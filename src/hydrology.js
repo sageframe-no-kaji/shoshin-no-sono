@@ -115,23 +115,31 @@ export function noWater() {
   return { bodies: [], rivers: [], site: null };
 }
 
+/** The drawn coastline's level as a fraction of the field max (src/water-map.js coastPathD). */
+export const COAST_FRACTION = 0.02;
+
 /** Sink kinds in the flood. */
 const SEA = 1;
 const LAKE = 2;
 
 /**
- * The sea: flat-zero cells connected to the map boundary (4-neighbor flood).
- * Enclosed flat pockets are land. The same rule as src/water-map.js seaMask,
- * kept here so the math core imports no render module.
+ * The sea: cells at or below `level` connected to the map boundary
+ * (4-neighbor flood). Enclosed low pockets are land. The same rule as
+ * src/water-map.js seaMask, kept here so the math core imports no render
+ * module. computeWater passes the DRAWN coast's level (COAST_FRACTION of the
+ * field max), not zero: on a gentle shore the ground between the drawn
+ * coastline and true zero is a wide shelf the map shows as sea, and a river
+ * must stop at the coastline the reader sees.
  * @param {Float64Array} F @param {number} cols @param {number} rows
+ * @param {number} [level]
  * @returns {Uint8Array}
  */
-export function seaCells(F, cols, rows) {
+export function seaCells(F, cols, rows, level = 1e-9) {
   const mask = new Uint8Array(cols * rows);
   /** @type {number[]} */
   const queue = [];
   const push = (/** @type {number} */ k) => {
-    if (!mask[k] && F[k] <= 1e-9) {
+    if (!mask[k] && F[k] <= level) {
       mask[k] = SEA;
       queue.push(k);
     }
@@ -651,7 +659,12 @@ export function computeWater(hf, input, opts = {}) {
   const cellOf = (/** @type {Point} */ p) =>
     Math.max(0, Math.min(rows - 1, Math.round(p.y / cell))) * cols +
     Math.max(0, Math.min(cols - 1, Math.round(p.x / cell)));
-  const sea = seaCells(hf.field, cols, rows);
+  const sea = seaCells(hf.field, cols, rows, COAST_FRACTION * hf.max);
+  // Where the land runs off the sheet, the sheet's edge is where a river
+  // leaves the map: every boundary cell is a mouth. (Without this a river
+  // reaching the edge on land would crawl along the frame to find the sea.)
+  for (let i = 0; i < cols; i++) sea[i] = sea[(rows - 1) * cols + i] = SEA;
+  for (let j = 0; j < rows; j++) sea[j * cols] = sea[j * cols + cols - 1] = SEA;
   const summits = input.peaks.map(cellOf);
   // Each river starts on its own flank of the mountain: an azimuth seeded
   // from the arguing essay's id, a fraction of the massif radius off the

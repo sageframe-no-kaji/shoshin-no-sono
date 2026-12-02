@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createIndexer } from '../src/indexer.js';
 import { computeField, computeTowns, LAKE_ANCHOR } from '../src/cartographer.js';
-import { isWet } from '../src/hydrology.js';
+import { isWet, COAST_FRACTION } from '../src/hydrology.js';
 import { sampleField } from '../src/settlements.js';
 
 /**
@@ -12,13 +12,13 @@ import { sampleField } from '../src/settlements.js';
  * on a catalog with the Interference range modelled the way the projection is
  * expected to deliver it.
  *
- * PROOF_DIALS is a trial setting, not a landing: the shipped defaults for the
- * deformation dials are zero until the practitioner lands them by feel. When
- * they are landed, move PROOF_DIALS to the landed values — the defaults may
- * leave zero only while this file passes at them.
+ * PROOF_DIALS mirrors the tester's defaults (src/cartography-page.js) — the
+ * provisional setting chosen 2026-12-02 so the water shows on load, not yet
+ * the practitioner's by-feel landing. When the dials are landed, move both
+ * together: the page defaults may sit only where this file passes.
  */
 const SEEDS = [12345, 7, 2026, 1, 42, 99, 314, 5150];
-const PROOF_DIALS = { rivers: 1, basinDepth: 0.2, notchBudget: 0.05, tarnFill: 0.4 };
+const PROOF_DIALS = { rivers: 1, basinDepth: 0.2, basinRadius: 32, notchBudget: 0.05, tarnFill: 0.4 };
 /** The field dials as landed on the tester (src/cartography-page.js). */
 const LANDED = { margin: 105, seaFraction: 0.08, coastRuggedness: 0.64 };
 const NEUTRAL = { themes: [], media: [], status: [] };
@@ -89,7 +89,19 @@ function prove(indexer, state, seed) {
     }
     // The mouth is in the lake, a mountain lake, or the sea.
     const mouth = r.cells[r.cells.length - 1];
-    if (r.mouth === 'sea') expect(F[mouth]).toBeLessThanOrEqual(1e-9);
+    if (r.mouth === 'sea') {
+      // At the drawn coastline — or at the sheet's edge, where the land runs off the map.
+      const i = mouth % hf.cols;
+      const j = (mouth - i) / hf.cols;
+      const onEdge = i === 0 || j === 0 || i === hf.cols - 1 || j === hf.rows - 1;
+      if (!onEdge) expect(F[mouth]).toBeLessThanOrEqual(COAST_FRACTION * hf.max);
+      // Only the mouth itself touches the edge: no river runs along the frame.
+      for (const c of r.cells.slice(0, -1)) {
+        const ci = c % hf.cols;
+        const cj = (c - ci) / hf.cols;
+        expect(ci > 0 && cj > 0 && ci < hf.cols - 1 && cj < hf.rows - 1, `${r.id} runs along the frame (seed ${seed})`).toBe(true);
+      }
+    }
     else if (r.mouth === 'lake') expect(lake?.mask[mouth]).toBe(1);
     else expect(tarns.some((b) => b.mask[mouth] === 1)).toBe(true);
     expect(r.pts).toHaveLength(r.cells.length);

@@ -183,17 +183,17 @@ const tuners = {
   // practitioner lands them by feel and the seed proofs pass at those values
   // (tests/hydrology.seeds.test.js). With `rivers` at 0 there is no inland
   // water at all and the field is untouched.
-  rivers: 0, // master: 0 = off; >0 turns the water on and scales its ink
-  basinDepth: 0, // lake basin depth × tallest summit (0 = no lake)
-  basinRadius: 26, // lake basin radius (Gaussian sigma), px
+  rivers: 1, // master: 0 = off; >0 turns the water on and scales its ink
+  basinDepth: 0.2, // lake basin depth × tallest summit (0 = no lake)
+  basinRadius: 32, // lake basin radius (Gaussian sigma), px
   lakeRingMin: 50, // nearest the lake may sit to the Destructive Interference summit, px
   lakeRingMax: 150, // farthest, px
   lakeFill: 0.6, // lake level as a fraction of the basin's spill depth (below 1 = an inland sea, no outlet)
-  notchBudget: 0, // deepest cut a river may make × tallest summit (0 = no notch)
+  notchBudget: 0.05, // deepest cut a river may make × tallest summit (0 = no notch)
   notchWidth: 6, // notch half-width, px
-  tarnFill: 0, // mountain-lake level as a fraction of its hollow's spill depth
-  riverSpring: 0.5, // river stroke width at the spring
-  riverMouth: 1.6, // river stroke width at the mouth
+  tarnFill: 0.4, // mountain-lake level as a fraction of its hollow's spill depth
+  riverSpring: 0.7, // river stroke width at the spring
+  riverMouth: 2, // river stroke width at the mouth
   riverClear: 1.2, // river cream casing beyond the stroke, per side
   lakeWeight: 0.7, // lake shoreline stroke weight
   lakeRings: 2, // quiet waterline rings inside a lake's shore

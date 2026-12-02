@@ -363,6 +363,23 @@ describe('computeWater', () => {
   });
 });
 
+describe('the sheet edge', () => {
+  it('a river on land that runs off the map ends at the edge instead of following the frame', () => {
+    // A ramp falling to the east edge, never reaching sea level: land to the frame.
+    const hf = makeHf(41, 41, (x) => 10 - x / 20);
+    const { water } = computeWater(
+      hf,
+      { anchor: null, peaks: [], springs: [{ id: 'essay-a', peakId: 'p', x: 40, y: 80, radius: 0 }], seed: 3, refMax: 10 },
+      { rivers: 1 },
+    );
+    const r = water.rivers[0];
+    expect(r.mouth).toBe('sea');
+    const last = r.cells[r.cells.length - 1];
+    expect(last % hf.cols).toBe(hf.cols - 1);
+    expect(r.cells.slice(0, -1).every((c) => c % hf.cols < hf.cols - 1)).toBe(true);
+  });
+});
+
 describe('isWet and nudgeDry', () => {
   it('moves a point out of the lake to the nearest dry land and leaves dry points alone', () => {
     const hf = makeHf(81, 81, cone(160, 160, 10, 150));
