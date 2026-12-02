@@ -457,3 +457,64 @@ export function waterSvg(hf, opts = {}) {
 
   return svg;
 }
+
+/**
+ * @typedef {Object} LakeOpts
+ * @property {number} [weight] Shoreline stroke weight (default 0.7).
+ * @property {number} [rings]  Quiet waterline rings inside the shore (default 2).
+ * @property {number} [ink]    Master ink strength 0–1 (the `rivers` dial; 0 hides).
+ */
+
+/**
+ * The standing inland water (ho-08.1): the lake and the mountain lakes. Each
+ * body settles to paper (cream paint-over of its cells — the terrain is flat
+ * inside it, but strokes from the banks overhang), then takes a cased
+ * shoreline along the land's own contour at the water level, and the sea's
+ * waterlines stilled to a few quiet rings (session 11, panel A). Water is one
+ * substance: the same water ink as the sea's waterlining.
+ * @param {Heightfield} hf
+ * @param {import('./hydrology.js').WaterBody[]} bodies
+ * @param {LakeOpts} [opts]
+ * @returns {string}
+ */
+export function lakesSvg(hf, bodies, opts = {}) {
+  const weight = opts.weight ?? 0.7;
+  const rings = opts.rings ?? 2;
+  const ink = Math.max(0, Math.min(1, opts.ink ?? 1));
+  if (ink <= 0) return '';
+  const { cols, rows, cell, width, height } = hf;
+  let svg = '';
+  for (const body of bodies) {
+    if (body.cells < 2 || body.outline.length === 0) continue; // a bare low point holds no drawn water
+    const { mask } = body;
+    for (let j = 0; j < rows; j++) {
+      let run = -1;
+      for (let i = 0; i <= cols; i++) {
+        const wet = i < cols && mask[j * cols + i] === 1;
+        if (wet && run < 0) run = i;
+        if (!wet && run >= 0) {
+          svg +=
+            `<rect x="${((run - 0.5) * cell).toFixed(1)}" y="${((j - 0.5) * cell).toFixed(1)}" ` +
+            `width="${((i - run) * cell).toFixed(1)}" height="${cell.toFixed(1)}" fill="${REGISTER.paper}"/>`;
+          run = -1;
+        }
+      }
+    }
+    if (rings > 0) {
+      /** @type {Heightfield} */
+      const distHf = { field: seaDistance(hf, mask), cols, rows, cell, width, height, max: Infinity };
+      for (let k = 0; k < rings; k++) {
+        const segs = extractContour(distHf, 4.5 + k * 5);
+        if (segs.length === 0) break;
+        svg +=
+          `<path d="${segsToPath(segs)}" fill="none" stroke="${REGISTER.waterInk}" ` +
+          `stroke-width="${(0.4 - 0.05 * k).toFixed(2)}" opacity="${(ink * (0.55 - 0.13 * k)).toFixed(2)}" stroke-linecap="round"/>`;
+      }
+    }
+    const d = segsToPath(body.outline);
+    svg +=
+      `<path d="${d}" fill="none" stroke="${REGISTER.paper}" stroke-width="${(weight + 2).toFixed(2)}" stroke-linecap="round"/>` +
+      `<path d="${d}" fill="none" stroke="${REGISTER.waterInk}" stroke-width="${weight.toFixed(2)}" opacity="${(0.95 * ink).toFixed(2)}" stroke-linecap="round"/>`;
+  }
+  return svg;
+}

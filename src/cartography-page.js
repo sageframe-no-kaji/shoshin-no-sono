@@ -39,7 +39,8 @@ import { revealedBlocks } from './settlements.js';
 import { chipVocabulary } from './grid.js';
 import { buildEmergenceTimeline, emergencePlan, scaleFn } from './emergence.js';
 import { computeRoadRoutes, computeTrailRoutes, roadsSvgFromRoutes, trailsSvg } from './feature-map.js';
-import { waterSvg, coastlineOverlaySvg } from './water-map.js';
+import { waterSvg, coastlineOverlaySvg, lakesSvg } from './water-map.js';
+import { riversSvg } from './river-map.js';
 import { REGISTER } from './register.js';
 import {
   labelGlowFilter,
@@ -176,6 +177,26 @@ const tuners = {
   saddleWidth: 0.62, // saddle bump radius × the gap it spans
   rangeNameScale: 1.05, // range-name type size (0 hides) — landed by feel 2026-07-18
   rangeNameInk: 0.8, // range-name ink strength — read second, never first; landed 2026-07-18
+
+  // ho-08.1 the water (session 11). Every deformation enters at ZERO: the
+  // basin, the notch and the mountain-lake fill get defaults only when the
+  // practitioner lands them by feel and the seed proofs pass at those values
+  // (tests/hydrology.seeds.test.js). With `rivers` at 0 there is no inland
+  // water at all and the field is untouched.
+  rivers: 0, // master: 0 = off; >0 turns the water on and scales its ink
+  basinDepth: 0, // lake basin depth × tallest summit (0 = no lake)
+  basinRadius: 26, // lake basin radius (Gaussian sigma), px
+  lakeRingMin: 50, // nearest the lake may sit to the Destructive Interference summit, px
+  lakeRingMax: 150, // farthest, px
+  lakeFill: 0.6, // lake level as a fraction of the basin's spill depth (below 1 = an inland sea, no outlet)
+  notchBudget: 0, // deepest cut a river may make × tallest summit (0 = no notch)
+  notchWidth: 6, // notch half-width, px
+  tarnFill: 0, // mountain-lake level as a fraction of its hollow's spill depth
+  riverSpring: 0.5, // river stroke width at the spring
+  riverMouth: 1.6, // river stroke width at the mouth
+  riverClear: 1.2, // river cream casing beyond the stroke, per side
+  lakeWeight: 0.7, // lake shoreline stroke weight
+  lakeRings: 2, // quiet waterline rings inside a lake's shore
 
   roadFollow: 0.7, // road terrain-following strength — least-resistance routing
   roadClear: 3, // road cream casing beyond the rails, per side (locked 2026-07-12)
@@ -381,6 +402,39 @@ const reliefBeacons = (field) => {
   });
 };
 
+/**
+ * The inland water (ho-08.1): lakes settle first, rivers run over them to
+ * their mouths. Empty while the rivers dial is 0 or the world is still rising.
+ * @param {import('./cartographer.js').CartographyField} field
+ * @returns {string}
+ */
+const inlandWaterSvg = (field) =>
+  lakesSvg(field.heightfield, field.water.bodies, {
+    weight: tuners.lakeWeight,
+    rings: tuners.lakeRings,
+    ink: tuners.rivers,
+  }) +
+  riversSvg(field.water.rivers, {
+    ink: tuners.rivers,
+    springWeight: tuners.riverSpring,
+    mouthWeight: tuners.riverMouth,
+    clear: tuners.riverClear,
+  });
+
+/** Where each river ends on the current seed — the ho-08.1 tester readout. @param {import('./cartographer.js').CartographyField} field */
+const renderRiversOut = (field) => {
+  const el = document.getElementById('rivers-out');
+  if (!el) return;
+  const { rivers, bodies } = field.water;
+  const word = { lake: 'the lake', tarn: 'a mountain lake', sea: 'the sea' };
+  el.textContent =
+    rivers.length === 0
+      ? ''
+      : `${rivers.filter((r) => r.mouth === 'lake').length} of ${rivers.length} rivers reach the lake` +
+        `${bodies.some((b) => b.kind === 'lake') ? '' : ' (no lake on this seed at these dials)'} — ` +
+        rivers.map((r) => `${r.id} (from ${r.peakId}) → ${word[r.mouth]}`).join('; ');
+};
+
 /** The drawn ridge crests, in the crest dials' grammar. @param {import('./cartographer.js').CartographyField} field */
 const crestsSvg = (field) =>
   rangeCrestSvg(field.crests, {
@@ -531,6 +585,24 @@ const ROUTE_TUNER_SPECS = [
   { key: 'trailWeight', label: 'trail weight', min: 0.2, max: 2, step: 0.05, locked: true, tip: 'Stroke weight of trail rails and rungs alike.' },
   { key: 'trailTick', label: 'trail tick length', min: 0, max: 6, step: 0.1, locked: true, tip: 'Half-length of the trail rungs.' },
   { key: 'trailClear', label: 'trail clearing', min: 0, max: 6, step: 0.1, locked: true, tip: 'Cream halo around trails. 0 is the uncased session-5 lock; raise for legibility.' },
+];
+
+/** The inland water — lake, rivers, mountain lakes (ho-08.1, session 11). @type {TunerSpec[]} */
+const WATER_TUNER_SPECS = [
+  { key: 'rivers', label: 'rivers (0 = off)', min: 0, max: 1, step: 0.05, tip: 'Master dial. 0 = no inland water and an untouched field. Above 0 the lake and rivers draw, at this ink strength.' },
+  { key: 'basinDepth', label: 'lake basin depth', min: 0, max: 0.5, step: 0.01, tip: 'How deep the lake basin is carved, as a fraction of the tallest summit. 0 = no lake.' },
+  { key: 'basinRadius', label: 'lake basin radius', min: 10, max: 60, step: 1, tip: 'Width of the carved basin in px. Wider = a broader lake.' },
+  { key: 'lakeRingMin', label: 'lake: nearest to the range', min: 0, max: 200, step: 5, tip: 'The lake sits no nearer than this to the Destructive Interference summit.' },
+  { key: 'lakeRingMax', label: 'lake: farthest from the range', min: 40, max: 320, step: 5, tip: 'The lake sits no farther than this from the Destructive Interference summit.' },
+  { key: 'lakeFill', label: 'lake level', min: 0.05, max: 0.95, step: 0.05, tip: 'How full the basin stands, as a fraction of the depth at which it would overflow. Below 1 it is an inland sea with no outlet.' },
+  { key: 'notchBudget', label: 'river notch budget', min: 0, max: 0.3, step: 0.005, tip: 'The deepest cut a river may make through a hollow, as a fraction of the tallest summit. A hollow deeper than this ends the river in a mountain lake.' },
+  { key: 'notchWidth', label: 'river notch width', min: 4, max: 24, step: 1, tip: 'Half-width of the valley cut beside a river, in px.' },
+  { key: 'tarnFill', label: 'mountain lake level', min: 0, max: 0.95, step: 0.05, tip: 'How full a mountain lake stands in its hollow. 0 = the river simply ends at the low point.' },
+  { key: 'riverSpring', label: 'river weight: spring', min: 0.1, max: 2, step: 0.05, tip: 'River stroke width where it rises.' },
+  { key: 'riverMouth', label: 'river weight: mouth', min: 0.3, max: 4, step: 0.05, tip: 'River stroke width where it ends.' },
+  { key: 'riverClear', label: 'river clearing', min: 0, max: 4, step: 0.1, tip: 'Cream casing beside a river, per side.' },
+  { key: 'lakeWeight', label: 'lake shoreline weight', min: 0.2, max: 2.5, step: 0.05, tip: 'Ink weight of a lake shore.' },
+  { key: 'lakeRings', label: 'lake rings (count)', min: 0, max: 5, step: 1, tip: 'Quiet waterline rings inside a lake shore.' },
 ];
 
 /** Map furniture — the cartouche and the face key. @type {TunerSpec[]} */
@@ -808,6 +880,7 @@ const stepTerrain = (step) => {
   });
   let svg = corpusFloorSvg({ floorMarkerOpacity: tuners.floorMarkerOpacity });
   svg += terrainSvg(field.heightfield);
+  svg += inlandWaterSvg(field); // the water arrives with the last riser (empty until then)
   svg += crestsSvg(field); // a crest appears with the later of its two risers
   // steady during the cross-fade (no reset)
   svg += beaconSvg(field.peaks, {
@@ -899,6 +972,7 @@ const render = () => {
     waveInk: tuners.waveInk,
     waveWild: tuners.waveWild,
   });
+  svg += inlandWaterSvg(field); // lakes and rivers (ho-08.1) — under the roads and towns
   svg += corpusFloorSvg({ floorMarkerOpacity: tuners.floorMarkerOpacity });
   // Iso elevation labels are placed on iso lines — they only read when the
   // iso layer is on, regardless of hachures.
@@ -924,6 +998,7 @@ const render = () => {
   svg += cartoucheG(field); // the title block signs last — top-most furniture
   map.innerHTML = svg;
   renderRelief(field, towns); // the sketch DEM follows the same field + towns
+  renderRiversOut(field);
   seedOut.textContent = String(seed);
   pinned.textContent = gate.currentSeed() == null ? '(ephemeral — reload reseeds)' : '(pinned by ?seed)';
   renderChips();
@@ -1036,6 +1111,7 @@ const playWriting = (writeSteps, token, layers) => {
     waveInk: tuners.waveInk,
     waveWild: tuners.waveWild,
   }) +
+    inlandWaterSvg(field) +
     corpusFloorSvg({ floorMarkerOpacity: tuners.floorMarkerOpacity }) +
     (gate.currentLayers().iso
       ? elevationLabelsSvg(field.heightfield, { elevationScale: tuners.elevationScale })
@@ -1210,6 +1286,7 @@ const TUNER_SECTIONS = [
     { key: 'reliefTownInk', label: 'town color (pencil)', min: 0, max: 1, step: 0.02, tip: 'Building fill from register ink (0) to a light warm grey (1) — the same ramp as the recto’s building lightness.' },
     { key: 'reliefCliff', label: 'cliff emphasis (pencil)', min: 0, max: 1, step: 0.05, tip: 'Steep faces read as cliffs: strokes shorten, pack denser, and darken as slope approaches vertical. 0 restores the even hachure.' },
   ]},
+  { title: 'water (session 11)', specs: WATER_TUNER_SPECS },
   { title: 'coast & sea', specs: COAST_TUNER_SPECS },
   { title: 'waves', specs: WAVE_TUNER_SPECS },
   { title: 'roads & trails', specs: ROUTE_TUNER_SPECS },

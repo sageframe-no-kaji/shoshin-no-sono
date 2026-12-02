@@ -1,0 +1,400 @@
+import { describe, it, expect } from 'vitest';
+import {
+  WATER_DEFAULTS,
+  noWater,
+  seaCells,
+  flood,
+  descend,
+  drainage,
+  traceRiver,
+  lakeCandidates,
+  computeWater,
+  isWet,
+  nudgeDry,
+} from '../src/hydrology.js';
+
+/**
+ * A small heightfield from a height function. cell 4, so field px = index × 4.
+ * @param {number} cols @param {number} rows @param {(x: number, y: number) => number} fn
+ * @returns {import('../src/field.js').Heightfield}
+ */
+function makeHf(cols, rows, fn) {
+  const cell = 4;
+  const field = new Float64Array(cols * rows);
+  let max = 0;
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < cols; i++) {
+      const v = Math.max(0, fn(i * cell, j * cell));
+      field[j * cols + i] = v;
+      if (v > max) max = v;
+    }
+  }
+  return { field, cols, rows, cell, width: (cols - 1) * cell, height: (rows - 1) * cell, max };
+}
+
+/** A round island: a cone of the given height and radius, sea beyond. */
+const cone = (/** @type {number} */ cx, /** @type {number} */ cy, /** @type {number} */ h, /** @type {number} */ r) =>
+  (/** @type {number} */ x, /** @type {number} */ y) => h * (1 - Math.hypot(x - cx, y - cy) / r);
+
+/** A Gaussian dimple to subtract. */
+const dimple = (/** @type {number} */ cx, /** @type {number} */ cy, /** @type {number} */ d, /** @type {number} */ s) =>
+  (/** @type {number} */ x, /** @type {number} */ y) => d * Math.exp(-((x - cx) ** 2 + (y - cy) ** 2) / (2 * s * s));
+
+const at = (/** @type {import('../src/field.js').Heightfield} */ hf, /** @type {number} */ x, /** @type {number} */ y) =>
+  Math.round(y / hf.cell) * hf.cols + Math.round(x / hf.cell);
+
+/** Does the field ever rise along a river's cells? */
+const rises = (/** @type {Float64Array} */ F, /** @type {number[]} */ cells) =>
+  cells.some((c, i) => i > 0 && F[c] > F[cells[i - 1]] + 1e-9);
+
+describe('seaCells', () => {
+  it('marks the boundary-connected zero as sea and leaves an enclosed zero pocket as land', () => {
+    // An island with a crater whose floor is clamped to zero.
+    const hf = makeHf(41, 41, (x, y) => cone(80, 80, 10, 70)(x, y) - dimple(80, 80, 30, 8)(x, y));
+    const sea = seaCells(hf.field, hf.cols, hf.rows);
+    expect(sea[0]).toBe(1);
+    expect(hf.field[at(hf, 80, 80)]).toBe(0);
+    expect(sea[at(hf, 80, 80)]).toBe(0);
+    expect(sea[at(hf, 80, 40)]).toBe(0);
+  });
+});
+
+describe('flood', () => {
+  it('on an open cone every cell drains to the sea without filling', () => {
+    const hf = makeHf(41, 41, cone(80, 80, 10, 70));
+    const sea = seaCells(hf.field, hf.cols, hf.rows);
+    const { filled, down } = flood(hf.field, hf.cols, hf.rows, sea);
+    for (let k = 0; k < filled.length; k++) expect(filled[k]).toBe(hf.field[k]);
+    let k = at(hf, 80, 80);
+    while (!sea[k]) k = down[k];
+    expect(sea[k]).toBe(1);
+  });
+
+  it('fills a hollow to its rim', () => {
+    const hf = makeHf(41, 41, (x, y) => cone(80, 80, 10, 70)(x, y) - dimple(100, 80, 3, 6)(x, y));
+    const sea = seaCells(hf.field, hf.cols, hf.rows);
+    const { filled } = flood(hf.field, hf.cols, hf.rows, sea);
+    const bottom = at(hf, 100, 80);
+    expect(filled[bottom]).toBeGreaterThan(hf.field[bottom] + 0.5);
+  });
+});
+
+describe('drainage', () => {
+  it('sends an open slope down its fall line and still ends every path at a sink', () => {
+    const hf = makeHf(41, 41, (x, y) => cone(80, 80, 10, 70)(x, y) - dimple(104, 80, 2, 6)(x, y));
+    const sea = seaCells(hf.field, hf.cols, hf.rows);
+    const { down } = drainage(hf.field, hf.cols, hf.rows, sea);
+    // Due east of the summit the fall line runs due east.
+    const k = at(hf, 132, 80);
+    expect(down[k]).toBe(k + 1);
+    for (let start = 0; start < down.length; start += 37) {
+      let c = start;
+      let steps = 0;
+      while (!sea[c] && steps++ < 5000) c = down[c];
+      expect(sea[c]).toBe(1);
+    }
+  });
+});
+
+describe('descend', () => {
+  it('walks to the sea on a cone and stops at once in a pit', () => {
+    const hf = makeHf(41, 41, cone(80, 80, 10, 70));
+    const sea = seaCells(hf.field, hf.cols, hf.rows);
+    const path = descend(hf.field, hf.cols, hf.rows, at(hf, 84, 80), sea);
+    expect(sea[path[path.length - 1]]).toBe(1);
+    const pit = makeHf(41, 41, (x, y) => cone(80, 80, 10, 70)(x, y) - dimple(100, 80, 3, 6)(x, y));
+    const sea2 = seaCells(pit.field, pit.cols, pit.rows);
+    expect(descend(pit.field, pit.cols, pit.rows, at(pit, 100, 80), sea2)).toEqual([]);
+  });
+});
+
+describe('traceRiver', () => {
+  const pitted = () => makeHf(41, 41, (x, y) => cone(80, 80, 10, 70)(x, y) - dimple(104, 80, 2, 6)(x, y));
+
+  it('runs to the sea on open ground with nothing to cut', () => {
+    const hf = makeHf(41, 41, cone(80, 80, 10, 70));
+    const sea = seaCells(hf.field, hf.cols, hf.rows);
+    const { down } = flood(hf.field, hf.cols, hf.rows, sea);
+    const t = traceRiver(hf.field, down, sea, at(hf, 84, 80), 0);
+    expect(t.end).toBe('sea');
+    expect(t.cuts).toEqual([]);
+  });
+
+  it('cuts through a hollow within the budget and ends in one beyond it', () => {
+    const hf = pitted();
+    const sea = seaCells(hf.field, hf.cols, hf.rows);
+    const { down } = flood(hf.field, hf.cols, hf.rows, sea);
+    const start = at(hf, 104, 80);
+    const through = traceRiver(hf.field, down, sea, start, 5);
+    expect(through.end).toBe('sea');
+    expect(through.cuts.length).toBeGreaterThan(0);
+    const stuck = traceRiver(hf.field, down, sea, start, 0.01);
+    expect(stuck.end).toBe('hollow');
+    expect(stuck.cuts).toEqual([]);
+  });
+
+  it('ends in the lake when the way down reaches a lake sink, and pools short of a lake that stands above it', () => {
+    const hf = makeHf(41, 41, cone(80, 80, 10, 70));
+    const sink = seaCells(hf.field, hf.cols, hf.rows);
+    const lakeCell = at(hf, 120, 80);
+    hf.field[lakeCell] = 0.5; // a lake standing low in the flank
+    sink[lakeCell] = 2;
+    const { down } = flood(hf.field, hf.cols, hf.rows, sink);
+    expect(traceRiver(hf.field, down, sink, at(hf, 116, 80), 0).end).toBe('lake');
+    // A lake whose surface stands above the river's low ground cannot be entered.
+    const hf2 = pitted();
+    const sink2 = seaCells(hf2.field, hf2.cols, hf2.rows);
+    const fall = descend(hf2.field, hf2.cols, hf2.rows, at(hf2, 104, 80), sink2);
+    const pit = fall[fall.length - 1];
+    const beside = pit - 1; // the uphill neighbor of the hollow's low point
+    expect(hf2.field[beside]).toBeGreaterThan(hf2.field[pit]);
+    sink2[beside] = 2;
+    const fl = flood(hf2.field, hf2.cols, hf2.rows, sink2);
+    const t = traceRiver(hf2.field, fl.down, sink2, pit, 100);
+    expect(t.end).toBe('hollow');
+  });
+});
+
+describe('lakeCandidates', () => {
+  it('keeps to the ring, clear of summits and the coast, lowest first', () => {
+    const hf = makeHf(61, 61, cone(120, 120, 10, 110));
+    const sea = seaCells(hf.field, hf.cols, hf.rows);
+    const anchor = { x: 120, y: 120 };
+    const picked = lakeCandidates(hf, sea, anchor, [anchor, { x: 160, y: 120 }], {
+      ringMin: 30,
+      ringMax: 60,
+      sigma: 10,
+      limit: 4,
+      minHeight: 1,
+    });
+    expect(picked.length).toBe(4);
+    for (const p of picked) {
+      const d = Math.hypot(p.x - 120, p.y - 120);
+      expect(d).toBeGreaterThanOrEqual(30);
+      expect(d).toBeLessThanOrEqual(60);
+      expect(Math.hypot(p.x - 160, p.y - 120)).toBeGreaterThanOrEqual(15);
+    }
+    // A ring that reaches the shore and the map edge yields only inland sites.
+    const wide = lakeCandidates(hf, sea, anchor, [], { ringMin: 0, ringMax: 400, sigma: 10, limit: 500, minHeight: 0 });
+    for (const p of wide) expect(Math.hypot(p.x - 120, p.y - 120)).toBeLessThan(110);
+    // Ground below the minimum height is never a site.
+    expect(lakeCandidates(hf, sea, anchor, [], { ringMin: 0, ringMax: 400, sigma: 10, limit: 9, minHeight: 99 })).toEqual([]);
+  });
+});
+
+describe('computeWater', () => {
+  /** A broad island with one summit; springs on its flank. */
+  const island = () => makeHf(81, 81, cone(160, 160, 10, 150));
+  const base = {
+    anchor: { x: 160, y: 160 },
+    peaks: [{ x: 160, y: 160 }],
+    springs: [{ id: 'essay-a', peakId: 'p', x: 160, y: 160, radius: 40 }],
+    seed: 7,
+    refMax: 10,
+  };
+
+  it('is off at the master dial, and on a field with no land', () => {
+    const hf = island();
+    const before = Float64Array.from(hf.field);
+    const off = computeWater(hf, base, { basinDepth: 0.3, notchBudget: 0.1, tarnFill: 0.5 });
+    expect(off.water).toEqual(noWater());
+    expect(hf.field).toEqual(before);
+    const flat = makeHf(9, 9, () => 0);
+    expect(computeWater(flat, base, { rivers: 1, basinDepth: 0.3 }).water).toEqual(noWater());
+    expect(WATER_DEFAULTS.rivers).toBe(0);
+    expect(WATER_DEFAULTS.basinDepth).toBe(0);
+    expect(WATER_DEFAULTS.notchBudget).toBe(0);
+    expect(WATER_DEFAULTS.tarnFill).toBe(0);
+  });
+
+  it('with the deformation dials at zero routes rivers and leaves the field untouched', () => {
+    const hf = makeHf(81, 81, (x, y) => cone(160, 160, 10, 150)(x, y) - dimple(220, 160, 2, 8)(x, y));
+    const before = Float64Array.from(hf.field);
+    const { water } = computeWater(hf, base, { rivers: 1, lakeFill: Number.NaN });
+    expect(hf.field).toEqual(before);
+    expect(water.site).toBeNull();
+    expect(water.rivers).toHaveLength(1);
+    expect(rises(hf.field, water.rivers[0].cells)).toBe(false);
+  });
+
+  it('carves a lake under the anchor whose outline is the carved contour, and keeps the summit dry', () => {
+    const hf = island();
+    const before = Float64Array.from(hf.field);
+    const { water } = computeWater(hf, base, { rivers: 1, basinDepth: 0.3, basinRadius: 12, lakeRingMin: 40, lakeRingMax: 90 });
+    const lake = water.bodies[0];
+    expect(lake.kind).toBe('lake');
+    expect(lake.cells).toBeGreaterThan(4);
+    expect(lake.outline.length).toBeGreaterThan(4);
+    expect(water.site).not.toBeNull();
+    expect(isWet(water, hf, 160, 160)).toBe(false);
+    expect(isWet(water, hf, lake.x, lake.y)).toBe(true);
+    // The water surface is flat at the lake level; no cut exceeds the basin depth.
+    for (let k = 0; k < hf.field.length; k++) {
+      if (lake.mask[k]) expect(hf.field[k]).toBe(lake.level);
+      expect(before[k] - hf.field[k]).toBeLessThanOrEqual(3 + 1e-9);
+    }
+    // Every outline point lies beside the water.
+    for (const s of lake.outline) {
+      expect(Math.hypot(s[0].x - lake.x, s[0].y - lake.y)).toBeLessThan(60);
+    }
+  });
+
+  it('sends a river into the lake when the lake lies on its way down', () => {
+    const hf = island();
+    // Fix the site directly below the spring's flank.
+    const springs = [{ id: 'essay-a', peakId: 'p', x: 160, y: 160, radius: 0 }];
+    const { water } = computeWater(
+      hf,
+      { ...base, springs, site: { x: 220, y: 160 } },
+      { rivers: 1, basinDepth: 0.3, basinRadius: 14, notchBudget: 0.2 },
+    );
+    expect(water.bodies[0].kind).toBe('lake');
+    expect(water.site).toEqual({ x: 220, y: 160 });
+    // A second spring set just above the basin runs into it.
+    const hf2 = island();
+    const near = [{ id: 'essay-b', peakId: 'p', x: 200, y: 160, radius: 0 }];
+    const two = computeWater(
+      hf2,
+      { ...base, springs: near, site: { x: 220, y: 160 } },
+      { rivers: 1, basinDepth: 0.3, basinRadius: 14 },
+    ).water;
+    expect(two.rivers[0].mouth).toBe('lake');
+    const last = two.rivers[0].cells[two.rivers[0].cells.length - 1];
+    expect(two.bodies[0].mask[last]).toBe(1);
+    expect(rises(hf2.field, two.rivers[0].cells)).toBe(false);
+  });
+
+  it('opens no lake where the fixed site drains away or stands in the sea', () => {
+    const steep = makeHf(81, 81, cone(160, 160, 60, 150));
+    const a = computeWater(steep, { ...base, site: { x: 230, y: 160 } }, { rivers: 1, basinDepth: 0.02, basinRadius: 4 });
+    expect(a.water.bodies).toEqual([]);
+    expect(a.water.site).toEqual({ x: 230, y: 160 }); // a fixed site is reported even with no lake on it
+    const b = computeWater(island(), { ...base, site: { x: 4, y: 4 } }, { rivers: 1, basinDepth: 0.3 });
+    expect(b.water.bodies).toEqual([]);
+    // No anchor, no lake.
+    const c = computeWater(island(), { ...base, anchor: null }, { rivers: 1, basinDepth: 0.3 });
+    expect(c.water.site).toBeNull();
+  });
+
+  it('notches a shallow hollow so the river falls all the way to the sea', () => {
+    const hf = makeHf(81, 81, (x, y) => cone(160, 160, 10, 150)(x, y) - dimple(220, 160, 1.5, 8)(x, y));
+    const before = Float64Array.from(hf.field);
+    const springs = [{ id: 'essay-a', peakId: 'p', x: 204, y: 160, radius: 0 }];
+    const { water } = computeWater(hf, { ...base, springs }, { rivers: 1, notchBudget: 0.5, notchWidth: 10 });
+    const r = water.rivers[0];
+    expect(r.mouth).toBe('sea');
+    expect(rises(hf.field, r.cells)).toBe(false);
+    let maxCut = 0;
+    let changed = 0;
+    for (let k = 0; k < before.length; k++) {
+      expect(hf.field[k]).toBeLessThanOrEqual(before[k]);
+      if (before[k] !== hf.field[k]) changed++;
+      maxCut = Math.max(maxCut, before[k] - hf.field[k]);
+    }
+    expect(maxCut).toBeGreaterThan(0);
+    expect(maxCut).toBeLessThanOrEqual(5 + 1e-9);
+    expect(changed).toBeGreaterThan(r.cells.length / 4); // the V lowers ground beside the river too
+    expect(r.pts[0]).toEqual({ x: 204, y: 160 });
+  });
+
+  it('pools a river in a mountain lake when the hollow is deeper than the budget, shared by rivers that meet there', () => {
+    const fn = (/** @type {number} */ x, /** @type {number} */ y) => cone(160, 160, 10, 150)(x, y) - dimple(220, 160, 3, 10)(x, y);
+    const hf = makeHf(81, 81, fn);
+    const springs = [
+      { id: 'essay-a', peakId: 'p', x: 200, y: 156, radius: 0 },
+      { id: 'essay-b', peakId: 'p', x: 200, y: 164, radius: 0 },
+    ];
+    const { water } = computeWater(hf, { ...base, springs }, { rivers: 1, notchBudget: 0.01, tarnFill: 0.5 });
+    expect(water.rivers.map((r) => r.mouth)).toEqual(['tarn', 'tarn']);
+    expect(water.bodies).toHaveLength(1);
+    const tarn = water.bodies[0];
+    expect(tarn.kind).toBe('tarn');
+    expect(tarn.cells).toBeGreaterThan(1);
+    for (const r of water.rivers) {
+      expect(rises(hf.field, r.cells)).toBe(false);
+      expect(tarn.mask[r.cells[r.cells.length - 1]]).toBe(1);
+      // The river stops at the water's edge: only its last cell is wet.
+      expect(r.cells.slice(0, -1).some((c) => tarn.mask[c])).toBe(false);
+    }
+    // At tarnFill 0 the river ends at the bare low point and the field is untouched.
+    const hf0 = makeHf(81, 81, fn);
+    const before = Float64Array.from(hf0.field);
+    const dry = computeWater(hf0, { ...base, springs }, { rivers: 1 }).water;
+    expect(hf0.field).toEqual(before);
+    expect(dry.rivers[0].mouth).toBe('tarn');
+    expect(dry.bodies[0].outline).toEqual([]);
+  });
+
+  it('backs a mountain lake off until no summit stands in it', () => {
+    const fn = (/** @type {number} */ x, /** @type {number} */ y) => cone(160, 160, 10, 150)(x, y) - dimple(220, 160, 3, 10)(x, y);
+    const springs = [{ id: 'essay-a', peakId: 'p', x: 200, y: 160, radius: 0 }];
+    const free = computeWater(makeHf(81, 81, fn), { ...base, springs }, { rivers: 1, tarnFill: 0.9 }).water.bodies[0];
+    // A "summit" declared on the hollow's wall: the wet cell farthest from the low point.
+    let wall = { x: free.x, y: free.y };
+    for (let k = 0; k < free.mask.length; k++) {
+      if (!free.mask[k]) continue;
+      const p = { x: (k % 81) * 4, y: Math.floor(k / 81) * 4 };
+      if (Math.hypot(p.x - free.x, p.y - free.y) > Math.hypot(wall.x - free.x, wall.y - free.y)) wall = p;
+    }
+    expect(Math.hypot(wall.x - free.x, wall.y - free.y)).toBeGreaterThan(8);
+    const hf = makeHf(81, 81, fn);
+    const { water } = computeWater(hf, { ...base, springs, peaks: [wall] }, { rivers: 1, tarnFill: 0.9 });
+    expect(water.bodies[0].cells).toBeLessThan(free.cells);
+    expect(isWet(water, hf, wall.x, wall.y)).toBe(false);
+    // A summit on the very floor leaves only the bare low point.
+    const hf2 = makeHf(81, 81, fn);
+    const floor = computeWater(hf2, { ...base, springs, peaks: [{ x: free.x, y: free.y }] }, { rivers: 1, tarnFill: 0.9 }).water;
+    expect(floor.bodies[0].level).toBeLessThan(free.level);
+  });
+
+  it('a river that pools beside the sea or the lake takes that as its mouth', () => {
+    // A hollow whose low side falls straight into the sea once the river walks on.
+    const hf = makeHf(81, 81, (x, y) => cone(160, 160, 10, 150)(x, y) - dimple(220, 160, 3, 10)(x, y));
+    const springs = [{ id: 'essay-a', peakId: 'p', x: 200, y: 160, radius: 0 }];
+    const { water } = computeWater(hf, { ...base, springs }, { rivers: 1, notchBudget: 0 });
+    expect(['tarn', 'sea', 'lake']).toContain(water.rivers[0].mouth);
+  });
+
+  it('a spring that would land in the sea falls back to the summit', () => {
+    const hf = island();
+    const springs = [{ id: 'essay-a', peakId: 'p', x: 160, y: 160, radius: 5000 }];
+    const { water } = computeWater(hf, { ...base, springs }, { rivers: 1 });
+    expect(water.rivers[0].pts[0]).toEqual({ x: 160, y: 160 });
+  });
+});
+
+describe('isWet and nudgeDry', () => {
+  it('moves a point out of the lake to the nearest dry land and leaves dry points alone', () => {
+    const hf = makeHf(81, 81, cone(160, 160, 10, 150));
+    const input = {
+      anchor: { x: 160, y: 160 },
+      peaks: [{ x: 160, y: 160 }],
+      springs: [],
+      seed: 1,
+      refMax: 10,
+      site: { x: 220, y: 160 },
+    };
+    const { water } = computeWater(hf, input, { rivers: 1, basinDepth: 0.3, basinRadius: 14 });
+    const lake = water.bodies[0];
+    const inLake = { x: lake.x, y: lake.y };
+    expect(isWet(water, hf, inLake.x, inLake.y)).toBe(true);
+    const moved = nudgeDry(inLake, water, hf, 0);
+    expect(isWet(water, hf, moved.x, moved.y)).toBe(false);
+    expect(Math.hypot(moved.x - inLake.x, moved.y - inLake.y)).toBeLessThan(80);
+    const dry = { x: 160, y: 160 };
+    expect(nudgeDry(dry, water, hf)).toBe(dry);
+    expect(isWet(noWater(), hf, 0, 0)).toBe(false);
+    // A floor no land clears: the point comes back unchanged.
+    expect(nudgeDry(inLake, water, hf, 1e9)).toBe(inLake);
+    // A wet point at the map edge searches past the edge without leaving the field.
+    const edge = { ...lake, mask: new Uint8Array(lake.mask.length).fill(1) };
+    edge.mask[at(hf, 40, 40)] = 0;
+    const out = nudgeDry({ x: 0, y: 0 }, { bodies: [edge], rivers: [], site: null }, hf, -1);
+    expect(out).toEqual(expect.objectContaining({ x: expect.any(Number) }));
+    expect(out.x).toBeGreaterThanOrEqual(0);
+    // A point in the sea, with no inland water at all, comes ashore.
+    const ashore = nudgeDry({ x: 4, y: 160 }, noWater(), hf, 0.2);
+    expect(ashore.x).toBeGreaterThan(4);
+    expect(hf.field[at(hf, ashore.x, ashore.y)]).toBeGreaterThan(0);
+  });
+});

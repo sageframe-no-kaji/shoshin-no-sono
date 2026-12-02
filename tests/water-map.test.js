@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { waterSvg, seaMask, seaDistance, coastlineOverlaySvg } from '../src/water-map.js';
+import { waterSvg, seaMask, seaDistance, coastlineOverlaySvg, lakesSvg } from '../src/water-map.js';
+import { computeWater } from '../src/hydrology.js';
+import { REGISTER } from '../src/register.js';
 import { applySeaDatum } from '../src/field.js';
 
 /** Build a Heightfield from a per-point elevation function. */
@@ -254,5 +256,56 @@ describe('coastlineOverlaySvg — the shore reads above the settlements', () => 
     expect(d.length).toBeGreaterThan(100);
     expect(base).toContain(d); // the same ring the cased coast draws
     expect(coastlineOverlaySvg(hfFrom(() => 5, 8))).toBe('');
+  });
+});
+
+// ── lakesSvg (ho-08.1) ───────────────────────────────────────────────────────
+
+describe('lakesSvg', () => {
+  /** A cone island with a lake carved on its flank. */
+  const withLake = () => {
+    const cols = 81;
+    const rows = 81;
+    const cell = 4;
+    const field = new Float64Array(cols * rows);
+    for (let j = 0; j < rows; j++) {
+      for (let i = 0; i < cols; i++) {
+        field[j * cols + i] = Math.max(0, 10 * (1 - Math.hypot(i * cell - 160, j * cell - 160) / 150));
+      }
+    }
+    /** @type {import('../src/field.js').Heightfield} */
+    const hf = { field, cols, rows, cell, width: 320, height: 320, max: 10 };
+    const { water } = computeWater(
+      hf,
+      { anchor: { x: 160, y: 160 }, peaks: [{ x: 160, y: 160 }], springs: [], seed: 1, refMax: 10, site: { x: 220, y: 160 } },
+      { rivers: 1, basinDepth: 0.3, basinRadius: 16 },
+    );
+    return { hf, water };
+  };
+
+  it('paints the lake to paper, rings it quietly, and cases its shoreline in the water ink', () => {
+    const { hf, water } = withLake();
+    const svg = lakesSvg(hf, water.bodies);
+    expect(svg).toContain(`<rect`);
+    expect(svg).toContain(`fill="${REGISTER.paper}"`);
+    const casing = svg.lastIndexOf(`stroke="${REGISTER.paper}" stroke-width="2.70"`);
+    const shore = svg.lastIndexOf(`stroke="${REGISTER.waterInk}" stroke-width="0.70"`);
+    expect(casing).toBeGreaterThan(-1);
+    expect(shore).toBeGreaterThan(casing);
+    expect(svg).toContain('stroke-width="0.40"'); // the first ring
+    // No rings on request; a heavier shore on request.
+    const bare = lakesSvg(hf, water.bodies, { rings: 0, weight: 1.2 });
+    expect(bare).not.toContain('stroke-width="0.40"');
+    expect(bare).toContain('stroke-width="1.20"');
+    // More rings than the lake has room for simply stop.
+    expect(lakesSvg(hf, water.bodies, { rings: 40 }).length).toBeGreaterThanOrEqual(svg.length);
+  });
+
+  it('draws nothing at zero ink, for no bodies, or for a bare low point', () => {
+    const { hf, water } = withLake();
+    expect(lakesSvg(hf, water.bodies, { ink: 0 })).toBe('');
+    expect(lakesSvg(hf, [])).toBe('');
+    const lowPoint = { ...water.bodies[0], cells: 1, outline: [] };
+    expect(lakesSvg(hf, [lowPoint])).toBe('');
   });
 });

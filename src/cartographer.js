@@ -15,6 +15,7 @@
 import { matchesFilter } from './filter.js';
 import { computePositions, buildHeightfield, hashSeed, applySeaDatum } from './field.js';
 import { layoutRanges, saddlePeaks } from './ranges.js';
+import { computeWater, noWater, nudgeDry } from './hydrology.js';
 import {
   townSeat,
   seatDownhill,
@@ -32,6 +33,14 @@ import {
 
 /** Works in this group are commentary (towns, ho-07); everything else is a peak. */
 export const TOWN_GROUP = 'writing';
+
+/**
+ * The summit the lake is sited under (ho-08.1 Decision 1). Destructive
+ * Interference is in the catalog today and remains the Interference range's
+ * summit after the keisaku cutover, so the rule is the same before and after.
+ * A cartographic convention, owned here — the Indexer knows nothing of it.
+ */
+export const LAKE_ANCHOR = 'destructive-interference';
 
 /**
  * Default sink depth for works that don't match the active filter (Decision 2/8).
@@ -86,7 +95,7 @@ export function relevance(work, state, floor) {
 }
 
 /**
- * @typedef {FieldOpts & import('./ranges.js').RangeLayoutOpts & import('./ranges.js').SaddleOpts & {
+ * @typedef {FieldOpts & import('./ranges.js').RangeLayoutOpts & import('./ranges.js').SaddleOpts & import('./hydrology.js').WaterOpts & {
  *   relevanceFloor?: number,
  *   emergenceScale?: (id: string) => number,
  *   seaFraction?: number,
@@ -205,6 +214,7 @@ export function rangeMeta(indexer) {
  * @property {number} seed the layout seed used
  * @property {CartographyRange[]} ranges the family metadata (empty pre-v5 catalogs)
  * @property {CartographyCrest[]} crests spine segments between standing members
+ * @property {import('./hydrology.js').Water} water the lake, mountain lakes and rivers (ho-08.1; empty when the rivers dial is 0)
  */
 
 /**
@@ -303,7 +313,82 @@ export function computeField(indexer, state, seed, opts = {}) {
       refMax,
     },
   );
-  return { peaks: active, heightfield, seed, ranges: rangeMeta(indexer), crests };
+  const water = fieldWater(indexer, state, seed, opts, works, active, heightfield, refMax);
+  return { peaks: active, heightfield, seed, ranges: rangeMeta(indexer), crests, water };
+}
+
+/** @type {WeakMap<object, Map<string, { x: number, y: number } | null>>} */
+const siteMemo = new WeakMap();
+
+/**
+ * The lake site of the reference field — the same seed and dials with no
+ * filter active. Building that field is as costly as building the visible
+ * one, and a filter toggle would otherwise pay for it every time, so the
+ * answer is remembered per catalog, seed and dial setting.
+ * @param {Indexer} indexer @param {number} seed @param {CartographyOpts} opts
+ * @returns {{ x: number, y: number } | null}
+ */
+function referenceSite(indexer, seed, opts) {
+  const key = `${seed}|${JSON.stringify(opts, (_k, v) => (typeof v === 'function' ? undefined : v))}`;
+  const memo = siteMemo.get(indexer) ?? new Map();
+  siteMemo.set(indexer, memo);
+  if (!memo.has(key)) {
+    memo.set(key, computeField(indexer, { themes: [], media: [], status: [] }, seed, opts).water.site);
+  }
+  return memo.get(key) ?? null;
+}
+
+/**
+ * The inland water for a built field (ho-08.1): the lake under LAKE_ANCHOR
+ * and one river per `argues_for` edge, rising on the argued-for peak. Deforms
+ * `heightfield` in place (src/hydrology.js) and returns the water.
+ *
+ * Off — returning the empty water and leaving the field untouched — when the
+ * `rivers` dial is 0, and while the world is still rising (any peak short of
+ * full emergence): the water arrives when the last peak stands.
+ *
+ * The lake site is a property of the seed, not of the filter: with a filter
+ * active the site is taken from the reference field (the same seed, nothing
+ * sunk), so toggling a filter never moves the lake. The rivers are re-routed
+ * on the field as it stands, since a filter changes the ground they run on.
+ * @param {Indexer} indexer @param {FilterState} state @param {number} seed
+ * @param {CartographyOpts} opts @param {Work[]} works
+ * @param {import('./field.js').PositionedPeak[]} active
+ * @param {import('./field.js').Heightfield} heightfield @param {number} refMax
+ * @returns {import('./hydrology.js').Water}
+ */
+function fieldWater(indexer, state, seed, opts, works, active, heightfield, refMax) {
+  if ((opts.rivers ?? 0) <= 0) return noWater();
+  const emergenceScale = opts.emergenceScale ?? (() => 1);
+  if (works.some((w) => emergenceScale(w.id) !== 1)) return noWater();
+  const standing = new Map(active.map((p) => [p.id, p]));
+  const anchor = standing.get(LAKE_ANCHOR) ?? null;
+  const radiusBase = opts.radiusBase ?? 12;
+  const radiusScale = opts.radiusScale ?? 8;
+  /** @type {import('./hydrology.js').Spring[]} */
+  const springs = [];
+  for (const w of indexer.works()) {
+    for (const e of indexer.getOutgoing(w.id, 'argues_for')) {
+      const peak = standing.get(e.target);
+      if (peak) {
+        springs.push({ id: w.id, peakId: peak.id, x: peak.x, y: peak.y, radius: radiusBase + peak.importance * radiusScale });
+      }
+    }
+  }
+  const filtered = works.some((w) => !matchesFilter(w, state));
+  const site = filtered ? referenceSite(indexer, seed, opts) : undefined;
+  return computeWater(
+    heightfield,
+    {
+      anchor: anchor ? { x: anchor.x, y: anchor.y } : null,
+      peaks: active.map((p) => ({ x: p.x, y: p.y })),
+      springs,
+      seed,
+      refMax,
+      ...(filtered ? { site } : {}),
+    },
+    opts,
+  ).water;
 }
 
 /**
@@ -390,10 +475,16 @@ export function computeTowns(indexer, state, field, opts = {}) {
     // The datum floor (ho-08): the heightfield is already datumed (sea = flat
     // 0), so seats stop a small standoff above the shore, never in the sea.
     const floor = (opts.seaFraction ?? 0) > 0 ? 0.02 * hf.max : -Infinity;
-    const seat = nudgeOutOfReserves(
-      seatDownhill(townSeat(anchors, centroid, opts), hf, footOffset, floor),
-      opts.reserves ?? [],
-      24,
+    // The water floor (ho-08.1): no seat stands in a lake or a mountain lake.
+    const seat = nudgeDry(
+      nudgeOutOfReserves(
+        seatDownhill(townSeat(anchors, centroid, opts), hf, footOffset, floor),
+        opts.reserves ?? [],
+        24,
+      ),
+      field.water,
+      hf,
+      Number.isFinite(floor) ? floor : 0,
     );
     const weight = indexer.settlementWeight(town.id);
     const level = sizeBand(weight, thresholds);

@@ -1,0 +1,793 @@
+/**
+ * Hydrology — the inland water's pure math core (ho-08.1). A datumed
+ * heightfield in; a deformed heightfield plus the water that stands and runs
+ * on it out. No DOM, no Indexer, no Gate, no URL. Deterministic from its
+ * inputs.
+ *
+ * Three stages, each a bounded deformation behind a dial that enters at zero:
+ *
+ *   the basin   a negative Gaussian at the lake site opens the closed low the
+ *               lake needs; the lake fills it to a fraction of its spill
+ *               depth, and its outline is the carved field's own contour
+ *   the notch   each river follows the drainage pointers of a flood run
+ *               outward from the water (sea and lake), lowest ground first;
+ *               a hollow on the way down no deeper than the budget is cut
+ *               through, so the ground falls monotonically along the river
+ *   the tarn    a hollow deeper than the budget is where the river ends — it
+ *               pools as a mountain lake
+ *
+ * So a river ends in the lake, a mountain lake, or the sea, and nothing is
+ * forced across a divide. With the master dial at zero, or with the basin,
+ * notch and tarn dials at zero, the heightfield is returned sample-for-sample
+ * unchanged. Recorded in ho-process/hos/ho-08.1-the-water.md.
+ */
+
+import { hashSeed } from './field.js';
+import { extractContour } from './contours.js';
+
+/** @typedef {import('./field.js').Heightfield} Heightfield */
+/** @typedef {{ x: number, y: number }} Point */
+
+/**
+ * The water dials. Depths are fractions of `refMax` (the tallest single
+ * summit), so they hold still as the ranges cluster. Every deformation
+ * defaults to zero (ho-08.1's standing constraint); the practitioner lands
+ * them by feel once the seed proofs pass.
+ */
+export const WATER_DEFAULTS = {
+  rivers: 0, // master: 0 = no inland water at all; >0 enables (and scales the ink)
+  basinDepth: 0, // lake basin depth × refMax — 0 = no lake
+  basinRadius: 26, // basin Gaussian sigma, px
+  lakeRingMin: 50, // lake site ring around the anchor summit, px
+  lakeRingMax: 150,
+  lakeFill: 0.6, // lake level as a fraction of the basin's spill depth
+  notchBudget: 0, // deepest cut a river may make × refMax — 0 = no notch
+  notchWidth: 6, // notch half-width, px
+  tarnFill: 0, // mountain-lake level as a fraction of its hollow's spill depth
+  springOffset: 0.3, // spring distance off the summit × the massif radius
+};
+
+/**
+ * @typedef {Object} WaterOpts
+ * @property {number} [rivers]
+ * @property {number} [basinDepth]
+ * @property {number} [basinRadius]
+ * @property {number} [lakeRingMin]
+ * @property {number} [lakeRingMax]
+ * @property {number} [lakeFill]
+ * @property {number} [notchBudget]
+ * @property {number} [notchWidth]
+ * @property {number} [tarnFill]
+ * @property {number} [springOffset]
+ */
+
+/**
+ * @typedef {Object} Spring One river's source: the essay that argues, the
+ * peak it argues for, and that peak's summit and massif radius.
+ * @property {string} id the arguing writing's id (the river's id)
+ * @property {string} peakId
+ * @property {number} x
+ * @property {number} y
+ * @property {number} radius
+ */
+
+/**
+ * @typedef {Object} WaterInput
+ * @property {Point | null} anchor the summit the lake is sited under (null = no lake)
+ * @property {Point[]} peaks every standing summit — none may be wetted
+ * @property {Spring[]} springs
+ * @property {number} seed
+ * @property {number} refMax the tallest single summit — the depth dials' unit
+ * @property {Point | null} [site] a fixed lake site (from the reference field); absent = choose one
+ */
+
+/**
+ * @typedef {Object} WaterBody A lake or a mountain lake.
+ * @property {'lake' | 'tarn'} kind
+ * @property {number} x the body's lowest point, field px
+ * @property {number} y
+ * @property {number} level water-surface elevation
+ * @property {Uint8Array} mask cols×rows, 1 = water
+ * @property {number} cells mask population
+ * @property {import('./contours.js').Segment[]} outline the land's own contour at the water level
+ */
+
+/**
+ * @typedef {Object} River
+ * @property {string} id the arguing writing
+ * @property {string} peakId the argued-for peak the river rises on
+ * @property {number[]} cells the routed grid path, spring → mouth (the proof runs on these)
+ * @property {Point[]} pts the same path as field points
+ * @property {'lake' | 'tarn' | 'sea'} mouth
+ */
+
+/**
+ * @typedef {Object} Water
+ * @property {WaterBody[]} bodies the lake first (when there is one), then mountain lakes
+ * @property {River[]} rivers
+ * @property {Point | null} site the lake site — chosen under the anchor, or the fixed one passed in.
+ *   Null when there is none. A fixed site is reported even where no lake could
+ *   form on it (a filter can sink the ground it stands on to the waterline).
+ */
+
+/** The empty water — master off, or nothing to draw. @returns {Water} */
+export function noWater() {
+  return { bodies: [], rivers: [], site: null };
+}
+
+/** Sink kinds in the flood. */
+const SEA = 1;
+const LAKE = 2;
+
+/**
+ * The sea: flat-zero cells connected to the map boundary (4-neighbor flood).
+ * Enclosed flat pockets are land. The same rule as src/water-map.js seaMask,
+ * kept here so the math core imports no render module.
+ * @param {Float64Array} F @param {number} cols @param {number} rows
+ * @returns {Uint8Array}
+ */
+export function seaCells(F, cols, rows) {
+  const mask = new Uint8Array(cols * rows);
+  /** @type {number[]} */
+  const queue = [];
+  const push = (/** @type {number} */ k) => {
+    if (!mask[k] && F[k] <= 1e-9) {
+      mask[k] = SEA;
+      queue.push(k);
+    }
+  };
+  for (let i = 0; i < cols; i++) {
+    push(i);
+    push((rows - 1) * cols + i);
+  }
+  for (let j = 0; j < rows; j++) {
+    push(j * cols);
+    push(j * cols + cols - 1);
+  }
+  while (queue.length > 0) {
+    const k = /** @type {number} */ (queue.pop());
+    const i = k % cols;
+    const j = (k - i) / cols;
+    if (i > 0) push(k - 1);
+    if (i < cols - 1) push(k + 1);
+    if (j > 0) push(k - cols);
+    if (j < rows - 1) push(k + cols);
+  }
+  return mask;
+}
+
+/**
+ * The flood: starting from every sink cell, visit the grid lowest-first
+ * (a priority flood). Each cell learns `down` — the neighbor it drains to —
+ * and `filled` — the level water would have to reach there to escape, so
+ * `filled − F` is the depth of the hollow the cell sits in (0 on open slopes).
+ * Following `down` from any cell reaches a sink, never climbing in `filled`.
+ * @param {Float64Array} F elevations
+ * @param {number} cols @param {number} rows
+ * @param {Uint8Array} sink non-zero = a sink cell (sea or lake)
+ * @returns {{ filled: Float64Array, down: Int32Array }}
+ */
+export function flood(F, cols, rows, sink) {
+  const n = cols * rows;
+  const filled = new Float64Array(n).fill(Infinity);
+  const down = new Int32Array(n).fill(-1);
+  // A binary min-heap over (key, cell), in two parallel arrays.
+  const hk = new Float64Array(n);
+  const hv = new Int32Array(n);
+  let size = 0;
+  const push = (/** @type {number} */ key, /** @type {number} */ v) => {
+    let i = size++;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (hk[p] <= key) break;
+      hk[i] = hk[p];
+      hv[i] = hv[p];
+      i = p;
+    }
+    hk[i] = key;
+    hv[i] = v;
+  };
+  const pop = () => {
+    const top = hv[0];
+    size--;
+    const key = hk[size];
+    const v = hv[size];
+    let i = 0;
+    for (;;) {
+      let c = 2 * i + 1;
+      if (c >= size) break;
+      if (c + 1 < size && hk[c + 1] < hk[c]) c++;
+      if (hk[c] >= key) break;
+      hk[i] = hk[c];
+      hv[i] = hv[c];
+      i = c;
+    }
+    hk[i] = key;
+    hv[i] = v;
+    return top;
+  };
+  for (let k = 0; k < n; k++) {
+    if (sink[k]) {
+      filled[k] = F[k];
+      push(F[k], k);
+    }
+  }
+  while (size > 0) {
+    const k = pop();
+    const i = k % cols;
+    const j = (k - i) / cols;
+    for (let dj = -1; dj <= 1; dj++) {
+      const jj = j + dj;
+      if (jj < 0 || jj >= rows) continue;
+      for (let di = -1; di <= 1; di++) {
+        const ii = i + di;
+        if (ii < 0 || ii >= cols) continue;
+        const m = jj * cols + ii;
+        if (filled[m] !== Infinity) continue;
+        filled[m] = Math.max(F[m], filled[k]);
+        down[m] = k;
+        push(filled[m], m);
+      }
+    }
+  }
+  return { filled, down };
+}
+
+/**
+ * The drainage a river follows: the flood's pointers, except that on open
+ * slopes each cell drains to its STEEPEST lower neighbor. The flood reaches a
+ * slope cell from whichever neighbor it happened to visit first, which draws
+ * rivers as ruled diagonals; the fall line is where water goes. A steepest
+ * step is taken only where it strictly lowers `filled`, so it can enter a
+ * lower hollow but never step back into the one it has just climbed out of —
+ * every path still ends at a sink.
+ * @param {Float64Array} F @param {number} cols @param {number} rows @param {Uint8Array} sink
+ * @returns {{ filled: Float64Array, down: Int32Array }}
+ */
+export function drainage(F, cols, rows, sink) {
+  const { filled, down } = flood(F, cols, rows, sink);
+  for (let k = 0; k < F.length; k++) {
+    if (sink[k] || filled[k] > F[k]) continue; // sinks end; hollows keep the flood's way out
+    const i = k % cols;
+    const j = (k - i) / cols;
+    let best = -1;
+    let bestSlope = 0;
+    for (let dj = -1; dj <= 1; dj++) {
+      const jj = j + dj;
+      if (jj < 0 || jj >= rows) continue;
+      for (let di = -1; di <= 1; di++) {
+        const ii = i + di;
+        if (ii < 0 || ii >= cols) continue;
+        const m = jj * cols + ii;
+        if (filled[m] >= filled[k]) continue;
+        const slope = (F[k] - F[m]) / Math.hypot(di, dj);
+        if (slope > bestSlope) {
+          bestSlope = slope;
+          best = m;
+        }
+      }
+    }
+    if (best >= 0) down[k] = best;
+  }
+  return { filled, down };
+}
+
+/**
+ * Walk strictly downhill (steepest of the eight neighbors) from a cell until
+ * no neighbor is lower or a sink is reached. Returns the cells visited after
+ * the start.
+ * @param {Float64Array} F @param {number} cols @param {number} rows
+ * @param {number} start @param {Uint8Array} sink
+ * @returns {number[]}
+ */
+export function descend(F, cols, rows, start, sink) {
+  /** @type {number[]} */
+  const path = [];
+  let k = start;
+  while (!sink[k]) {
+    const i = k % cols;
+    const j = (k - i) / cols;
+    let best = k;
+    for (let dj = -1; dj <= 1; dj++) {
+      const jj = j + dj;
+      if (jj < 0 || jj >= rows) continue;
+      for (let di = -1; di <= 1; di++) {
+        const ii = i + di;
+        if (ii < 0 || ii >= cols) continue;
+        const m = jj * cols + ii;
+        if (F[m] < F[best]) best = m;
+      }
+    }
+    if (best === k) break;
+    k = best;
+    path.push(k);
+  }
+  return path;
+}
+
+/**
+ * The water standing in a hollow: the connected cells around `bottom` at or
+ * below `level`, sinks excluded. Eight-neighbor, like the flood and the
+ * rivers — a river stepping diagonally past a pool would otherwise find
+ * ground beside it lower than the water it then has to cross.
+ * @param {Float64Array} F @param {number} cols @param {number} rows
+ * @param {number} bottom @param {number} level @param {Uint8Array} sink
+ * @returns {{ mask: Uint8Array, cells: number }}
+ */
+function pool(F, cols, rows, bottom, level, sink) {
+  const mask = new Uint8Array(cols * rows);
+  const queue = [bottom];
+  mask[bottom] = 1;
+  let cells = 1;
+  while (queue.length > 0) {
+    const k = /** @type {number} */ (queue.pop());
+    const i = k % cols;
+    const j = (k - i) / cols;
+    for (let dj = -1; dj <= 1; dj++) {
+      const jj = j + dj;
+      if (jj < 0 || jj >= rows) continue;
+      for (let di = -1; di <= 1; di++) {
+        const ii = i + di;
+        if (ii < 0 || ii >= cols) continue;
+        const m = jj * cols + ii;
+        if (mask[m] || sink[m] || F[m] > level) continue;
+        mask[m] = 1;
+        cells++;
+        queue.push(m);
+      }
+    }
+  }
+  return { mask, cells };
+}
+
+/**
+ * Fill a hollow to a fraction of its spill depth, backing the level off until
+ * no summit stands in or beside the water (the dry rule), then flatten the
+ * field to the level so nothing renders in it — the sea datum's physics. The
+ * outline is taken from the field BEFORE flattening: the land's own contour.
+ * @param {Heightfield} hf mutated
+ * @param {'lake' | 'tarn'} kind
+ * @param {number} bottom the hollow's low cell
+ * @param {number} spill the level at which the hollow would overflow
+ * @param {number} fill 0–1
+ * @param {Uint8Array} sink
+ * @param {number[]} summits summit cells that must stay dry
+ * @returns {WaterBody}
+ */
+function fillHollow(hf, kind, bottom, spill, fill, sink, summits) {
+  const { field: F, cols, rows, cell } = hf;
+  const floor = F[bottom];
+  const keepOut = 2; // cells of dry margin around every summit
+  // Never to the brim: at the spill level the pool would run out through its
+  // own outlet and down to the sea.
+  let frac = Math.max(0, Math.min(0.95, fill));
+  let level = floor;
+  let pooled = pool(F, cols, rows, bottom, level, sink);
+  for (let tries = 0; tries < 8; tries++) {
+    level = floor + frac * (spill - floor);
+    pooled = pool(F, cols, rows, bottom, level, sink);
+    const wet = summits.some((s) => {
+      const si = s % cols;
+      const sj = (s - si) / cols;
+      for (let dj = -keepOut; dj <= keepOut; dj++) {
+        for (let di = -keepOut; di <= keepOut; di++) {
+          const ii = si + di;
+          const jj = sj + dj;
+          if (ii >= 0 && ii < cols && jj >= 0 && jj < rows && pooled.mask[jj * cols + ii]) return true;
+        }
+      }
+      return false;
+    });
+    if (!wet) break;
+    frac = tries < 6 ? frac / 2 : 0; // the last try is the bare low point
+  }
+  /** @type {import('./contours.js').Segment[]} */
+  let outline = [];
+  if (pooled.cells > 1) {
+    const { mask } = pooled;
+    outline = extractContour(hf, level + 1e-9).filter((s) => {
+      const i0 = Math.max(0, Math.min(cols - 1, Math.round((s[0].x + s[1].x) / 2 / cell)));
+      const j0 = Math.max(0, Math.min(rows - 1, Math.round((s[0].y + s[1].y) / 2 / cell)));
+      for (let dj = -1; dj <= 1; dj++) {
+        for (let di = -1; di <= 1; di++) {
+          const ii = Math.max(0, Math.min(cols - 1, i0 + di));
+          const jj = Math.max(0, Math.min(rows - 1, j0 + dj));
+          if (mask[jj * cols + ii]) return true;
+        }
+      }
+      return false;
+    });
+    for (let k = 0; k < mask.length; k++) if (mask[k]) F[k] = level;
+  }
+  const bi = bottom % cols;
+  return {
+    kind,
+    x: bi * cell,
+    y: ((bottom - bi) / cols) * cell,
+    level,
+    mask: pooled.mask,
+    cells: pooled.cells,
+    outline,
+  };
+}
+
+/**
+ * Carve the lake basin: a negative Gaussian at the site, land only, never
+ * cutting to sea level (a small positive floor), so it cannot open new sea.
+ * @param {Heightfield} hf mutated
+ * @param {Point} site @param {number} depth @param {number} sigma
+ * @param {Uint8Array} sea @param {number} floor
+ */
+function carveBasin(hf, site, depth, sigma, sea, floor) {
+  const { field: F, cols, rows, cell } = hf;
+  const reach = Math.ceil((3 * sigma) / cell);
+  const ci = Math.round(site.x / cell);
+  const cj = Math.round(site.y / cell);
+  for (let j = Math.max(0, cj - reach); j <= Math.min(rows - 1, cj + reach); j++) {
+    for (let i = Math.max(0, ci - reach); i <= Math.min(cols - 1, ci + reach); i++) {
+      const k = j * cols + i;
+      if (sea[k] || F[k] <= floor) continue;
+      const d2 = (i * cell - site.x) ** 2 + (j * cell - site.y) ** 2;
+      F[k] = Math.max(floor, F[k] - depth * Math.exp(-d2 / (2 * sigma * sigma)));
+    }
+  }
+}
+
+/**
+ * @typedef {Object} Trace One river's route before the notch is applied.
+ * @property {number[]} cells
+ * @property {'sea' | 'lake' | 'hollow'} end
+ * @property {{ k: number, target: number }[]} cuts cells to lower, and to what
+ */
+
+/**
+ * Trace a river from its spring along the flood's drainage pointers. The
+ * river carries `run`, the lowest ground it has reached. Where the way down
+ * climbs out of a hollow, look ahead to where it drops below `run` again: if
+ * the climb is within the budget the cells are marked to be cut down to
+ * `run`, otherwise the river ends at the low point — a mountain lake.
+ * @param {Float64Array} F @param {Int32Array} down @param {Uint8Array} sink
+ * @param {number} start @param {number} budget absolute elevation
+ * @returns {Trace}
+ */
+export function traceRiver(F, down, sink, start, budget) {
+  const cells = [start];
+  /** @type {{ k: number, target: number }[]} */
+  const cuts = [];
+  let k = start;
+  let run = F[k];
+  for (;;) {
+    if (sink[k]) return { cells, cuts, end: sink[k] === LAKE ? 'lake' : 'sea' };
+    const next = down[k];
+    if (F[next] <= run) {
+      k = next;
+      run = F[k];
+      cells.push(k);
+      continue;
+    }
+    // The way down climbs. Gather the climb until it falls to `run` again.
+    /** @type {number[]} */
+    const ahead = [];
+    let need = 0;
+    let j = next;
+    while (F[j] > run && !sink[j]) {
+      need = Math.max(need, F[j] - run);
+      ahead.push(j);
+      j = down[j];
+    }
+    if (F[j] > run || need > budget) return { cells, cuts, end: 'hollow' };
+    for (const a of ahead) {
+      cuts.push({ k: a, target: run });
+      cells.push(a);
+    }
+    k = ahead[ahead.length - 1];
+  }
+}
+
+/**
+ * Apply the rivers' cuts to the field: each cut cell drops to its target, and
+ * the ground beside it is lowered in a narrow V that never goes deeper than
+ * the cut itself, so the contours V upstream. River cells are set only by
+ * their own targets (the lowest across rivers sharing a cell), which keeps
+ * every river falling after its neighbors' cuts land.
+ * @param {Heightfield} hf mutated
+ * @param {Trace[]} traces @param {Uint8Array} sink @param {number} width px
+ */
+function applyNotches(hf, traces, sink, width) {
+  const { field: F, cols, rows, cell } = hf;
+  /** @type {Map<number, number>} */
+  const target = new Map();
+  const onRiver = new Uint8Array(cols * rows);
+  for (const t of traces) {
+    for (const c of t.cells) onRiver[c] = 1;
+    for (const c of t.cuts) target.set(c.k, Math.min(target.get(c.k) ?? Infinity, c.target));
+  }
+  if (target.size === 0) return;
+  const before = Float64Array.from(F);
+  const reach = Math.max(0, Math.floor(width / cell));
+  for (const [k, tgt] of target) {
+    const depth = before[k] - tgt;
+    const i = k % cols;
+    const j = (k - i) / cols;
+    for (let dj = -reach; dj <= reach; dj++) {
+      const jj = j + dj;
+      if (jj < 0 || jj >= rows) continue;
+      for (let di = -reach; di <= reach; di++) {
+        const ii = i + di;
+        if (ii < 0 || ii >= cols) continue;
+        const m = jj * cols + ii;
+        if (onRiver[m] || sink[m]) continue;
+        const d = Math.hypot(di, dj) * cell;
+        if (d >= width) continue;
+        const lowered = Math.max(before[m] - depth * (1 - d / width), tgt);
+        if (lowered < F[m]) F[m] = lowered;
+      }
+    }
+  }
+  for (const [k, tgt] of target) F[k] = tgt;
+}
+
+/**
+ * Candidate lake sites: land cells in the ring around the anchor, clear of
+ * every summit and of the coast, and standing at least `minHeight` — ground
+ * too near sea level cannot hold a basin (the cut would bottom out on the
+ * floor and drain away). Lowest first, thinned so no two stand within two
+ * basin radii of each other. At most `limit` are returned.
+ * @param {Heightfield} hf @param {Uint8Array} sea
+ * @param {Point} anchor @param {Point[]} peaks
+ * @param {{ ringMin: number, ringMax: number, sigma: number, limit: number, minHeight: number }} p
+ * @returns {Point[]}
+ */
+export function lakeCandidates(hf, sea, anchor, peaks, p) {
+  const { field: F, cols, rows, cell } = hf;
+  const peakClear = 1.5 * p.sigma;
+  const coastClear = Math.ceil((1.5 * p.sigma) / cell);
+  /** @type {{ x: number, y: number, h: number }[]} */
+  const pool0 = [];
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < cols; i++) {
+      const k = j * cols + i;
+      if (sea[k] || F[k] < p.minHeight) continue;
+      const x = i * cell;
+      const y = j * cell;
+      const d = Math.hypot(x - anchor.x, y - anchor.y);
+      if (d < p.ringMin || d > p.ringMax) continue;
+      if (peaks.some((q) => Math.hypot(q.x - x, q.y - y) < peakClear)) continue;
+      // Inland: no sea, and no map edge, within the coast clearance.
+      let coastal = false;
+      for (const [di, dj] of [
+        [coastClear, 0],
+        [-coastClear, 0],
+        [0, coastClear],
+        [0, -coastClear],
+        [coastClear, coastClear],
+        [-coastClear, -coastClear],
+        [coastClear, -coastClear],
+        [-coastClear, coastClear],
+      ]) {
+        const ii = i + di;
+        const jj = j + dj;
+        if (ii < 0 || ii >= cols || jj < 0 || jj >= rows || sea[jj * cols + ii]) {
+          coastal = true;
+          break;
+        }
+      }
+      if (!coastal) pool0.push({ x, y, h: F[k] });
+    }
+  }
+  pool0.sort((a, b) => a.h - b.h || a.y - b.y || a.x - b.x);
+  /** @type {Point[]} */
+  const picked = [];
+  for (const c of pool0) {
+    if (picked.length >= p.limit) break;
+    if (picked.some((q) => Math.hypot(q.x - c.x, q.y - c.y) < 2 * p.sigma)) continue;
+    picked.push({ x: c.x, y: c.y });
+  }
+  return picked;
+}
+
+/**
+ * Carve a basin at `site`, fill the hollow it opens, and trace every river
+ * against the result. Mutates `hf`. Returns null when the site opens no
+ * closed hollow near itself (a basin on a slope that drains away is no lake).
+ * `site` null means "no lake": rivers trace against the sea alone.
+ * @param {Heightfield} hf
+ * @param {Point | null} site
+ * @param {WaterInput} input
+ * @param {typeof WATER_DEFAULTS} o
+ * @param {Uint8Array} sea
+ * @param {number[]} summits
+ * @param {number[]} springCells
+ * @returns {{ lake: WaterBody | null, sink: Uint8Array, traces: Trace[] } | null}
+ */
+function stage(hf, site, input, o, sea, summits, springCells) {
+  const { field: F, cols, rows, cell } = hf;
+  const unit = input.refMax;
+  const sink = Uint8Array.from(sea);
+  /** @type {WaterBody | null} */
+  let lake = null;
+  if (site) {
+    carveBasin(hf, site, o.basinDepth * unit, o.basinRadius, sea, 0.01 * unit);
+    const start = Math.round(site.y / cell) * cols + Math.round(site.x / cell);
+    const fall = descend(F, cols, rows, start, sea);
+    const bottom = fall.length > 0 ? fall[fall.length - 1] : start;
+    const bi = bottom % cols;
+    const strayed = Math.hypot(bi * cell - site.x, ((bottom - bi) / cols) * cell - site.y) > 1.5 * o.basinRadius;
+    if (sea[bottom] || strayed) return null;
+    const spill = flood(F, cols, rows, sea).filled[bottom];
+    if (spill - F[bottom] <= 1e-9) return null;
+    lake = fillHollow(hf, 'lake', bottom, spill, o.lakeFill, sea, summits);
+    for (let k = 0; k < sink.length; k++) if (lake.mask[k]) sink[k] = LAKE;
+  }
+  const { down } = drainage(F, cols, rows, sink);
+  const traces = springCells.map((s) => traceRiver(F, down, sink, s, o.notchBudget * unit));
+  return { lake, sink, traces };
+}
+
+/**
+ * Compute the inland water for a datumed heightfield and deform the field to
+ * agree with it. Mutates and returns `hf`.
+ *
+ * The lake site: among the candidates in the ring under the anchor, the one
+ * the most rivers reach inside the notch budget wins; ties go to the lowest
+ * ground (candidates arrive lowest-first). `input.site` fixes the site
+ * instead — the Cartographer passes the reference field's site when a filter
+ * is active, so a filter never moves the lake.
+ * @param {Heightfield} hf
+ * @param {WaterInput} input
+ * @param {WaterOpts} [opts]
+ * @returns {{ heightfield: Heightfield, water: Water }}
+ */
+export function computeWater(hf, input, opts = {}) {
+  /** @type {typeof WATER_DEFAULTS} */
+  const o = { ...WATER_DEFAULTS };
+  for (const key of /** @type {(keyof typeof WATER_DEFAULTS)[]} */ (Object.keys(WATER_DEFAULTS))) {
+    const v = opts[key];
+    if (typeof v === 'number' && Number.isFinite(v)) o[key] = v;
+  }
+  if (o.rivers <= 0 || hf.max <= 0) return { heightfield: hf, water: noWater() };
+
+  const { cols, rows, cell } = hf;
+  const cellOf = (/** @type {Point} */ p) =>
+    Math.max(0, Math.min(rows - 1, Math.round(p.y / cell))) * cols +
+    Math.max(0, Math.min(cols - 1, Math.round(p.x / cell)));
+  const sea = seaCells(hf.field, cols, rows);
+  const summits = input.peaks.map(cellOf);
+  // Each river starts on its own flank of the mountain: an azimuth seeded
+  // from the arguing essay's id, a fraction of the massif radius off the
+  // summit. A spring that would land in the sea falls back to the summit.
+  const springCells = input.springs.map((s) => {
+    const a = (hashSeed(s.id, input.seed) / 4294967296) * 2 * Math.PI;
+    const r = o.springOffset * s.radius;
+    const k = cellOf({ x: s.x + Math.cos(a) * r, y: s.y + Math.sin(a) * r });
+    return sea[k] ? cellOf(s) : k;
+  });
+
+  // Choose the lake site (or take the fixed one), then run the stage for real.
+  const original = Float64Array.from(hf.field);
+  /** @type {Point | null} */
+  let site = null;
+  if (o.basinDepth > 0 && input.anchor) {
+    const candidates = input.site
+      ? [input.site]
+      : lakeCandidates(hf, sea, input.anchor, input.peaks, {
+          ringMin: o.lakeRingMin,
+          ringMax: o.lakeRingMax,
+          sigma: o.basinRadius,
+          limit: 8,
+          minHeight: (0.01 + o.basinDepth) * input.refMax,
+        });
+    let bestScore = -1;
+    for (const c of candidates) {
+      const trial = stage(hf, c, input, o, sea, summits, springCells);
+      hf.field.set(original);
+      if (!trial) continue;
+      const score = trial.traces.filter((t) => t.end === 'lake').length;
+      if (score > bestScore) {
+        bestScore = score;
+        site = c;
+      }
+    }
+  }
+  const staged = /** @type {NonNullable<ReturnType<typeof stage>>} */ (
+    stage(hf, site, input, o, sea, summits, springCells)
+  );
+  const { lake, sink, traces } = staged;
+  applyNotches(hf, traces, sink, o.notchWidth);
+
+  // Mountain lakes: a river that ended in a hollow runs on downhill to the
+  // hollow's low point and pools there.
+  const F = hf.field;
+  /** @type {WaterBody[]} */
+  const tarns = [];
+  /** @type {River[]} */
+  const rivers = traces.map((t, idx) => {
+    const cells = [...t.cells];
+    /** @type {'lake' | 'tarn' | 'sea'} */
+    let mouth = t.end === 'hollow' ? 'tarn' : t.end;
+    if (t.end === 'hollow') {
+      cells.push(...descend(F, cols, rows, cells[cells.length - 1], sink));
+      const last = cells[cells.length - 1];
+      if (sink[last]) mouth = sink[last] === LAKE ? 'lake' : 'sea';
+      else if (!tarns.some((b) => b.mask[last])) {
+        const spill = flood(F, cols, rows, sink).filled[last];
+        tarns.push(fillHollow(hf, 'tarn', last, spill, o.tarnFill, sink, summits));
+      }
+    }
+    const s = input.springs[idx];
+    return { id: s.id, peakId: s.peakId, cells, pts: [], mouth };
+  });
+  // A river stops where it meets its own mouth's water.
+  for (const r of rivers) {
+    if (r.mouth === 'tarn') {
+      const body = /** @type {WaterBody} */ (tarns.find((b) => b.mask[r.cells[r.cells.length - 1]]));
+      const first = r.cells.findIndex((c) => body.mask[c]);
+      r.cells = r.cells.slice(0, first + 1);
+    }
+    r.pts = r.cells.map((c) => ({ x: (c % cols) * cell, y: Math.floor(c / cols) * cell }));
+  }
+
+  return {
+    heightfield: hf,
+    water: { bodies: lake ? [lake, ...tarns] : tarns, rivers, site: site ?? input.site ?? null },
+  };
+}
+
+/**
+ * Is a field point in standing water (a lake or a mountain lake)? A bare low
+ * point where a river ends without pooling holds no water and wets nothing.
+ * @param {Water} water @param {Heightfield} hf @param {number} x @param {number} y
+ * @returns {boolean}
+ */
+export function isWet(water, hf, x, y) {
+  if (water.bodies.length === 0) return false;
+  const { cols, rows, cell } = hf;
+  const i = Math.max(0, Math.min(cols - 1, Math.round(x / cell)));
+  const j = Math.max(0, Math.min(rows - 1, Math.round(y / cell)));
+  return water.bodies.some((b) => b.outline.length > 0 && b.mask[j * cols + i] === 1);
+}
+
+/**
+ * Bilinear sample of the field at a point (clamped to the grid).
+ * @param {Heightfield} hf @param {number} x @param {number} y @returns {number}
+ */
+function sample(hf, x, y) {
+  const { field, cols, rows, cell } = hf;
+  const gx = Math.max(0, Math.min(cols - 1, x / cell));
+  const gy = Math.max(0, Math.min(rows - 1, y / cell));
+  const i0 = Math.floor(gx);
+  const j0 = Math.floor(gy);
+  const i1 = Math.min(cols - 1, i0 + 1);
+  const j1 = Math.min(rows - 1, j0 + 1);
+  const fx = gx - i0;
+  const fy = gy - j0;
+  return (
+    (field[j0 * cols + i0] * (1 - fx) + field[j0 * cols + i1] * fx) * (1 - fy) +
+    (field[j1 * cols + i0] * (1 - fx) + field[j1 * cols + i1] * fx) * fy
+  );
+}
+
+/**
+ * Move a point out of the water — a lake, a mountain lake, or the sea — to
+ * the nearest dry land, found on rings of growing radius around it. A point
+ * already on land is returned unchanged (the same object); so is a point for
+ * which no dry land turns up within the search.
+ * @param {Point} pt @param {Water} water @param {Heightfield} hf
+ * @param {number} [floor] elevation the new point must exceed (the shore standoff)
+ * @returns {Point}
+ */
+export function nudgeDry(pt, water, hf, floor = 0) {
+  if (!isWet(water, hf, pt.x, pt.y) && sample(hf, pt.x, pt.y) > 0) return pt;
+  const { cell } = hf;
+  for (let r = cell; r <= 240; r += cell) {
+    const steps = Math.max(8, Math.round((2 * Math.PI * r) / cell));
+    for (let s = 0; s < steps; s++) {
+      const a = (s / steps) * 2 * Math.PI;
+      const x = pt.x + Math.cos(a) * r;
+      const y = pt.y + Math.sin(a) * r;
+      if (x < 0 || y < 0 || x > hf.width || y > hf.height) continue;
+      if (sample(hf, x, y) > floor && !isWet(water, hf, x, y)) return { x, y };
+    }
+  }
+  return pt;
+}
