@@ -18,7 +18,10 @@ if an item dies, say so inline and why.
 cutover** — the full plan, taken as one long push. No date is set. The
 cutover is therefore on the critical path: it reshuffles the seeded layout
 (measured, in K6), so the public map launches on the post-cutover island and
-never rearranges in public. Proposed but NOT ruled: the Survey Office
+never rearranges in public. **Fallbacks, in this order, if the push
+cannot reach that:** (second) ship with the rivers, lake and capital BEFORE
+the cutover and accept one public reshuffle; (third) ship without them
+before the cutover and add them in v1.1. Proposed but NOT ruled: the Survey Office
 (ho-08.6), the theme navigator (session 15) and the "how it works" page may
 trail the launch. Required path, in order: close ho-08 (§1) → the verso (§2)
 → interaction (§3) → chrome (§4) → mobile (§5) → the cutover → publish (§7).
