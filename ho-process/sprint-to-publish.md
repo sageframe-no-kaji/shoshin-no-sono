@@ -64,28 +64,67 @@ if an item dies, say so inline and why.
       collision pass was silently deleting them ("appeared then
       disappeared"). By-feel landing DONE 2026-07-18 (the saved state landed
       as code defaults).
-- [ ] **River + city design session** (session 11) — prompt authored
+- [x] **River + city design session** (session 11) — prompt authored
       2026-07-19 (`design/claude-design/session-11-rivers-and-city.md`); RAN
       2026-07-20, exported to
       `design/claude-design/exports/session-11-rivers-and-city/`. Three
-      panels on one landform: **A Pooled** (single tapering line, lake at the
-      CI city, lakeshore blocks), **B Through-flow** (double-bank line, rivers
-      braid past the city to the sea, quay + bridge), **C Widening** (the
-      sea's crest-and-feather pulled inland, river broadens at the city, no
-      closed lake). The session recommends A, on two DEM-only dialable
-      deformations (valley funnel, confluence basin). A would be a named
-      exception to session 2's "lakes rejected — too geometric, and no
-      meaning in the grammar" (still enforced in `src/water-map.js`).
-      AWAITING THE PRACTITIONER'S RULING — recorded 2026-12-02; stays
-      unchecked until ruled. ← NEXT STEP
+      panels on one landform: A Pooled (lake), B Through-flow, C Widening;
+      the session recommended A. **RULED 2026-12-02 (practitioner):**
+      - **A, with the lake's outline taken from the terrain's OWN CONTOUR** —
+        a carved basin, not a drawn ellipse — filled in the existing waterline
+        grammar (the Tolkien inland seas are the reference). This is a named
+        exception to session 2's "lakes rejected — too geometric, and no
+        meaning in the grammar": the lake now has a meaning (where the
+        `argues_for` arguments pool) and its shape is the land's.
+      - **An inland sea by default**; an outlet is allowed where the terrain
+        makes it clearly better.
+      - **Rivers** are a tapering line on true descent; the ground must agree
+        with them (contours V upstream) — a narrow notch along each river's
+        path, not whole flanks tilted. A river that cannot reach the lake
+        honestly runs to the sea; the terrain is not forced.
+      - **Constructive Interference is the Substack alone — a writing, the
+        CAPITAL CITY, never a mountain** — on the lake shore, **seated under
+        the Interference range** (below), sized by what it publishes. Medium
+        sits beside it as a smaller venue town (LinkedIn possible, needs an
+        entry). Every essay keeps its own town.
+      - **Resident vs collected:** essays that document no particular work
+        live in the capital and draw SOLID; essays with a town of their own
+        elsewhere that are published through it draw OPEN (outlined).
+      - **Landmarks:** the capital carries one solid landmark of its own plus
+        one open landmark per city it publishes (derived from the city-size
+        threshold, not a fixed count).
+      Sketch of the capital options (real terrain, seed 12345, rough):
+      `design/samples/city-capital-vs-districts.html`.
+- [x] **Family set — RULED 2026-12-02 (practitioner, via the keisaku
+      reconciliation): shoshin's ranges stand, with additions.** Design
+      against this; `works.json` is NOT edited here — keisaku delivers it
+      through the projection. All ten existing ranges and their nesting stay.
+      NEW range **Interference**, nested inside Kekkai: Destructive
+      Interference (summit), Kiku, Voice DNA, Superposition, Impedance; Shodō
+      and Sutra remain Kekkai's own summits. The interference site is NOT a
+      work — its link rides on the Interference range (the site keeps its
+      title "Constructive Interference" for now; no rename this week). NEW
+      range **Endeavors** (kindred): atmarcus-net as peak, plus the three
+      ventures. STILL OPEN, coming separately: the Sageframe peak, and where
+      hitoiki, zfs-actually and sageframe-net sit. The distinction this
+      carries: the Interference range PRODUCES the writing; the Constructive
+      Interference capital is the DISCUSSION of it.
+- [ ] **Author the rivers / lake / capital ho** (ho-08.x) — its own per-ho
+      doc; independent review advised (it deforms the heightfield everything
+      else stands on). Must settle: how the capital is seated under the
+      Interference range before the projection delivers that range; `outlet`
+      as something the Indexer can query (resident/collected, venue size);
+      a rule that keeps town seats apart (edge-less towns coincide today);
+      per-seed proof that each river reaches the lake or the sea downhill.
+      ← NEXT STEP
 - [ ] **`paired_with` twin-peaks call** — the last unmet "done means" bullet of
       ho-08. Data-sharpened: 3 edges, two inside ranges (sutra↔shodō in Kekkai,
       forteller↔palana in Shōjiki — the latter already pair-plus-sub-peak);
       may reduce to "do paired summits share a saddle/col?"
 - [ ] **Implementation** — `src/emergence.js` consumes ordinal-else-conceived
       (still keys on `conceived`); range grouping and placement pull (LANDED
-      with the session-10 wiring above — dials await the by-feel pass); the CI
-      mountain's city + lake; the `argues_for` rivers; the monastery mark on
+      with the session-10 wiring above — dials await the by-feel pass); the
+      capital + lake and the `argues_for` rivers (their own ho, above); the monastery mark on
       pink-teaming; beacon color per range (`families[].color` still null —
       the plumbing is in, a color value lights a range's beacons).
 - [ ] **ho-08 close** — sweep the parked edge cases (route-over-islet,
