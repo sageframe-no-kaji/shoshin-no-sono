@@ -12,6 +12,17 @@ order. This file is hot and subordinate: the K6 state memory and the K4
 overview win every conflict. Check items off as they land; strike nothing —
 if an item dies, say so inline and why.
 
+## Launch target — RULED 2026-12-02 (practitioner)
+
+**v1.0 ships WITH the rivers, the lake and the capital, AFTER the keisaku
+cutover** — the full plan, taken as one long push. No date is set. The
+cutover is therefore on the critical path: it reshuffles the seeded layout
+(measured, in K6), so the public map launches on the post-cutover island and
+never rearranges in public. Proposed but NOT ruled: the Survey Office
+(ho-08.6), the theme navigator (session 15) and the "how it works" page may
+trail the launch. Required path, in order: close ho-08 (§1) → the verso (§2)
+→ interaction (§3) → chrome (§4) → mobile (§5) → the cutover → publish (§7).
+
 ## 1. The Range (closes ho-08) — IN PROGRESS
 
 - [x] **Succession-carrier Think** — RULED 2026-07-17. (1) Descent/succession
@@ -225,6 +236,11 @@ if an item dies, say so inline and why.
       ho-10–12.5) deferred to v1.5; the keisaku corpus pipeline did the
       hydration job Phase 3 existed for. Decided out loud, recorded in K6 and
       at the K4 phase-2 checkpoint entry.
+- [ ] **The keisaku cutover lands first** (keisaku ho-09.2) — works.json
+      comes from the projection: the Interference range (nested in Kekkai),
+      Endeavors, the interference site no longer a work, the Sageframe peak
+      once ruled. Re-prove the map across seeds on the new arrangement before
+      the merge. Launch waits on this (ruled 2026-12-02).
 - [ ] **Accessibility floor** — decide what of ho-14 ships in v1 (the verso is
       already the screen-reader surface; that carries much of it).
 - [ ] **README Kamae-3 pass** — still describes the grid (queued since ho-08.5
