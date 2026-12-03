@@ -242,15 +242,18 @@ export function heightAt(x, y, peaks, noise, opts) {
  * @param {number} x @param {number} y @param {PreparedPeak[]} peaks
  * @param {(u: number, v: number) => number} noise
  * @param {typeof DEFAULTS & FieldOpts} o
+ * @param {Float64Array} [reach2] per-peak squared reach (peakReach2); absent = every peak counts everywhere
  * @returns {number}
  */
-function heightAtResolved(x, y, peaks, noise, o) {
+function heightAtResolved(x, y, peaks, noise, o, reach2) {
   const bp = o.blendExp;
   let acc = 0; // Σ c^bp — the p-norm accumulator (plain sum at bp 1)
   let summitW = 0; // ~1 at a summit, ~0 in open country — geometric, not height-scaled
-  for (const p of peaks) {
+  for (let n = 0; n < peaks.length; n++) {
+    const p = peaks[n];
     const ddx = x - p.x;
     const ddy = y - p.y;
+    if (reach2 && ddx * ddx + ddy * ddy > reach2[n]) continue; // too far to matter here
     const ca = Math.cos(-p.rot);
     const sa = Math.sin(-p.rot);
     const lx = ddx * ca - ddy * sa;
@@ -268,6 +271,31 @@ function heightAtResolved(x, y, peaks, noise, o) {
   let h = bp === 1 ? acc : Math.pow(acc, 1 / bp);
   h += noise(x / o.width, y / o.height) * o.noiseWeight * (1 - summitW);
   return h;
+}
+
+/** A peak is skipped where its profile has fallen below this fraction of its summit. */
+const REACH_EPS = 0.01;
+
+/**
+ * How far each peak reaches, squared: the distance beyond which its profile
+ * is under REACH_EPS of its own summit height whatever its silhouette does.
+ * Under the smooth maximum a contribution that small moves the composed
+ * height by a few parts in a hundred thousand — far below a contour's width —
+ * so skipping it is invisible, and it is most of the work: every sample
+ * otherwise evaluates every peak on the sheet. With plain summation
+ * (blendExp < 2) small contributions add up, so nothing is skipped: null.
+ * @param {PreparedPeak[]} peaks @param {typeof DEFAULTS & FieldOpts} o
+ * @returns {Float64Array | undefined}
+ */
+function peakReach2(peaks, o) {
+  if (o.blendExp < 2) return undefined;
+  const k = Math.pow(-Math.log(REACH_EPS), 1 / o.summitExp);
+  return Float64Array.from(peaks, (p) => {
+    let wob = 1;
+    for (const term of p.harm) wob += term.a; // the silhouette's widest bulge
+    const r = p.radius * wob * k * Math.max(1, p.ell); // un-squash the ellipse's long side
+    return r * r;
+  });
 }
 
 /**
@@ -350,10 +378,11 @@ export function buildHeightfield(peaks, seed, opts) {
   const cols = Math.ceil(o.width / o.cell) + 1;
   const rows = Math.ceil(o.height / o.cell) + 1;
   const field = new Float64Array(cols * rows);
+  const reach2 = peakReach2(prepared, o);
   let max = 0;
   for (let j = 0; j < rows; j++) {
     for (let i = 0; i < cols; i++) {
-      const v = heightAtResolved(i * o.cell, j * o.cell, prepared, noise, o);
+      const v = heightAtResolved(i * o.cell, j * o.cell, prepared, noise, o, reach2);
       field[j * cols + i] = v;
       if (v > max) max = v;
     }

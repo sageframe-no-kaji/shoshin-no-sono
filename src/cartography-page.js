@@ -178,25 +178,24 @@ const tuners = {
   rangeNameScale: 1.05, // range-name type size (0 hides) — landed by feel 2026-07-18
   rangeNameInk: 0.8, // range-name ink strength — read second, never first; landed 2026-07-18
 
-  // ho-08.1 the water (session 11). LANDED BY FEEL 2026-12-03 (practitioner);
-  // the seed proofs run at exactly these values (PROOF_DIALS in
-  // tests/hydrology.seeds.test.js) — move the two together. The two size
-  // targets (lakeArea, tarnArea) were turned on after the landing, at the
-  // practitioner's yes, 2026-12-03. With `rivers` at 0
-  // there is no inland water at all and the field is untouched.
+  // ho-08.1 the water (session 11). LANDED BY FEEL 2026-12-03 (practitioner,
+  // the locked state of that evening); the seed proofs run at exactly these
+  // values (PROOF_DIALS in tests/hydrology.seeds.test.js) — move the two
+  // together. With `rivers` at 0 there is no inland water at all and the
+  // field is untouched.
   rivers: 1, // master: 0 = off; >0 turns the water on and scales its ink
   basinDepth: 0.27, // lake basin depth × tallest summit (0 = no lake)
   basinRadius: 33, // lake basin radius (Gaussian sigma), px
-  lakeRingMin: 0, // nearest the lake may sit to the Destructive Interference summit, px
-  lakeRingMax: 165, // farthest, px
+  lakeRingMin: 35, // nearest the lake may sit to the Destructive Interference summit, px
+  lakeRingMax: 235, // farthest, px
   lakeFill: 0.6, // highest the lake may stand, as a fraction of the basin's spill depth (below 1 = an inland sea, no outlet)
-  lakeArea: 3200, // the lake's target area in px² — keeps it the same lake on every seed (0 = no target)
+  lakeArea: 6700, // the lake's target area in px² — keeps it the same lake on every seed (0 = no target)
   lakeOutlet: 1, // 1 = the lake drains to the sea (practitioner-ruled 2026-12-03); 0 = an inland sea
-  notchBudget: 0.05, // deepest cut a river may make × tallest summit (0 = no notch)
-  notchWidth: 12, // notch half-width, px
+  notchBudget: 0.035, // deepest cut a river may make × tallest summit (0 = no notch)
+  notchWidth: 11, // notch half-width, px
   tarnFill: 0.65, // highest a mountain lake may stand, as a fraction of its hollow's spill depth
   tarnArea: 700, // a mountain lake's target area in px² — a pond beside the lake (0 = no target)
-  ponds: 6, // how many natural hollows fill as ponds, deepest first (0 = none)
+  ponds: 15, // how many natural hollows fill as ponds, deepest first (0 = none)
   pondDepth: 0.02, // the shallowest hollow that may hold a pond × tallest summit
   pondArea: 900, // a pond's target area in px² (0 = no target)
   pondFill: 0.9, // highest a pond may stand in its hollow
