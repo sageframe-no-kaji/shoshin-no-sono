@@ -305,7 +305,7 @@ export function computeField(indexer, state, seed, opts = {}) {
   // pass).
   const refMax = active.reduce((m, p) => Math.max(m, p.amplitude), 0);
   const heightfield = applySeaDatum(
-    buildHeightfield([...active, ...saddles], seed, opts),
+    rawHeightfield([...active, ...saddles], seed, opts),
     opts.seaFraction ?? 0,
     {
       ruggedness: opts.coastRuggedness ?? 0,
@@ -315,6 +315,41 @@ export function computeField(indexer, state, seed, opts = {}) {
   );
   const water = fieldWater(indexer, state, seed, opts, works, active, heightfield, refMax);
   return { peaks: active, heightfield, seed, ranges: rangeMeta(indexer), crests, water };
+}
+
+/**
+ * The last few raw heightfields built, by what they were built from. Sampling
+ * the field is by far the costliest step (tens of thousands of points, every
+ * peak at each), and most of what the tester's dials change — the sea level,
+ * the water, the marks, the labels — changes nothing it depends on. So a
+ * field is rebuilt only when the peaks, the seed or one of the field's own
+ * dials changes; otherwise a copy of the remembered one is handed back (a
+ * copy, because the sea datum and the water deform it in place).
+ * @type {{ key: string, hf: import('./field.js').Heightfield }[]}
+ */
+const fieldMemo = [];
+const FIELD_MEMO_SIZE = 4;
+
+/**
+ * buildHeightfield, remembered.
+ * @param {import('./field.js').Peak[]} peaks positioned peaks and saddles
+ * @param {number} seed @param {CartographyOpts} opts
+ * @returns {import('./field.js').Heightfield}
+ */
+function rawHeightfield(peaks, seed, opts) {
+  const key = JSON.stringify([
+    seed,
+    opts.width, opts.height, opts.margin, opts.cell, opts.summitExp, opts.blendExp,
+    opts.noiseWeight, opts.radiusBase, opts.radiusScale,
+    peaks,
+  ]);
+  let hit = fieldMemo.find((m) => m.key === key);
+  if (!hit) {
+    hit = { key, hf: buildHeightfield(/** @type {import('./field.js').PositionedPeak[]} */ (peaks), seed, opts) };
+    fieldMemo.push(hit);
+    if (fieldMemo.length > FIELD_MEMO_SIZE) fieldMemo.shift();
+  }
+  return { ...hit.hf, field: Float64Array.from(hit.hf.field) };
 }
 
 /** @type {WeakMap<object, Map<string, { x: number, y: number } | null>>} */

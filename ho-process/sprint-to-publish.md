@@ -137,6 +137,9 @@ trail the launch. Required path, in order: close ho-08 (§1) → the verso (§2)
 - [x] **Land ho-08.1's dials by feel** — LANDED 2026-12-03 (practitioner);
       the page defaults and the proof setting sit at the landed values. Water
       is blue: rivers and lakes the lightest of blues, the sea a pale wash.
+- [ ] **ASIDE (practitioner, 2026-12-03): the rune medallion in the wind
+      rose's hub is cut off** — only its top half shows. Not looked into yet
+      (`src/rose-map.js`, the hub chop).
 - [ ] **The Endeavors range as ONE ISLAND in the sea** — RULED 2026-12-03
       (practitioner): a later ho of its own (ho-08.3), after ho-08.2. It
       changes the range layout; the Endeavors works are not in the catalog

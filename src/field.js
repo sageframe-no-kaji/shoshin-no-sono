@@ -231,7 +231,20 @@ export function preparePeaks(peaks, seed, opts) {
  * @returns {number}
  */
 export function heightAt(x, y, peaks, noise, opts) {
-  const o = withDefaults(opts);
+  return heightAtResolved(x, y, peaks, noise, withDefaults(opts));
+}
+
+/**
+ * heightAt with the options already resolved. buildHeightfield samples tens
+ * of thousands of points; resolving the options per point meant spreading the
+ * caller's whole options object (the tester passes every dial it has) once
+ * per sample, which was most of the cost of building a field.
+ * @param {number} x @param {number} y @param {PreparedPeak[]} peaks
+ * @param {(u: number, v: number) => number} noise
+ * @param {typeof DEFAULTS & FieldOpts} o
+ * @returns {number}
+ */
+function heightAtResolved(x, y, peaks, noise, o) {
   const bp = o.blendExp;
   let acc = 0; // Σ c^bp — the p-norm accumulator (plain sum at bp 1)
   let summitW = 0; // ~1 at a summit, ~0 in open country — geometric, not height-scaled
@@ -340,7 +353,7 @@ export function buildHeightfield(peaks, seed, opts) {
   let max = 0;
   for (let j = 0; j < rows; j++) {
     for (let i = 0; i < cols; i++) {
-      const v = heightAt(i * o.cell, j * o.cell, prepared, noise, opts);
+      const v = heightAtResolved(i * o.cell, j * o.cell, prepared, noise, o);
       field[j * cols + i] = v;
       if (v > max) max = v;
     }

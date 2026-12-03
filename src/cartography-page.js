@@ -1432,6 +1432,27 @@ document.getElementById('shadeAll')?.addEventListener('click', () => {
 // Save state: lock the current dials (and layer toggles) so a reload comes
 // back exactly here. Clear returns to the in-code defaults immediately.
 const stateNote = /** @type {HTMLElement | null} */ (document.getElementById('stateNote'));
+// Copy every dial that differs from the in-code defaults, as JSON — the way a
+// by-feel landing travels from the tester to the code (paste it to whoever is
+// moving the defaults).
+document.getElementById('copyState')?.addEventListener('click', (ev) => {
+  /** @type {Record<string, number>} */
+  const changed = {};
+  for (const [k, v] of Object.entries(tuners)) {
+    if (/** @type {Record<string, number>} */ (TUNER_DEFAULTS)[k] !== v) changed[k] = v;
+  }
+  const text = JSON.stringify(changed);
+  const btn = /** @type {HTMLElement} */ (ev.currentTarget);
+  const done = (/** @type {string} */ msg) => {
+    btn.textContent = msg;
+    window.setTimeout(() => (btn.textContent = 'Copy changed dials'), 1800);
+  };
+  navigator.clipboard.writeText(text).then(
+    () => done(`Copied ${Object.keys(changed).length} dials`),
+    () => window.prompt('Copy these dial values:', text),
+  );
+});
+
 document.getElementById('saveState')?.addEventListener('click', () => {
   writeStore(STATE_KEY, { tuners: { ...tuners }, layers: gate.currentLayers() });
   if (stateNote) stateNote.textContent = 'saved — reloads come back to these settings';
