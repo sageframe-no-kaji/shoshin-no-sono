@@ -26,11 +26,11 @@ describe('riversSvg', () => {
   it('draws every casing before any ink, in the water ink, tapering from spring to mouth', () => {
     const svg = riversSvg([{ pts: line(30) }, { pts: line(12) }], { springWeight: 0.4, mouthWeight: 2, clear: 1 });
     const lastCasing = svg.lastIndexOf(`stroke="${REGISTER.paper}"`);
-    const firstInk = svg.indexOf(`stroke="${REGISTER.waterInk}"`);
+    const firstInk = svg.indexOf(`stroke="${REGISTER.freshWater}"`);
     expect(lastCasing).toBeGreaterThan(-1);
     expect(firstInk).toBeGreaterThan(lastCasing);
     expect(svg).toContain('stroke-width="4.00"'); // casing = mouth weight + 2 × clear
-    const widths = [...svg.matchAll(new RegExp(`stroke="${REGISTER.waterInk}" stroke-width="([\\d.]+)"`, 'g'))].map((m) => Number(m[1]));
+    const widths = [...svg.matchAll(new RegExp(`stroke="${REGISTER.freshWater}" stroke-width="([\\d.]+)"`, 'g'))].map((m) => Number(m[1]));
     const first = widths.slice(0, 14);
     expect(first[0]).toBeLessThan(first[first.length - 1]);
     expect([...first].sort((a, b) => a - b)).toEqual(first);

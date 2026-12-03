@@ -283,13 +283,13 @@ describe('lakesSvg', () => {
     return { hf, water };
   };
 
-  it('paints the lake to paper, rings it quietly, and cases its shoreline in the water ink', () => {
+  it('paints the lake pale blue, rings it quietly, and cases its shoreline in the fresh-water blue', () => {
     const { hf, water } = withLake();
     const svg = lakesSvg(hf, water.bodies);
     expect(svg).toContain(`<rect`);
-    expect(svg).toContain(`fill="${REGISTER.paper}"`);
+    expect(svg).toContain(`fill="${REGISTER.freshWaterFill}"`);
     const casing = svg.lastIndexOf(`stroke="${REGISTER.paper}" stroke-width="2.70"`);
-    const shore = svg.lastIndexOf(`stroke="${REGISTER.waterInk}" stroke-width="0.70"`);
+    const shore = svg.lastIndexOf(`stroke="${REGISTER.freshWater}" stroke-width="0.70"`);
     expect(casing).toBeGreaterThan(-1);
     expect(shore).toBeGreaterThan(casing);
     expect(svg).toContain('stroke-width="0.40"'); // the first ring

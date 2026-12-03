@@ -1,6 +1,6 @@
 /**
  * River map (ho-08.1) — the mark for a river: a single tapering line in the
- * water ink, thin at the spring and heavier at the mouth, over a cream casing
+ * fresh-water blue, thin at the spring and heavier at the mouth, over a cream casing
  * that clears the hachure ground (session 11, panel A).
  *
  * Pure: routed rivers in (src/hydrology.js), an SVG string out. No DOM, no
@@ -89,7 +89,7 @@ export function riversSvg(rivers, opts = {}) {
       const t = (s + 0.5) / steps;
       const w = w0 + (w1 - w0) * Math.pow(t, 0.85);
       marks +=
-        `<path d="${pathD(pts.slice(a, b + 1))}" fill="none" stroke="${REGISTER.waterInk}" ` +
+        `<path d="${pathD(pts.slice(a, b + 1))}" fill="none" stroke="${REGISTER.freshWater}" ` +
         `stroke-width="${w.toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"/>`;
     }
   }

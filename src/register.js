@@ -20,4 +20,12 @@ export const REGISTER = Object.freeze({
   terra: '#9A5B3C',
   /** Warm water ink — a muted sienna that reads water without screaming blue. */
   waterInk: '#8A7B6A',
+  /**
+   * Fresh water — the lightest of blues, for the rivers and the shores of the
+   * lakes (practitioner-ruled 2026-12-02, ho-08.1; supersedes session 11's
+   * "one water ink" for inland water — the sea keeps the warm ink).
+   */
+  freshWater: '#A9CBE0',
+  /** Lake fill — the same blue, paler still, so the shore line reads on it. */
+  freshWaterFill: '#E3EEF5',
 });
