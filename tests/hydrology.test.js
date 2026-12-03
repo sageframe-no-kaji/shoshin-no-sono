@@ -375,16 +375,20 @@ describe('lake size and the coast', () => {
   const lakeOf = (/** @type {import('../src/hydrology.js').WaterOpts} */ o) =>
     computeWater(makeHf(81, 81, cone(160, 160, 10, 150)), input, { rivers: 1, basinDepth: 0.3, basinRadius: 16, lakeFill: 0.9, ...o }).water.bodies[0];
 
-  it('fills the lake to its target area, never past the level cap', () => {
+  it('fills the lake to its target area; the size governs and the basin widens to hold it', () => {
     const free = lakeOf({});
     const half = Math.floor(free.cells / 2);
     expect(half).toBeGreaterThan(4);
     const small = lakeOf({ lakeArea: 16 * half }); // half the free lake's cells (a cell is 4 × 4 px)
     expect(small.cells).toBeLessThanOrEqual(half);
     expect(small.cells).toBeGreaterThan(half / 3);
-    expect(small.level).toBeLessThan(free.level);
-    // A target the basin cannot hold leaves the lake at its cap.
-    expect(lakeOf({ lakeArea: 1e9 }).cells).toBe(free.cells);
+    // A target far larger than the dialed basin could hold is still reached:
+    // the basin grows with it, and the level cap gives way to the size.
+    const big = lakeOf({ lakeArea: 16 * free.cells * 4, lakeFill: 0.3 });
+    expect(big.cells).toBeGreaterThan(lakeOf({ lakeFill: 0.3 }).cells);
+    expect(big.cells).toBeLessThanOrEqual(free.cells * 4);
+    // Of the dialed basin and the widened one, the wider lake is kept — never a smaller one.
+    expect(big.cells).toBeGreaterThanOrEqual(lakeOf({ lakeArea: 16 * free.cells * 4, basinRadius: 16 }).cells);
   });
 
   it('draws a river to the coastline, not to the middle of the first sea cell', () => {
@@ -486,6 +490,8 @@ describe('ponds', () => {
     const free = run({ ponds: 1, pondArea: 0 }).water.bodies[0];
     expect(free.cells).toBeGreaterThan(pond.cells);
     expect(run({ ponds: 1, pondArea: 0, pondFill: 0.2 }).water.bodies[0].cells).toBeLessThan(free.cells);
+    // With a size set, the size governs and the level cap is not consulted.
+    expect(run({ ponds: 1, pondArea: 16 * 12, pondFill: 0.2 }).water.bodies[0].cells).toBe(pond.cells);
   });
 
   it('leaves the hollow a river already pools in to that river', () => {

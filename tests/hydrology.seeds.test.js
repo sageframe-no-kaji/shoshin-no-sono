@@ -31,7 +31,8 @@ const PROOF_DIALS = {
   tarnFill: 0.65,
   tarnArea: 700,
   ponds: 6,
-  pondDepth: 0.03,
+  pondDepth: 0.02,
+  pondArea: 900,
 };
 /** The field dials as landed on the tester (src/cartography-page.js). */
 const LANDED = { margin: 105, seaFraction: 0.08, coastRuggedness: 0.64 };

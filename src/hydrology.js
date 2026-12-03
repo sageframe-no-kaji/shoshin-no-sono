@@ -40,7 +40,7 @@ export const WATER_DEFAULTS = {
   basinRadius: 26, // basin Gaussian sigma, px
   lakeRingMin: 50, // lake site ring around the anchor summit, px
   lakeRingMax: 150,
-  lakeFill: 0.6, // highest the lake may stand, as a fraction of the basin's spill depth
+  lakeFill: 0.6, // highest the lake may stand, as a fraction of the basin's spill depth (used when lakeArea is 0)
   lakeArea: 0, // the lake's target area, px² — 0 = no target, fill to lakeFill
   lakeOutlet: 0, // 1 = the lake drains to the sea through a cut in its rim; 0 = an inland sea
   notchBudget: 0, // deepest cut a river may make × refMax — 0 = no notch
@@ -398,6 +398,10 @@ function fillHollow(hf, kind, bottom, spill, fill, sink, summits, area = 0) {
   // Never to the brim: at the spill level the pool would run out through its
   // own outlet and down to the sea.
   let frac = Math.max(0, Math.min(0.95, fill));
+  // A size target governs: with one set, the body may fill right up to the
+  // brim to reach it, and the level cap applies only when there is no target.
+  // (Honouring both made the size dial go dead as soon as the cap was hit.)
+  if (area > 0 && frac > 0) frac = 0.95;
   if (area > 0 && frac > 0) {
     // The highest level, at or below the fill fraction, whose pool stays
     // within the target area (bisection — the pool only grows with the level).
@@ -729,6 +733,15 @@ export function computeWater(hf, input, opts = {}) {
     if (typeof v === 'number' && Number.isFinite(v)) o[key] = v;
   }
   if (o.rivers <= 0 || hf.max <= 0) return { heightfield: hf, water: noWater() };
+  // A basin may need to be wider to hold the lake it is asked for: a lake of
+  // the target area has a radius of sqrt(area / pi), and the basin's sigma
+  // must be about that for the water to fit below the rim. But a wider basin
+  // of the same depth is a gentler one, and on a slope it can hold LESS. So
+  // both widths are tried — the dialed radius and the widened one — and the
+  // one that gives the larger lake is kept.
+  const radii = [o.basinRadius];
+  const widened = Math.min(90, 0.9 * Math.sqrt(o.lakeArea / Math.PI));
+  if (o.lakeArea > 0 && widened > o.basinRadius + 1) radii.push(widened);
 
   const { cols, rows, cell } = hf;
   const cellOf = (/** @type {Point} */ p) =>
@@ -751,31 +764,47 @@ export function computeWater(hf, input, opts = {}) {
     return sea[k] ? cellOf(s) : k;
   });
 
-  // Choose the lake site (or take the fixed one), then run the stage for real.
+  // Choose the lake site (or take the fixed one) and the basin width, then
+  // run the stage for real.
   const original = Float64Array.from(hf.field);
   /** @type {Point | null} */
   let site = null;
   if (o.basinDepth > 0 && input.anchor) {
-    const candidates = input.site
-      ? [input.site]
-      : lakeCandidates(hf, sea, input.anchor, input.peaks, {
-          ringMin: o.lakeRingMin,
-          ringMax: o.lakeRingMax,
-          sigma: o.basinRadius,
-          limit: 8,
-          minHeight: BASIN_FLOOR * hf.max + o.basinDepth * input.refMax,
-        });
-    let bestScore = -1;
-    for (const c of candidates) {
-      const trial = stage(hf, c, input, o, sea, summits, springCells);
-      hf.field.set(original);
-      if (!trial) continue;
-      const score = trial.traces.filter((t) => t.end === 'lake').length;
-      if (score > bestScore) {
-        bestScore = score;
-        site = c;
+    let bestCells = -1;
+    let bestRadius = o.basinRadius;
+    for (const radius of radii) {
+      o.basinRadius = radius;
+      const candidates = input.site
+        ? [input.site]
+        : lakeCandidates(hf, sea, input.anchor, input.peaks, {
+            ringMin: o.lakeRingMin,
+            ringMax: o.lakeRingMax,
+            sigma: o.basinRadius,
+            limit: 8,
+            minHeight: BASIN_FLOOR * hf.max + o.basinDepth * input.refMax,
+          });
+      let bestScore = -1;
+      /** @type {Point | null} */
+      let pick = null;
+      let pickCells = 0;
+      for (const c of candidates) {
+        const trial = stage(hf, c, input, o, sea, summits, springCells);
+        hf.field.set(original);
+        if (!trial) continue;
+        const score = trial.traces.filter((t) => t.end === 'lake').length;
+        if (score > bestScore) {
+          bestScore = score;
+          pick = c;
+          pickCells = /** @type {WaterBody} */ (trial.lake).cells;
+        }
+      }
+      if (pick && pickCells > bestCells) {
+        bestCells = pickCells;
+        bestRadius = radius;
+        site = pick;
       }
     }
+    o.basinRadius = bestRadius;
   }
   const staged = /** @type {NonNullable<ReturnType<typeof stage>>} */ (
     stage(hf, site, input, o, sea, summits, springCells, o.lakeOutlet > 0)
