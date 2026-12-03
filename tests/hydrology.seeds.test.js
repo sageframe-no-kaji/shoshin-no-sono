@@ -13,12 +13,21 @@ import { sampleField } from '../src/settlements.js';
  * expected to deliver it.
  *
  * PROOF_DIALS mirrors the tester's defaults (src/cartography-page.js) — the
- * provisional setting chosen 2026-12-02 so the water shows on load, not yet
- * the practitioner's by-feel landing. When the dials are landed, move both
- * together: the page defaults may sit only where this file passes.
+ * practitioner's by-feel landing of 2026-12-03. Move the two together: the
+ * page defaults may sit only where this file passes.
  */
 const SEEDS = [12345, 7, 2026, 1, 42, 99, 314, 5150];
-const PROOF_DIALS = { rivers: 1, basinDepth: 0.2, basinRadius: 32, notchBudget: 0.05, lakeFill: 0.9, lakeArea: 3200, tarnFill: 0.9, tarnArea: 700 };
+const PROOF_DIALS = {
+  rivers: 1,
+  basinDepth: 0.27,
+  basinRadius: 33,
+  lakeRingMin: 0,
+  lakeRingMax: 165,
+  lakeFill: 0.6,
+  notchBudget: 0.05,
+  notchWidth: 12,
+  tarnFill: 0.65,
+};
 /** The field dials as landed on the tester (src/cartography-page.js). */
 const LANDED = { margin: 105, seaFraction: 0.08, coastRuggedness: 0.64 };
 const NEUTRAL = { themes: [], media: [], status: [] };
@@ -128,8 +137,8 @@ describe.each(CATALOGS)('the water, proven across seeds — $name', ({ indexer }
     const anchor = field.peaks.find((p) => p.id === LAKE_ANCHOR);
     const site = /** @type {{ x: number, y: number }} */ (field.water.site);
     const d = Math.hypot(site.x - /** @type {any} */ (anchor).x, site.y - /** @type {any} */ (anchor).y);
-    expect(d).toBeGreaterThanOrEqual(50);
-    expect(d).toBeLessThanOrEqual(150);
+    expect(d).toBeGreaterThanOrEqual(PROOF_DIALS.lakeRingMin);
+    expect(d).toBeLessThanOrEqual(PROOF_DIALS.lakeRingMax);
     expect(lake?.outline.length).toBeGreaterThan(0);
 
     // Bounded: against the same field with the water off, no sample is cut

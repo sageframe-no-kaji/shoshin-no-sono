@@ -178,29 +178,29 @@ const tuners = {
   rangeNameScale: 1.05, // range-name type size (0 hides) — landed by feel 2026-07-18
   rangeNameInk: 0.8, // range-name ink strength — read second, never first; landed 2026-07-18
 
-  // ho-08.1 the water (session 11). Every deformation enters at ZERO: the
-  // basin, the notch and the mountain-lake fill get defaults only when the
-  // practitioner lands them by feel and the seed proofs pass at those values
-  // (tests/hydrology.seeds.test.js). With `rivers` at 0 there is no inland
-  // water at all and the field is untouched.
+  // ho-08.1 the water (session 11). LANDED BY FEEL 2026-12-03 (practitioner);
+  // the seed proofs run at exactly these values (PROOF_DIALS in
+  // tests/hydrology.seeds.test.js) — move the two together. The two size
+  // targets (lakeArea, tarnArea) are off in the landing. With `rivers` at 0
+  // there is no inland water at all and the field is untouched.
   rivers: 1, // master: 0 = off; >0 turns the water on and scales its ink
-  basinDepth: 0.2, // lake basin depth × tallest summit (0 = no lake)
-  basinRadius: 32, // lake basin radius (Gaussian sigma), px
-  lakeRingMin: 50, // nearest the lake may sit to the Destructive Interference summit, px
-  lakeRingMax: 150, // farthest, px
-  lakeFill: 0.9, // highest the lake may stand, as a fraction of the basin's spill depth (below 1 = an inland sea, no outlet)
-  lakeArea: 3200, // the lake's target area in px² — keeps it the same lake on every seed (0 = no target)
+  basinDepth: 0.27, // lake basin depth × tallest summit (0 = no lake)
+  basinRadius: 33, // lake basin radius (Gaussian sigma), px
+  lakeRingMin: 0, // nearest the lake may sit to the Destructive Interference summit, px
+  lakeRingMax: 165, // farthest, px
+  lakeFill: 0.6, // highest the lake may stand, as a fraction of the basin's spill depth (below 1 = an inland sea, no outlet)
+  lakeArea: 0, // the lake's target area in px² — keeps it the same lake on every seed (0 = no target)
   notchBudget: 0.05, // deepest cut a river may make × tallest summit (0 = no notch)
-  notchWidth: 6, // notch half-width, px
-  tarnFill: 0.9, // highest a mountain lake may stand, as a fraction of its hollow's spill depth
-  tarnArea: 700, // a mountain lake's target area in px² — a pond beside the lake (0 = no target)
-  riverSpring: 0.7, // river stroke width at the spring
-  riverMouth: 2, // river stroke width at the mouth
+  notchWidth: 12, // notch half-width, px
+  tarnFill: 0.65, // highest a mountain lake may stand, as a fraction of its hollow's spill depth
+  tarnArea: 0, // a mountain lake's target area in px² — a pond beside the lake (0 = no target)
+  riverSpring: 1.2, // river stroke width at the spring
+  riverMouth: 1.05, // river stroke width at the mouth
   riverClear: 1.2, // river cream casing beyond the stroke, per side
   riverDelta: 9, // length in px of the fan a river spreads into at the sea (0 = none)
-  lakeWeight: 0.7, // lake shoreline stroke weight
-  lakeRings: 2, // quiet waterline rings inside a lake's shore
-  seaBlue: 0.6, // strength of the pale-blue tint over the sea (0 = the cream sea)
+  lakeWeight: 1.55, // lake shoreline stroke weight
+  lakeRings: 5, // quiet waterline rings inside a lake's shore
+  seaBlue: 0.2, // strength of the pale-blue tint over the sea (0 = the cream sea)
 
   roadFollow: 0.7, // road terrain-following strength — least-resistance routing
   roadClear: 3, // road cream casing beyond the rails, per side (locked 2026-07-12)

@@ -134,9 +134,14 @@ trail the launch. Required path, in order: close ho-08 (§1) → the verso (§2)
 - [x] **Build ho-08.1 — the water.** BUILT 2026-12-02 (`176b032`): lake,
       rivers, mountain lakes, the seed proofs, the tester dials. Every
       deformation dial defaults to zero.
-- [ ] **Land ho-08.1's dials by feel** and move the proofs and defaults to the
-      landed values. ← NEXT STEP
-- [ ] **Build ho-08.2 — the capital and the towns**, then the joint review.
+- [x] **Land ho-08.1's dials by feel** — LANDED 2026-12-03 (practitioner);
+      the page defaults and the proof setting sit at the landed values. Water
+      is blue: rivers and lakes the lightest of blues, the sea a pale wash.
+- [ ] **IDEA (practitioner, 2026-12-03, not ruled): the Endeavors range as
+      ISLANDS** — offshore, apart from the main island. Not scoped; needs its
+      own Think (it changes the range layout) and the Endeavors range is not
+      in the catalog until the cutover.
+- [ ] **Build ho-08.2 — the capital and the towns**, then the joint review. ← NEXT STEP
 - [ ] **`paired_with` twin-peaks call** — the last unmet "done means" bullet of
       ho-08. Data-sharpened: 3 edges, two inside ranges (sutra↔shodō in Kekkai,
       forteller↔palana in Shōjiki — the latter already pair-plus-sub-peak);
