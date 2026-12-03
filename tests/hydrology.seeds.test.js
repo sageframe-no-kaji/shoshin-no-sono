@@ -25,10 +25,13 @@ const PROOF_DIALS = {
   lakeRingMax: 165,
   lakeFill: 0.6,
   lakeArea: 3200,
+  lakeOutlet: 1,
   notchBudget: 0.05,
   notchWidth: 12,
   tarnFill: 0.65,
   tarnArea: 700,
+  ponds: 6,
+  pondDepth: 0.03,
 };
 /** The field dials as landed on the tester (src/cartography-page.js). */
 const LANDED = { margin: 105, seaFraction: 0.08, coastRuggedness: 0.64 };
@@ -91,7 +94,7 @@ function prove(indexer, state, seed) {
 
   // One river per argues_for edge whose peak stands.
   const edges = indexer.works().flatMap((w) => indexer.getOutgoing(w.id, 'argues_for'));
-  expect(rivers.map((r) => r.id).sort()).toEqual(edges.map((e) => e.source).sort());
+  expect(rivers.filter((r) => r.kind === 'river').map((r) => r.id).sort()).toEqual(edges.map((e) => e.source).sort());
 
   for (const r of rivers) {
     // The ground never rises from spring to mouth.
@@ -114,6 +117,7 @@ function prove(indexer, state, seed) {
       }
     }
     else if (r.mouth === 'lake') expect(lake?.mask[mouth]).toBe(1);
+    else if (r.mouth === 'outlet') expect(rivers.find((o) => o.kind === 'outlet')?.cells).toContain(mouth); // it joins the lake's outlet
     else expect(tarns.some((b) => b.mask[mouth] === 1)).toBe(true);
     expect(r.pts).toHaveLength(r.cells.length);
   }
@@ -147,7 +151,13 @@ describe.each(CATALOGS)('the water, proven across seeds — $name', ({ indexer }
     // deeper than the basin plus one notch, and none is raised above the
     // level of the water standing on it.
     const dry = computeField(indexer, NEUTRAL, seed, { ...LANDED, ...PROOF_DIALS, rivers: 0 });
-    const bound = (PROOF_DIALS.basinDepth + PROOF_DIALS.notchBudget) * tallest + 1e-9;
+    const bound = (PROOF_DIALS.basinDepth + PROOF_DIALS.notchBudget) * tallest + field.water.outletCut + 1e-9;
+    // The outlet, where there is one, runs from the lake all the way to the sea.
+    const outlet = field.water.rivers.find((r) => r.kind === 'outlet');
+    if (outlet) {
+      expect(outlet.mouth).toBe('sea');
+      expect(lake?.mask[outlet.cells[0]]).toBe(1);
+    } else expect(field.water.outletCut).toBe(0);
     const F = field.heightfield.field;
     const D = dry.heightfield.field;
     for (let k = 0; k < F.length; k++) {
@@ -193,6 +203,6 @@ describe('the water under a filter and during the emergence', () => {
     expect(rising.water.rivers).toEqual([]);
     expect(rising.water.bodies).toEqual([]);
     const risen = computeField(indexer, NEUTRAL, 7, { ...opts, emergenceScale: () => 1 });
-    expect(risen.water.rivers).toHaveLength(6);
+    expect(risen.water.rivers.filter((r) => r.kind === 'river')).toHaveLength(6);
   }, 30000);
 });

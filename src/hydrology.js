@@ -42,11 +42,16 @@ export const WATER_DEFAULTS = {
   lakeRingMax: 150,
   lakeFill: 0.6, // highest the lake may stand, as a fraction of the basin's spill depth
   lakeArea: 0, // the lake's target area, px² — 0 = no target, fill to lakeFill
+  lakeOutlet: 0, // 1 = the lake drains to the sea through a cut in its rim; 0 = an inland sea
   notchBudget: 0, // deepest cut a river may make × refMax — 0 = no notch
   notchWidth: 6, // notch half-width, px
   tarnFill: 0, // highest a mountain lake may stand, as a fraction of its hollow's spill depth
   tarnArea: 0, // a mountain lake's target area, px² — 0 = no target, fill to tarnFill
   springOffset: 0.3, // spring distance off the summit × the massif radius
+  ponds: 0, // how many natural hollows fill as ponds, deepest first — 0 = none
+  pondDepth: 0.01, // the shallowest hollow that may hold a pond × refMax
+  pondArea: 500, // a pond's target area, px² — 0 = no target, fill to pondFill
+  pondFill: 0.9, // highest a pond may stand, as a fraction of its hollow's spill depth
 };
 
 /**
@@ -58,11 +63,16 @@ export const WATER_DEFAULTS = {
  * @property {number} [lakeRingMax]
  * @property {number} [lakeFill]
  * @property {number} [lakeArea]
+ * @property {number} [lakeOutlet]
  * @property {number} [notchBudget]
  * @property {number} [notchWidth]
  * @property {number} [tarnFill]
  * @property {number} [tarnArea]
  * @property {number} [springOffset]
+ * @property {number} [ponds]
+ * @property {number} [pondDepth]
+ * @property {number} [pondArea]
+ * @property {number} [pondFill]
  */
 
 /**
@@ -86,8 +96,8 @@ export const WATER_DEFAULTS = {
  */
 
 /**
- * @typedef {Object} WaterBody A lake or a mountain lake.
- * @property {'lake' | 'tarn'} kind
+ * @typedef {Object} WaterBody The lake, a mountain lake (where a river pools), or a pond (a natural hollow no river reaches).
+ * @property {'lake' | 'tarn' | 'pond'} kind
  * @property {number} x the body's lowest point, field px
  * @property {number} y
  * @property {number} level water-surface elevation
@@ -98,17 +108,19 @@ export const WATER_DEFAULTS = {
 
 /**
  * @typedef {Object} River
- * @property {string} id the arguing writing
- * @property {string} peakId the argued-for peak the river rises on
+ * @property {'river' | 'outlet'} kind an `argues_for` river, or the lake's outlet to the sea
+ * @property {string} id the arguing writing (`lake-outlet` for the outlet)
+ * @property {string} peakId the argued-for peak the river rises on ('' for the outlet)
  * @property {number[]} cells the routed grid path, spring → mouth (the proof runs on these)
  * @property {Point[]} pts the same path as field points
- * @property {'lake' | 'tarn' | 'sea'} mouth
+ * @property {'lake' | 'tarn' | 'sea' | 'outlet'} mouth where it ends — `outlet` = it joins the lake's outlet river on its way to the sea
  */
 
 /**
  * @typedef {Object} Water
  * @property {WaterBody[]} bodies the lake first (when there is one), then mountain lakes
  * @property {River[]} rivers
+ * @property {number} outletCut how deep the lake's rim was cut for its outlet (0 = no outlet)
  * @property {Point | null} site the lake site — chosen under the anchor, or the fixed one passed in.
  *   Null when there is none. A fixed site is reported even where no lake could
  *   form on it (a filter can sink the ground it stands on to the waterline).
@@ -116,15 +128,23 @@ export const WATER_DEFAULTS = {
 
 /** The empty water — master off, or nothing to draw. @returns {Water} */
 export function noWater() {
-  return { bodies: [], rivers: [], site: null };
+  return { bodies: [], rivers: [], site: null, outletCut: 0 };
 }
 
 /** The drawn coastline's level as a fraction of the field max (src/water-map.js coastPathD). */
 export const COAST_FRACTION = 0.02;
 
+/**
+ * The lowest a lake basin may be cut, as a fraction of the field max: clear of
+ * the drawn coast level, so a lake always stands above the sea and can drain
+ * to it.
+ */
+const BASIN_FLOOR = 1.5 * COAST_FRACTION;
+
 /** Sink kinds in the flood. */
 const SEA = 1;
 const LAKE = 2;
+const OUTLET = 3;
 
 /**
  * The sea: cells at or below `level` connected to the map boundary
@@ -362,7 +382,7 @@ function pool(F, cols, rows, bottom, level, sink) {
  * field to the level so nothing renders in it — the sea datum's physics. The
  * outline is taken from the field BEFORE flattening: the land's own contour.
  * @param {Heightfield} hf mutated
- * @param {'lake' | 'tarn'} kind
+ * @param {'lake' | 'tarn' | 'pond'} kind
  * @param {number} bottom the hollow's low cell
  * @param {number} spill the level at which the hollow would overflow
  * @param {number} fill 0–1
@@ -468,7 +488,7 @@ function carveBasin(hf, site, depth, sigma, sea, floor) {
 /**
  * @typedef {Object} Trace One river's route before the notch is applied.
  * @property {number[]} cells
- * @property {'sea' | 'lake' | 'hollow'} end
+ * @property {'sea' | 'lake' | 'outlet' | 'hollow'} end
  * @property {{ k: number, target: number }[]} cuts cells to lower, and to what
  */
 
@@ -489,7 +509,7 @@ export function traceRiver(F, down, sink, start, budget) {
   let k = start;
   let run = F[k];
   for (;;) {
-    if (sink[k]) return { cells, cuts, end: sink[k] === LAKE ? 'lake' : 'sea' };
+    if (sink[k]) return { cells, cuts, end: sink[k] === LAKE ? 'lake' : sink[k] === OUTLET ? 'outlet' : 'sea' };
     const next = down[k];
     if (F[next] <= run) {
       k = next;
@@ -630,16 +650,17 @@ export function lakeCandidates(hf, sea, anchor, peaks, p) {
  * @param {Uint8Array} sea
  * @param {number[]} summits
  * @param {number[]} springCells
- * @returns {{ lake: WaterBody | null, sink: Uint8Array, traces: Trace[] } | null}
+ * @param {boolean} [withOutlet] also trace the lake's outlet (the last trace returned)
+ * @returns {{ lake: WaterBody | null, sink: Uint8Array, traces: Trace[], outlet: boolean, outletCut: number } | null}
  */
-function stage(hf, site, input, o, sea, summits, springCells) {
+function stage(hf, site, input, o, sea, summits, springCells, withOutlet = false) {
   const { field: F, cols, rows, cell } = hf;
   const unit = input.refMax;
   const sink = Uint8Array.from(sea);
   /** @type {WaterBody | null} */
   let lake = null;
   if (site) {
-    carveBasin(hf, site, o.basinDepth * unit, o.basinRadius, sea, 0.01 * unit);
+    carveBasin(hf, site, o.basinDepth * unit, o.basinRadius, sea, BASIN_FLOOR * hf.max);
     const start = Math.round(site.y / cell) * cols + Math.round(site.x / cell);
     const fall = descend(F, cols, rows, start, sea);
     const bottom = fall.length > 0 ? fall[fall.length - 1] : start;
@@ -651,9 +672,39 @@ function stage(hf, site, input, o, sea, summits, springCells) {
     lake = fillHollow(hf, 'lake', bottom, spill, o.lakeFill, sea, summits, o.lakeArea);
     for (let k = 0; k < sink.length; k++) if (lake.mask[k]) sink[k] = LAKE;
   }
+  // The outlet: the lake drains to the sea the way the basin would overflow —
+  // along the sea-only drainage, out over the lowest point of the rim. The
+  // water stands below that rim, so the rim is cut down to the lake level
+  // (the one cut allowed to exceed the notch budget: it is bounded by how far
+  // the lake stands below its spill). Beyond the rim it is a river like any
+  // other, budget and all. It is cut FIRST and its channel becomes a sink, so
+  // a river that meets it joins it rather than crossing it. A lake that
+  // cannot reach the sea this way — it stands below the drawn sea level, or a
+  // hollow deeper than the budget lies between — keeps no outlet.
+  /** @type {Trace | null} */
+  let outlet = null;
+  let outletCut = 0;
+  if (lake && withOutlet) {
+    const out = drainage(F, cols, rows, sea);
+    let k = Math.round(lake.y / cell) * cols + Math.round(lake.x / cell);
+    let exit = k;
+    while (!sea[k]) {
+      if (lake.mask[k]) exit = k;
+      k = out.down[k];
+    }
+    const rim = out.filled[exit] - lake.level;
+    const t = traceRiver(F, out.down, sea, exit, rim + o.notchBudget * unit);
+    if (t.end === 'sea') {
+      outlet = t;
+      outletCut = rim;
+      applyNotches(hf, [t], sink, o.notchWidth);
+      for (const c of t.cells) if (!sink[c]) sink[c] = OUTLET;
+    }
+  }
   const { down } = drainage(F, cols, rows, sink);
   const traces = springCells.map((s) => traceRiver(F, down, sink, s, o.notchBudget * unit));
-  return { lake, sink, traces };
+  if (outlet) traces.push({ ...outlet, cuts: [] }); // already cut
+  return { lake, sink, traces, outlet: outlet != null, outletCut };
 }
 
 /**
@@ -712,7 +763,7 @@ export function computeWater(hf, input, opts = {}) {
           ringMax: o.lakeRingMax,
           sigma: o.basinRadius,
           limit: 8,
-          minHeight: (0.01 + o.basinDepth) * input.refMax,
+          minHeight: BASIN_FLOOR * hf.max + o.basinDepth * input.refMax,
         });
     let bestScore = -1;
     for (const c of candidates) {
@@ -727,9 +778,10 @@ export function computeWater(hf, input, opts = {}) {
     }
   }
   const staged = /** @type {NonNullable<ReturnType<typeof stage>>} */ (
-    stage(hf, site, input, o, sea, summits, springCells)
+    stage(hf, site, input, o, sea, summits, springCells, o.lakeOutlet > 0)
   );
   const { lake, sink, traces } = staged;
+  const outletIdx = staged.outlet ? traces.length - 1 : -1;
   applyNotches(hf, traces, sink, o.notchWidth);
 
   // Mountain lakes: a river that ended in a hollow runs on downhill to the
@@ -740,19 +792,20 @@ export function computeWater(hf, input, opts = {}) {
   /** @type {River[]} */
   const rivers = traces.map((t, idx) => {
     const cells = [...t.cells];
-    /** @type {'lake' | 'tarn' | 'sea'} */
+    /** @type {'lake' | 'tarn' | 'sea' | 'outlet'} */
     let mouth = t.end === 'hollow' ? 'tarn' : t.end;
     if (t.end === 'hollow') {
       cells.push(...descend(F, cols, rows, cells[cells.length - 1], sink));
       const last = cells[cells.length - 1];
-      if (sink[last]) mouth = sink[last] === LAKE ? 'lake' : 'sea';
+      if (sink[last]) mouth = sink[last] === LAKE ? 'lake' : sink[last] === OUTLET ? 'outlet' : 'sea';
       else if (!tarns.some((b) => b.mask[last])) {
         const spill = flood(F, cols, rows, sink).filled[last];
         tarns.push(fillHollow(hf, 'tarn', last, spill, o.tarnFill, sink, summits, o.tarnArea));
       }
     }
+    if (idx === outletIdx) return { kind: /** @type {'outlet'} */ ('outlet'), id: 'lake-outlet', peakId: '', cells, pts: [], mouth };
     const s = input.springs[idx];
-    return { id: s.id, peakId: s.peakId, cells, pts: [], mouth };
+    return { kind: /** @type {'river'} */ ('river'), id: s.id, peakId: s.peakId, cells, pts: [], mouth };
   });
   // A river stops where it meets its own mouth's water.
   for (const r of rivers) {
@@ -779,10 +832,70 @@ export function computeWater(hf, input, opts = {}) {
     }
   }
 
+  const ponds = o.ponds >= 1 ? fillPonds(hf, sink, [...(lake ? [lake] : []), ...tarns], summits, o, input.refMax) : [];
+
   return {
     heightfield: hf,
-    water: { bodies: lake ? [lake, ...tarns] : tarns, rivers, site: site ?? input.site ?? null },
+    water: { bodies: [...(lake ? [lake] : []), ...tarns, ...ponds], rivers, site: site ?? input.site ?? null, outletCut: staged.outletCut },
   };
+}
+
+/**
+ * Ponds: the natural hollows of the finished ground that no river reaches,
+ * filled whether or not anything flows into them. Every island has its own
+ * scatter of them, so this is where one seed's water differs from another's.
+ * The hollows are found by flooding from all the water already placed; the
+ * deepest `ponds` of them that are at least `pondDepth` deep each take a
+ * pond, sized like any other body (target area, level cap, dry summits).
+ * Mutates `hf`.
+ * @param {Heightfield} hf @param {Uint8Array} sink the sea, the lake and the outlet
+ * @param {WaterBody[]} placed the lake and mountain lakes already standing
+ * @param {number[]} summits @param {typeof WATER_DEFAULTS} o @param {number} unit refMax
+ * @returns {WaterBody[]}
+ */
+function fillPonds(hf, sink, placed, summits, o, unit) {
+  const { field: F, cols, rows } = hf;
+  const taken = Uint8Array.from(sink);
+  for (const b of placed) for (let k = 0; k < taken.length; k++) if (b.mask[k]) taken[k] = LAKE;
+  const { filled } = flood(F, cols, rows, taken);
+  const seen = new Uint8Array(cols * rows);
+  /** @type {{ bottom: number, spill: number, depth: number }[]} */
+  const hollows = [];
+  for (let start = 0; start < F.length; start++) {
+    if (seen[start] || filled[start] - F[start] <= 1e-9) continue;
+    let bottom = start;
+    const queue = [start];
+    seen[start] = 1;
+    while (queue.length > 0) {
+      const k = /** @type {number} */ (queue.pop());
+      if (F[k] < F[bottom]) bottom = k;
+      const i = k % cols;
+      const j = (k - i) / cols;
+      for (let dj = -1; dj <= 1; dj++) {
+        const jj = j + dj;
+        if (jj < 0 || jj >= rows) continue;
+        for (let di = -1; di <= 1; di++) {
+          const ii = i + di;
+          if (ii < 0 || ii >= cols) continue;
+          const m = jj * cols + ii;
+          if (seen[m] || filled[m] - F[m] <= 1e-9) continue;
+          seen[m] = 1;
+          queue.push(m);
+        }
+      }
+    }
+    const depth = filled[bottom] - F[bottom];
+    if (depth >= o.pondDepth * unit) hollows.push({ bottom, spill: filled[bottom], depth });
+  }
+  hollows.sort((a, b) => b.depth - a.depth || a.bottom - b.bottom);
+  /** @type {WaterBody[]} */
+  const ponds = [];
+  for (const h of hollows) {
+    if (ponds.length >= Math.floor(o.ponds)) break;
+    const pond = fillHollow(hf, 'pond', h.bottom, h.spill, o.pondFill, taken, summits, o.pondArea);
+    if (pond.outline.length > 0) ponds.push(pond); // a hollow too small to draw is no pond
+  }
+  return ponds;
 }
 
 /**

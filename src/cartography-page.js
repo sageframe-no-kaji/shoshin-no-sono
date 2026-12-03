@@ -191,10 +191,15 @@ const tuners = {
   lakeRingMax: 165, // farthest, px
   lakeFill: 0.6, // highest the lake may stand, as a fraction of the basin's spill depth (below 1 = an inland sea, no outlet)
   lakeArea: 3200, // the lake's target area in px² — keeps it the same lake on every seed (0 = no target)
+  lakeOutlet: 1, // 1 = the lake drains to the sea (practitioner-ruled 2026-12-03); 0 = an inland sea
   notchBudget: 0.05, // deepest cut a river may make × tallest summit (0 = no notch)
   notchWidth: 12, // notch half-width, px
   tarnFill: 0.65, // highest a mountain lake may stand, as a fraction of its hollow's spill depth
   tarnArea: 700, // a mountain lake's target area in px² — a pond beside the lake (0 = no target)
+  ponds: 6, // how many natural hollows fill as ponds, deepest first (0 = none)
+  pondDepth: 0.03, // the shallowest hollow that may hold a pond × tallest summit
+  pondArea: 500, // a pond's target area in px² (0 = no target)
+  pondFill: 0.9, // highest a pond may stand in its hollow
   riverSpring: 1.2, // river stroke width at the spring
   riverMouth: 1.05, // river stroke width at the mouth
   riverClear: 1.2, // river cream casing beyond the stroke, per side
@@ -437,14 +442,17 @@ const lakesLayerSvg = (field) =>
 const renderRiversOut = (field) => {
   const el = document.getElementById('rivers-out');
   if (!el) return;
-  const { rivers, bodies } = field.water;
-  const word = { lake: 'the lake', tarn: 'a mountain lake', sea: 'the sea' };
+  const { bodies } = field.water;
+  const rivers = field.water.rivers.filter((r) => r.kind === 'river');
+  const outlet = field.water.rivers.find((r) => r.kind === 'outlet');
+  const word = { lake: 'the lake', tarn: 'a mountain lake', sea: 'the sea', outlet: "the lake's outlet" };
   el.textContent =
     rivers.length === 0
       ? ''
       : `${rivers.filter((r) => r.mouth === 'lake').length} of ${rivers.length} rivers reach the lake` +
         `${bodies.some((b) => b.kind === 'lake') ? '' : ' (no lake on this seed at these dials)'} — ` +
-        rivers.map((r) => `${r.id} (from ${r.peakId}) → ${word[r.mouth]}`).join('; ');
+        rivers.map((r) => `${r.id} (from ${r.peakId}) → ${word[r.mouth]}`).join('; ') +
+        (outlet ? `; the lake drains to ${word[outlet.mouth]}` : '');
 };
 
 /** The drawn ridge crests, in the crest dials' grammar. @param {import('./cartographer.js').CartographyField} field */
@@ -609,10 +617,15 @@ const WATER_TUNER_SPECS = [
   { key: 'lakeRingMax', label: 'lake: farthest from the range', min: 40, max: 320, step: 5, tip: 'The lake sits no farther than this from the Destructive Interference summit.' },
   { key: 'lakeArea', label: 'lake size (px², 0 = free)', min: 0, max: 9000, step: 100, tip: 'The lake fills until it covers this area, so it is the same size on every seed. 0 = no target: it fills to the lake-level cap instead.' },
   { key: 'lakeFill', label: 'lake level cap', min: 0.05, max: 0.95, step: 0.05, tip: 'The highest the lake may stand, as a fraction of the depth at which the basin would overflow. Below 1 it is an inland sea with no outlet.' },
+  { key: 'lakeOutlet', label: 'lake drains to the sea (0/1)', min: 0, max: 1, step: 1, tip: '1 = an outlet river runs from the lake to the sea through a cut in its rim. 0 = an inland sea with no outlet.' },
   { key: 'notchBudget', label: 'river notch budget', min: 0, max: 0.3, step: 0.005, tip: 'The deepest cut a river may make through a hollow, as a fraction of the tallest summit. A hollow deeper than this ends the river in a mountain lake.' },
   { key: 'notchWidth', label: 'river notch width', min: 4, max: 24, step: 1, tip: 'Half-width of the valley cut beside a river, in px.' },
   { key: 'tarnArea', label: 'mountain lake size (px², 0 = free)', min: 0, max: 4000, step: 50, tip: 'A mountain lake fills until it covers this area — a pond beside the lake. 0 = no target.' },
   { key: 'tarnFill', label: 'mountain lake level cap', min: 0, max: 0.95, step: 0.05, tip: 'The highest a mountain lake may stand in its hollow. 0 = no mountain lakes: the river simply ends at the low point.' },
+  { key: 'ponds', label: 'ponds (count, 0 = none)', min: 0, max: 16, step: 1, tip: 'Natural hollows that fill as small lakes whether or not a river reaches them, deepest first. This is what makes one island differ from the next.' },
+  { key: 'pondDepth', label: 'pond: shallowest hollow', min: 0, max: 0.2, step: 0.005, tip: 'A hollow must be at least this deep (as a fraction of the tallest summit) to hold a pond. Raise it to keep only the real basins.' },
+  { key: 'pondArea', label: 'pond size (px², 0 = free)', min: 0, max: 4000, step: 50, tip: 'A pond fills until it covers this area. 0 = no target: it fills to the pond-level cap.' },
+  { key: 'pondFill', label: 'pond level cap', min: 0.05, max: 0.95, step: 0.05, tip: 'The highest a pond may stand, as a fraction of the depth at which its hollow would overflow.' },
   { key: 'riverSpring', label: 'river weight: spring', min: 0.1, max: 2, step: 0.05, tip: 'River stroke width where it rises.' },
   { key: 'riverMouth', label: 'river weight: mouth', min: 0.3, max: 4, step: 0.05, tip: 'River stroke width where it ends.' },
   { key: 'riverClear', label: 'river clearing', min: 0, max: 4, step: 0.1, tip: 'Cream casing beside a river, per side.' },

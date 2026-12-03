@@ -402,6 +402,101 @@ describe('lake size and the coast', () => {
   });
 });
 
+describe('the lake outlet', () => {
+  const input = {
+    anchor: { x: 160, y: 160 },
+    peaks: [{ x: 160, y: 160 }],
+    springs: [{ id: 'essay-a', peakId: 'p', x: 200, y: 160, radius: 0 }],
+    seed: 1,
+    refMax: 10,
+    site: { x: 220, y: 160 },
+  };
+  const dials = { rivers: 1, basinDepth: 0.3, basinRadius: 14, lakeFill: 0.6 };
+
+  it('drains the lake to the sea through a cut in its rim, and the river still ends in the lake', () => {
+    const hf = makeHf(81, 81, cone(160, 160, 10, 150));
+    const { water } = computeWater(hf, input, { ...dials, lakeOutlet: 1 });
+    const lake = water.bodies[0];
+    const outlet = water.rivers.find((r) => r.kind === 'outlet');
+    expect(outlet?.mouth).toBe('sea');
+    expect(lake.mask[/** @type {any} */ (outlet).cells[0]]).toBe(1);
+    expect(rises(hf.field, /** @type {any} */ (outlet).cells)).toBe(false);
+    expect(water.outletCut).toBeGreaterThan(0);
+    const river = water.rivers.find((r) => r.kind === 'river');
+    expect(river?.mouth).toBe('lake');
+    // Without the dial there is no outlet and nothing is cut for one.
+    const inland = computeWater(makeHf(81, 81, cone(160, 160, 10, 150)), input, dials).water;
+    expect(inland.rivers.some((r) => r.kind === 'outlet')).toBe(false);
+    expect(inland.outletCut).toBe(0);
+  });
+
+  it('a river that meets the outlet joins it', () => {
+    // A spring on the seaward side of the lake, beside the outlet's channel.
+    const hf0 = makeHf(81, 81, cone(160, 160, 10, 150));
+    const first = computeWater(hf0, { ...input, springs: [] }, { ...dials, lakeOutlet: 1 }).water;
+    const channel = /** @type {any} */ (first.rivers.find((r) => r.kind === 'outlet')).pts;
+    const mid = channel[Math.floor(channel.length / 2)];
+    const hf = makeHf(81, 81, cone(160, 160, 10, 150));
+    const springs = [{ id: 'essay-b', peakId: 'p', x: mid.x, y: mid.y + 8, radius: 0 }];
+    const { water } = computeWater(hf, { ...input, springs }, { ...dials, lakeOutlet: 1, notchBudget: 0.05 });
+    const r = /** @type {any} */ (water.rivers.find((x) => x.kind === 'river'));
+    expect(['outlet', 'sea']).toContain(r.mouth);
+    expect(rises(hf.field, r.cells)).toBe(false);
+  });
+
+  it('a lake standing below the drawn sea level keeps no outlet', () => {
+    // A very low island: the basin floor sits under the coast level.
+    const hf = makeHf(81, 81, cone(160, 160, 10, 150));
+    const low = computeWater(hf, { ...input, springs: [], site: { x: 296, y: 160 } }, { ...dials, basinDepth: 0.05, basinRadius: 6, lakeOutlet: 1 }).water;
+    expect(low.rivers.some((r) => r.kind === 'outlet' && r.mouth !== 'sea')).toBe(false);
+  });
+});
+
+describe('ponds', () => {
+  // An island with three hollows of different depths and no rivers at all.
+  const fn = (/** @type {number} */ x, /** @type {number} */ y) =>
+    cone(160, 160, 10, 150)(x, y) - dimple(220, 160, 3, 10)(x, y) - dimple(100, 160, 2, 10)(x, y) - dimple(160, 230, 1.4, 6)(x, y);
+  const input = { anchor: null, peaks: [{ x: 160, y: 160 }], springs: [], seed: 1, refMax: 10 };
+  const run = (/** @type {import('../src/hydrology.js').WaterOpts} */ o) => {
+    const hf = makeHf(81, 81, fn);
+    return { hf, water: computeWater(hf, input, { rivers: 1, ...o }).water };
+  };
+
+  it('fills the deepest natural hollows first, up to the count, with no river needed', () => {
+    expect(run({}).water.bodies).toEqual([]); // off by default
+    const one = run({ ponds: 1 }).water.bodies;
+    expect(one).toHaveLength(1);
+    expect(one[0].kind).toBe('pond');
+    expect(Math.hypot(one[0].x - 220, one[0].y - 160)).toBeLessThan(24); // the deepest hollow
+    const all = run({ ponds: 9 }).water.bodies;
+    expect(all).toHaveLength(3);
+    // A depth floor keeps only the real basins.
+    const real = run({ ponds: 9, pondDepth: 0.1 }).water.bodies;
+    expect(real.length).toBeGreaterThanOrEqual(1);
+    expect(real.length).toBeLessThan(3);
+    expect(run({ ponds: 9, pondDepth: 5 }).water.bodies).toEqual([]);
+  });
+
+  it('holds a pond to its target area and its level cap, and wets what stands in it', () => {
+    const { hf, water } = run({ ponds: 1, pondArea: 16 * 12 });
+    const pond = water.bodies[0];
+    expect(pond.cells).toBeLessThanOrEqual(12);
+    expect(pond.cells).toBeGreaterThan(1);
+    expect(isWet(water, hf, pond.x, pond.y)).toBe(true);
+    const free = run({ ponds: 1, pondArea: 0 }).water.bodies[0];
+    expect(free.cells).toBeGreaterThan(pond.cells);
+    expect(run({ ponds: 1, pondArea: 0, pondFill: 0.2 }).water.bodies[0].cells).toBeLessThan(free.cells);
+  });
+
+  it('leaves the hollow a river already pools in to that river', () => {
+    const hf = makeHf(81, 81, fn);
+    const springs = [{ id: 'essay-a', peakId: 'p', x: 200, y: 160, radius: 0 }];
+    const { water } = computeWater(hf, { ...input, springs }, { rivers: 1, tarnFill: 0.5, ponds: 9 });
+    expect(water.bodies.filter((b) => b.kind === 'tarn')).toHaveLength(1);
+    expect(water.bodies.filter((b) => b.kind === 'pond').every((b) => Math.hypot(b.x - 220, b.y - 160) > 24)).toBe(true);
+  });
+});
+
 describe('the sheet edge', () => {
   it('a river on land that runs off the map ends at the edge instead of following the frame', () => {
     // A ramp falling to the east edge, never reaching sea level: land to the frame.
@@ -445,7 +540,7 @@ describe('isWet and nudgeDry', () => {
     // A wet point at the map edge searches past the edge without leaving the field.
     const edge = { ...lake, mask: new Uint8Array(lake.mask.length).fill(1) };
     edge.mask[at(hf, 40, 40)] = 0;
-    const out = nudgeDry({ x: 0, y: 0 }, { bodies: [edge], rivers: [], site: null }, hf, -1);
+    const out = nudgeDry({ x: 0, y: 0 }, { bodies: [edge], rivers: [], site: null, outletCut: 0 }, hf, -1);
     expect(out).toEqual(expect.objectContaining({ x: expect.any(Number) }));
     expect(out.x).toBeGreaterThanOrEqual(0);
     // A point in the sea, with no inland water at all, comes ashore.
