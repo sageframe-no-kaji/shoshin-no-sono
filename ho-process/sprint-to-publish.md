@@ -137,10 +137,11 @@ trail the launch. Required path, in order: close ho-08 (§1) → the verso (§2)
 - [x] **Land ho-08.1's dials by feel** — LANDED 2026-12-03 (practitioner);
       the page defaults and the proof setting sit at the landed values. Water
       is blue: rivers and lakes the lightest of blues, the sea a pale wash.
-- [ ] **IDEA (practitioner, 2026-12-03, not ruled): the Endeavors range as
-      ISLANDS** — offshore, apart from the main island. Not scoped; needs its
-      own Think (it changes the range layout) and the Endeavors range is not
-      in the catalog until the cutover.
+- [ ] **The Endeavors range as ONE ISLAND in the sea** — RULED 2026-12-03
+      (practitioner): a later ho of its own (ho-08.3), after ho-08.2. It
+      changes the range layout; the Endeavors works are not in the catalog
+      until the cutover, so it is built and proven against the modelled
+      catalog.
 - [ ] **Build ho-08.2 — the capital and the towns**, then the joint review. ← NEXT STEP
 - [ ] **`paired_with` twin-peaks call** — the last unmet "done means" bullet of
       ho-08. Data-sharpened: 3 edges, two inside ranges (sutra↔shodō in Kekkai,

@@ -11,7 +11,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "validate": "node scripts/validate-works.mjs",
-    "serve": "python3 -m http.server 8788"
+    "serve": "python3 scripts/serve.py"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
