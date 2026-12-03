@@ -403,22 +403,24 @@ const reliefBeacons = (field) => {
 };
 
 /**
- * The inland water (ho-08.1): lakes settle first, rivers run over them to
- * their mouths. Empty while the rivers dial is 0 or the world is still rising.
+ * The inland water (ho-08.1): rivers first, then the lakes OVER them, so a
+ * river stops at the shore — whether it ends in that water or runs on through
+ * a mountain lake and out the far side. Empty while the rivers dial is 0 or
+ * the world is still rising.
  * @param {import('./cartographer.js').CartographyField} field
  * @returns {string}
  */
 const inlandWaterSvg = (field) =>
-  lakesSvg(field.heightfield, field.water.bodies, {
-    weight: tuners.lakeWeight,
-    rings: tuners.lakeRings,
-    ink: tuners.rivers,
-  }) +
   riversSvg(field.water.rivers, {
     ink: tuners.rivers,
     springWeight: tuners.riverSpring,
     mouthWeight: tuners.riverMouth,
     clear: tuners.riverClear,
+  }) +
+  lakesSvg(field.heightfield, field.water.bodies, {
+    weight: tuners.lakeWeight,
+    rings: tuners.lakeRings,
+    ink: tuners.rivers,
   });
 
 /** Where each river ends on the current seed — the ho-08.1 tester readout. @param {import('./cartographer.js').CartographyField} field */
