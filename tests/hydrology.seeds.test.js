@@ -18,7 +18,7 @@ import { sampleField } from '../src/settlements.js';
  * together: the page defaults may sit only where this file passes.
  */
 const SEEDS = [12345, 7, 2026, 1, 42, 99, 314, 5150];
-const PROOF_DIALS = { rivers: 1, basinDepth: 0.2, basinRadius: 32, notchBudget: 0.05, tarnFill: 0.4 };
+const PROOF_DIALS = { rivers: 1, basinDepth: 0.2, basinRadius: 32, notchBudget: 0.05, lakeFill: 0.9, lakeArea: 3200, tarnFill: 0.9, tarnArea: 700 };
 /** The field dials as landed on the tester (src/cartography-page.js). */
 const LANDED = { margin: 105, seaFraction: 0.08, coastRuggedness: 0.64 };
 const NEUTRAL = { themes: [], media: [], status: [] };

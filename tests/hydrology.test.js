@@ -363,6 +363,45 @@ describe('computeWater', () => {
   });
 });
 
+describe('lake size and the coast', () => {
+  const input = {
+    anchor: { x: 160, y: 160 },
+    peaks: [{ x: 160, y: 160 }],
+    springs: [],
+    seed: 1,
+    refMax: 10,
+    site: { x: 220, y: 160 },
+  };
+  const lakeOf = (/** @type {import('../src/hydrology.js').WaterOpts} */ o) =>
+    computeWater(makeHf(81, 81, cone(160, 160, 10, 150)), input, { rivers: 1, basinDepth: 0.3, basinRadius: 16, lakeFill: 0.9, ...o }).water.bodies[0];
+
+  it('fills the lake to its target area, never past the level cap', () => {
+    const free = lakeOf({});
+    const half = Math.floor(free.cells / 2);
+    expect(half).toBeGreaterThan(4);
+    const small = lakeOf({ lakeArea: 16 * half }); // half the free lake's cells (a cell is 4 × 4 px)
+    expect(small.cells).toBeLessThanOrEqual(half);
+    expect(small.cells).toBeGreaterThan(half / 3);
+    expect(small.level).toBeLessThan(free.level);
+    // A target the basin cannot hold leaves the lake at its cap.
+    expect(lakeOf({ lakeArea: 1e9 }).cells).toBe(free.cells);
+  });
+
+  it('draws a river to the coastline, not to the middle of the first sea cell', () => {
+    const hf = makeHf(81, 81, cone(160, 160, 10, 150));
+    const springs = [{ id: 'essay-a', peakId: 'p', x: 200, y: 160, radius: 0 }];
+    const { water } = computeWater(hf, { ...input, anchor: null, site: null, springs }, { rivers: 1 });
+    const r = water.rivers[0];
+    expect(r.mouth).toBe('sea');
+    const end = r.pts[r.pts.length - 1];
+    const cellCentre = { x: (r.cells[r.cells.length - 1] % 81) * 4, y: Math.floor(r.cells[r.cells.length - 1] / 81) * 4 };
+    const before = r.pts[r.pts.length - 2];
+    // The end sits between the last land cell and the first sea cell.
+    expect(Math.hypot(end.x - before.x, end.y - before.y)).toBeLessThan(Math.hypot(cellCentre.x - before.x, cellCentre.y - before.y));
+    expect(Math.hypot(end.x - 160, end.y - 160)).toBeGreaterThan(Math.hypot(before.x - 160, before.y - 160));
+  });
+});
+
 describe('the sheet edge', () => {
   it('a river on land that runs off the map ends at the edge instead of following the frame', () => {
     // A ramp falling to the east edge, never reaching sea level: land to the frame.

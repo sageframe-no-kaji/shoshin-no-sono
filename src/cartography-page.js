@@ -188,13 +188,16 @@ const tuners = {
   basinRadius: 32, // lake basin radius (Gaussian sigma), px
   lakeRingMin: 50, // nearest the lake may sit to the Destructive Interference summit, px
   lakeRingMax: 150, // farthest, px
-  lakeFill: 0.6, // lake level as a fraction of the basin's spill depth (below 1 = an inland sea, no outlet)
+  lakeFill: 0.9, // highest the lake may stand, as a fraction of the basin's spill depth (below 1 = an inland sea, no outlet)
+  lakeArea: 3200, // the lake's target area in px² — keeps it the same lake on every seed (0 = no target)
   notchBudget: 0.05, // deepest cut a river may make × tallest summit (0 = no notch)
   notchWidth: 6, // notch half-width, px
-  tarnFill: 0.4, // mountain-lake level as a fraction of its hollow's spill depth
+  tarnFill: 0.9, // highest a mountain lake may stand, as a fraction of its hollow's spill depth
+  tarnArea: 700, // a mountain lake's target area in px² — a pond beside the lake (0 = no target)
   riverSpring: 0.7, // river stroke width at the spring
   riverMouth: 2, // river stroke width at the mouth
   riverClear: 1.2, // river cream casing beyond the stroke, per side
+  riverDelta: 9, // length in px of the fan a river spreads into at the sea (0 = none)
   lakeWeight: 0.7, // lake shoreline stroke weight
   lakeRings: 2, // quiet waterline rings inside a lake's shore
   seaBlue: 0.6, // strength of the pale-blue tint over the sea (0 = the cream sea)
@@ -404,20 +407,25 @@ const reliefBeacons = (field) => {
 };
 
 /**
- * The inland water (ho-08.1): rivers first, then the lakes OVER them, so a
- * river stops at the shore — whether it ends in that water or runs on through
- * a mountain lake and out the far side. Empty while the rivers dial is 0 or
- * the world is still rising.
+ * The rivers (ho-08.1). Drawn BEFORE the sea, so the sea's wash and the
+ * coastline close over a river's mouth and it stops at the coast; and before
+ * the lakes, so it stops at a lake's shore. Empty while the rivers dial is 0
+ * or the world is still rising.
  * @param {import('./cartographer.js').CartographyField} field
  * @returns {string}
  */
-const inlandWaterSvg = (field) =>
+const riversLayerSvg = (field) =>
   riversSvg(field.water.rivers, {
     ink: tuners.rivers,
     springWeight: tuners.riverSpring,
     mouthWeight: tuners.riverMouth,
     clear: tuners.riverClear,
-  }) +
+    delta: tuners.riverDelta,
+    sheet: { width: field.heightfield.width, height: field.heightfield.height },
+  });
+
+/** The lakes and mountain lakes (ho-08.1) — over the rivers. @param {import('./cartographer.js').CartographyField} field */
+const lakesLayerSvg = (field) =>
   lakesSvg(field.heightfield, field.water.bodies, {
     weight: tuners.lakeWeight,
     rings: tuners.lakeRings,
@@ -598,13 +606,16 @@ const WATER_TUNER_SPECS = [
   { key: 'basinRadius', label: 'lake basin radius', min: 10, max: 60, step: 1, tip: 'Width of the carved basin in px. Wider = a broader lake.' },
   { key: 'lakeRingMin', label: 'lake: nearest to the range', min: 0, max: 200, step: 5, tip: 'The lake sits no nearer than this to the Destructive Interference summit.' },
   { key: 'lakeRingMax', label: 'lake: farthest from the range', min: 40, max: 320, step: 5, tip: 'The lake sits no farther than this from the Destructive Interference summit.' },
-  { key: 'lakeFill', label: 'lake level', min: 0.05, max: 0.95, step: 0.05, tip: 'How full the basin stands, as a fraction of the depth at which it would overflow. Below 1 it is an inland sea with no outlet.' },
+  { key: 'lakeArea', label: 'lake size (px², 0 = free)', min: 0, max: 9000, step: 100, tip: 'The lake fills until it covers this area, so it is the same size on every seed. 0 = no target: it fills to the lake-level cap instead.' },
+  { key: 'lakeFill', label: 'lake level cap', min: 0.05, max: 0.95, step: 0.05, tip: 'The highest the lake may stand, as a fraction of the depth at which the basin would overflow. Below 1 it is an inland sea with no outlet.' },
   { key: 'notchBudget', label: 'river notch budget', min: 0, max: 0.3, step: 0.005, tip: 'The deepest cut a river may make through a hollow, as a fraction of the tallest summit. A hollow deeper than this ends the river in a mountain lake.' },
   { key: 'notchWidth', label: 'river notch width', min: 4, max: 24, step: 1, tip: 'Half-width of the valley cut beside a river, in px.' },
-  { key: 'tarnFill', label: 'mountain lake level', min: 0, max: 0.95, step: 0.05, tip: 'How full a mountain lake stands in its hollow. 0 = the river simply ends at the low point.' },
+  { key: 'tarnArea', label: 'mountain lake size (px², 0 = free)', min: 0, max: 4000, step: 50, tip: 'A mountain lake fills until it covers this area — a pond beside the lake. 0 = no target.' },
+  { key: 'tarnFill', label: 'mountain lake level cap', min: 0, max: 0.95, step: 0.05, tip: 'The highest a mountain lake may stand in its hollow. 0 = no mountain lakes: the river simply ends at the low point.' },
   { key: 'riverSpring', label: 'river weight: spring', min: 0.1, max: 2, step: 0.05, tip: 'River stroke width where it rises.' },
   { key: 'riverMouth', label: 'river weight: mouth', min: 0.3, max: 4, step: 0.05, tip: 'River stroke width where it ends.' },
   { key: 'riverClear', label: 'river clearing', min: 0, max: 4, step: 0.1, tip: 'Cream casing beside a river, per side.' },
+  { key: 'riverDelta', label: 'river delta (0 = none)', min: 0, max: 30, step: 1, tip: 'Where a river meets the sea its last reach fans into three mouths. This is the length of the fan in px.' },
   { key: 'lakeWeight', label: 'lake shoreline weight', min: 0.2, max: 2.5, step: 0.05, tip: 'Ink weight of a lake shore.' },
   { key: 'lakeRings', label: 'lake rings (count)', min: 0, max: 5, step: 1, tip: 'Quiet waterline rings inside a lake shore.' },
 ];
@@ -884,7 +895,7 @@ const stepTerrain = (step) => {
   });
   let svg = corpusFloorSvg({ floorMarkerOpacity: tuners.floorMarkerOpacity });
   svg += terrainSvg(field.heightfield);
-  svg += inlandWaterSvg(field); // the water arrives with the last riser (empty until then)
+  svg += riversLayerSvg(field) + lakesLayerSvg(field); // the water arrives with the last riser (empty until then)
   svg += crestsSvg(field); // a crest appears with the later of its two risers
   // steady during the cross-fade (no reset)
   svg += beaconSvg(field.peaks, {
@@ -960,6 +971,7 @@ const render = () => {
   const layers = gate.currentLayers();
   let svg = layers.hachure ? labelGlowFilter(tuners.labelGlow) : '';
   svg += terrainSvg(field.heightfield);
+  svg += riversLayerSvg(field); // rivers under the sea, so they stop at the coast
   // The sea paints over the terrain below the waterline, so it draws right
   // after the terrain; the corpus-floor marker and labels ride above it.
   svg += waterSvg(field.heightfield, {
@@ -977,7 +989,7 @@ const render = () => {
     waveWild: tuners.waveWild,
     seaTint: tuners.seaBlue,
   });
-  svg += inlandWaterSvg(field); // lakes and rivers (ho-08.1) — under the roads and towns
+  svg += lakesLayerSvg(field); // lakes over the rivers (ho-08.1) — under the roads and towns
   svg += corpusFloorSvg({ floorMarkerOpacity: tuners.floorMarkerOpacity });
   // Iso elevation labels are placed on iso lines — they only read when the
   // iso layer is on, regardless of hachures.
@@ -1102,6 +1114,7 @@ const playWriting = (writeSteps, token, layers) => {
   // Freeze the terrain once (breathing beacons keep their phase); only `towns` redraws.
   layers.terr.innerHTML =
     terrainSvg(field.heightfield) +
+    riversLayerSvg(field) +
     waterSvg(field.heightfield, {
     coastWeight: tuners.coastWeight,
     waterlines: tuners.waterlineCount,
@@ -1117,7 +1130,7 @@ const playWriting = (writeSteps, token, layers) => {
     waveWild: tuners.waveWild,
     seaTint: tuners.seaBlue,
   }) +
-    inlandWaterSvg(field) +
+    lakesLayerSvg(field) +
     corpusFloorSvg({ floorMarkerOpacity: tuners.floorMarkerOpacity }) +
     (gate.currentLayers().iso
       ? elevationLabelsSvg(field.heightfield, { elevationScale: tuners.elevationScale })

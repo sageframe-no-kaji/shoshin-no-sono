@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { riversSvg, smoothRiver } from '../src/river-map.js';
+import { riversSvg, smoothRiver, deltaPath } from '../src/river-map.js';
 import { REGISTER } from '../src/register.js';
 
 const line = (/** @type {number} */ n) => Array.from({ length: n }, (_, i) => ({ x: i * 4, y: (i % 2) * 4 }));
@@ -43,5 +43,39 @@ describe('riversSvg', () => {
     const svg = riversSvg([{ pts: line(3) }]);
     expect(svg).toContain('opacity="1.00"');
     expect(svg).toContain('stroke-width="4.00"'); // 1.6 + 2 × 1.2
+  });
+});
+
+describe('the delta', () => {
+  const straight = (/** @type {number} */ n) => Array.from({ length: n }, (_, i) => ({ x: 100, y: i * 2 }));
+
+  it('fans the last reach into two side channels that land either side of the mouth', () => {
+    const pts = straight(40);
+    const d = deltaPath(pts, 10);
+    const ends = [...d.matchAll(/Q[\d.-]+ [\d.-]+ ([\d.-]+) ([\d.-]+)/g)].map((m) => ({ x: Number(m[1]), y: Number(m[2]) }));
+    expect(ends).toHaveLength(2);
+    ends.sort((a, b) => a.x - b.x);
+    expect(ends[0].x).toBeLessThan(100);
+    expect(ends[1].x).toBeGreaterThan(100);
+    expect(ends[0].y).toBeCloseTo(78, 0);
+    // Both leave the main channel at the same split point, upstream of the mouth.
+    const starts = [...d.matchAll(/M([\d.-]+) ([\d.-]+)/g)].map((m) => Number(m[2]));
+    expect(starts[0]).toBe(starts[1]);
+    expect(starts[0]).toBeLessThan(78);
+    // A river shorter than half the fan does not split.
+    expect(deltaPath(straight(2), 10)).toBe('');
+  });
+
+  it('is drawn only for rivers that reach the sea on the sheet, and only when the dial is up', () => {
+    const pts = straight(40);
+    const fanned = riversSvg([{ pts, mouth: 'sea' }], { delta: 10, sheet: { width: 400, height: 400 } });
+    expect(fanned).toContain('Q');
+    expect(riversSvg([{ pts, mouth: 'sea' }], { delta: 0 })).not.toContain('Q');
+    expect(riversSvg([{ pts, mouth: 'lake' }], { delta: 10 })).not.toContain('Q');
+    // A river that leaves the map at its edge runs off the sheet with no delta.
+    expect(riversSvg([{ pts, mouth: 'sea' }], { delta: 10, sheet: { width: 400, height: 78 } })).not.toContain('Q');
+    expect(riversSvg([{ pts: [{ x: 0.5, y: 5 }, { x: 0.5, y: 30 }], mouth: 'sea' }], { delta: 10, sheet: { width: 400, height: 400 } })).not.toContain('Q');
+    expect(riversSvg([{ pts: [{ x: 399.5, y: 5 }, { x: 399.5, y: 30 }], mouth: 'sea' }], { delta: 10, sheet: { width: 400, height: 400 } })).not.toContain('Q');
+    expect(riversSvg([{ pts: [{ x: 50, y: 30 }, { x: 50, y: 0.5 }], mouth: 'sea' }], { delta: 10, sheet: { width: 400, height: 400 } })).not.toContain('Q');
   });
 });

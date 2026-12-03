@@ -40,10 +40,12 @@ export const WATER_DEFAULTS = {
   basinRadius: 26, // basin Gaussian sigma, px
   lakeRingMin: 50, // lake site ring around the anchor summit, px
   lakeRingMax: 150,
-  lakeFill: 0.6, // lake level as a fraction of the basin's spill depth
+  lakeFill: 0.6, // highest the lake may stand, as a fraction of the basin's spill depth
+  lakeArea: 0, // the lake's target area, px² — 0 = no target, fill to lakeFill
   notchBudget: 0, // deepest cut a river may make × refMax — 0 = no notch
   notchWidth: 6, // notch half-width, px
-  tarnFill: 0, // mountain-lake level as a fraction of its hollow's spill depth
+  tarnFill: 0, // highest a mountain lake may stand, as a fraction of its hollow's spill depth
+  tarnArea: 0, // a mountain lake's target area, px² — 0 = no target, fill to tarnFill
   springOffset: 0.3, // spring distance off the summit × the massif radius
 };
 
@@ -55,9 +57,11 @@ export const WATER_DEFAULTS = {
  * @property {number} [lakeRingMin]
  * @property {number} [lakeRingMax]
  * @property {number} [lakeFill]
+ * @property {number} [lakeArea]
  * @property {number} [notchBudget]
  * @property {number} [notchWidth]
  * @property {number} [tarnFill]
+ * @property {number} [tarnArea]
  * @property {number} [springOffset]
  */
 
@@ -349,8 +353,12 @@ function pool(F, cols, rows, bottom, level, sink) {
 }
 
 /**
- * Fill a hollow to a fraction of its spill depth, backing the level off until
- * no summit stands in or beside the water (the dry rule), then flatten the
+ * Fill a hollow to a fraction of its spill depth — or, given a target area,
+ * to the level at which the water covers that area (never above the
+ * fraction). Hollows differ enormously in shape, so a fixed fraction gives
+ * lakes of wildly different sizes from seed to seed; the area target is what
+ * keeps the lake the same lake on every island. Then back the level off until
+ * no summit stands in or beside the water (the dry rule), and flatten the
  * field to the level so nothing renders in it — the sea datum's physics. The
  * outline is taken from the field BEFORE flattening: the land's own contour.
  * @param {Heightfield} hf mutated
@@ -360,15 +368,31 @@ function pool(F, cols, rows, bottom, level, sink) {
  * @param {number} fill 0–1
  * @param {Uint8Array} sink
  * @param {number[]} summits summit cells that must stay dry
+ * @param {number} [area] target water area in px² (0 or absent = none)
  * @returns {WaterBody}
  */
-function fillHollow(hf, kind, bottom, spill, fill, sink, summits) {
+function fillHollow(hf, kind, bottom, spill, fill, sink, summits, area = 0) {
   const { field: F, cols, rows, cell } = hf;
   const floor = F[bottom];
   const keepOut = 2; // cells of dry margin around every summit
   // Never to the brim: at the spill level the pool would run out through its
   // own outlet and down to the sea.
   let frac = Math.max(0, Math.min(0.95, fill));
+  if (area > 0 && frac > 0) {
+    // The highest level, at or below the fill fraction, whose pool stays
+    // within the target area (bisection — the pool only grows with the level).
+    const target = area / (cell * cell);
+    if (pool(F, cols, rows, bottom, floor + frac * (spill - floor), sink).cells > target) {
+      let lo = 0;
+      let hi = frac;
+      for (let it = 0; it < 12; it++) {
+        const mid = (lo + hi) / 2;
+        if (pool(F, cols, rows, bottom, floor + mid * (spill - floor), sink).cells > target) hi = mid;
+        else lo = mid;
+      }
+      frac = lo;
+    }
+  }
   let level = floor;
   let pooled = pool(F, cols, rows, bottom, level, sink);
   for (let tries = 0; tries < 8; tries++) {
@@ -624,7 +648,7 @@ function stage(hf, site, input, o, sea, summits, springCells) {
     if (sea[bottom] || strayed) return null;
     const spill = flood(F, cols, rows, sea).filled[bottom];
     if (spill - F[bottom] <= 1e-9) return null;
-    lake = fillHollow(hf, 'lake', bottom, spill, o.lakeFill, sea, summits);
+    lake = fillHollow(hf, 'lake', bottom, spill, o.lakeFill, sea, summits, o.lakeArea);
     for (let k = 0; k < sink.length; k++) if (lake.mask[k]) sink[k] = LAKE;
   }
   const { down } = drainage(F, cols, rows, sink);
@@ -724,7 +748,7 @@ export function computeWater(hf, input, opts = {}) {
       if (sink[last]) mouth = sink[last] === LAKE ? 'lake' : 'sea';
       else if (!tarns.some((b) => b.mask[last])) {
         const spill = flood(F, cols, rows, sink).filled[last];
-        tarns.push(fillHollow(hf, 'tarn', last, spill, o.tarnFill, sink, summits));
+        tarns.push(fillHollow(hf, 'tarn', last, spill, o.tarnFill, sink, summits, o.tarnArea));
       }
     }
     const s = input.springs[idx];
@@ -738,6 +762,21 @@ export function computeWater(hf, input, opts = {}) {
       r.cells = r.cells.slice(0, first + 1);
     }
     r.pts = r.cells.map((c) => ({ x: (c % cols) * cell, y: Math.floor(c / cols) * cell }));
+    // A river that reaches the sea is drawn to the coastline, not to the
+    // centre of the first sea cell beyond it: slide the last point back to
+    // where the ground crosses the coast level.
+    const n = r.cells.length;
+    if (r.mouth === 'sea' && n >= 2) {
+      const ha = F[r.cells[n - 2]];
+      const hb = F[r.cells[n - 1]];
+      const coast = COAST_FRACTION * hf.max;
+      if (ha > coast && hb < coast) {
+        const t = (ha - coast) / (ha - hb);
+        const a = r.pts[n - 2];
+        const b = r.pts[n - 1];
+        r.pts[n - 1] = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+      }
+    }
   }
 
   return {
