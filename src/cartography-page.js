@@ -181,7 +181,8 @@ const tuners = {
   // ho-08.1 the water (session 11). LANDED BY FEEL 2026-12-03 (practitioner);
   // the seed proofs run at exactly these values (PROOF_DIALS in
   // tests/hydrology.seeds.test.js) — move the two together. The two size
-  // targets (lakeArea, tarnArea) are off in the landing. With `rivers` at 0
+  // targets (lakeArea, tarnArea) were turned on after the landing, at the
+  // practitioner's yes, 2026-12-03. With `rivers` at 0
   // there is no inland water at all and the field is untouched.
   rivers: 1, // master: 0 = off; >0 turns the water on and scales its ink
   basinDepth: 0.27, // lake basin depth × tallest summit (0 = no lake)
@@ -189,11 +190,11 @@ const tuners = {
   lakeRingMin: 0, // nearest the lake may sit to the Destructive Interference summit, px
   lakeRingMax: 165, // farthest, px
   lakeFill: 0.6, // highest the lake may stand, as a fraction of the basin's spill depth (below 1 = an inland sea, no outlet)
-  lakeArea: 0, // the lake's target area in px² — keeps it the same lake on every seed (0 = no target)
+  lakeArea: 3200, // the lake's target area in px² — keeps it the same lake on every seed (0 = no target)
   notchBudget: 0.05, // deepest cut a river may make × tallest summit (0 = no notch)
   notchWidth: 12, // notch half-width, px
   tarnFill: 0.65, // highest a mountain lake may stand, as a fraction of its hollow's spill depth
-  tarnArea: 0, // a mountain lake's target area in px² — a pond beside the lake (0 = no target)
+  tarnArea: 700, // a mountain lake's target area in px² — a pond beside the lake (0 = no target)
   riverSpring: 1.2, // river stroke width at the spring
   riverMouth: 1.05, // river stroke width at the mouth
   riverClear: 1.2, // river cream casing beyond the stroke, per side

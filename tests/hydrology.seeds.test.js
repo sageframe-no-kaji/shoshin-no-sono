@@ -24,9 +24,11 @@ const PROOF_DIALS = {
   lakeRingMin: 0,
   lakeRingMax: 165,
   lakeFill: 0.6,
+  lakeArea: 3200,
   notchBudget: 0.05,
   notchWidth: 12,
   tarnFill: 0.65,
+  tarnArea: 700,
 };
 /** The field dials as landed on the tester (src/cartography-page.js). */
 const LANDED = { margin: 105, seaFraction: 0.08, coastRuggedness: 0.64 };
