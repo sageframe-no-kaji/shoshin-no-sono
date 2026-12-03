@@ -26,6 +26,11 @@ export const REGISTER = Object.freeze({
    * "one water ink" for inland water — the sea keeps the warm ink).
    */
   freshWater: '#A9CBE0',
+  /**
+   * The sea's tint — the palest blue, laid over the cream sea at a dialed
+   * strength (practitioner-ruled 2026-12-02). The engraved waves stay in ink.
+   */
+  seaWater: '#D6E7F2',
   /** Lake fill — the same blue, paler still, so the shore line reads on it. */
   freshWaterFill: '#E3EEF5',
 });

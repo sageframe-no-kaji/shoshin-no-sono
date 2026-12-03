@@ -41,6 +41,7 @@ import { mulberry32 } from './field.js';
  * @property {number} [waveWeight]  Session-7 line weight (crest ×1.05, feathers ×0.5/×0.42; default 0.14).
  * @property {number} [waveInk]     Session-7 ink depth — feather opacity (faint ×0.55; default 0.78; 0 hides the sea).
  * @property {number} [waveWild]    Session-7 randomness — per-band wavelength/amplitude variance (default 0.3).
+ * @property {number} [seaTint]     Strength 0–1 of the pale-blue tint over the sea (default 0 = the cream sea).
  */
 
 /**
@@ -296,6 +297,7 @@ export function waterSvg(hf, opts = {}) {
   // The sea settles to paper first: cream paint-over of the masked region
   // (run-length rects per row). The terrain is silent below the datum, but
   // land-side hachure strokes overhang the shore — the paint-over clips them.
+  const seaTint = Math.max(0, Math.min(1, opts.seaTint ?? 0));
   for (let j = 0; j < rows; j++) {
     let run = -1;
     for (let i = 0; i <= cols; i++) {
@@ -308,6 +310,31 @@ export function waterSvg(hf, opts = {}) {
         run = -1;
       }
     }
+  }
+
+  // The pale-blue wash (0 = the cream sea of ho-08). It fills out to the
+  // DRAWN coastline — the coast-level flood, not true zero, or a cream shelf
+  // is left inside the coast on every gentle shore — and its cell-stepped
+  // edge is softened by a small blur, so it meets the coastline as a wash.
+  if (seaTint > 0) {
+    const coastMask = seaMask(hf, 0.02 * hf.max);
+    let tint = '';
+    for (let j = 0; j < rows; j++) {
+      let run = -1;
+      for (let i = 0; i <= cols; i++) {
+        const sea = i < cols && coastMask[j * cols + i] === 1;
+        if (sea && run < 0) run = i;
+        if (!sea && run >= 0) {
+          tint +=
+            `<rect x="${((run - 0.5) * cell).toFixed(1)}" y="${((j - 0.5) * cell).toFixed(1)}" ` +
+            `width="${((i - run) * cell).toFixed(1)}" height="${cell.toFixed(1)}"/>`;
+          run = -1;
+        }
+      }
+    }
+    svg +=
+      `<filter id="sea-wash" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="${(cell * 0.6).toFixed(1)}"/></filter>` +
+      `<g class="sea-tint" fill="${REGISTER.seaWater}" opacity="${seaTint.toFixed(2)}" filter="url(#sea-wash)">${tint}</g>`;
   }
 
   const d = coastPathD(hf);

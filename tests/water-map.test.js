@@ -259,6 +259,28 @@ describe('coastlineOverlaySvg — the shore reads above the settlements', () => 
   });
 });
 
+describe('the sea tint', () => {
+  it('lays the pale blue over the cream sea at the dialed strength, and nothing at zero', () => {
+    const cols = 21;
+    const rows = 21;
+    const field = new Float64Array(cols * rows);
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) field[j * cols + i] = Math.max(0, 5 - Math.hypot(i - 10, j - 10));
+    /** @type {import('../src/field.js').Heightfield} */
+    const hf = { field, cols, rows, cell: 4, width: 80, height: 80, max: 5 };
+    const plain = waterSvg(hf, { waveInk: 0 });
+    expect(plain).not.toContain('sea-tint');
+    const tinted = waterSvg(hf, { waveInk: 0, seaTint: 0.4 });
+    expect(tinted).toContain(`<g class="sea-tint" fill="${REGISTER.seaWater}" opacity="0.40" filter="url(#sea-wash)">`);
+    expect(tinted).toContain('<filter id="sea-wash"');
+    // The wash reaches the drawn coastline, so it covers at least the cream paint-over.
+    const cream = (tinted.match(new RegExp(`fill="${REGISTER.paper}"/>`, 'g')) ?? []).length;
+    const wash = tinted.slice(tinted.indexOf('class="sea-tint"'));
+    const boxes = wash.slice(0, wash.indexOf('</g>')).match(/<rect/g) ?? [];
+    expect(boxes.length).toBeGreaterThanOrEqual(cream);
+    expect(waterSvg(hf, { waveInk: 0, seaTint: 7 })).toContain('opacity="1.00"');
+  });
+});
+
 // ── lakesSvg (ho-08.1) ───────────────────────────────────────────────────────
 
 describe('lakesSvg', () => {

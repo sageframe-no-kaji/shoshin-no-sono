@@ -197,6 +197,7 @@ const tuners = {
   riverClear: 1.2, // river cream casing beyond the stroke, per side
   lakeWeight: 0.7, // lake shoreline stroke weight
   lakeRings: 2, // quiet waterline rings inside a lake's shore
+  seaBlue: 0.6, // strength of the pale-blue tint over the sea (0 = the cream sea)
 
   roadFollow: 0.7, // road terrain-following strength — least-resistance routing
   roadClear: 3, // road cream casing beyond the rails, per side (locked 2026-07-12)
@@ -562,6 +563,7 @@ const COAST_TUNER_SPECS = [
   { key: 'isoShoreGap', label: 'iso shore gap', min: 0, max: 0.15, step: 0.005, locked: true, tip: 'Coastal plain: the first contour starts this fraction above the shore so it never doubles the coastline.' },
   { key: 'coastWeight', label: 'coastline weight', min: 0.2, max: 2.5, step: 0.05, locked: true, tip: 'Ink weight of the coastline stroke.' },
   { key: 'waterlineCount', label: 'waterlines (count)', min: 0, max: 10, step: 1, locked: true, tip: 'Survey-register waterlines ringing the shore.' },
+  { key: 'seaBlue', label: 'sea blue (0 = cream)', min: 0, max: 1, step: 0.05, tip: 'Strength of the pale-blue tint over the sea. 0 leaves the sea cream; 1 is the full tint.' },
   { key: 'waveOpacity', label: 'waterline ink', min: 0, max: 1, step: 0.02, locked: true, tip: 'Ink strength of the waterlines.' },
 ];
 
@@ -973,6 +975,7 @@ const render = () => {
     waveWeight: tuners.waveWeight,
     waveInk: tuners.waveInk,
     waveWild: tuners.waveWild,
+    seaTint: tuners.seaBlue,
   });
   svg += inlandWaterSvg(field); // lakes and rivers (ho-08.1) — under the roads and towns
   svg += corpusFloorSvg({ floorMarkerOpacity: tuners.floorMarkerOpacity });
@@ -1112,6 +1115,7 @@ const playWriting = (writeSteps, token, layers) => {
     waveWeight: tuners.waveWeight,
     waveInk: tuners.waveInk,
     waveWild: tuners.waveWild,
+    seaTint: tuners.seaBlue,
   }) +
     inlandWaterSvg(field) +
     corpusFloorSvg({ floorMarkerOpacity: tuners.floorMarkerOpacity }) +
