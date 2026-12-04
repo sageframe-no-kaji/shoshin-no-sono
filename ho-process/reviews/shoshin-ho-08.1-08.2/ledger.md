@@ -10,6 +10,9 @@ One joint ho review of ho-08.1 (the water) and ho-08.2 (the capital and the town
 
 - 2026-12-04 — "I want you to use herdr and /ho-antagonist-review to fully run the antagonist review." Authorizes coordination and a reviewer in a herdr-core terminal. No repairs.
 
+- 2026-12-04, after pass 1 — "No. The idea is to review on the hos, repair them, then close. That is my bad. Keep them in the hos they are in. I'd say fix everything." And: "with agents then send back." Authorizes: repair of F1–F8 inside ho-08.1 and ho-08.2 (both reopened, `status: draft`), on branch `labs`, by agents the coordinator starts; commits on `labs`; and pass 2 by the same reviewer. Supersedes the coordinator's proposal of a new ho-08.2.1. No push, no deploy.
+- F3 and F6 were put to the owner with a recommendation each (F3: the river town keeps its bank and the neighbour moves; F6: a lake that survives a filter keeps its outlet). The owner answered "fix everything" without choosing otherwise; the repairs follow the recommendations, and the builder response says so for pass 2.
+
 ## Findings
 
 From pass 1. No disposition is recorded until the owner rules; the coordinator's notes are the builder's reading, not a ruling.
@@ -27,4 +30,4 @@ From pass 1. No disposition is recorded until the owner rules; the coordinator's
 
 ## Budget
 
-Passes consumed: 1 of 2. Workflow: awaiting decision. No repair and no second pass is authorized.
+Passes consumed: 1 of 2. Workflow: awaiting fixes (repairs authorized 2026-12-04; pass 2 to follow).
