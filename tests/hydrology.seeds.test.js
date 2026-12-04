@@ -491,6 +491,11 @@ function proveBounds(field, dry, seed, dials = /** @type {any} — PROOF_DIALS i
     for (let i = 1; i < outlet.cells.length && !lake.mask[outlet.cells[i]] && F[outlet.cells[i]] === lake.level; i++) rim.push(outlet.cells[i]);
   }
   if (rim.length === 0) expect(outletCut, `a rim cut with no rim (seed ${seed})`).toBe(0);
+  // No outlet cuts its rim deeper than the lake would spill of its own accord
+  // (practitioner, 2026-12-04; review F6).
+  if (field.water.spillCut != null) {
+    expect(outletCut, `the rim is cut above the lake's spill (seed ${seed})`).toBeLessThanOrEqual(field.water.spillCut + 1e-9);
+  }
   const nearRim = near(rim);
   // A river that ends in a mountain lake ran on to the hollow's low point,
   // and the lake then covered the last of its course: its notch can lie
@@ -926,21 +931,25 @@ describe('the water under a filter and during the emergence', () => {
     }
   }, 30000);
 
-  // The other five filtered lakes that had no outlet (all modelled): seed 7
-  // under `shipped`, and seed 42 under `software`, `published`, `image` and
-  // `archived` — the last two are one lake, and `image` stands for both
-  // here. From the lowest rim's exit there is no way inside the budget — the
-  // search in this file agrees — and each drains over another crossing of
-  // its rim, one standing no more than the notch budget above the lowest.
-  // With these, none of the 320 single-filter plates (20 filters, 8 seeds, 2
-  // catalogs) has a standing lake without an outlet; it was 8. (The towns of
-  // these plates are not proven here: the water is.)
+  // The filtered lakes whose lowest rim has no way out inside the budget (all
+  // on the modelled catalog): seed 7 under `shipped`, and seed 42 under
+  // `software`, `published`, `image` and `archived` — the last two are one
+  // lake, and `image` stands for both — which had no outlet before the
+  // review's repairs; and seed 42 under `relationship` and `near-publication`,
+  // which already drained over a higher crossing. RULED by the practitioner,
+  // 2026-12-04 (review F6, pass 3): such a lake may take the lowest crossing
+  // that has a way out, up to the height it would spill at of its own accord
+  // and never above it. With these, none of the 320 single-filter plates (20
+  // filters, 8 seeds, 2 catalogs) has a standing lake without an outlet; it
+  // was 8. (The towns of these plates are not proven here: the water is.)
   it.each(/** @type {[number, string, import('../src/gate.js').FilterState][]} */ ([
     [7, 'shipped', { themes: [], media: [], status: ['shipped'] }],
     [42, 'software', { themes: [], media: ['software'], status: [] }],
     [42, 'image', { themes: [], media: ['image'], status: [] }],
     [42, 'published', { themes: [], media: [], status: ['published'] }],
-  ]))('seed %i under %s, modelled catalog: closed at the lowest rim, the lake drains over another crossing', (seed, _name, state) => {
+    [42, 'relationship', { themes: ['relationship'], media: [], status: [] }],
+    [42, 'near-publication', { themes: [], media: [], status: ['near-publication'] }],
+  ]))('seed %i under %s, modelled catalog: closed at the lowest rim, the lake drains over a crossing no higher than its spill', (seed, name, state) => {
     const modelledIndexer = CATALOGS[1].indexer;
     const field = wetField(modelledIndexer, state, seed);
     const dry = dryField(modelledIndexer, state, seed);
@@ -953,9 +962,19 @@ describe('the water under a filter and during the emergence', () => {
     expect(outlet.mouth).toBe('sea');
     expect(lake?.mask[outlet.cells[0]]).toBe(1);
     expect(field.water.outletBlock).toBe(0);
-    // The rim it crosses is higher than the lowest, by no more than the notch budget.
+    // The rim it crosses is higher than the lowest, and no higher than the
+    // lake's own spill — the ceiling the practitioner ruled.
+    const spillCut = /** @type {number} */ (field.water.spillCut);
     expect(field.water.outletCut).toBeGreaterThan(could.rimCut);
-    expect(field.water.outletCut).toBeLessThanOrEqual(could.rimCut + PROOF_DIALS.notchBudget * tallest);
+    expect(field.water.outletCut).toBeLessThanOrEqual(spillCut + 1e-9);
+    expect(tallest).toBeGreaterThan(0);
+    if (name === 'software') {
+      // The reviewer's case: along the grid alone the only way out stood
+      // above the spill (a rim cut of 0.494287). Corner to corner there is
+      // one AT the spill, 0.489046, and that is the one taken.
+      expect(field.water.outletCut).toBeCloseTo(0.489046, 5);
+      expect(spillCut).toBeCloseTo(0.489046, 5);
+    }
     // Every river on the plate falls — cells and drawn line — and every cut is inside its allowance.
     proveWater(field, dry, seed);
   }, 30000);

@@ -133,6 +133,8 @@ export const WATER_DEFAULTS = {
  * @property {{ id: string, a: number, b: number }[]} [climbs] route steps (river id, the two cells)
  *   a river's drawn line still climbs along, because mending them would break a cut budget
  *   (bedRivers). Empty or absent = every drawn line falls along its whole length.
+ * @property {number} [spillCut] how far above the lake's level its hollow would spill of its own accord —
+ *   the most its rim may be cut for an outlet (practitioner, 2026-12-04)
  * @property {number} [outletBlock] why a standing lake has no outlet though the dial is on: the
  *   least notch budget (elevation) at which the outlet search would find it a way to the sea —
  *   more than the budget it has; Infinity where no budget would do. 0 or absent = the lake
@@ -736,9 +738,13 @@ function minHeap() {
  * carrying a higher level can do everything a lower one can, so a cell is
  * gone through again only when it is reached carrying more than before; of
  * the ways that reach the sea the shortest is taken, over the lowest
- * crossing that has one. Every step is along the grid, where the ground between two
- * samples is a straight line, so the outlet falls as drawn wherever its cells
- * do. `sea` includes the sheet's edge, as everywhere in the water.
+ * crossing that has one. By default every step is along the grid, where the
+ * ground between two samples is a straight line, so the outlet falls as drawn
+ * wherever its cells do. With `diagonal` the search also steps corner to
+ * corner, as the ordinary drainage does — more ways out, but the line then
+ * passes between two samples it has not looked at, so the caller must check
+ * the finished line (`computeWater` does, and falls back). `sea` includes the
+ * sheet's edge, as everywhere in the water.
  * @param {Float64Array} F the ground, the lake flattened to its level
  * @param {number} cols @param {number} rows
  * @param {Uint8Array} sea @param {Uint8Array} lake the lake's mask
@@ -746,18 +752,29 @@ function minHeap() {
  * @param {number} rimCap the highest rim ground that may be cut down to the lake's level (elevation)
  * @param {{ exit: number, rim: number[], beyond: number }} [first] a crossing to try before any
  *   other: the lake cell it leaves by, its rim, and the first ground beyond — the drainage's own
+ * @param {boolean} [diagonal] also step corner to corner (eight neighbours, not four)
  * @returns {{ trace: Trace, rimCut: number, rim: number[] } | null}
  */
-export function seekOutlet(F, cols, rows, sea, lake, level, budget, rimCap, first) {
+export function seekOutlet(F, cols, rows, sea, lake, level, budget, rimCap, first, diagonal = false) {
   const n = cols * rows;
-  /** The four neighbours of a cell. @param {number} k @returns {number[]} */
+  /** The neighbours of a cell: four along the grid, and the four corners when asked. @param {number} k @returns {number[]} */
   const beside = (k) => {
     const i = k % cols;
+    const left = i > 0;
+    const right = i < cols - 1;
+    const up = k >= cols;
+    const down = k < n - cols;
     const out = [];
-    if (i > 0) out.push(k - 1);
-    if (i < cols - 1) out.push(k + 1);
-    if (k >= cols) out.push(k - cols);
-    if (k < n - cols) out.push(k + cols);
+    if (left) out.push(k - 1);
+    if (right) out.push(k + 1);
+    if (up) out.push(k - cols);
+    if (down) out.push(k + cols);
+    if (diagonal) {
+      if (up && left) out.push(k - cols - 1);
+      if (up && right) out.push(k - cols + 1);
+      if (down && left) out.push(k + cols - 1);
+      if (down && right) out.push(k + cols + 1);
+    }
     return out;
   };
   // The highest level any tail has carried to a cell, over every crossing
@@ -880,9 +897,9 @@ export function seekOutlet(F, cols, rows, sea, lake, level, budget, rimCap, firs
  * @param {number[]} summits
  * @param {number[]} springCells
  * @param {boolean} [withOutlet] also trace the lake's outlet (the last trace returned)
- * @returns {{ lake: WaterBody | null, sink: Uint8Array, traces: Trace[], outlet: boolean, outletCut: number, outletBlock: number, rim: number[] } | null}
+ * @returns {{ lake: WaterBody | null, sink: Uint8Array, traces: Trace[], outlet: boolean, outletCut: number, outletBlock: number, rim: number[], corner: boolean, spillCut: number } | null}
  */
-function stage(hf, site, input, o, sea, summits, springCells, withOutlet = false) {
+function stage(hf, site, input, o, sea, summits, springCells, withOutlet = false, cornerOutlet = true) {
   const { field: F, cols, rows, cell } = hf;
   const unit = input.refMax;
   const sink = Uint8Array.from(sea);
@@ -919,6 +936,7 @@ function stage(hf, site, input, o, sea, summits, springCells, withOutlet = false
   let outlet = null;
   let outletCut = 0;
   let outletBlock = 0;
+  let corner = false; // the outlet was found only by stepping corner to corner
   /** @type {number[]} */
   let rim = [];
   if (lake && withOutlet) {
@@ -975,11 +993,21 @@ function stage(hf, site, input, o, sea, summits, springCells, withOutlet = false
       // searched for in earnest — every route from the rim, and from the
       // rim's other crossings (seekOutlet; finding F6, round 2).
       const mask = lake.mask;
-      // A crossing other than the lowest costs more rim. The rim's allowance
-      // is the lake's depth below its spill; a crossing may stand above the
-      // spill by what any river may cut, the notch budget, and no more.
-      const seek = (/** @type {number} */ b) => seekOutlet(F, cols, rows, sea, mask, level, b, spill + b, lowest);
-      const found = seek(budget);
+      // A crossing other than the lowest costs more rim. RULED by the
+      // practitioner, 2026-12-04 (joint review, F6, pass 3): where the lowest
+      // rim has no way out inside the budget, the outlet may take the lowest
+      // crossing that has one — up to the height the lake would spill at of
+      // its own accord, and never above it. The search goes along the grid
+      // first (the outlets it found before this ruling are unchanged), then,
+      // where `cornerOutlet` allows, corner to corner as well, which finds a
+      // way at the spill where the grid alone found one only above it
+      // (modelled seed 42 under Software).
+      const seek = (/** @type {number} */ b, diagonal = cornerOutlet) => seekOutlet(F, cols, rows, sea, mask, level, b, spill, lowest, diagonal);
+      let found = seek(budget, false);
+      if (!found && cornerOutlet) {
+        found = seek(budget, true);
+        corner = found != null;
+      }
       if (found) way = found;
       else {
         // No way inside the budget. What is recorded is how much budget a
@@ -1013,7 +1041,7 @@ function stage(hf, site, input, o, sea, summits, springCells, withOutlet = false
   const { down } = drainage(F, cols, rows, sink);
   const traces = springCells.map((s) => traceRiver(F, down, sink, s, o.notchBudget * unit));
   if (outlet) traces.push({ ...outlet, cuts: [] }); // already cut
-  return { lake, sink, traces, outlet: outlet != null, outletCut, outletBlock, rim };
+  return { lake, sink, traces, outlet: outlet != null, outletCut, outletBlock, rim, corner, spillCut: lake ? Math.max(0, spill - lake.level) : 0 };
 }
 
 /** Every Nth routed cell is kept before smoothing (plus both ends, plus every held point). */
@@ -1391,13 +1419,35 @@ export function bedRivers(hf, rivers, bed) {
  * @returns {{ heightfield: Heightfield, water: Water }}
  */
 export function computeWater(hf, input, opts = {}) {
+  // An outlet found only by stepping corner to corner is kept only if its
+  // drawn line falls. Where the finished line still climbs somewhere that
+  // could not be mended inside the budgets, the ground is put back and the
+  // water built again with the outlet held to the grid — which leaves that
+  // lake undrained, honestly, with the budget it lacks recorded.
+  const before = Float64Array.from(hf.field);
+  const first = buildWater(hf, input, opts, true);
+  if (!first.corner || !(first.water.climbs ?? []).some((c) => c.id === 'lake-outlet')) {
+    return { heightfield: first.heightfield, water: first.water };
+  }
+  hf.field.set(before);
+  const second = buildWater(hf, input, opts, false);
+  return { heightfield: second.heightfield, water: second.water };
+}
+
+/**
+ * computeWater's work, with the corner-to-corner outlet search on or off.
+ * @param {Heightfield} hf @param {WaterInput} input @param {WaterOpts} opts
+ * @param {boolean} cornerOutlet
+ * @returns {{ heightfield: Heightfield, water: Water, corner: boolean }}
+ */
+function buildWater(hf, input, opts, cornerOutlet) {
   /** @type {typeof WATER_DEFAULTS} */
   const o = { ...WATER_DEFAULTS };
   for (const key of /** @type {(keyof typeof WATER_DEFAULTS)[]} */ (Object.keys(WATER_DEFAULTS))) {
     const v = opts[key];
     if (typeof v === 'number' && Number.isFinite(v)) o[key] = v;
   }
-  if (o.rivers <= 0 || hf.max <= 0) return { heightfield: hf, water: noWater() };
+  if (o.rivers <= 0 || hf.max <= 0) return { heightfield: hf, water: noWater(), corner: false };
   // A basin may need to be wider to hold the lake it is asked for: a lake of
   // the target area has a radius of sqrt(area / pi), and the basin's sigma
   // must be about that for the water to fit below the rim. But a wider basin
@@ -1472,7 +1522,7 @@ export function computeWater(hf, input, opts = {}) {
     o.basinRadius = bestRadius;
   }
   const staged = /** @type {NonNullable<ReturnType<typeof stage>>} */ (
-    stage(hf, site, input, o, sea, summits, springCells, o.lakeOutlet > 0)
+    stage(hf, site, input, o, sea, summits, springCells, o.lakeOutlet > 0, cornerOutlet)
   );
   const { lake, sink, traces } = staged;
   const outletIdx = staged.outlet ? traces.length - 1 : -1;
@@ -1588,7 +1638,9 @@ export function computeWater(hf, input, opts = {}) {
       outletCut: staged.outletCut,
       basinRadius: site ? o.basinRadius : 0,
       outletBlock: staged.outletBlock,
+      spillCut: staged.spillCut,
     },
+    corner: staged.corner,
   };
 }
 

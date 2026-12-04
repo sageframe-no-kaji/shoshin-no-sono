@@ -469,7 +469,11 @@ describe('the lake outlet', () => {
     // spend the rim's allowance downstream would cut straight through it. The
     // hollow is a moat, all the way round the island: a single dimple here
     // is one the outlet now goes round (the next test; review F6, round 2),
-    // and this test is about a climb that cannot be avoided.
+    // and this test is about a climb that cannot be avoided. (Stepping corner
+    // to corner the search DOES find a way across this moat at the tight
+    // budget — between samples, where the drawn line would climb. That outlet
+    // is thrown out and the water built again along the grid, which is the
+    // fall-back this test also witnesses: review F6, pass 3.)
     const hollowed = () =>
       makeHf(81, 81, (x, y) => cone(160, 160, 10, 150)(x, y) - Math.exp(-((Math.hypot(x - 160, y - 160) - 112) ** 2) / (2 * 6 * 6)));
     const quiet = { ...input, springs: [] };
