@@ -145,7 +145,12 @@ trail the launch. Required path, in order: close ho-08 (§1) → the verso (§2)
       changes the range layout; the Endeavors works are not in the catalog
       until the cutover, so it is built and proven against the modelled
       catalog.
-- [ ] **Build ho-08.2 — the capital and the towns**, then the joint review. ← NEXT STEP
+- [x] **Build ho-08.2 — the capital and the towns.** BUILT 2026-12-04
+      (`445791d`, `d982b01`, `7f2e11c`): the venue query, the capital on the
+      lake shore, Medium and the hamlet beside it, river towns, boroughs,
+      outlined collected essays, the capital's landmarks, six tester dials.
+- [ ] **Land ho-08.2's dials by feel**, then the joint review of ho-08.1 and
+      ho-08.2. ← NEXT STEP
 - [ ] **`paired_with` twin-peaks call** — the last unmet "done means" bullet of
       ho-08. Data-sharpened: 3 edges, two inside ranges (sutra↔shodō in Kekkai,
       forteller↔palana in Shōjiki — the latter already pair-plus-sub-peak);
