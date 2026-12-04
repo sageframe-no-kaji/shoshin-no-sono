@@ -15,7 +15,7 @@
 import { matchesFilter } from './filter.js';
 import { computePositions, buildHeightfield, hashSeed, applySeaDatum } from './field.js';
 import { layoutRanges, saddlePeaks } from './ranges.js';
-import { computeWater, noWater, nudgeDry, isWet } from './hydrology.js';
+import { computeWater, noWater, nudgeDry, isWet, WATER_DEFAULTS } from './hydrology.js';
 import {
   townSeat,
   seatDownhill,
@@ -370,22 +370,56 @@ function rawHeightfield(peaks, seed, opts) {
 /** @type {WeakMap<object, Map<string, { x: number, y: number } | null>>} */
 const siteMemo = new WeakMap();
 
+/** How many reference sites are remembered per catalog; the least recently used goes first. */
+export const REFERENCE_SITES_KEPT = 8;
+
+/**
+ * The options that decide the reference field's lake site, and no others:
+ * the field's own dials (the ones `rawHeightfield` keys on), the range layout
+ * and its saddles, the furniture reserves the peaks keep out of, the datum,
+ * and the water's dials. Everything else a caller passes — ink, labels, the
+ * town dials, the relevance floor (nothing is filtered on the reference
+ * field) — changes nothing the site depends on.
+ * @type {readonly string[]}
+ */
+const SITE_KEYS = [
+  'width', 'height', 'margin', 'cell', 'summitExp', 'blendExp', 'noiseWeight', 'radiusBase', 'radiusScale',
+  'candidates', 'reserves', 'rangePeerGap', 'rangeSubNest', 'rangeChildGap',
+  'saddleSub', 'saddleBonded', 'saddleShared', 'saddleSuite', 'saddleWidth',
+  'seaFraction', 'coastRuggedness',
+  ...Object.keys(WATER_DEFAULTS),
+];
+
 /**
  * The lake site of the reference field — the same seed and dials with no
  * filter active. Building that field is as costly as building the visible
  * one, and a filter toggle would otherwise pay for it every time, so the
- * answer is remembered per catalog, seed and dial setting.
+ * answer is remembered per catalog, seed and the dials that decide it
+ * (SITE_KEYS). It used to be remembered against the whole options object, so
+ * moving an ink-only dial under a filter rebuilt the reference terrain, and
+ * every setting ever seen was kept for the life of the catalog (joint review,
+ * finding F8); now a display dial is a hit, and only the last
+ * REFERENCE_SITES_KEPT settings are kept.
  * @param {Indexer} indexer @param {number} seed @param {CartographyOpts} opts
  * @returns {{ x: number, y: number } | null}
  */
 function referenceSite(indexer, seed, opts) {
-  const key = `${seed}|${JSON.stringify(opts, (_k, v) => (typeof v === 'function' ? undefined : v))}`;
+  const dials = /** @type {Record<string, unknown>} — read by name: the keys are spelled out in SITE_KEYS */ (opts);
+  const key = JSON.stringify([seed, ...SITE_KEYS.map((k) => dials[k] ?? null)]);
+  /** @type {Map<string, { x: number, y: number } | null>} */
   const memo = siteMemo.get(indexer) ?? new Map();
   siteMemo.set(indexer, memo);
-  if (!memo.has(key)) {
-    memo.set(key, computeField(indexer, { themes: [], media: [], status: [] }, seed, opts).water.site);
+  if (memo.has(key)) {
+    // Used again: move it to the young end.
+    const site = memo.get(key) ?? null;
+    memo.delete(key);
+    memo.set(key, site);
+    return site;
   }
-  return memo.get(key) ?? null;
+  const site = computeField(indexer, { themes: [], media: [], status: [] }, seed, opts).water.site;
+  memo.set(key, site);
+  if (memo.size > REFERENCE_SITES_KEPT) memo.delete(/** @type {string} */ (memo.keys().next().value));
+  return site;
 }
 
 /**
