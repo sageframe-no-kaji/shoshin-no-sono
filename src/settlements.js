@@ -56,13 +56,13 @@ export const TOWN_DEFAULTS = {
   density: 1.4, // base within-band count multiplier (>1 = more buildings — "populated enough")
   extentScale: 0.3, // added density per unit weight (within-band count grows with weight)
   thresholds: [0.7, 1.5, 1.7], // weight → hamlet / village / town / city band edges
-  // ho-08.2 — the capital and the towns. Provisional until landed by feel.
+  // ho-08.2 — the capital and the towns. LANDED BY FEEL 2026-12-04 (practitioner).
   boroughGap: 30, // px: seats closer than this merge into one town of boroughs (0 = never merge)
-  boroughLane: 3, // px: the empty lane cleared between two boroughs (0 = none)
-  boroughWeight: 0.5, // 0 = boroughs share a town equally; higher = a heavier writing holds more of it
-  townSpacing: 1.3, // × the sum of two towns' sizes they are kept apart by (0 = towns may overlap)
-  townShift: 120, // px: the farthest a town is moved from its seat to clear a neighbour
-  besideDist: 70, // px from the capital to a town seated beside it (Medium, a venue-less hamlet)
+  boroughLane: 0.5, // px: the empty lane cleared between two boroughs (0 = none)
+  boroughWeight: 1.7, // 0 = boroughs share a town equally; higher = a heavier writing holds more of it
+  townSpacing: 1.85, // × the sum of two towns' sizes they are kept apart by (0 = towns may overlap)
+  townShift: 110, // px: the farthest a town is moved from its seat to clear a neighbour
+  besideDist: 82, // px from the capital to a town seated beside it (Medium, a venue-less hamlet)
   shoreStandoff: 10, // px the capital stands back from the lake's edge
   riverSeat: 0.5, // 0–1 along its river (spring → mouth) where an arguing essay's town sits
   riverBank: 9, // px the river town stands off the channel

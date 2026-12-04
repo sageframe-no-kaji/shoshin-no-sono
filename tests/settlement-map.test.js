@@ -26,7 +26,7 @@ describe('settlementSvg', () => {
 
   it('draws an open block as an ink outline around a light shade, inset to keep its footprint (ho-08.2)', () => {
     const svg = settlementSvg([{ x: 0, y: 0, w: 8, h: 6, a: 0, open: true }]);
-    expect(svg).toContain(`fill="${mixColor('#FDFCF9', '#2B2B2B', 0.25)}"`);
+    expect(svg).toContain(`fill="${mixColor('#FDFCF9', '#2B2B2B', 0.65)}"`);
     expect(settlementSvg([{ x: 0, y: 0, w: 8, h: 6, a: 0, open: true }], { openShade: 0 })).toContain('fill="rgb(253,252,249)"');
     expect(svg).toContain('stroke="#2B2B2B"');
     expect(svg).toContain('stroke-width="0.9"');

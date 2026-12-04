@@ -15,6 +15,7 @@ import {
   townLabel,
   townLabelY,
   townLabelSvg,
+  CAPITAL_LABEL_SCALE,
   placeLabels,
   placeNameLayer,
   elevationLabelsSvg,
@@ -476,5 +477,33 @@ describe('town label fallbacks — the writing that appeared then disappeared', 
     const layer = placeNameLayer([], towns, opts);
     expect(layer).toContain('First Essay');
     expect(layer).toContain('Second Essay');
+  });
+});
+
+describe('the capital’s name (ho-08.2)', () => {
+  it('is set upright, in tracked capitals, larger, under a ringed dot', () => {
+    const svg = townLabel(50, 60, 'Constructive Interference', 1, opts, true);
+    expect(svg).toContain('CONSTRUCTIVE');
+    expect(svg).not.toContain('font-style="italic"');
+    expect(svg).toContain('letter-spacing:0.14em');
+    expect(svg).toContain(`font-size="${(12.5 * CAPITAL_LABEL_SCALE).toFixed(1)}"`);
+    expect(svg.match(/<circle/g)).toHaveLength(2);
+    expect(townLabel(50, 60, 'Constructive Interference', 1, { ...opts, hachure: true }, true).match(/<circle/g)).toHaveLength(2);
+  });
+
+  it('an ordinary town is unchanged: italic, mixed case, no dot', () => {
+    const svg = townLabel(50, 60, 'Three Hours', 1, opts);
+    expect(svg).toContain('font-style="italic"');
+    expect(svg).toContain('Three Hours');
+    expect(svg).not.toContain('<circle');
+  });
+
+  it('sits lower than a town’s label, to leave room for the dot, and flows through the layer', () => {
+    const town = { seat: { x: 100, y: 100 }, extent: 20, name: 'Constructive Interference' };
+    expect(townLabelY({ ...town, capital: true }, 4)).toBeGreaterThan(townLabelY(town, 4));
+    expect(townLabelSvg({ ...town, capital: true }, { ...nameOpts, townLabelGap: 4, townLabelScale: 1 })).toContain('CONSTRUCTIVE');
+    const layer = placeNameLayer([], [{ ...town, capital: true, match: true, importance: 9 }], { ...nameOpts, obstacles: [] });
+    expect(layer).toContain('CONSTRUCTIVE');
+    expect(layer).toContain('<circle');
   });
 });

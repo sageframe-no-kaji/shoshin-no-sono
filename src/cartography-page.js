@@ -102,16 +102,16 @@ const tuners = {
   t2: 1.5,
   t3: 1.7,
 
-  // ho-08.2 the capital and the towns. PROVISIONAL — not yet landed by feel.
+  // ho-08.2 the capital and the towns. LANDED BY FEEL 2026-12-04 (practitioner).
   // The seed proofs (tests/hydrology.seeds.test.js) run at TOWN_DEFAULTS in
   // src/settlements.js; these mirror them — move the two together.
   boroughGap: 30, // towns whose seats are closer than this become boroughs of one town (0 = never merge)
-  boroughLane: 3, // the empty lane between two boroughs, px (0 = none)
-  boroughWeight: 0.5, // 0 = boroughs share a town equally; higher = a heavier writing holds more of it
-  townSpacing: 1.3, // towns are kept apart by this × the sum of their sizes (0 = towns may overlap)
-  townShift: 120, // the farthest a town is moved to clear a neighbour, px
-  openShade: 0.25, // how dark an outlined building's inside is: 0 = paper, 1 = solid
-  besideDist: 70, // how far Medium and the hamlet stand from the capital, px
+  boroughLane: 0.5, // the empty lane between two boroughs, px (0 = none)
+  boroughWeight: 1.7, // 0 = boroughs share a town equally; higher = a heavier writing holds more of it
+  townSpacing: 1.85, // towns are kept apart by this × the sum of their sizes (0 = towns may overlap)
+  townShift: 110, // the farthest a town is moved to clear a neighbour, px
+  openShade: 0.65, // how dark an outlined building's inside is: 0 = paper, 1 = solid
+  besideDist: 82, // how far Medium and the hamlet stand from the capital, px
   shoreStandoff: 10, // how far the capital stands back from the lake's edge, px
   riverSeat: 0.5, // where along its river an arguing essay's town sits (0 spring → 1 mouth)
   riverBank: 9, // how far a river town stands off the channel, px
@@ -869,6 +869,7 @@ const placeNamesSvg = (field, towns) => {
     seat: t.seat,
     extent: t.extent,
     name: t.name,
+    capital: t.capital,
     match: t.match,
     importance: indexer.getWork(t.id)?.importance ?? 0,
   }));

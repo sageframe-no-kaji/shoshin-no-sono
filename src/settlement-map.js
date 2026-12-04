@@ -27,8 +27,9 @@ const SEP = 0.4;
 const OPEN = 0.9;
 
 /** How far an open block's inside is shaded from paper (0) toward its line
- * color (1). Practitioner, 2026-12-04: pure paper inside could not be read. */
-const OPEN_SHADE = 0.25;
+ * color (1). Practitioner, 2026-12-04: pure paper inside could not be read;
+ * landed at 0.65 by feel the same day. */
+const OPEN_SHADE = 0.65;
 
 /**
  * Mix two `#RRGGBB` (or `rgb(r,g,b)`) colors: `t` = 0 gives `from`, 1 gives `to`.

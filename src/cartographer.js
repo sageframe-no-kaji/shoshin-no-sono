@@ -454,6 +454,7 @@ function fieldWater(indexer, state, seed, opts, works, active, heightfield, refM
  * @property {number} extent measured max corner radius (post-deform, for the label)
  * @property {boolean} match whether the town matches the active filter
  * @property {string} town the settlement this writing belongs to — its own id, or the lead member's id when it is a borough
+ * @property {boolean} capital the capital city — its name is set in upright capitals under a ringed dot
  * @property {boolean} open drawn in outline: a collected essay — published through a venue, with a town of its own outside it
  */
 
@@ -874,6 +875,7 @@ export function computeTowns(indexer, state, field, opts = {}) {
         extent: blocksExtent(drawn),
         match: matchesFilter(w, state),
         town: works[lead].id,
+        capital: w.id === CAPITAL,
         open,
       });
     });

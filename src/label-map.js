@@ -163,33 +163,49 @@ export const wrapLabel = (name) => {
  * the contours.
  * @param {number} x @param {number} y @param {string} name @param {number} scale
  * @param {LabelOpts} opts
+ * @param {boolean} [capital] the capital city: upright tracked capitals, larger, under a ringed dot (ho-08.2)
  */
-export const townLabel = (x, y, name, scale, opts) => {
-  const lines = wrapLabel(name);
+export const townLabel = (x, y, name, scale, opts, capital = false) => {
+  const lines = wrapLabel(capital ? name.toUpperCase() : name);
+  const size = capital ? scale * CAPITAL_LABEL_SCALE : scale;
   const tspans = lines
-    .map((ln, i) => `<tspan x="${x.toFixed(1)}" dy="${i === 0 ? 0 : (LABEL_LINE_HEIGHT * scale).toFixed(1)}">${ln}</tspan>`)
+    .map((ln, i) => `<tspan x="${x.toFixed(1)}" dy="${i === 0 ? 0 : (LABEL_LINE_HEIGHT * size).toFixed(1)}">${ln}</tspan>`)
     .join('');
-  const fs = 12.5 * scale;
-  // Hachure layer on: textured glow filter around the italic text silhouette
+  const fs = 12.5 * size;
+  // The capital speaks upright, in tracked capitals, under a ringed dot — the
+  // atlas convention for a seat of government. Every other town is italic.
+  const face = capital ? 'font-weight="500" style="letter-spacing:0.14em;"' : 'font-style="italic" style="letter-spacing:0.04em;"';
+  const ink = labelColor(LABEL_PRIMARY_STOPS, opts.labelRed);
+  const mark = capital
+    ? `<circle cx="${x.toFixed(1)}" cy="${(y - fs - 3.2 * size).toFixed(1)}" r="${(3.1 * size).toFixed(2)}" fill="${REGISTER.paper}" stroke="${ink}" stroke-width="${(0.8 * size).toFixed(2)}"/>` +
+      `<circle cx="${x.toFixed(1)}" cy="${(y - fs - 3.2 * size).toFixed(1)}" r="${(1.2 * size).toFixed(2)}" fill="${ink}"/>`
+    : '';
+  // Hachure layer on: textured glow filter around the text silhouette
   // — exterior boundary only, no per-letter stroke widening.
   if (opts.hachure) {
     return (
       `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" font-family="Spectral, Georgia, serif" ` +
-      `font-style="italic" font-size="${fs.toFixed(1)}" fill="${labelColor(LABEL_PRIMARY_STOPS, opts.labelRed)}" style="letter-spacing:0.04em;" ` +
-      `filter="url(#lblglow)">${tspans}</text>`
+      `${face} font-size="${fs.toFixed(1)}" fill="${ink}" ` +
+      `filter="url(#lblglow)">${tspans}</text>` +
+      mark
     );
   }
   return (
     `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" font-family="Spectral, Georgia, serif" ` +
-    `font-style="italic" font-size="${fs.toFixed(1)}" fill="${labelColor(LABEL_PRIMARY_STOPS, opts.labelRed)}" style="letter-spacing:0.04em;" ` +
-    `paint-order="stroke" stroke="${REGISTER.paper}" stroke-width="${(4.5 * scale * opts.labelGlow).toFixed(1)}" stroke-linejoin="round">${tspans}</text>`
+    `${face} font-size="${fs.toFixed(1)}" fill="${ink}" ` +
+    `paint-order="stroke" stroke="${REGISTER.paper}" stroke-width="${(4.5 * size * opts.labelGlow).toFixed(1)}" stroke-linejoin="round">${tspans}</text>` +
+    mark
   );
 };
+
+/** How much larger the capital's name is set than a town's (ho-08.2). */
+export const CAPITAL_LABEL_SCALE = 1.3;
 
 /**
  * The geometric slice of a town a label needs: where it sits and how far its
  * buildings reach. `CartographyTown` satisfies this structurally.
- * @typedef {{ seat: { x: number, y: number }, extent: number, name: string }} TownLabelGeom
+ * `capital` marks the capital city, whose name is set differently (ho-08.2).
+ * @typedef {{ seat: { x: number, y: number }, extent: number, name: string, capital?: boolean }} TownLabelGeom
  */
 
 /**
@@ -199,12 +215,16 @@ export const townLabel = (x, y, name, scale, opts) => {
  * @typedef {TownLabelGeom & { match: boolean, importance: number }} TownLabelInput
  */
 
-/** The y of a town's label — below the settlement's outer edge plus the gap (ho-07.6). @param {TownLabelGeom} t @param {number} gap */
-export const townLabelY = (t, gap) => t.seat.y + t.extent + gap;
+/**
+ * The y of a town's label — below the settlement's outer edge plus the gap
+ * (ho-07.6). The capital's sits lower by the room its ringed dot takes.
+ * @param {TownLabelGeom} t @param {number} gap @param {number} [scale] the town label scale
+ */
+export const townLabelY = (t, gap, scale = 1) => t.seat.y + t.extent + gap + (t.capital ? 7 * scale * CAPITAL_LABEL_SCALE : 0);
 
 /** A town's label markup. @param {TownLabelGeom} t @param {TownLabelOpts} opts */
 export const townLabelSvg = (t, opts) =>
-  `<g>${townLabel(t.seat.x, townLabelY(t, opts.townLabelGap), t.name, opts.townLabelScale, opts)}</g>`;
+  `<g>${townLabel(t.seat.x, townLabelY(t, opts.townLabelGap, opts.townLabelScale), t.name, opts.townLabelScale, opts, t.capital)}</g>`;
 
 /**
  * @typedef {Object} LabelItem
@@ -299,11 +319,13 @@ export const placeNameLayer = (peaks, towns, opts) => {
   }
   for (const t of towns) {
     if (!t.match) continue;
-    const fs = 12.5 * opts.townLabelScale;
-    const lines = wrapLabel(t.name);
+    const size = opts.townLabelScale * (t.capital ? CAPITAL_LABEL_SCALE : 1);
+    const fs = 12.5 * size;
+    const lines = wrapLabel(t.capital ? t.name.toUpperCase() : t.name);
     const maxc = Math.max(1, ...lines.map((l) => l.length));
-    const h = (lines.length - 1) * LABEL_LINE_HEIGHT * opts.townLabelScale + fs;
-    const w = maxc * fs * 0.5 + 6 + 2 * townCardPad;
+    const h = (lines.length - 1) * LABEL_LINE_HEIGHT * size + fs;
+    // Tracked capitals run wider than italic lower case.
+    const w = maxc * fs * (t.capital ? 0.78 : 0.5) + 6 + 2 * townCardPad;
     // Fallbacks, like the peaks': the writing phase draws every town's label
     // uncollided while it builds, and the resting pass used to silently drop
     // the losers on settle — the "appeared then disappeared" defect. A town
@@ -311,9 +333,9 @@ export const placeNameLayer = (peaks, towns, opts) => {
     const at = (/** @type {number} */ x, /** @type {number} */ y) => ({
       cx: x,
       top: y - fs,
-      svg: `<g>${townLabel(x, y, t.name, opts.townLabelScale, opts)}</g>`,
+      svg: `<g>${townLabel(x, y, t.name, opts.townLabelScale, opts, t.capital)}</g>`,
     });
-    const mainY = townLabelY(t, opts.townLabelGap);
+    const mainY = townLabelY(t, opts.townLabelGap, opts.townLabelScale);
     const boxH = h + 6 + 2 * townCardPad;
     items.push({
       ...at(t.seat.x, mainY),
