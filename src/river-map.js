@@ -5,11 +5,13 @@
  *
  * Pure: routed rivers in (src/hydrology.js), an SVG string out. No DOM, no
  * Indexer, no Gate, no URL. The routed path is a chain of grid cells; the
- * mark smooths it into a drawn curve. The notch in the field is wider than
- * the smoothing moves the line, so the drawn river stays in its valley.
+ * mark draws it as a smoothed curve. The smoothing moves the line off the
+ * route, onto ground that can stand higher, so the hydrology holds the line
+ * to the route wherever it would otherwise climb (joint review, finding F4).
  */
 
 import { REGISTER } from './register.js';
+import { riverLine } from './hydrology.js';
 
 /** @typedef {{ x: number, y: number }} Point */
 
@@ -26,34 +28,18 @@ import { REGISTER } from './register.js';
 /** How many constant-width pieces a river's taper is drawn in. */
 const TAPER_STEPS = 14;
 
-/** Every Nth routed cell is kept before smoothing (plus both ends). */
-const STRIDE = 4;
-
 /**
- * Turn the routed cell path into a drawn curve. The route steps in the
- * grid's eight directions, so on a smooth slope it is a run of ruled
- * segments with kinks between them; keeping every fourth cell and then
- * cutting corners (Chaikin, endpoints held) draws the bearing those steps
- * approximate. The line moves about a cell off the route at most — inside
- * the notch.
- * @param {Point[]} pts @param {number} [passes]
+ * The centreline a river is drawn on: the routed cell path, smoothed. The
+ * geometry is the water's own (src/hydrology.js riverLine) — every fourth
+ * cell kept and the corners cut, except at the route points the hydrology
+ * marked `hold`, where a cut corner would cross ground higher than the river
+ * and the line stays on the route. Vertices come back at the one-decimal
+ * precision they are written at, so this IS the line that ships.
+ * @param {import('./hydrology.js').RoutePoint[]} pts @param {number} [passes]
  * @returns {Point[]}
  */
 export function smoothRiver(pts, passes = 3) {
-  let out = pts.filter((_p, i) => i % STRIDE === 0 || i === pts.length - 1);
-  for (let p = 0; p < passes && out.length > 2; p++) {
-    /** @type {Point[]} */
-    const next = [out[0]];
-    for (let i = 0; i < out.length - 1; i++) {
-      const a = out[i];
-      const b = out[i + 1];
-      next.push({ x: a.x * 0.75 + b.x * 0.25, y: a.y * 0.75 + b.y * 0.25 });
-      next.push({ x: a.x * 0.25 + b.x * 0.75, y: a.y * 0.25 + b.y * 0.75 });
-    }
-    next.push(out[out.length - 1]);
-    out = next;
-  }
-  return out;
+  return riverLine(pts, passes);
 }
 
 /** @param {Point[]} pts @returns {string} */

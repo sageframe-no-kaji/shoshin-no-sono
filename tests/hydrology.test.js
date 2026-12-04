@@ -11,7 +11,11 @@ import {
   computeWater,
   isWet,
   nudgeDry,
+  riverLine,
+  holdLine,
+  FALL_TOLERANCE,
 } from '../src/hydrology.js';
+import { sampleField } from '../src/settlements.js';
 
 /**
  * A small heightfield from a height function. cell 4, so field px = index × 4.
@@ -453,6 +457,63 @@ describe('the lake outlet', () => {
     const hf = makeHf(81, 81, cone(160, 160, 10, 150));
     const low = computeWater(hf, { ...input, springs: [], site: { x: 296, y: 160 } }, { ...dials, basinDepth: 0.05, basinRadius: 6, lakeOutlet: 1 }).water;
     expect(low.rivers.some((r) => r.kind === 'outlet' && r.mouth !== 'sea')).toBe(false);
+  });
+});
+
+describe('the drawn line and the ground (review F4)', () => {
+  // A canyon in a plateau: it runs east along one row, then turns south.
+  // The floor falls gently all the way; the plateau stands 5 above it.
+  const elbow = () => {
+    const hf = makeHf(21, 21, () => 10);
+    /** @type {{ x: number, y: number, hold?: boolean }[]} */
+    const pts = [];
+    for (let i = 0; i <= 10; i++) pts.push({ x: i * 4, y: 20 });
+    for (let j = 6; j <= 15; j++) pts.push({ x: 40, y: j * 4 });
+    pts.forEach((p, n) => (hf.field[at(hf, p.x, p.y)] = 5 - 0.01 * n));
+    return { hf, pts };
+  };
+  /** The highest any vertex of the drawn line stands above the lowest vertex before it. */
+  const climb = (/** @type {import('../src/field.js').Heightfield} */ hf, /** @type {{x:number,y:number}[]} */ line) => {
+    let low = Infinity;
+    let worst = 0;
+    for (const p of line) {
+      const v = sampleField(hf, p.x, p.y);
+      worst = Math.max(worst, v - low);
+      low = Math.min(low, v);
+    }
+    return worst;
+  };
+  const tol = FALL_TOLERANCE * 10;
+
+  it('the cut corner climbs out of the canyon; held, the drawn line falls with the route', () => {
+    const { hf, pts } = elbow();
+    const ground = Float64Array.from(hf.field);
+    // The route's cells fall at every step — and the line drawn through them does not.
+    expect(climb(hf, pts)).toBe(0);
+    expect(climb(hf, riverLine(pts))).toBeGreaterThan(1);
+    holdLine(hf, pts, tol);
+    expect(climb(hf, riverLine(pts))).toBeLessThanOrEqual(tol);
+    // The line was moved, not the ground.
+    expect(hf.field).toEqual(ground);
+    // The elbow is held; the straight reaches away from it are left to the smoothing.
+    expect(pts[10].hold).toBe(true);
+    expect(pts.slice(0, 5).some((p) => p.hold)).toBe(false);
+    expect(pts.slice(-5).some((p) => p.hold)).toBe(false);
+  });
+
+  it('a line that already falls is left alone', () => {
+    const hf = makeHf(21, 21, (x) => 10 - x / 10);
+    const pts = Array.from({ length: 15 }, (_, i) => ({ x: i * 4, y: 20 + (i % 2) * 4 }));
+    holdLine(hf, pts, tol);
+    expect(pts.some((p) => 'hold' in p)).toBe(false);
+  });
+
+  it('computeWater holds every river it returns', () => {
+    const hf = makeHf(81, 81, (x, y) => cone(160, 160, 10, 150)(x, y) - dimple(230, 190, 2, 10)(x, y));
+    const springs = [{ id: 'essay-a', peakId: 'p', x: 200, y: 160, radius: 0 }];
+    const { water } = computeWater(hf, { anchor: null, peaks: [{ x: 160, y: 160 }], springs, seed: 3, refMax: 10 }, { rivers: 1, notchBudget: 0.3, notchWidth: 10 });
+    expect(water.rivers).toHaveLength(1);
+    for (const r of water.rivers) expect(climb(hf, riverLine(r.pts))).toBeLessThanOrEqual(tol);
   });
 });
 

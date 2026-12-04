@@ -27,6 +27,12 @@ import { extractContour } from './contours.js';
 
 /** @typedef {import('./field.js').Heightfield} Heightfield */
 /** @typedef {{ x: number, y: number }} Point */
+/**
+ * @typedef {Point & { hold?: boolean }} RoutePoint A point of a river's routed
+ * path. `hold` marks a point the drawn line must pass through exactly: the
+ * ground beside the route is higher there than a cut corner could cross
+ * without climbing (see riverLine and holdLine).
+ */
 
 /**
  * The water dials. Depths are fractions of `refMax` (the tallest single
@@ -112,7 +118,8 @@ export const WATER_DEFAULTS = {
  * @property {string} id the arguing writing (`lake-outlet` for the outlet)
  * @property {string} peakId the argued-for peak the river rises on ('' for the outlet)
  * @property {number[]} cells the routed grid path, spring → mouth (the proof runs on these)
- * @property {Point[]} pts the same path as field points
+ * @property {RoutePoint[]} pts the same path as field points; the ones marked `hold` pin the
+ *   drawn line to the route where a cut corner would climb (riverLine draws it)
  * @property {'lake' | 'tarn' | 'sea' | 'outlet'} mouth where it ends — `outlet` = it joins the lake's outlet river on its way to the sea
  */
 
@@ -711,6 +718,122 @@ function stage(hf, site, input, o, sea, summits, springCells, withOutlet = false
   return { lake, sink, traces, outlet: outlet != null, outletCut };
 }
 
+/** Every Nth routed cell is kept before smoothing (plus both ends, plus every held point). */
+const STRIDE = 4;
+
+/**
+ * The fall tolerance, as a fraction of the tallest summit: neither the routed
+ * cells nor the drawn line may rise by more than this from one point to the
+ * next (Decision 4's proof).
+ */
+export const FALL_TOLERANCE = 1 / 1000;
+
+/** The plate's own precision — src/river-map.js writes a river's vertices to one decimal. @param {number} v */
+const drawn = (v) => Number(v.toFixed(1));
+
+/**
+ * riverLine, with each vertex's place along the route (`u`, a fractional
+ * index into `pts`) kept beside it.
+ * @param {RoutePoint[]} pts @param {number} passes
+ * @returns {{ x: number, y: number, u: number, hold: boolean }[]}
+ */
+function lineOf(pts, passes) {
+  const last = pts.length - 1;
+  /** @type {{ x: number, y: number, u: number, hold: boolean }[]} */
+  let out = [];
+  pts.forEach((p, i) => {
+    if (i % STRIDE === 0 || i === last || p.hold) out.push({ x: p.x, y: p.y, u: i, hold: p.hold === true });
+  });
+  const mix = (/** @type {(typeof out)[number]} */ a, /** @type {(typeof out)[number]} */ b, /** @type {number} */ t) => ({
+    x: a.x + (b.x - a.x) * t,
+    y: a.y + (b.y - a.y) * t,
+    u: a.u + (b.u - a.u) * t,
+    hold: false,
+  });
+  for (let p = 0; p < passes && out.length > 2; p++) {
+    /** @type {typeof out} */
+    const next = [out[0]];
+    for (let i = 0; i < out.length - 1; i++) {
+      const a = out[i];
+      const b = out[i + 1];
+      if (i > 0 && a.hold) next.push(a); // a held point is a corner the line keeps
+      if (!a.hold) next.push(mix(a, b, 0.25));
+      if (!b.hold) next.push(mix(a, b, 0.75));
+    }
+    next.push(out[out.length - 1]);
+    out = next;
+  }
+  return out.map((v) => ({ ...v, x: drawn(v.x), y: drawn(v.y) }));
+}
+
+/**
+ * The centreline a river is drawn on. The route steps in the grid's eight
+ * directions, so on a smooth slope it is a run of ruled segments with kinks
+ * between them; keeping every fourth cell and then cutting corners (Chaikin,
+ * endpoints held) draws the bearing those steps approximate. A cut corner
+ * leaves the routed cells, though, and the ground beside a river can stand
+ * higher than the river — so a route point marked `hold` is always kept and
+ * its corner is never cut: the line passes through it. Between two held
+ * neighbours the line is the route itself. Vertices come back at the
+ * precision the plate writes them (one decimal), so what is returned is what
+ * is drawn.
+ *
+ * It lives here, not in the render module, because the water's math must be
+ * able to walk the drawn line over the ground (holdLine); src/river-map.js
+ * draws exactly this through `smoothRiver`.
+ * @param {RoutePoint[]} pts @param {number} [passes]
+ * @returns {Point[]}
+ */
+export function riverLine(pts, passes = 3) {
+  return lineOf(pts, passes).map((v) => ({ x: v.x, y: v.y }));
+}
+
+/**
+ * Make the drawn line and the ground agree (joint review, finding F4). The
+ * routed cells fall from spring to mouth, but the line drawn through them
+ * cuts corners and can cross higher ground beside the route. Wherever a
+ * vertex of the drawn line stands more than `tol` above the lowest vertex
+ * before it, the route point nearest the middle of that stretch is held —
+ * the line is pulled back onto the route there — and the line is drawn
+ * again, until it falls everywhere. The worst case is a reach drawn on the
+ * route itself, whose cells are already known to fall. The ground is not
+ * touched: the cut budgets stay what they were.
+ * @param {Heightfield} hf the finished ground
+ * @param {RoutePoint[]} pts mutated: points gain `hold`
+ * @param {number} tol absolute elevation
+ */
+export function holdLine(hf, pts, tol) {
+  for (let round = 0; round <= pts.length; round++) {
+    const line = lineOf(pts, 3);
+    let held = false;
+    let low = sample(hf, line[0].x, line[0].y);
+    let lowAt = 0;
+    for (let i = 1; i < line.length; i++) {
+      const cur = sample(hf, line[i].x, line[i].y);
+      if (cur <= low) {
+        low = cur;
+        lowAt = i;
+        continue;
+      }
+      if (cur <= low + tol) continue;
+      const a = Math.floor(line[lowAt].u);
+      const b = Math.ceil(line[i].u);
+      let pick = -1;
+      for (let k = a; k <= b; k++) {
+        if (!pts[k].hold && (pick < 0 || Math.abs(k - (a + b) / 2) < Math.abs(pick - (a + b) / 2))) pick = k;
+      }
+      if (pick >= 0) {
+        pts[pick].hold = true;
+        held = true;
+      }
+      // One hold a climb: measure the rest of the line from here.
+      low = cur;
+      lowAt = i;
+    }
+    if (!held) return;
+  }
+}
+
 /**
  * Compute the inland water for a datumed heightfield and deform the field to
  * agree with it. Mutates and returns `hf`.
@@ -862,6 +985,11 @@ export function computeWater(hf, input, opts = {}) {
   }
 
   const ponds = o.ponds >= 1 ? fillPonds(hf, sink, [...(lake ? [lake] : []), ...tarns], summits, o, input.refMax) : [];
+
+  // The ground is finished. Hold each river's drawn line to it, so the line
+  // that ships falls as its routed cells do (half the proof's tolerance, for
+  // a margin).
+  for (const r of rivers) if (r.pts.length >= 2) holdLine(hf, r.pts, 0.5 * FALL_TOLERANCE * input.refMax);
 
   return {
     heightfield: hf,

@@ -14,6 +14,32 @@ describe('smoothRiver', () => {
     // A two-point river has no corner to cut.
     expect(smoothRiver(pts.slice(0, 2))).toEqual(pts.slice(0, 2));
   });
+
+  it('passes through a held route point, and draws the route itself between held neighbours (review F4)', () => {
+    const has = (/** @type {{x:number,y:number}[]} */ out, /** @type {{x:number,y:number}} */ p) => out.some((q) => q.x === p.x && q.y === p.y);
+    // Route point 2 is not a stride point: unheld, the line cuts past it.
+    const free = line(9);
+    expect(has(smoothRiver(free), free[2])).toBe(false);
+    const held = line(9).map((p, i) => (i === 2 ? { ...p, hold: true } : p));
+    const out = smoothRiver(held);
+    expect(has(out, free[2])).toBe(true);
+    // The marker is the hydrology's; it does not leak into the drawn points.
+    expect(out.every((p) => Object.keys(p).join() === 'x,y')).toBe(true);
+    // Every point held: no corner is cut anywhere, the line IS the route.
+    expect(smoothRiver(line(9).map((p) => ({ ...p, hold: true })))).toEqual(line(9));
+    // The held point is in the path that ships.
+    expect(riversSvg([{ pts: held }])).toContain('L8.0 0.0');
+  });
+
+  it('returns its vertices at the precision the path is written at', () => {
+    const out = smoothRiver(Array.from({ length: 13 }, (_, i) => ({ x: i * 4.37, y: (i % 3) * 3.11 })));
+    for (const p of out.slice(1, -1)) {
+      expect(p.x).toBe(Number(p.x.toFixed(1)));
+      expect(p.y).toBe(Number(p.y.toFixed(1)));
+    }
+    const d = riversSvg([{ pts: Array.from({ length: 13 }, (_, i) => ({ x: i * 4.37, y: (i % 3) * 3.11 })) }]);
+    for (const p of out) expect(d).toContain(`${p.x.toFixed(1)} ${p.y.toFixed(1)}`);
+  });
 });
 
 describe('riversSvg', () => {

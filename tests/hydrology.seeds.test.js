@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createIndexer } from '../src/indexer.js';
 import { computeField, computeTowns, LAKE_ANCHOR, CAPITAL } from '../src/cartographer.js';
-import { isWet, COAST_FRACTION } from '../src/hydrology.js';
+import { isWet, COAST_FRACTION, FALL_TOLERANCE } from '../src/hydrology.js';
+import { smoothRiver } from '../src/river-map.js';
 import { sampleField, TOWN_DEFAULTS } from '../src/settlements.js';
 import { LANDED_TUNERS, townOptsFor } from '../src/landed.js';
 
@@ -83,7 +84,7 @@ function prove(indexer, state, seed) {
   const hf = field.heightfield;
   const F = hf.field;
   const tallest = field.peaks.reduce((m, p) => Math.max(m, p.amplitude), 0);
-  const tol = tallest / 1000;
+  const tol = tallest * FALL_TOLERANCE; // one part in a thousand of the tallest summit
   const { rivers, bodies } = field.water;
   const lake = bodies.find((b) => b.kind === 'lake');
   const tarns = bodies.filter((b) => b.kind === 'tarn');
@@ -96,6 +97,21 @@ function prove(indexer, state, seed) {
     // The ground never rises from spring to mouth.
     for (let i = 1; i < r.cells.length; i++) {
       expect(F[r.cells[i]], `${r.id} rises at step ${i} (seed ${seed})`).toBeLessThanOrEqual(F[r.cells[i - 1]] + tol);
+    }
+    // Nor does the line that ships (review F4). The cells above are the
+    // route; the plate draws `smoothRiver(r.pts)`, which leaves them. Its
+    // vertices come back at the precision they are written to the page, and
+    // none may stand above the lowest vertex before it — which bounds every
+    // step between two vertices and every slow climb across several. This
+    // samples the ground at the drawn vertices, not along the segments
+    // between them.
+    if (r.pts.length >= 2) {
+      let low = Infinity;
+      smoothRiver(r.pts).forEach((p, i) => {
+        const v = sampleField(hf, p.x, p.y);
+        if (v > low + tol) expect.fail(`${r.id}: the drawn line climbs ${(v - low).toFixed(6)} by vertex ${i} at (${p.x}, ${p.y}) (seed ${seed})`);
+        low = Math.min(low, v);
+      });
     }
     // The mouth is in the lake, a mountain lake, or the sea.
     const mouth = r.cells[r.cells.length - 1];
