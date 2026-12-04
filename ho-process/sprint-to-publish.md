@@ -250,6 +250,24 @@ trail the launch. Required path, in order: close ho-08 (§1) → the verso (§2)
       already sinks non-matching works but removes nothing from the page;
       what a touch screen does instead of hover. It belongs with ho-09 or as
       its own ho beside it, and likely wants a design session first.
+- [ ] **IDEA (practitioner, 2026-12-04, not ruled): zoom, pan, and a
+      minimap.** The reader zooms into the map and pans around it. A small
+      copy of the whole map sits in a corner with a rectangle marking the
+      part now in view. Navigation works both ways: drag the map itself, or
+      move the rectangle in the minimap. The wind rose could be the
+      navigator button — the control that opens or drives this. And what
+      can be READ scales with the view: as the reader moves in, more of the
+      map's names and marks appear; pulled back, fewer. This is the same
+      thought as the 2026-12-03 idea above (the map opens quiet and fills
+      in) and gives it its trigger — zoom — so the two belong in one Think.
+      Open questions for it: whether the rose stays furniture and gains a
+      second job or becomes a control (session 13 landed it as furniture;
+      session 15's dynamic star is a separate instrument); where the minimap
+      sits among the cartouche, the key and the rose, which already hold
+      three corners; what sets the reading scale — label size held constant
+      on screen while the map grows, or thresholds that admit smaller works
+      at each zoom; how touch pans and zooms; and what the URL carries, since
+      the Gate owns it and a view is a door like a filter is.
 
 ## 4. The Chrome
 
