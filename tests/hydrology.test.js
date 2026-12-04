@@ -135,6 +135,11 @@ describe('traceRiver', () => {
     const stuck = traceRiver(hf.field, down, sea, start, 0.01);
     expect(stuck.end).toBe('hollow');
     expect(stuck.cuts).toEqual([]);
+    // It reports the climb that stopped it: more than the budget it had,
+    // and no more than a budget that gets through.
+    expect(stuck.need).toBeGreaterThan(0.01);
+    expect(traceRiver(hf.field, down, sea, start, /** @type {number} */ (stuck.need)).end).toBe('sea');
+    expect(through.need).toBeUndefined();
   });
 
   it('ends in the lake when the way down reaches a lake sink, and pools short of a lake that stands above it', () => {
@@ -156,6 +161,7 @@ describe('traceRiver', () => {
     const fl = flood(hf2.field, hf2.cols, hf2.rows, sink2);
     const t = traceRiver(hf2.field, fl.down, sink2, pit, 100);
     expect(t.end).toBe('hollow');
+    expect(t.need).toBeLessThanOrEqual(100); // not the depth of the cut: the water it reaches stands higher
   });
 });
 
@@ -470,6 +476,9 @@ describe('the lake outlet', () => {
     expect(tight.water.rivers).toEqual([]);
     expect(tight.water.outletCut).toBe(0);
     expect(tight.hf.field).toEqual(run(0.01, 0).hf.field);
+    // The lake says why it does not drain: the climb out of that hollow.
+    expect(tight.water.outletBlock).toBeGreaterThan(0.1);
+    expect(tight.water.outletBlock).toBeLessThanOrEqual(0.2);
     // Budget 0.2: the outlet crosses the hollow and reaches the sea. Its rim
     // is cut deeper than the budget — the one exception — and every cell
     // beyond the rim is cut by no more than the budget.
@@ -488,6 +497,47 @@ describe('the lake outlet', () => {
     expect(Math.max(...beyond)).toBeGreaterThan(0.1); // the hollow really was cut through
     expect(Math.max(...beyond)).toBeLessThanOrEqual(0.2 + 1e-9);
     expect(rises(loose.hf.field, outlet.cells)).toBe(false);
+    expect(loose.water.outletBlock).toBe(0);
+  });
+
+  it('where the lowest way out runs into ground below the sea that the sea does not reach, the outlet goes round it (review F6)', () => {
+    // The same island with a small pit on the outlet's way down, close to the
+    // shore: its floor is under the drawn coast level, and land stands
+    // between it and the sea. A river that ran down into it could not leave —
+    // the sea it must reach stands higher than the floor.
+    const pitted = () => makeHf(81, 81, (x, y) => cone(160, 160, 10, 150)(x, y) - dimple(292, 160, 1.5, 3)(x, y));
+    const hf = pitted();
+    const coast = 0.02 * hf.max;
+    const sea = seaCells(hf.field, hf.cols, hf.rows, coast);
+    const pit = at(hf, 292, 160);
+    expect(hf.field[pit]).toBeLessThan(coast);
+    expect(sea[pit]).toBe(0);
+    // The lowest way out of the lake does run into it.
+    const plainHf = pitted();
+    const plain = computeWater(plainHf, { ...input, springs: [] }, { ...dials, notchBudget: 0.05 }).water;
+    const lakeCell = at(hf, plain.bodies[0].x, plain.bodies[0].y);
+    const { down } = drainage(hf.field, hf.cols, hf.rows, sea);
+    let k = lakeCell;
+    const lowest = [];
+    while (!sea[k]) {
+      lowest.push(k);
+      k = down[k];
+    }
+    expect(lowest).toContain(pit);
+    // The lake still drains: the outlet reaches the sea without entering the
+    // pit, stands above the sea all the way to its mouth, never rises, and
+    // cuts no deeper beyond its rim than the notch budget.
+    const { water } = computeWater(hf, { ...input, springs: [] }, { ...dials, notchBudget: 0.05, lakeOutlet: 1 });
+    const outlet = /** @type {import('../src/hydrology.js').River} */ (water.rivers.find((r) => r.kind === 'outlet'));
+    expect(outlet.mouth).toBe('sea');
+    expect(water.outletBlock).toBe(0);
+    expect(outlet.cells).not.toContain(pit);
+    for (const c of outlet.cells.slice(0, -1)) expect(hf.field[c]).toBeGreaterThan(coast);
+    expect(rises(hf.field, outlet.cells)).toBe(false);
+    const lake = water.bodies[0];
+    let rimEnd = 1;
+    while (hf.field[outlet.cells[rimEnd]] === lake.level) rimEnd++;
+    for (const c of outlet.cells.slice(rimEnd)) expect(plainHf.field[c] - hf.field[c]).toBeLessThanOrEqual(0.5 + 1e-9);
   });
 
   it('a lake standing below the drawn sea level keeps no outlet', () => {

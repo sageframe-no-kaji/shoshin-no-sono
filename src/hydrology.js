@@ -128,6 +128,10 @@ export const WATER_DEFAULTS = {
  * @property {WaterBody[]} bodies the lake first (when there is one), then mountain lakes
  * @property {River[]} rivers
  * @property {number} outletCut how deep the lake's rim was cut for its outlet (0 = no outlet)
+ * @property {number} [outletBlock] why a standing lake has no outlet though the dial is on: the
+ *   shallowest climb, deeper than the notch budget, that stops its way to the sea (elevation;
+ *   Infinity where the way ends in ground below the sea). 0 or absent = the lake drains, or there
+ *   is no lake, or the dial is off.
  * @property {number} [basinRadius] the radius (Gaussian sigma, px) the lake's basin was carved at —
  *   the dialed one, or the wider one tried for a lake with a size target. 0 or absent = no basin was carved.
  * @property {Point | null} site the lake site — chosen under the anchor, or the fixed one passed in.
@@ -503,6 +507,10 @@ function carveBasin(hf, site, depth, sigma, sea, floor) {
  * @property {number[]} cells
  * @property {'sea' | 'lake' | 'outlet' | 'hollow'} end
  * @property {{ k: number, target: number }[]} cuts cells to lower, and to what
+ * @property {number} [need] for a trace that ended in a hollow: the climb out of it that the
+ *   river could not make. It is deeper than the budget — or it is not, and the hollow's floor lies
+ *   below the water its way out reaches (ground under the drawn sea level that the sea does not
+ *   reach), where no cut of any depth lets a river fall
  */
 
 /**
@@ -540,7 +548,7 @@ export function traceRiver(F, down, sink, start, budget) {
       ahead.push(j);
       j = down[j];
     }
-    if (F[j] > run || need > budget) return { cells, cuts, end: 'hollow' };
+    if (F[j] > run || need > budget) return { cells, cuts, end: 'hollow', need };
     for (const a of ahead) {
       cuts.push({ k: a, target: run });
       cells.push(a);
@@ -664,7 +672,7 @@ export function lakeCandidates(hf, sea, anchor, peaks, p) {
  * @param {number[]} summits
  * @param {number[]} springCells
  * @param {boolean} [withOutlet] also trace the lake's outlet (the last trace returned)
- * @returns {{ lake: WaterBody | null, sink: Uint8Array, traces: Trace[], outlet: boolean, outletCut: number } | null}
+ * @returns {{ lake: WaterBody | null, sink: Uint8Array, traces: Trace[], outlet: boolean, outletCut: number, outletBlock: number } | null}
  */
 function stage(hf, site, input, o, sea, summits, springCells, withOutlet = false) {
   const { field: F, cols, rows, cell } = hf;
@@ -694,34 +702,66 @@ function stage(hf, site, input, o, sea, summits, springCells, withOutlet = false
   // allowance stops there (joint review, finding F5): beyond it the outlet is
   // a river like any other and may cut no deeper than the notch budget. It
   // is cut FIRST and its channel becomes a sink, so a river that meets it
-  // joins it rather than crossing it. A lake that cannot reach the sea this
-  // way — a hollow deeper than the budget lies between — keeps no outlet.
+  // joins it rather than crossing it. A lake that cannot reach the sea within
+  // those limits — a hollow deeper than the budget lies on its way — keeps no
+  // outlet, and the climb that stopped it is recorded (`outletBlock`).
   /** @type {Trace | null} */
   let outlet = null;
   let outletCut = 0;
+  let outletBlock = 0;
   if (lake && withOutlet) {
-    const out = drainage(F, cols, rows, sea);
-    let k = Math.round(lake.y / cell) * cols + Math.round(lake.x / cell);
-    let exit = k;
-    while (!sea[k]) {
-      if (lake.mask[k]) exit = k;
-      k = out.down[k];
+    const level = lake.level;
+    const budget = o.notchBudget * unit;
+    const bottom = Math.round(lake.y / cell) * cols + Math.round(lake.x / cell);
+    /**
+     * The outlet along one drainage: out of the lake where that drainage
+     * leaves it, the rim cut to the lake's level, then a river under the
+     * notch budget.
+     * @param {Int32Array} down @returns {{ trace: Trace, rimCut: number }}
+     */
+    const route = (down) => {
+      let k = bottom;
+      let exit = k;
+      while (!sea[k]) {
+        if (/** @type {WaterBody} */ (lake).mask[k]) exit = k;
+        k = down[k];
+      }
+      /** @type {number[]} */
+      const rim = [];
+      let rimCut = 0;
+      let beyond = down[exit];
+      while (!sea[beyond] && F[beyond] > level) {
+        rim.push(beyond);
+        rimCut = Math.max(rimCut, F[beyond] - level);
+        beyond = down[beyond];
+      }
+      const tail = traceRiver(F, down, sea, beyond, budget);
+      const cuts = [...rim.map((c) => ({ k: c, target: level })), ...tail.cuts];
+      return { trace: { ...tail, cells: [exit, ...rim, ...tail.cells], cuts }, rimCut };
+    };
+    // What stopped a way that did not reach the sea: the climb, where it was
+    // deeper than the budget; otherwise the way ended in ground below the sea.
+    const stopped = (/** @type {Trace} */ t) => (/** @type {number} */ (t.need) > budget ? /** @type {number} */ (t.need) : Infinity);
+    let way = route(drainage(F, cols, rows, sea).down);
+    if (way.trace.end !== 'sea') {
+      // The lowest way out is closed. Under a filter the ground between the
+      // lake and the coast can sink below the drawn sea level without the sea
+      // reaching it, and a river that runs down into such ground cannot leave
+      // it: the sea it must reach stands higher. So the way is sought again
+      // with that ground closed to it — the outlet goes round, over land that
+      // stands above the sea (joint review, finding F6). The cut limits are
+      // the same on either way.
+      const coast = COAST_FRACTION * hf.max;
+      const wall = 2 * hf.max + 1; // finite: the flood marks unvisited cells with Infinity
+      const dryLand = Float64Array.from(F);
+      for (let k = 0; k < dryLand.length; k++) if (!sea[k] && F[k] <= coast) dryLand[k] = wall;
+      const round = route(drainage(dryLand, cols, rows, sea).down);
+      if (round.trace.end === 'sea') way = round;
+      else outletBlock = Math.min(stopped(way.trace), stopped(round.trace));
     }
-    /** @type {number[]} */
-    const rim = [];
-    let beyond = out.down[exit];
-    while (!sea[beyond] && F[beyond] > lake.level) {
-      rim.push(beyond);
-      beyond = out.down[beyond];
-    }
-    const tail = traceRiver(F, out.down, sea, beyond, o.notchBudget * unit);
-    if (tail.end === 'sea') {
-      outlet = {
-        cells: [exit, ...rim, ...tail.cells],
-        cuts: [...rim.map((c) => ({ k: c, target: /** @type {WaterBody} */ (lake).level })), ...tail.cuts],
-        end: 'sea',
-      };
-      for (const c of rim) outletCut = Math.max(outletCut, F[c] - lake.level);
+    if (way.trace.end === 'sea') {
+      outlet = way.trace;
+      outletCut = way.rimCut;
       applyNotches(hf, [outlet], sink, o.notchWidth);
       for (const c of outlet.cells) if (!sink[c]) sink[c] = OUTLET;
     }
@@ -729,7 +769,7 @@ function stage(hf, site, input, o, sea, summits, springCells, withOutlet = false
   const { down } = drainage(F, cols, rows, sink);
   const traces = springCells.map((s) => traceRiver(F, down, sink, s, o.notchBudget * unit));
   if (outlet) traces.push({ ...outlet, cuts: [] }); // already cut
-  return { lake, sink, traces, outlet: outlet != null, outletCut };
+  return { lake, sink, traces, outlet: outlet != null, outletCut, outletBlock };
 }
 
 /** Every Nth routed cell is kept before smoothing (plus both ends, plus every held point). */
@@ -1013,6 +1053,7 @@ export function computeWater(hf, input, opts = {}) {
       site: site ?? input.site ?? null,
       outletCut: staged.outletCut,
       basinRadius: site ? o.basinRadius : 0,
+      outletBlock: staged.outletBlock,
     },
   };
 }

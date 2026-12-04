@@ -154,6 +154,26 @@ function prove(indexer, state, seed) {
     expect(r.pts).toHaveLength(r.cells.length);
   }
 
+  // A lake that stands, with the outlet dial on, drains: its outlet runs from
+  // the lake all the way to the sea (review F6 — this used to accept a
+  // missing outlet whenever no rim cut was recorded, which is every time an
+  // outlet is missing). The one way out of that is the cut limit: a lake
+  // keeps no outlet where the climb on its way to the sea is deeper than the
+  // notch budget, and then it says so and nothing was cut for it.
+  const outlet = rivers.find((r) => r.kind === 'outlet');
+  if (lake && PROOF_DIALS.lakeOutlet > 0) {
+    if (outlet) {
+      expect(outlet.mouth).toBe('sea');
+      expect(lake.mask[outlet.cells[0]]).toBe(1);
+      expect(field.water.outletBlock).toBe(0);
+    } else {
+      expect(field.water.outletCut).toBe(0);
+      expect(field.water.outletBlock, `the lake keeps no outlet and nothing over budget stops it (seed ${seed})`).toBeGreaterThan(PROOF_DIALS.notchBudget * tallest);
+      // A measured climb — not the other stop there is, a way that ends in ground below the sea.
+      expect(Number.isFinite(field.water.outletBlock)).toBe(true);
+    }
+  } else expect(outlet).toBeUndefined();
+
   // Every summit is dry: above the sea and outside every lake.
   for (const p of field.peaks) {
     // A peak the filter has sunk can go under the sea at the tester's
@@ -343,12 +363,9 @@ describe.each(CATALOGS)('the water, proven across seeds — $name', ({ indexer }
     expect(d).toBeLessThanOrEqual(PROOF_DIALS.lakeRingMax);
     expect(lake?.outline.length).toBeGreaterThan(0);
 
-    // The outlet, where there is one, runs from the lake all the way to the sea.
-    const outlet = field.water.rivers.find((r) => r.kind === 'outlet');
-    if (outlet) {
-      expect(outlet.mouth).toBe('sea');
-      expect(lake?.mask[outlet.cells[0]]).toBe(1);
-    } else expect(field.water.outletCut).toBe(0);
+    // With nothing filtered the lake drains to the sea on every seed (prove
+    // holds the outlet to the lake and the sea).
+    expect(field.water.rivers.some((r) => r.kind === 'outlet'), `the lake does not drain on seed ${seed}`).toBe(true);
     // Bounded, cell by cell, against the same field with the water off.
     proveBounds(field, dryField(indexer, NEUTRAL, seed), seed);
   }, 30000);
@@ -399,6 +416,34 @@ describe('the water under a filter and during the emergence', () => {
     const { field } = prove(indexer, state, seed);
     expect(field.peaks.some((p) => p.amplitude < p.importance)).toBe(true); // something really sank
     expect(field.water.site).toEqual(open.water.site);
+  }, 30000);
+
+  // A lake that survives a filter keeps its outlet (review F6). Seed 99 under
+  // Craft is the report's case on the real catalog: the lake stood, 405
+  // cells, and the lowest way out ran into ground below the drawn sea level
+  // near the coast, so it had no outlet at all.
+  it('seed 99 under Craft: the lake that stands still drains to the sea, inside the cut limits', () => {
+    const state = { themes: ['craft'], media: [], status: [] };
+    const { field, lake } = prove(indexer, state, 99);
+    expect(lake?.outline.length).toBeGreaterThan(0);
+    const outlet = field.water.rivers.find((r) => r.kind === 'outlet');
+    expect(outlet?.mouth).toBe('sea');
+    proveBounds(field, dryField(indexer, state, 99), 99);
+  }, 30000);
+
+  // The report's other case, on the modelled catalog: seed 1 under Craft. A
+  // hollow 0.412 deep lies on the lake's way to the sea and the notch budget
+  // there is 0.315, so within the cut limits this lake cannot drain. It is
+  // held to exactly that: prove accepts a standing lake without an outlet
+  // only where the recorded climb is over the budget, and nothing may be cut
+  // for an outlet that is not there. Whether such a lake should drain some
+  // other way is the practitioner's to rule.
+  it('seed 1 under Craft, modelled catalog: a lake with no outlet is one whose way to the sea is over the cut budget', () => {
+    const state = { themes: ['craft'], media: [], status: [] };
+    const modelledIndexer = CATALOGS[1].indexer;
+    const { field, lake } = prove(modelledIndexer, state, 1);
+    expect(lake?.outline.length).toBeGreaterThan(0);
+    proveBounds(field, dryField(modelledIndexer, state, 1), 1);
   }, 30000);
 
   it('no water while any peak is still rising; the water arrives when the last one stands', () => {
