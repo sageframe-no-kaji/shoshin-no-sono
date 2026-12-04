@@ -452,6 +452,44 @@ describe('the lake outlet', () => {
     expect(rises(hf.field, r.cells)).toBe(false);
   });
 
+  it('the rim allowance stops at the rim: beyond it the outlet cuts no deeper than the notch budget (review F5)', () => {
+    // The same island with a hollow on the outlet's way down, between 0.1 and
+    // 0.2 deep — shallower than the rim cut (0.35), so an outlet allowed to
+    // spend the rim's allowance downstream would cut straight through it.
+    const hollowed = () => makeHf(81, 81, (x, y) => cone(160, 160, 10, 150)(x, y) - dimple(272, 160, 1, 6)(x, y));
+    const quiet = { ...input, springs: [] };
+    const run = (/** @type {number} */ notchBudget, /** @type {number} */ lakeOutlet) => {
+      const hf = hollowed();
+      return { hf, water: computeWater(hf, quiet, { ...dials, notchBudget, lakeOutlet }).water };
+    };
+    // Budget 0.1: the hollow is deeper, so the outlet may not cross it. The
+    // lake keeps no outlet, no rim cut is recorded, and the ground is exactly
+    // the ground of the same lake with the outlet dial off.
+    const tight = run(0.01, 1);
+    expect(tight.water.bodies[0].kind).toBe('lake');
+    expect(tight.water.rivers).toEqual([]);
+    expect(tight.water.outletCut).toBe(0);
+    expect(tight.hf.field).toEqual(run(0.01, 0).hf.field);
+    // Budget 0.2: the outlet crosses the hollow and reaches the sea. Its rim
+    // is cut deeper than the budget — the one exception — and every cell
+    // beyond the rim is cut by no more than the budget.
+    const loose = run(0.02, 1);
+    const uncut = run(0.02, 0).hf.field;
+    const lake = loose.water.bodies[0];
+    const outlet = /** @type {import('../src/hydrology.js').River} */ (loose.water.rivers.find((r) => r.kind === 'outlet'));
+    expect(outlet.mouth).toBe('sea');
+    expect(loose.water.outletCut).toBeGreaterThan(0.2);
+    let rimEnd = 1;
+    while (loose.hf.field[outlet.cells[rimEnd]] === lake.level) rimEnd++;
+    expect(rimEnd).toBeGreaterThan(1);
+    const cut = (/** @type {number} */ c) => uncut[c] - loose.hf.field[c];
+    expect(Math.max(...outlet.cells.slice(1, rimEnd).map(cut))).toBeCloseTo(loose.water.outletCut, 9);
+    const beyond = outlet.cells.slice(rimEnd).map(cut);
+    expect(Math.max(...beyond)).toBeGreaterThan(0.1); // the hollow really was cut through
+    expect(Math.max(...beyond)).toBeLessThanOrEqual(0.2 + 1e-9);
+    expect(rises(loose.hf.field, outlet.cells)).toBe(false);
+  });
+
   it('a lake standing below the drawn sea level keeps no outlet', () => {
     // A very low island: the basin floor sits under the coast level.
     const hf = makeHf(81, 81, cone(160, 160, 10, 150));

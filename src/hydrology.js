@@ -128,6 +128,8 @@ export const WATER_DEFAULTS = {
  * @property {WaterBody[]} bodies the lake first (when there is one), then mountain lakes
  * @property {River[]} rivers
  * @property {number} outletCut how deep the lake's rim was cut for its outlet (0 = no outlet)
+ * @property {number} [basinRadius] the radius (Gaussian sigma, px) the lake's basin was carved at —
+ *   the dialed one, or the wider one tried for a lake with a size target. 0 or absent = no basin was carved.
  * @property {Point | null} site the lake site — chosen under the anchor, or the fixed one passed in.
  *   Null when there is none. A fixed site is reported even where no lake could
  *   form on it (a filter can sink the ground it stands on to the waterline).
@@ -685,13 +687,15 @@ function stage(hf, site, input, o, sea, summits, springCells, withOutlet = false
   }
   // The outlet: the lake drains to the sea the way the basin would overflow —
   // along the sea-only drainage, out over the lowest point of the rim. The
-  // water stands below that rim, so the rim is cut down to the lake level
-  // (the one cut allowed to exceed the notch budget: it is bounded by how far
-  // the lake stands below its spill). Beyond the rim it is a river like any
-  // other, budget and all. It is cut FIRST and its channel becomes a sink, so
-  // a river that meets it joins it rather than crossing it. A lake that
-  // cannot reach the sea this way — it stands below the drawn sea level, or a
-  // hollow deeper than the budget lies between — keeps no outlet.
+  // water stands below that rim, so the rim is cut down to the lake level:
+  // the one cut allowed to exceed the notch budget, bounded by how far the
+  // lake stands below its spill. The rim is the ground between the lake's
+  // edge and the first ground at or below the lake's level, and the
+  // allowance stops there (joint review, finding F5): beyond it the outlet is
+  // a river like any other and may cut no deeper than the notch budget. It
+  // is cut FIRST and its channel becomes a sink, so a river that meets it
+  // joins it rather than crossing it. A lake that cannot reach the sea this
+  // way — a hollow deeper than the budget lies between — keeps no outlet.
   /** @type {Trace | null} */
   let outlet = null;
   let outletCut = 0;
@@ -703,13 +707,23 @@ function stage(hf, site, input, o, sea, summits, springCells, withOutlet = false
       if (lake.mask[k]) exit = k;
       k = out.down[k];
     }
-    const rim = out.filled[exit] - lake.level;
-    const t = traceRiver(F, out.down, sea, exit, rim + o.notchBudget * unit);
-    if (t.end === 'sea') {
-      outlet = t;
-      outletCut = rim;
-      applyNotches(hf, [t], sink, o.notchWidth);
-      for (const c of t.cells) if (!sink[c]) sink[c] = OUTLET;
+    /** @type {number[]} */
+    const rim = [];
+    let beyond = out.down[exit];
+    while (!sea[beyond] && F[beyond] > lake.level) {
+      rim.push(beyond);
+      beyond = out.down[beyond];
+    }
+    const tail = traceRiver(F, out.down, sea, beyond, o.notchBudget * unit);
+    if (tail.end === 'sea') {
+      outlet = {
+        cells: [exit, ...rim, ...tail.cells],
+        cuts: [...rim.map((c) => ({ k: c, target: /** @type {WaterBody} */ (lake).level })), ...tail.cuts],
+        end: 'sea',
+      };
+      for (const c of rim) outletCut = Math.max(outletCut, F[c] - lake.level);
+      applyNotches(hf, [outlet], sink, o.notchWidth);
+      for (const c of outlet.cells) if (!sink[c]) sink[c] = OUTLET;
     }
   }
   const { down } = drainage(F, cols, rows, sink);
@@ -993,7 +1007,13 @@ export function computeWater(hf, input, opts = {}) {
 
   return {
     heightfield: hf,
-    water: { bodies: [...(lake ? [lake] : []), ...tarns, ...ponds], rivers, site: site ?? input.site ?? null, outletCut: staged.outletCut },
+    water: {
+      bodies: [...(lake ? [lake] : []), ...tarns, ...ponds],
+      rivers,
+      site: site ?? input.site ?? null,
+      outletCut: staged.outletCut,
+      basinRadius: site ? o.basinRadius : 0,
+    },
   };
 }
 

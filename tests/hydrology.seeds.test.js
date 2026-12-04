@@ -34,6 +34,26 @@ const PROOF_DIALS = Object.fromEntries(WATER_KEYS.map((k) => [k, LANDED_TUNERS[k
 const LANDED = Object.fromEntries(Object.entries(TESTER).filter(([k]) => !(/** @type {readonly string[]} */ (WATER_KEYS)).includes(k)));
 const NEUTRAL = { themes: [], media: [], status: [] };
 
+/**
+ * The dry field: the plate's own terrain with the water's master dial at 0.
+ * Several proofs compare against it, so each is built once and kept.
+ * @type {Map<string, import('../src/cartographer.js').CartographyField>}
+ */
+const dryFields = new Map();
+/**
+ * @param {ReturnType<typeof createIndexer>} indexer @param {import('../src/gate.js').FilterState} state @param {number} seed
+ * @returns {import('../src/cartographer.js').CartographyField}
+ */
+function dryField(indexer, state, seed) {
+  const key = `${CATALOGS.findIndex((c) => c.indexer === indexer)}|${seed}|${JSON.stringify(state)}`;
+  let dry = dryFields.get(key);
+  if (!dry) {
+    dry = computeField(indexer, state, seed, { ...LANDED, ...PROOF_DIALS, rivers: 0 });
+    dryFields.set(key, dry);
+  }
+  return dry;
+}
+
 const real = JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 'utf8'));
 
 /**
@@ -155,6 +175,97 @@ function prove(indexer, state, seed) {
 }
 
 /**
+ * Decision 4's bounds, cell by cell: "no notch is deeper than the budget; no
+ * basin is deeper than its dial" — and the lake rim's exception reaches no
+ * further than the rim (review F5). Against the same field with the water
+ * off, every sample has its own allowance, the sum of whichever of these
+ * reach it, and nothing else may be cut at all:
+ *
+ *   the basin   the dialed depth under the carved Gaussian, inside the window
+ *               it is carved in around the lake site — nowhere else
+ *   the notch   the notch budget, within a notch's width of a river or of
+ *               the mountain lake one ends in
+ *   the rim     the recorded rim cut, within a notch's width of the outlet's
+ *               rim — the cells between the lake and the first ground that
+ *               was not cut down to the lake's level
+ *
+ * An earlier version allowed the sum of all three on every sample of the
+ * field, which hid an outlet spending the rim's allowance downstream. And no
+ * sample is raised, except to the level of the water standing on it.
+ * @param {import('../src/cartographer.js').CartographyField} field the water on
+ * @param {import('../src/cartographer.js').CartographyField} dry the same field with `rivers: 0`
+ * @param {number} seed
+ * @param {{ notchBudget: number, notchWidth: number, basinDepth: number }} [dials]
+ */
+function proveBounds(field, dry, seed, dials = /** @type {any} — PROOF_DIALS is built by key, so its shape is a plain record */ (PROOF_DIALS)) {
+  const hf = field.heightfield;
+  const { cols, rows, cell } = hf;
+  const F = hf.field;
+  const D = dry.heightfield.field;
+  const tallest = field.peaks.reduce((m, p) => Math.max(m, p.amplitude), 0);
+  const { rivers, bodies, site, outletCut } = field.water;
+  const lake = bodies.find((b) => b.kind === 'lake');
+  const outlet = rivers.find((r) => r.kind === 'outlet');
+  expect(dry.water.rivers).toEqual([]);
+
+  // Within a notch's width of a set of cells.
+  const reach = Math.floor(dials.notchWidth / cell);
+  const near = (/** @type {number[]} */ cells) => {
+    const mask = new Uint8Array(cols * rows);
+    for (const c of cells) {
+      const i = c % cols;
+      const j = (c - i) / cols;
+      for (let dj = -reach; dj <= reach; dj++) {
+        for (let di = -reach; di <= reach; di++) {
+          const ii = i + di;
+          const jj = j + dj;
+          if (ii < 0 || jj < 0 || ii >= cols || jj >= rows || Math.hypot(di, dj) * cell >= dials.notchWidth) continue;
+          mask[jj * cols + ii] = 1;
+        }
+      }
+    }
+    return mask;
+  };
+  // The rim: the outlet's cells from the lake's edge on that stand exactly at
+  // the lake's level — the ground that was cut down to it.
+  /** @type {number[]} */
+  const rim = [];
+  if (outlet && lake) {
+    for (let i = 1; i < outlet.cells.length && !lake.mask[outlet.cells[i]] && F[outlet.cells[i]] === lake.level; i++) rim.push(outlet.cells[i]);
+  }
+  if (rim.length === 0) expect(outletCut, `a rim cut with no rim (seed ${seed})`).toBe(0);
+  const nearRim = near(rim);
+  // A river that ends in a mountain lake ran on to the hollow's low point,
+  // and the lake then covered the last of its course: its notch can lie
+  // under and beside that water (seed 314, the tarn two rivers share).
+  const under = bodies.filter((b) => b.kind === 'tarn').flatMap((b) => Array.from(b.mask.keys()).filter((k) => b.mask[k] === 1));
+  const nearRiver = near([...rivers.flatMap((r) => r.cells), ...under]);
+  const sigma = field.water.basinRadius ?? 0;
+  const window = 3 * sigma + cell;
+
+  for (let k = 0; k < F.length; k++) {
+    if (F[k] > D[k]) {
+      if (!bodies.some((b) => b.mask[k] === 1 && F[k] === b.level)) expect.fail(`cell ${k} is raised and no water stands on it (seed ${seed})`);
+      continue;
+    }
+    const x = (k % cols) * cell;
+    const y = Math.floor(k / cols) * cell;
+    let allowed = 1e-9;
+    if (site && sigma > 0 && Math.abs(x - site.x) <= window && Math.abs(y - site.y) <= window) {
+      allowed += dials.basinDepth * tallest * Math.exp(-((x - site.x) ** 2 + (y - site.y) ** 2) / (2 * sigma * sigma));
+    }
+    if (nearRiver[k]) allowed += dials.notchBudget * tallest;
+    if (nearRim[k]) allowed += outletCut;
+    if (D[k] - F[k] > allowed) {
+      expect.fail(
+        `cell ${k} at (${x}, ${y}) is cut ${(D[k] - F[k]).toFixed(6)}, allowed ${allowed.toFixed(6)} ` +
+          `(river ${nearRiver[k]}, rim ${nearRim[k]}, seed ${seed})`,
+      );
+    }
+  }
+}
+
+/**
  * The ho-08.2 proofs, on the same field: no two towns land on one another,
  * the capital stands on the lake shore with Medium beside it, residents are
  * its boroughs, and no building stands in water.
@@ -222,7 +333,7 @@ function proveTowns(towns, field, seed) {
 
 describe.each(CATALOGS)('the water, proven across seeds — $name', ({ indexer }) => {
   it.each(SEEDS)('seed %i: rivers fall to water, summits and towns stay dry, the lake stands under the range, no two towns coincide', (seed) => {
-    const { field, lake, tallest } = prove(indexer, NEUTRAL, seed);
+    const { field, lake } = prove(indexer, NEUTRAL, seed);
     // The lake draws on every seed, in the ring under the anchor summit.
     expect(lake, `no lake on seed ${seed}`).toBeDefined();
     const anchor = field.peaks.find((p) => p.id === LAKE_ANCHOR);
@@ -232,24 +343,32 @@ describe.each(CATALOGS)('the water, proven across seeds — $name', ({ indexer }
     expect(d).toBeLessThanOrEqual(PROOF_DIALS.lakeRingMax);
     expect(lake?.outline.length).toBeGreaterThan(0);
 
-    // Bounded: against the same field with the water off, no sample is cut
-    // deeper than the basin plus one notch, and none is raised above the
-    // level of the water standing on it.
-    const dry = computeField(indexer, NEUTRAL, seed, { ...LANDED, ...PROOF_DIALS, rivers: 0 });
-    const bound = (PROOF_DIALS.basinDepth + PROOF_DIALS.notchBudget) * tallest + field.water.outletCut + 1e-9;
     // The outlet, where there is one, runs from the lake all the way to the sea.
     const outlet = field.water.rivers.find((r) => r.kind === 'outlet');
     if (outlet) {
       expect(outlet.mouth).toBe('sea');
       expect(lake?.mask[outlet.cells[0]]).toBe(1);
     } else expect(field.water.outletCut).toBe(0);
-    const F = field.heightfield.field;
-    const D = dry.heightfield.field;
-    for (let k = 0; k < F.length; k++) {
-      expect(D[k] - F[k]).toBeLessThanOrEqual(bound);
-      if (F[k] > D[k]) expect(field.water.bodies.some((b) => b.mask[k] === 1 && F[k] === b.level)).toBe(true);
+    // Bounded, cell by cell, against the same field with the water off.
+    proveBounds(field, dryField(indexer, NEUTRAL, seed), seed);
+  }, 30000);
+});
+
+describe('the lake rim\'s allowance stops at the rim (review F5)', () => {
+  const indexer = CATALOGS[0].indexer;
+
+  // With the notch budget at zero a river may cut nothing at all, so the only
+  // ground the outlet may lower is its rim. These are the seeds on which the
+  // outlet used to spend the rim's allowance on a later rise downstream
+  // (seed 12345: cell 28474 cut from 1.377911 to 1.348880, nine cells past
+  // the point where the uncut ground had already fallen below the lake).
+  it.each([12345, 7, 1])('seed %i: at a zero notch budget nothing beyond the rim is cut', (seed) => {
+    const field = computeField(indexer, NEUTRAL, seed, { ...LANDED, ...PROOF_DIALS, notchBudget: 0 });
+    expect(field.water.bodies.some((b) => b.kind === 'lake')).toBe(true);
+    proveBounds(field, dryField(indexer, NEUTRAL, seed), seed, { .../** @type {any} — a plain record, see proveBounds */ (PROOF_DIALS), notchBudget: 0 });
+    for (const r of field.water.rivers) {
+      for (let i = 1; i < r.cells.length; i++) expect(field.heightfield.field[r.cells[i]]).toBeLessThanOrEqual(field.heightfield.field[r.cells[i - 1]]);
     }
-    expect(dry.water.rivers).toEqual([]);
   }, 30000);
 });
 
