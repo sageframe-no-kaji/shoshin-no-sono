@@ -26,7 +26,7 @@ import {
   blocksExtent,
   clusterSeats,
   partitionBoroughs,
-  boroughSeat,
+  boroughSeatWhere,
   addOpenLandmarks,
   bodyRadius,
   spreadSeats,
@@ -1025,14 +1025,9 @@ export function computeTowns(indexer, state, field, opts = {}) {
     const i = works.findIndex((w) => w.id === id);
     return i < 0 ? -1 : group[i];
   };
-  /** @type {CartographyTown[]} */
-  const towns = [];
-  // Each settlement stands where its lead sat; those seats are a gap apart by
-  // construction, and every borough's seat is chosen clear of them.
-  /** @type {Map<number, Pt>} */
-  const leadSeats = new Map();
   // Plan each settlement: its members (lead first), what it is sized by, and
   // its buildings grown in the abstract.
+  /** @type {{ members: number[], lead: number, hasCapital: boolean, weight: number, level: number, grown: ReturnType<typeof growSettlement>, home: Pt }[]} */
   const plans = [];
   for (let g = 0; g <= Math.max(-1, ...group); g++) {
     const members = works.map((_, i) => i).filter((i) => group[i] === g).sort(byLead);
@@ -1054,40 +1049,72 @@ export function computeTowns(indexer, state, field, opts = {}) {
     }
     plans.push({ members, lead, hasCapital, weight, level, grown, home: seatList[lead] });
   }
+  // Where each settlement sits before any town is moved for a neighbour: its
+  // lead's seat — and that seat is held to the plate's water boundary like
+  // any final seat (review F1), since with town spacing off it IS the final
+  // seat: one that was never on land, or stands in a channel, goes ashore.
+  const homes = plans.map((p) => (dry(p.home) ? p.home : settle(p.home)));
+  const reach = (/** @type {Pt} */ a, /** @type {Pt} */ b) => Math.hypot(a.x - b.x, a.y - b.y);
+  /**
+   * The nearest buildable ground to `p` that lies within `far` of `from` —
+   * `from` itself where there is none (review F9: the dry-ground adjustment
+   * is made inside the farthest-move dial, not after it).
+   * @param {Pt} p @param {Pt} from @param {number} far @returns {Pt}
+   */
+  const seatWithin = (p, from, far) => {
+    const on = settle(p);
+    if (dry(on) && reach(on, from) <= far) return on;
+    for (let r = 2; r <= 2 * far; r += 2) {
+      const steps = Math.max(8, Math.round(Math.PI * r));
+      for (let q = 0; q < steps; q++) {
+        const a = (q / steps) * 2 * Math.PI;
+        const pt = { x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r };
+        if (reach(pt, from) <= far && buildable(pt)) return pt;
+      }
+    }
+    return from;
+  };
+  /** The river a settlement's lead was seated on, if it was. @param {number} g */
+  const riverLineOf = (g) => riverOf.get(works[plans[g].lead].id);
   // No town runs into another (practitioner, 2026-12-04): settlements are
   // moved apart until each pair stands clear by the sum of their sizes. The
   // capital stays on its shore; the lighter town gives way. And the river
   // wins (practitioner, on review F3): a settlement whose lead was seated on
   // a river's bank keeps that bank — it may slide along its river to clear a
-  // neighbour, and a neighbour that is not on a river gives way to it.
+  // neighbour, and a neighbour that is not on a river gives way to it. No
+  // town ends farther than the `townShift` dial from its home, whatever
+  // adjustment comes after the push (review F9); a town with no buildable
+  // ground to go to inside that reach stays, and stays crowded.
   const radii = plans.map((p) => bodyRadius(p.grown.blocks));
   const stand =
     o.townSpacing > 0
       ? spreadSeats(
-          plans.map((p) => p.home),
+          homes,
           (i, j) => Math.max(o.boroughGap, (radii[i] + radii[j]) * o.townSpacing),
           plans.map((p) => 1 + p.weight),
           plans.map((p) => p.hasCapital),
           o.townShift,
-          settle,
-          plans.map((p) => {
-            const line = riverOf.get(works[p.lead].id);
+          (p, i) => seatWithin(p, homes[i], o.townShift),
+          plans.map((_, g) => {
+            const line = riverLineOf(g);
             return line ? (/** @type {Pt} */ at) => bankBeside(line, at, o.riverBank, buildable) : null;
           }),
+          o.boroughGap,
         )
-      : plans.map((p) => p.home);
-  // The plate's water boundary holds for the FINAL seat (review F1): a seat
-  // that spacing left in the water — the sea, standing water, or a river's
-  // channel — or that was never moved and never was on land, goes ashore
-  // here. A seat already on land is not touched.
-  stand.forEach((p, g) => {
-    if (!dry(p)) stand[g] = settle(p);
-  });
-  plans.forEach((p, g) => leadSeats.set(g, stand[g]));
+      : homes;
 
-  for (let g = 0; g < plans.length; g++) {
+  /**
+   * One settlement laid out on a seat: its buildings warped to the ground
+   * there and kept out of the water, divided among its member writings, each
+   * member returned as a town with a seat of its own. Null where `within`
+   * is given and some borough has no building to be seated on inside it.
+   * @param {number} g @param {Pt} seat
+   * @param {Pt[]} taken the seats already spoken for (every settlement's, and the towns placed so far)
+   * @param {((id: string, p: Pt) => boolean) | null} within may the town `id` be seated at `p`?
+   * @returns {CartographyTown[] | null}
+   */
+  const settlementAt = (g, seat, taken, within) => {
     const { members, lead, hasCapital, level, grown, home } = plans[g];
-    const seat = stand[g];
     let blocks = keepDry(deform(grown.blocks, hf, seat, opts), seat);
     if (hasCapital) {
       const cities = works.filter((w, i) => indexer.venue(w.id) === CAPITAL && group[i] !== g && levels[i] >= 3);
@@ -1096,14 +1123,14 @@ export function computeTowns(indexer, state, field, opts = {}) {
     }
     // One point per member: the lead at the centre, the others out toward
     // where they would have sat, so a borough faces what it writes about.
-    const reach = blocksExtent(blocks) * 0.55;
+    const span = blocksExtent(blocks) * 0.55;
     const points = members.map((i, k) => {
       if (k === 0) return { x: 0, y: 0 };
       const dx = seatList[i].x - home.x;
       const dy = seatList[i].y - home.y;
       const h = hashSeed(works[i].id, seed);
       const bearing = Math.hypot(dx, dy) < 1 ? ((h % 360) * Math.PI) / 180 : Math.atan2(dy, dx) + ((h % 100) / 100 - 0.5);
-      return { x: Math.cos(bearing) * reach, y: Math.sin(bearing) * reach };
+      return { x: Math.cos(bearing) * span, y: Math.sin(bearing) * span };
     });
     // A heavier writing holds more of the town (the `boroughWeight` dial; 0 =
     // equal shares). A member's mass is what it documents or publishes.
@@ -1111,17 +1138,24 @@ export function computeTowns(indexer, state, field, opts = {}) {
     const mean = masses.reduce((sum, m) => sum + m, 0) / masses.length;
     const sizes = masses.map((m) => Math.pow(m / mean, o.boroughWeight / 2));
     const parts = members.length === 1 ? [blocks] : partitionBoroughs(blocks, points, o.boroughLane, sizes);
-    members.forEach((i, k) => {
+    /** @type {CartographyTown[]} */
+    const out = [];
+    for (let k = 0; k < members.length; k++) {
+      const i = members[k];
       const w = works[i];
       const venue = indexer.venue(w.id);
       const open = venue != null && isTown.has(venue) && groupOf(venue) !== g;
       const own = parts[k].length > 0 ? parts[k] : [moveDry({ x: points[k].x, y: points[k].y, w: 6, h: 6, a: 0 }, seat)];
       // The lead keeps the settlement's seat; a borough is seated on one of
       // its own buildings, clear of every other seat where it can be.
-      const avoid = [...leadSeats.values(), ...towns.map((t) => t.seat)];
-      const placed = k === 0 ? { seat, blocks: own } : boroughSeat(own, seat, avoid, o.boroughGap);
+      const avoid = [...taken, ...out.map((t) => t.seat)];
+      const placed =
+        k === 0
+          ? { seat, blocks: own }
+          : boroughSeatWhere(own, seat, avoid, o.boroughGap, within ? (p) => within(w.id, p) : undefined);
+      if (!placed) return null;
       const drawn = open ? placed.blocks.map((b) => ({ ...b, open: true })) : placed.blocks;
-      towns.push({
+      out.push({
         id: w.id,
         name: w.name,
         seat: placed.seat,
@@ -1135,8 +1169,55 @@ export function computeTowns(indexer, state, field, opts = {}) {
         riverTown: riverOf.has(w.id),
         open,
       });
-    });
-  }
+    }
+    return out;
+  };
+  /**
+   * Every settlement laid out on its seat. Each stands where its lead sits;
+   * those seats are kept a gap apart by the grouping and the spacing, and
+   * every borough's seat is chosen clear of them.
+   *
+   * `unmoved` is each town's seat with no town moved for a neighbour (the
+   * same layout on `homes`). Given it, no town — a borough either — is
+   * seated farther than the `townShift` dial from that seat (review F9). A
+   * borough is seated on one of its own buildings, and its settlement's
+   * buildings are warped to the ground they stand on, so a settlement moved
+   * the whole reach can leave a borough with no building inside its own:
+   * then the settlement is drawn back toward its home, a quarter of its move
+   * at a time (a river town along its bank), until every borough has one. At
+   * home each borough has the building it is seated on with nothing moved.
+   * @param {Pt[]} seatsOf one per settlement @param {Map<string, Pt> | null} unmoved
+   * @returns {CartographyTown[]}
+   */
+  const layOut = (seatsOf, unmoved) => {
+    const leadSeats = seatsOf.map((p) => ({ x: p.x, y: p.y }));
+    const within = unmoved
+      ? (/** @type {string} */ id, /** @type {Pt} */ p) => reach(p, /** @type {Pt} */ (unmoved.get(id))) <= o.townShift
+      : null;
+    /** @type {CartographyTown[]} */
+    const laid = [];
+    for (let g = 0; g < plans.length; g++) {
+      const taken = () => [...leadSeats, ...laid.map((t) => t.seat)];
+      let here = settlementAt(g, leadSeats[g], taken(), within);
+      const line = riverLineOf(g);
+      for (let part = 3; !here && part >= 0; part--) {
+        /** @type {Pt | null} */
+        let back = { x: homes[g].x + ((seatsOf[g].x - homes[g].x) * part) / 4, y: homes[g].y + ((seatsOf[g].y - homes[g].y) * part) / 4 };
+        if (part === 0) back = homes[g];
+        else if (line) back = bankBeside(line, back, o.riverBank, buildable);
+        if (!back || (part > 0 && (!dry(back) || reach(back, homes[g]) > o.townShift))) continue;
+        leadSeats[g] = back;
+        here = settlementAt(g, back, taken(), within);
+      }
+      // (At home the layout is the unmoved one, so every borough's own building is in reach: never null.)
+      laid.push(.../** @type {CartographyTown[]} */ (here ?? settlementAt(g, leadSeats[g], taken(), null)));
+    }
+    return laid;
+  };
+  const unmoved = layOut(homes, null);
+  const towns = stand.every((p, g) => p.x === homes[g].x && p.y === homes[g].y)
+    ? unmoved
+    : layOut(stand, new Map(unmoved.map((t) => [t.id, t.seat])));
   // Catalog order, as before — callers index and find by id.
   const order = new Map(works.map((w, i) => [w.id, i]));
   return towns.sort((a, b) => /** @type {number} */ (order.get(a.id)) - /** @type {number} */ (order.get(b.id)));

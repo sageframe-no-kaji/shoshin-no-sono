@@ -737,7 +737,24 @@ export function partitionBoroughs(blocks, points, lane = 0, sizes = []) {
  * @returns {{ seat: Point, blocks: Block[] }} the seat in field px, blocks seat-local
  */
 export function boroughSeat(blocks, origin, avoid = [], gap = 0) {
+  return /** @type {{ seat: Point, blocks: Block[] }} */ (boroughSeatWhere(blocks, origin, avoid, gap));
+}
+
+/**
+ * boroughSeat, with a say in where the seat may be: only a building standing
+ * where `ok` allows can take it. Null when the borough has buildings and none
+ * of them does (review F9: a borough's seat, like any town's, stays within
+ * reach of where it would sit were no town moved for a neighbour).
+ * @param {Block[]} blocks settlement-local
+ * @param {Point} origin the settlement's seat, field px
+ * @param {Point[]} [avoid] @param {number} [gap]
+ * @param {(p: Point) => boolean} [ok] may a seat stand at this field point? (absent = anywhere)
+ * @returns {{ seat: Point, blocks: Block[] } | null}
+ */
+export function boroughSeatWhere(blocks, origin, avoid = [], gap = 0, ok = () => true) {
   if (blocks.length === 0) return { seat: { x: origin.x, y: origin.y }, blocks: [] };
+  const allowed = blocks.filter((b) => ok({ x: origin.x + b.x, y: origin.y + b.y }));
+  if (allowed.length === 0) return null;
   let cx = 0;
   let cy = 0;
   for (const b of blocks) {
@@ -754,13 +771,13 @@ export function boroughSeat(blocks, origin, avoid = [], gap = 0) {
   };
   /** @param {Block} b */
   const central = (b) => Math.hypot(b.x - cx, b.y - cy);
-  const free = blocks.filter((b) => clear(b) >= gap);
-  let at = blocks[0];
+  const free = allowed.filter((b) => clear(b) >= gap);
+  let at = allowed[0];
   if (free.length > 0) {
     at = free[0];
     for (const b of free) if (central(b) < central(at)) at = b;
   } else {
-    for (const b of blocks) if (clear(b) > clear(at)) at = b;
+    for (const b of allowed) if (clear(b) > clear(at)) at = b;
   }
   return {
     seat: { x: origin.x + at.x, y: origin.y + at.y },
@@ -910,7 +927,11 @@ export function bodyRadius(blocks) {
  * pushed apart along the line between them, the lighter town giving more
  * way and a `fixed` town none; no town ends farther than `maxShift` from
  * where it started, and each move goes through `settle` (dry ground, clear of
- * the furniture). A few rounds, so a town pushed into a third is moved on.
+ * the furniture). That holds for the place `settle` returns, not only for the
+ * place proposed to it (joint review, finding F9: settling used to be free to
+ * step outside the reach): where the settled place lies beyond `maxShift`,
+ * the town stays where it was that round. A few rounds, so a town pushed
+ * into a third is moved on.
  *
  * A town with a `rail` keeps to it (joint review, finding F3 — a river town
  * stays on its bank, and the practitioner's direction is that the river
@@ -926,11 +947,12 @@ export function bodyRadius(blocks) {
  * @param {number[]} mass heavier towns move less
  * @param {boolean[]} fixed towns that never move
  * @param {number} maxShift
- * @param {(p: Point) => Point} [settle]
+ * @param {(p: Point, i: number) => Point} [settle] given the proposed place and the town's index
  * @param {(((p: Point) => Point | null) | null | undefined)[]} [rails] one per town, or none
+ * @param {number} [floor] the distance no two towns are left nearer than, where drawing one back can part them (0 = not asked)
  * @returns {Point[]}
  */
-export function spreadSeats(seats, need, mass, fixed, maxShift, settle = (p) => p, rails = []) {
+export function spreadSeats(seats, need, mass, fixed, maxShift, settle = (p) => p, rails = [], floor = 0) {
   const pos = seats.map((p) => ({ x: p.x, y: p.y }));
   for (let round = 0; round < 24; round++) {
     let moved = false;
@@ -970,13 +992,47 @@ export function spreadSeats(seats, need, mass, fixed, maxShift, settle = (p) => 
       const held = d > maxShift ? { x: seats[i].x + (dx / d) * maxShift, y: seats[i].y + (dy / d) * maxShift } : pos[i];
       const rail = rails[i];
       if (!rail) {
-        pos[i] = settle(held);
+        const on = settle(held, i);
+        pos[i] = Math.hypot(on.x - seats[i].x, on.y - seats[i].y) <= maxShift + 1e-6 ? on : before[i];
         continue;
       }
       // On its rail, and still no farther than the cap from where it started.
       const on = rail(held);
       pos[i] = on && Math.hypot(on.x - seats[i].x, on.y - seats[i].y) <= maxShift + 1e-6 ? on : before[i];
     }
+  }
+  // Crowded is one thing, and accepted once a town has moved as far as it
+  // may. On top of one another is another: a town pushed to the end of its
+  // reach can be set down on a neighbour it started well clear of. Two towns
+  // left nearer than `floor` are parted by drawing one of them — the one
+  // that has moved farther, if it can be — back toward where it started,
+  // until it stands `floor` clear of every town; where neither can be, they
+  // stay.
+  const apart = (/** @type {Point} */ a, /** @type {Point} */ b) => Math.hypot(a.x - b.x, a.y - b.y);
+  /** @param {number} k @returns {boolean} the town was drawn back clear */
+  const drawBack = (k) => {
+    for (let part = 9; part >= 0; part--) {
+      const at = { x: seats[k].x + ((pos[k].x - seats[k].x) * part) / 10, y: seats[k].y + ((pos[k].y - seats[k].y) * part) / 10 };
+      const rail = rails[k];
+      const on = rail ? rail(at) : settle(at, k);
+      if (!on || apart(on, seats[k]) > maxShift + 1e-6) continue;
+      if (pos.every((p, m) => m === k || apart(on, p) >= floor)) {
+        pos[k] = on;
+        return true;
+      }
+    }
+    return false;
+  };
+  for (let pass = 0; pass < 4 && floor > 0; pass++) {
+    let parted = false;
+    for (let i = 0; i < pos.length; i++) {
+      for (let j = i + 1; j < pos.length; j++) {
+        if (apart(pos[i], pos[j]) >= floor) continue;
+        const movers = [i, j].filter((k) => !fixed[k]).sort((a, b) => apart(pos[b], seats[b]) - apart(pos[a], seats[a]));
+        if (movers.some(drawBack)) parted = true;
+      }
+    }
+    if (!parted) break;
   }
   return pos;
 }

@@ -523,6 +523,57 @@ function proveBounds(field, dry, seed, dials = /** @type {any} — PROOF_DIALS i
 }
 
 /**
+ * What holds for every town's FINAL seat — a settlement's lead after town
+ * spacing and whatever adjustment follows it, and every borough's — round 2
+ * of the joint review, findings F1 and F9. (The sea and the standing water
+ * are held on the same seats in `prove`.)
+ * @param {import('../src/cartographer.js').CartographyTown[]} towns
+ * @param {import('../src/cartographer.js').CartographyTown[]} unspaced the same towns computed with town spacing at 0
+ * @param {import('../src/cartographer.js').CartographyField} field
+ * @param {number} seed
+ */
+function proveSeats(towns, unspaced, field, seed) {
+  /** Distance from a point to a segment. @param {{x:number,y:number}} p @param {{x:number,y:number}} a @param {{x:number,y:number}} b */
+  const segDist = (p, a, b) => {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const len = dx * dx + dy * dy;
+    const f = len > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len)) : 0;
+    return Math.hypot(p.x - a.x - dx * f, p.y - a.y - dy * f);
+  };
+  // No seat stands in a river (review F1, round 2; ho-08.1 Decision 3). Every
+  // seat keeps the clearance its buildings keep: half the heaviest stroke and
+  // the casing, from the centreline of EVERY river as `smoothRiver` draws it,
+  // its own included. Spacing used to be able to put a seat in another
+  // essay's river: modelled seed 99 under Agency, `everybody-is-lying`, 0.112
+  // px from the centreline of `walking-without-google-maps`. This reaches the
+  // centreline's distance; it does not measure the fan at a sea mouth.
+  const channelClear = Math.max(LANDED_TUNERS.riverSpring, LANDED_TUNERS.riverMouth) / 2 + LANDED_TUNERS.riverClear;
+  const lines = field.water.rivers.filter((r) => r.pts.length >= 2).map((r) => ({ id: r.id, line: smoothRiver(r.pts) }));
+  for (const t of towns) {
+    for (const c of lines) {
+      let off = Infinity;
+      for (let i = 1; i < c.line.length; i++) off = Math.min(off, segDist(t.seat, c.line[i - 1], c.line[i]));
+      if (off < channelClear) {
+        expect.fail(`${t.id}: its seat at (${t.seat.x.toFixed(3)}, ${t.seat.y.toFixed(3)}) stands ${off.toFixed(3)} px from the river ${c.id}, inside its ink and casing (${channelClear}) (seed ${seed})`);
+      }
+    }
+  }
+  // No town ends farther than the `farthest move` dial from its unspaced
+  // seat (review F9) — measured on the final seat, against the same towns
+  // computed with town spacing at 0, for every town: leads, which spacing
+  // moves, and boroughs, which are seated again on the moved settlement's
+  // buildings. The dry-ground step after the push used to be free to leave
+  // the reach (real seed 12345 under Agency, `the-fourth-boundary`: 113.34
+  // px), and a borough was never held to it at all.
+  for (const t of towns) {
+    const from = /** @type {(typeof towns)[number]} */ (unspaced.find((u) => u.id === t.id)).seat;
+    const moved = Math.hypot(t.seat.x - from.x, t.seat.y - from.y);
+    expect(moved, `${t.id} ends ${moved.toFixed(3)} px from its unspaced seat, past the farthest-move dial (seed ${seed})`).toBeLessThanOrEqual(TOWN_DEFAULTS.townShift + 1e-6);
+  }
+}
+
+/**
  * The ho-08.2 proofs, on the same field: no two towns land on one another,
  * the capital stands on the lake shore with Medium beside it, residents are
  * its boroughs, and no building stands in water.
@@ -625,27 +676,8 @@ function proveTowns(towns, field, seed, unspaced) {
       const ys = line.map((p) => p.y);
       return { id: r.id, line, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
     });
-  // No seat stands in a river (review F1, round 2; ho-08.1 Decision 3). Every
-  // town's FINAL seat — a settlement's lead after town spacing and the last
-  // adjustments, and every borough's — keeps the clearance its buildings
-  // keep: half the heaviest stroke and the casing, from the centreline of
-  // EVERY river as `smoothRiver` draws it, its own included. (The sea and the
-  // standing water are held in `prove`, on the same final seats.) Spacing
-  // used to be able to put a seat in another essay's river: modelled seed 99
-  // under Agency, `everybody-is-lying`, 0.112 px from the centreline of
-  // `walking-without-google-maps`. This reaches the centreline's distance;
-  // it does not measure the fan at a sea mouth.
-  const channelClear = riverInk + LANDED_TUNERS.riverClear;
-  for (const t of towns) {
-    for (const c of channels) {
-      if (t.seat.x < c.x0 - 20 || t.seat.x > c.x1 + 20 || t.seat.y < c.y0 - 20 || t.seat.y > c.y1 + 20) continue;
-      let off = Infinity;
-      for (let i = 1; i < c.line.length; i++) off = Math.min(off, segDist(t.seat, c.line[i - 1], c.line[i]));
-      if (off < channelClear) {
-        expect.fail(`${t.id}: its seat at (${t.seat.x.toFixed(3)}, ${t.seat.y.toFixed(3)}) stands ${off.toFixed(3)} px from the river ${c.id}, inside its ink and casing (${channelClear}) (seed ${seed})`);
-      }
-    }
-  }
+  // Every final seat: out of every river, and within the farthest-move dial of its unspaced seat.
+  proveSeats(towns, unspaced, field, seed);
   // Residents are the capital's boroughs and draw solid; a collected essay
   // (published by a venue, seated outside it) draws open.
   for (const id of ['the-bootstrapper-s-catch-22', 'everybody-is-making-out-with-ai-in-the-back-of-the-bus']) {
@@ -700,6 +732,25 @@ function proveTowns(towns, field, seed, unspaced) {
     });
   }
   expect(capital.blocks.filter((b) => b.terra && !b.open)).toHaveLength(1);
+}
+
+/**
+ * The water's proofs alone, for a plate whose towns are proven elsewhere or
+ * not at all: every river falls, cell by cell and along its whole drawn
+ * line, none was left climbing, and every cut is inside its allowance.
+ * @param {import('../src/cartographer.js').CartographyField} field the water on
+ * @param {import('../src/cartographer.js').CartographyField} dry the same field with `rivers: 0`
+ * @param {number} seed
+ */
+function proveWater(field, dry, seed) {
+  const hf = field.heightfield;
+  const tol = field.peaks.reduce((m, p) => Math.max(m, p.amplitude), 0) * FALL_TOLERANCE;
+  for (const r of field.water.rivers) {
+    for (let i = 1; i < r.cells.length; i++) expect(hf.field[r.cells[i]], `${r.id} rises at step ${i} (seed ${seed})`).toBeLessThanOrEqual(hf.field[r.cells[i - 1]] + tol);
+    if (r.pts.length >= 2) expect(drawnClimb(hf, smoothRiver(r.pts)).rise, `${r.id}: the drawn line climbs (seed ${seed})`).toBeLessThanOrEqual(tol);
+  }
+  expect(field.water.climbs).toEqual([]);
+  proveBounds(field, dry, seed);
 }
 
 describe.each(CATALOGS)('the water, proven across seeds — $name', ({ indexer }) => {
@@ -836,7 +887,10 @@ describe('the water under a filter and during the emergence', () => {
     [314, 'Methodology', { themes: [], media: ['methodology'], status: [] }],
   ]))('seed %i under %s, modelled catalog: a lake with a way to the sea inside the cut budget has its outlet', (seed, _name, state) => {
     const modelledIndexer = CATALOGS[1].indexer;
-    const { field, lake, tallest } = prove(modelledIndexer, state, seed);
+    // (Seed 1 under Craft is proven whole, towns and all, as it always was; the other two for their water.)
+    const field = seed === 1 ? prove(modelledIndexer, state, seed).field : wetField(modelledIndexer, state, seed);
+    const lake = field.water.bodies.find((b) => b.kind === 'lake');
+    const tallest = field.peaks.reduce((m, p) => Math.max(m, p.amplitude), 0);
     expect(lake?.outline.length).toBeGreaterThan(0);
     const dry = dryField(modelledIndexer, state, seed);
     // The independent search finds a way, inside the budget...
@@ -851,7 +905,7 @@ describe('the water under a filter and during the emergence', () => {
     expect(outlet.cells.slice(1, 1 + could.rim.length)).toEqual(could.rim);
     expect(field.water.outletCut).toBeCloseTo(could.rimCut, 9);
     expect(field.water.outletBlock).toBe(0);
-    proveBounds(field, dry, seed);
+    proveWater(field, dry, seed);
     if (seed === 1) {
       // The reviewer's own tail, cell for cell, on the ground this file
       // rebuilds: rim 18242 → 17990 → 17738 cut 0.038289, deepest cut beyond it 0.296443.
@@ -890,7 +944,6 @@ describe('the water under a filter and during the emergence', () => {
     const modelledIndexer = CATALOGS[1].indexer;
     const field = wetField(modelledIndexer, state, seed);
     const dry = dryField(modelledIndexer, state, seed);
-    const hf = field.heightfield;
     const tallest = field.peaks.reduce((m, p) => Math.max(m, p.amplitude), 0);
     const lake = field.water.bodies.find((b) => b.kind === 'lake');
     expect(lake?.outline.length).toBeGreaterThan(0);
@@ -904,24 +957,21 @@ describe('the water under a filter and during the emergence', () => {
     expect(field.water.outletCut).toBeGreaterThan(could.rimCut);
     expect(field.water.outletCut).toBeLessThanOrEqual(could.rimCut + PROOF_DIALS.notchBudget * tallest);
     // Every river on the plate falls — cells and drawn line — and every cut is inside its allowance.
-    for (const r of field.water.rivers) {
-      for (let i = 1; i < r.cells.length; i++) expect(hf.field[r.cells[i]]).toBeLessThanOrEqual(hf.field[r.cells[i - 1]] + tallest * FALL_TOLERANCE);
-      if (r.pts.length >= 2) expect(drawnClimb(hf, smoothRiver(r.pts)).rise, `${r.id} climbs (seed ${seed})`).toBeLessThanOrEqual(tallest * FALL_TOLERANCE);
-    }
-    expect(field.water.climbs).toEqual([]);
-    proveBounds(field, dry, seed);
+    proveWater(field, dry, seed);
   }, 30000);
 
   // Review F1, round 2: the plate the reviewer found a seat in river ink on.
   // Under Agency, on the modelled catalog at seed 99, town spacing left
   // `everybody-is-lying` at (47.051, 392.998), 0.112 px from the drawn
-  // centreline of `walking-without-google-maps`. `prove` holds every seat on
-  // the plate clear of every river; this names the one that was not.
+  // centreline of `walking-without-google-maps`. `proveSeats` holds every
+  // seat on the plate clear of every river; this names the one that was not.
   it('seed 99 under Agency, modelled catalog: town spacing leaves no seat in a river\'s ink', () => {
     const state = { themes: ['agency'], media: [], status: [] };
     const modelledIndexer = CATALOGS[1].indexer;
-    const { field } = prove(modelledIndexer, state, 99);
-    const towns = computeTowns(modelledIndexer, state, field, { ...LANDED, ...PROOF_DIALS });
+    const opts = { ...LANDED, ...PROOF_DIALS };
+    const field = wetField(modelledIndexer, state, 99);
+    const towns = computeTowns(modelledIndexer, state, field, opts);
+    proveSeats(towns, computeTowns(modelledIndexer, state, field, { ...opts, townSpacing: 0 }), field, 99);
     const seat = /** @type {(typeof towns)[number]} */ (towns.find((t) => t.id === 'everybody-is-lying')).seat;
     const river = /** @type {(typeof field.water.rivers)[number]} */ (field.water.rivers.find((r) => r.id === 'walking-without-google-maps'));
     const line = smoothRiver(river.pts);
@@ -933,6 +983,45 @@ describe('the water under a filter and during the emergence', () => {
       off = Math.min(off, Math.hypot(seat.x - line[i - 1].x - dx * f, seat.y - line[i - 1].y - dy * f));
     }
     expect(off).toBeGreaterThanOrEqual(Math.max(LANDED_TUNERS.riverSpring, LANDED_TUNERS.riverMouth) / 2 + LANDED_TUNERS.riverClear);
+  }, 30000);
+
+  // Review F9: the three plates the reviewer measured a move past the dial
+  // on. Real seed 12345 under Agency, `the-fourth-boundary`, 113.34 px;
+  // modelled seed 5150 under Sovereignty, `judgment-at-scale`, 117.12 px;
+  // real seed 7 under Knowledge, Medium, over 117 px (older than the first
+  // repair round). Every town on each plate is held to the dial, and to dry
+  // ground clear of every water — the two must hold together.
+  it.each(/** @type {[number, number, string, string, import('../src/gate.js').FilterState][]} */ ([
+    [0, 12345, 'Agency', 'the-fourth-boundary', { themes: ['agency'], media: [], status: [] }],
+    [1, 5150, 'Sovereignty', 'judgment-at-scale', { themes: ['sovereignty'], media: [], status: [] }],
+    [0, 7, 'Knowledge', 'medium-outlet', { themes: ['knowledge'], media: [], status: [] }],
+  ]))('catalog %i, seed %i under %s: %s and every other town end within the farthest-move dial, on dry ground', (which, seed, _name, id, state) => {
+    const { indexer: idx } = CATALOGS[which];
+    const opts = { ...LANDED, ...PROOF_DIALS };
+    const field = wetField(idx, state, seed);
+    const hf = field.heightfield;
+    const towns = computeTowns(idx, state, field, opts);
+    const unspaced = computeTowns(idx, state, field, { ...opts, townSpacing: 0 });
+    proveSeats(towns, unspaced, field, seed);
+    const coast = COAST_FRACTION * hf.max;
+    const paintedSea = seaMask(hf, coast);
+    for (const t of towns) {
+      expect(paintedSea[Math.round(t.seat.y / hf.cell) * hf.cols + Math.round(t.seat.x / hf.cell)], `${t.id} seat in the drawn sea`).toBe(0);
+      expect(sampleField(hf, t.seat.x, t.seat.y), `${t.id} seat below the drawn coast`).toBeGreaterThan(coast);
+      expect(isWet(field.water, hf, t.seat.x, t.seat.y), `${t.id} seat in a lake`).toBe(false);
+    }
+    // The named town really was moved, and stopped inside the dial.
+    const at = (/** @type {typeof towns} */ list) => /** @type {(typeof towns)[number]} */ (list.find((t) => t.id === id)).seat;
+    const moved = Math.hypot(at(towns).x - at(unspaced).x, at(towns).y - at(unspaced).y);
+    expect(moved).toBeGreaterThan(1);
+    expect(moved).toBeLessThanOrEqual(TOWN_DEFAULTS.townShift + 1e-6);
+    // Settlements still stand the merge gap apart.
+    const leads = towns.filter((t) => t.id === t.town);
+    for (let i = 0; i < leads.length; i++) {
+      for (let j = i + 1; j < leads.length; j++) {
+        expect(Math.hypot(leads[i].seat.x - leads[j].seat.x, leads[i].seat.y - leads[j].seat.y), `${leads[i].id} lands on ${leads[j].id}`).toBeGreaterThanOrEqual(TOWN_DEFAULTS.boroughGap);
+      }
+    }
   }, 30000);
 
   it('no water while any peak is still rising; the water arrives when the last one stands', () => {

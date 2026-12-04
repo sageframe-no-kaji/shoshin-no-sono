@@ -12,6 +12,7 @@ import {
   clusterSeats,
   partitionBoroughs,
   boroughSeat,
+  boroughSeatWhere,
   addOpenLandmarks,
   bodyRadius,
   spreadSeats,
@@ -335,6 +336,21 @@ describe('merging and boroughs (ho-08.2)', () => {
     expect(boroughSeat([], { x: 3, y: 4 })).toEqual({ seat: { x: 3, y: 4 }, blocks: [] });
   });
 
+  it('boroughSeatWhere seats a borough only on a building standing where it is allowed (review F9)', () => {
+    const blocks = [blk(10, 0), blk(12, 0), blk(20, 0)];
+    const origin = { x: 100, y: 50 };
+    // Asked nothing, it is boroughSeat.
+    expect(boroughSeatWhere(blocks, origin)).toEqual(boroughSeat(blocks, origin));
+    // The central building (112) is not allowed: the most central of the rest.
+    expect(boroughSeatWhere(blocks, origin, [], 0, (p) => p.x !== 112)?.seat).toEqual({ x: 110, y: 50 });
+    // Clear of other seats among the allowed ones only; or as clear as they go.
+    expect(boroughSeatWhere(blocks, origin, [{ x: 108, y: 50 }], 3, (p) => p.x < 115)?.seat).toEqual({ x: 112, y: 50 });
+    expect(boroughSeatWhere(blocks, origin, [{ x: 111, y: 50 }], 50, (p) => p.x > 115)?.seat).toEqual({ x: 120, y: 50 });
+    // No building where a seat may stand: no seat.
+    expect(boroughSeatWhere(blocks, origin, [], 0, () => false)).toBeNull();
+    expect(boroughSeatWhere([], { x: 3, y: 4 }, [], 0, () => false)).toEqual({ seat: { x: 3, y: 4 }, blocks: [] });
+  });
+
   it('boroughSeat keeps clear of other seats, or as clear as its buildings allow', () => {
     const blocks = [blk(10, 0), blk(12, 0), blk(20, 0)];
     const origin = { x: 100, y: 50 };
@@ -480,5 +496,45 @@ describe('merging and boroughs (ho-08.2)', () => {
   it('each move goes through settle', () => {
     const out = spreadSeats([{ x: 0, y: 0 }, { x: 10, y: 0 }], () => 40, [1, 1], [true, false], 100, (p) => ({ x: p.x, y: 7 }));
     expect(out[1].y).toBe(7);
+  });
+
+  it('the limit holds for where settle puts a town, not only for where it was pushed (review F9)', () => {
+    const seats = [{ x: 0, y: 0 }, { x: 10, y: 0 }];
+    // The push is capped at 30 from (10, 0); settling then steps 12 px farther out. That is past the limit: the town stays.
+    const out = spreadSeats(seats, () => 100, [1, 1], [true, false], 30, (p) => ({ x: p.x + 12, y: p.y }));
+    expect(out[1]).toEqual({ x: 10, y: 0 });
+    // A settle that keeps inside the limit is taken, and is told which town it is settling.
+    /** @type {number[]} */
+    const asked = [];
+    const kept = spreadSeats(seats, () => 100, [1, 1], [true, false], 30, (p, i) => {
+      asked.push(i);
+      return { x: Math.min(p.x, 35), y: 3 };
+    });
+    expect(kept[1]).toEqual({ x: 35, y: 3 });
+    expect(Math.hypot(kept[1].x - 10, kept[1].y)).toBeLessThanOrEqual(30);
+    expect(new Set(asked)).toEqual(new Set([1]));
+  });
+
+  it('two towns left on top of one another are parted by drawing one back toward where it started', () => {
+    // A fixed town at the origin pushes the middle town east, to the end of
+    // its reach (50) — onto a third town, also fixed, that it started 50 px
+    // clear of. Crowded is accepted there; standing 0 px apart is not.
+    const seats = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 60, y: 0 }];
+    const need = (/** @type {number} */ i, /** @type {number} */ j) => (i === 0 || j === 0 ? 200 : 1);
+    const crowded = spreadSeats(seats, need, [1, 1, 1], [true, false, true], 50);
+    expect(crowded[1]).toEqual({ x: 60, y: 0 });
+    const parted = spreadSeats(seats, need, [1, 1, 1], [true, false, true], 50, undefined, [], 12);
+    expect(parted[1]).toEqual({ x: 45, y: 0 }); // back by tenths of its move until 12 clear
+    expect(parted[0]).toEqual(seats[0]);
+    expect(parted[2]).toEqual(seats[2]);
+    // With nowhere to stand clear — every step back is still within the floor of a fixed neighbour — they stay.
+    const stuck = spreadSeats(seats, need, [1, 1, 1], [true, false, true], 50, undefined, [], 55);
+    expect(stuck[1]).toEqual({ x: 60, y: 0 });
+    // A railed town is drawn back along its rail; one whose rail has no place for it stays.
+    const rail = (/** @type {{x:number,y:number}} */ p) => ({ x: p.x, y: 0 });
+    expect(spreadSeats(seats, need, [1, 1, 1], [true, false, true], 50, undefined, [null, rail, null], 12)[1]).toEqual({ x: 45, y: 0 });
+    let calls = 0;
+    const once = (/** @type {{x:number,y:number}} */ p) => (calls++ === 0 || p.x >= 60 ? { x: 60, y: 0 } : null);
+    expect(spreadSeats(seats, need, [1, 1, 1], [true, false, true], 50, undefined, [null, once, null], 12)[1]).toEqual({ x: 60, y: 0 });
   });
 });
