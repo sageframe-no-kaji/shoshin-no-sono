@@ -911,18 +911,30 @@ export function bodyRadius(blocks) {
  * way and a `fixed` town none; no town ends farther than `maxShift` from
  * where it started, and each move goes through `settle` (dry ground, clear of
  * the furniture). A few rounds, so a town pushed into a third is moved on.
+ *
+ * A town with a `rail` keeps to it (joint review, finding F3 — a river town
+ * stays on its bank, and the practitioner's direction is that the river
+ * wins). The rail takes the place the push would carry the town to and
+ * returns the nearest place the town may actually stand — for a river town,
+ * the bank beside it, so the town slides along its river — or null where
+ * there is none, and then the town stays where it was that round. A free
+ * neighbour gives all the way to a railed town; two railed towns share the
+ * push by weight like any others. A railed town that cannot both keep its
+ * rail and clear a neighbour keeps its rail and stays crowded.
  * @param {Point[]} seats
  * @param {(i: number, j: number) => number} need the distance two towns must keep
  * @param {number[]} mass heavier towns move less
  * @param {boolean[]} fixed towns that never move
  * @param {number} maxShift
  * @param {(p: Point) => Point} [settle]
+ * @param {(((p: Point) => Point | null) | null | undefined)[]} [rails] one per town, or none
  * @returns {Point[]}
  */
-export function spreadSeats(seats, need, mass, fixed, maxShift, settle = (p) => p) {
+export function spreadSeats(seats, need, mass, fixed, maxShift, settle = (p) => p, rails = []) {
   const pos = seats.map((p) => ({ x: p.x, y: p.y }));
   for (let round = 0; round < 24; round++) {
     let moved = false;
+    const before = pos.map((p) => ({ x: p.x, y: p.y }));
     for (let i = 0; i < pos.length; i++) {
       for (let j = i + 1; j < pos.length; j++) {
         if (fixed[i] && fixed[j]) continue;
@@ -940,7 +952,8 @@ export function spreadSeats(seats, need, mass, fixed, maxShift, settle = (p) => 
         }
         const push = want - Math.hypot(pos[j].x - pos[i].x, pos[j].y - pos[i].y);
         const total = mass[i] + mass[j];
-        const shareI = fixed[i] ? 0 : fixed[j] ? 1 : mass[j] / total;
+        const railed = Boolean(rails[i]) !== Boolean(rails[j]);
+        const shareI = fixed[i] ? 0 : fixed[j] ? 1 : railed ? (rails[i] ? 0 : 1) : mass[j] / total;
         pos[i].x -= (dx / d) * push * shareI;
         pos[i].y -= (dy / d) * push * shareI;
         pos[j].x += (dx / d) * push * (1 - shareI);
@@ -955,7 +968,14 @@ export function spreadSeats(seats, need, mass, fixed, maxShift, settle = (p) => 
       const dy = pos[i].y - seats[i].y;
       const d = Math.hypot(dx, dy);
       const held = d > maxShift ? { x: seats[i].x + (dx / d) * maxShift, y: seats[i].y + (dy / d) * maxShift } : pos[i];
-      pos[i] = settle(held);
+      const rail = rails[i];
+      if (!rail) {
+        pos[i] = settle(held);
+        continue;
+      }
+      // On its rail, and still no farther than the cap from where it started.
+      const on = rail(held);
+      pos[i] = on && Math.hypot(on.x - seats[i].x, on.y - seats[i].y) <= maxShift + 1e-6 ? on : before[i];
     }
   }
   return pos;

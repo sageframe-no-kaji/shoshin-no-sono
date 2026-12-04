@@ -427,6 +427,42 @@ describe('merging and boroughs (ho-08.2)', () => {
     expect(Math.abs(out[0].x)).toBeLessThan(Math.abs(out[1].x - 10));
   });
 
+  // Review F3 — the river wins: a town with a rail keeps to it.
+  it('spreadSeats: a free town gives all the way to a railed one, which does not move', () => {
+    /** @param {{x:number,y:number}} p */
+    const rail = (p) => ({ x: p.x, y: 0 });
+    const out = spreadSeats([{ x: 0, y: 0 }, { x: 10, y: 0 }], () => 40, [1, 9], [false, false], 100, undefined, [rail, null]);
+    expect(out[0]).toEqual({ x: 0, y: 0 }); // lighter, and still it stays: it is on its river
+    expect(out[1].x).toBeCloseTo(40);
+  });
+
+  it('spreadSeats: two railed towns slide apart along the rail and end on it', () => {
+    /** @param {{x:number,y:number}} p */
+    const rail = (p) => ({ x: p.x, y: 0 });
+    const out = spreadSeats([{ x: 0, y: 0 }, { x: 6, y: 0 }], () => 40, [1, 1], [false, false], 100, undefined, [rail, rail]);
+    expect(out[0].y).toBe(0);
+    expect(out[1].y).toBe(0);
+    expect(out[1].x - out[0].x).toBeGreaterThanOrEqual(40 - 0.02);
+  });
+
+  it('spreadSeats: a railed town pushed off its rail by a fixed one is set back on it, and slides', () => {
+    // The fixed town stands just off the rail, so the push is mostly across it.
+    /** @param {{x:number,y:number}} p */
+    const rail = (p) => ({ x: p.x, y: 0 });
+    const out = spreadSeats([{ x: 0, y: 12 }, { x: 5, y: 0 }], () => 40, [1, 1], [true, false], 200, undefined, [null, rail]);
+    expect(out[0]).toEqual({ x: 0, y: 12 });
+    expect(out[1].y).toBe(0);
+    expect(Math.hypot(out[1].x, out[1].y - 12)).toBeGreaterThanOrEqual(40 - 0.02);
+  });
+
+  it('spreadSeats: a railed town with nowhere on its rail to go stays put, crowded', () => {
+    const seats = [{ x: 0, y: 0 }, { x: 10, y: 0 }];
+    // No bank there at all.
+    expect(spreadSeats(seats, () => 40, [1, 1], [true, false], 100, undefined, [null, () => null])[1]).toEqual({ x: 10, y: 0 });
+    // A rail that would carry it past the cap on how far a town moves.
+    expect(spreadSeats(seats, () => 40, [1, 1], [true, false], 100, undefined, [null, (p) => ({ x: p.x + 500, y: 0 })])[1]).toEqual({ x: 10, y: 0 });
+  });
+
   it('a fixed town never moves; towns already clear are left alone', () => {
     const seats = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 500, y: 0 }];
     const out = spreadSeats(seats, () => 40, [1, 1, 1], [true, false, false], 100);

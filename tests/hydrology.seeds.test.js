@@ -367,6 +367,35 @@ function proveTowns(towns, field, seed) {
     expect(shore, `the capital is off the shore (seed ${seed})`).toBeLessThanOrEqual(TOWN_DEFAULTS.shoreStandoff + 2 * hf.cell);
   }
 
+  /** Distance from a point to a segment. @param {{x:number,y:number}} p @param {{x:number,y:number}} a @param {{x:number,y:number}} b */
+  const segDist = (p, a, b) => {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const len = dx * dx + dy * dy;
+    const f = len > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len)) : 0;
+    return Math.hypot(p.x - a.x - dx * f, p.y - a.y - dy * f);
+  };
+
+  // The river wins (review F3; the practitioner's direction for the repair).
+  // Every settlement whose lead was seated by the river rule ends on the bank
+  // of that river AS DRAWN — within the bank dial of `smoothRiver(pts)`,
+  // after town spacing. A river essay that is a borough of a river town
+  // counts through that town's seat, which is this same assertion. Not
+  // claimed: a river essay that merged into a town led by a writing that is
+  // not on a river stands where that town stands (ruling 1: a merged town
+  // stands on its heaviest member's seat).
+  for (const t of towns.filter((x) => x.riverTown)) {
+    const lead = town(t.town);
+    if (!lead.riverTown) continue;
+    const river = /** @type {(typeof field.water.rivers)[number]} */ (field.water.rivers.find((r) => r.kind === 'river' && r.id === lead.id));
+    const line = smoothRiver(river.pts);
+    let off = Infinity;
+    for (let i = 1; i < line.length; i++) off = Math.min(off, segDist(lead.seat, line[i - 1], line[i]));
+    expect(off, `${t.id}: its town ${lead.id} stands ${off.toFixed(2)} px from its river (seed ${seed})`).toBeLessThanOrEqual(TOWN_DEFAULTS.riverBank + 0.01);
+  }
+  // And the rule is in force: at least one town on this plate is a river town leading its own settlement.
+  expect(towns.some((x) => x.riverTown && x.town === x.id), `no river town at all (seed ${seed})`).toBe(true);
+
   // What the building proof below measures against.
   const blockScale = LANDED_TUNERS.townBlockScale;
   const riverInk = Math.max(LANDED_TUNERS.riverSpring, LANDED_TUNERS.riverMouth) / 2;
@@ -381,15 +410,6 @@ function proveTowns(towns, field, seed) {
       const ys = line.map((p) => p.y);
       return { id: r.id, line, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
     });
-  /** Distance from a point to a segment. @param {{x:number,y:number}} p @param {{x:number,y:number}} a @param {{x:number,y:number}} b */
-  const segDist = (p, a, b) => {
-    const dx = b.x - a.x;
-    const dy = b.y - a.y;
-    const len = dx * dx + dy * dy;
-    const f = len > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len)) : 0;
-    return Math.hypot(p.x - a.x - dx * f, p.y - a.y - dy * f);
-  };
-
   // Residents are the capital's boroughs and draw solid; a collected essay
   // (published by a venue, seated outside it) draws open.
   for (const id of ['the-bootstrapper-s-catch-22', 'everybody-is-making-out-with-ai-in-the-back-of-the-bus']) {

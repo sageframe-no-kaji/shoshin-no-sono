@@ -491,6 +491,9 @@ function fieldWater(indexer, state, seed, opts, works, active, heightfield, refM
  * @property {number} extent measured max corner radius (post-deform, for the label)
  * @property {boolean} match whether the town matches the active filter
  * @property {string} town the settlement this writing belongs to — its own id, or the lead member's id when it is a borough
+ * @property {boolean} riverTown seated by the river rule — on the bank of the river its essay argues into being. Where
+ *   it leads its settlement, the settlement's seat keeps to that bank through town spacing; as a borough of another
+ *   town it stands where that town does
  * @property {boolean} capital the capital city — its name is set in italic capitals under a ringed dot, on the city
  * @property {boolean} open drawn in outline: a collected essay — published through a venue, with a town of its own outside it
  */
@@ -588,39 +591,102 @@ function shoreSeat(field, dry, standoff) {
 }
 
 /**
- * A river town's seat (session 11): on the bank, part-way down the river its
- * essay argues into being. The point `frac` of the way along the drawn path,
- * stepped `bank` px off the channel to whichever side is buildable — the side
- * tried first is seeded from the essay, so towns on one river take both banks.
- * @param {Pt[]} pts the river's path, spring → mouth
- * @param {number} frac 0–1 along it @param {number} bank px off the channel
- * @param {number} side +1 or −1, the bank tried first
- * @param {(p: Pt) => boolean} dry
+ * A place on a river's bank: the point `s` px along the drawn line (spring →
+ * mouth, clamped to its ends), stepped `bank` px off the channel to one side.
+ * @param {Pt[]} line the river's drawn centreline @param {number} s
+ * @param {number} bank px off the channel @param {number} side +1 or −1
  * @returns {Pt}
  */
-function riverSeat(pts, frac, bank, side, dry) {
-  let total = 0;
-  for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
-  let left = Math.max(0, Math.min(1, frac)) * total;
+function bankPoint(line, s, bank, side) {
+  let left = Math.max(0, s);
   let i = 1;
-  while (i < pts.length - 1) {
-    const seg = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+  while (i < line.length - 1) {
+    const seg = Math.hypot(line[i].x - line[i - 1].x, line[i].y - line[i - 1].y);
     if (left <= seg) break;
     left -= seg;
     i++;
   }
-  const a = pts[i - 1];
-  const b = pts[i];
+  const a = line[i - 1];
+  const b = line[i];
   const seg = Math.hypot(b.x - a.x, b.y - a.y) || 1;
   const t = Math.min(1, left / seg);
-  const at = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
   const nx = -(b.y - a.y) / seg;
   const ny = (b.x - a.x) / seg;
-  for (const sgn of [side, -side]) {
-    const pt = { x: at.x + nx * bank * sgn, y: at.y + ny * bank * sgn };
-    if (dry(pt)) return pt;
+  return { x: a.x + (b.x - a.x) * t + nx * bank * side, y: a.y + (b.y - a.y) * t + ny * bank * side };
+}
+
+/** The length of a drawn line, px. @param {Pt[]} line @returns {number} */
+function lineLength(line) {
+  let total = 0;
+  for (let i = 1; i < line.length; i++) total += Math.hypot(line[i].x - line[i - 1].x, line[i].y - line[i - 1].y);
+  return total;
+}
+
+/**
+ * A river town's seat (session 11): on the bank, part-way down the river its
+ * essay argues into being. The point `frac` of the way along the drawn line,
+ * stepped `bank` px off the channel to whichever side is buildable — the side
+ * tried first is seeded from the essay, so towns on one river take both banks.
+ * Where neither bank is buildable there, the nearest place along the river
+ * where one is: the town keeps its bank and gives up its exact place on the
+ * river (joint review, finding F3). Null when the river has no buildable bank
+ * at all.
+ * @param {Pt[]} line the river's drawn centreline, spring → mouth
+ * @param {number} frac 0–1 along it @param {number} bank px off the channel
+ * @param {number} side +1 or −1, the bank tried first
+ * @param {(p: Pt) => boolean} ok buildable ground
+ * @returns {Pt | null}
+ */
+function riverSeat(line, frac, bank, side, ok) {
+  const total = lineLength(line);
+  const s0 = Math.max(0, Math.min(1, frac)) * total;
+  for (let d = 0; d <= total; d += 2) {
+    for (const s of d === 0 ? [s0] : [s0 + d, s0 - d]) {
+      if (s < 0 || s > total) continue;
+      for (const sgn of [side, -side]) {
+        const pt = bankPoint(line, s, bank, sgn);
+        if (ok(pt)) return pt;
+      }
+    }
   }
-  return at;
+  return null;
+}
+
+/**
+ * The bank beside a point: the place on the river's bank nearest to `p`, on
+ * p's own side of the channel where that is buildable, else across it. This
+ * is how a river town gives way to a neighbour — whatever pushes it, it is
+ * set back on its bank, so it slides along its river. Null where neither
+ * bank is buildable there.
+ * @param {Pt[]} line the river's drawn centreline @param {Pt} p
+ * @param {number} bank px off the channel @param {(p: Pt) => boolean} ok
+ * @returns {Pt | null}
+ */
+function bankBeside(line, p, bank, ok) {
+  let best = Infinity;
+  let s = 0;
+  let side = 1;
+  let walked = 0;
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1];
+    const dx = line[i].x - a.x;
+    const dy = line[i].y - a.y;
+    const len2 = dx * dx + dy * dy;
+    const seg = Math.sqrt(len2);
+    const t = len2 > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2)) : 0;
+    const d = Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t);
+    if (d < best) {
+      best = d;
+      s = walked + seg * t;
+      side = dx * (p.y - a.y) - dy * (p.x - a.x) >= 0 ? 1 : -1;
+    }
+    walked += seg;
+  }
+  for (const sgn of [side, -side]) {
+    const pt = bankPoint(line, s, bank, sgn);
+    if (ok(pt)) return pt;
+  }
+  return null;
 }
 
 /**
@@ -721,6 +787,10 @@ export function computeTowns(indexer, state, field, opts = {}) {
   // ---- seats ----
   /** @type {Map<string, Pt>} */
   const seats = new Map();
+  /** The towns seated by the river rule, and the drawn line each stands beside. @type {Map<string, Pt[]>} */
+  const riverOf = new Map();
+  /** Buildable, and clear of the furniture. @param {Pt} p */
+  const buildable = (p) => dry(p) && nudgeOutOfReserves(p, reserves, 24) === p;
   /** @type {Work[]} */
   const beside = [];
   /** @type {Work[]} */
@@ -741,8 +811,13 @@ export function computeTowns(indexer, state, field, opts = {}) {
     }
     const river = water.rivers.find((r) => r.kind === 'river' && r.id === w.id && r.pts.length >= 2);
     if (river) {
+      // On the bank of the river as it is drawn, clear of the furniture.
+      const line = smoothRiver(river.pts);
       const side = hashSeed(w.id, seed) % 2 === 0 ? 1 : -1;
-      seats.set(w.id, settle(riverSeat(river.pts, o.riverSeat, o.riverBank, side, dry)));
+      const onBank = riverSeat(line, o.riverSeat, o.riverBank, side, buildable);
+      if (onBank) riverOf.set(w.id, line);
+      // A river with no buildable bank anywhere: the nearest dry ground to its middle.
+      seats.set(w.id, onBank ?? settle(bankPoint(line, o.riverSeat * lineLength(line), 0, 1)));
     } else if (indexer.getOutgoing(w.id).some((e) => peakPos.has(e.target))) {
       later.push(w); // leans on any edge to a peak (the ho-07 fallback)
     } else if (capital && indexer.venueWorks(w.id).length === 0 && isTown.has(indexer.venue(w.id) ?? '')) {
@@ -945,7 +1020,10 @@ export function computeTowns(indexer, state, field, opts = {}) {
   }
   // No town runs into another (practitioner, 2026-12-04): settlements are
   // moved apart until each pair stands clear by the sum of their sizes. The
-  // capital stays on its shore; the lighter town gives way.
+  // capital stays on its shore; the lighter town gives way. And the river
+  // wins (practitioner, on review F3): a settlement whose lead was seated on
+  // a river's bank keeps that bank — it may slide along its river to clear a
+  // neighbour, and a neighbour that is not on a river gives way to it.
   const radii = plans.map((p) => bodyRadius(p.grown.blocks));
   const stand =
     o.townSpacing > 0
@@ -956,6 +1034,10 @@ export function computeTowns(indexer, state, field, opts = {}) {
           plans.map((p) => p.hasCapital),
           o.townShift,
           settle,
+          plans.map((p) => {
+            const line = riverOf.get(works[p.lead].id);
+            return line ? (/** @type {Pt} */ at) => bankBeside(line, at, o.riverBank, buildable) : null;
+          }),
         )
       : plans.map((p) => p.home);
   // The plate's water boundary holds for the FINAL seat (review F1): a seat
@@ -1013,6 +1095,7 @@ export function computeTowns(indexer, state, field, opts = {}) {
         match: matchesFilter(w, state),
         town: works[lead].id,
         capital: w.id === CAPITAL,
+        riverTown: riverOf.has(w.id),
         open,
       });
     });

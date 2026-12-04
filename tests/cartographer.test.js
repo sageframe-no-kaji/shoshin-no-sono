@@ -746,6 +746,43 @@ describe('computeTowns — the capital and the towns (ho-08.2)', () => {
       expect(footprintsInWater(moated, towns, 1)).toEqual([]);
     });
 
+    // Review F3 — the river wins. Town spacing used to move a river town
+    // with no thought for its river; it now keeps its bank and slides along.
+    /** Distance from a point to the river as drawn. @param {{x:number,y:number}} p */
+    const offRiver = (p) => footprintGap({ x: p.x, y: p.y, w: 0, h: 0, a: 0 }, 1, smoothRiver(pts));
+
+    it('a river town is marked, and stands on the bank of the river as drawn', () => {
+      expect(town('arguer', t).riverTown).toBe(true);
+      expect(town(CAPITAL, t).riverTown).toBe(false);
+      expect(offRiver(town('arguer', t).seat)).toBeCloseTo(9, 5);
+    });
+
+    it('however hard its neighbours crowd it, a river town ends on its bank', () => {
+      for (const townSpacing of [1.85, 4, 8]) {
+        const crowded = computeTowns(idx, empty, wet, { townSpacing, townShift: 200 });
+        const arguer = town('arguer', crowded);
+        expect(arguer.town).toBe('arguer'); // it leads its own settlement
+        expect(offRiver(arguer.seat), `spacing ${townSpacing}`).toBeLessThanOrEqual(9 + 1e-6);
+      }
+      // With spacing that wide something really was pushed: the towns do not stand where they did.
+      const wide = computeTowns(idx, empty, wet, { townSpacing: 8, townShift: 200 });
+      expect(wide.some((x) => dist(x.seat, town(x.id, t).seat) > 20)).toBe(true);
+    });
+
+    it('a river with no buildable bank anywhere: the town stands on the nearest dry ground and is no river town', () => {
+      const flood = new Uint8Array(hf.cols * hf.rows);
+      for (let j = 0; j < hf.rows; j++) {
+        for (let i = 0; i < hf.cols; i++) {
+          const p = { x: i * hf.cell, y: j * hf.cell };
+          if (Math.abs(p.x - spring.x) <= 16 && p.y >= spring.y - 16 && p.y <= spring.y + 96) flood[j * hf.cols + i] = 1;
+        }
+      }
+      const drowned = { ...field, water: { bodies: [{ ...lake, mask: flood }], rivers: [river], site: null, outletCut: 0 } };
+      const arguer = town('arguer', computeTowns(idx, empty, drowned));
+      expect(arguer.riverTown).toBe(false);
+      expect(isWet(drowned.water, hf, arguer.seat.x, arguer.seat.y)).toBe(false);
+    });
+
     it('where the site is known but no lake formed, the capital seats at the site', () => {
       const bare = { ...field, water: { bodies: [], rivers: [], site: centre, outletCut: 0 } };
       expect(town(CAPITAL, computeTowns(idx, empty, bare)).seat).toEqual(centre);
@@ -760,6 +797,8 @@ describe('computeTowns — the capital and the towns (ho-08.2)', () => {
       const seat = town('arguer', computeTowns(idx, empty, drowned)).seat;
       expect(isWet(drowned.water, hf, seat.x, seat.y)).toBe(false);
       expect(sampleField(hf, seat.x, seat.y)).toBeGreaterThan(0);
+      // It gave up its place half-way down, not its bank (review F3).
+      expect(offRiver(seat)).toBeLessThanOrEqual(9 + 1e-6);
     });
   });
 });
