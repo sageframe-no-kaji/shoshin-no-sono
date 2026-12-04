@@ -149,8 +149,11 @@ trail the launch. Required path, in order: close ho-08 (§1) → the verso (§2)
       (`445791d`, `d982b01`, `7f2e11c`): the venue query, the capital on the
       lake shore, Medium and the hamlet beside it, river towns, boroughs,
       outlined collected essays, the capital's landmarks, six tester dials.
-- [ ] **Land ho-08.2's dials by feel**, then the joint review of ho-08.1 and
-      ho-08.2. ← NEXT STEP
+- [x] **Land ho-08.2's dials by feel** — LANDED 2026-12-04 (practitioner),
+      with four fixes from the first look (towns kept apart, boroughs sized by
+      weight, outlined buildings shaded, clearings drawn before buildings) and
+      the capital's name set on the city in italic capitals. ho-08.2 CLOSED.
+- [ ] **The joint antagonist review of ho-08.1 and ho-08.2.** ← NEXT STEP
 - [ ] **`paired_with` twin-peaks call** — the last unmet "done means" bullet of
       ho-08. Data-sharpened: 3 edges, two inside ranges (sutra↔shodō in Kekkai,
       forteller↔palana in Shōjiki — the latter already pair-plus-sub-peak);
