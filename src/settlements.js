@@ -797,6 +797,100 @@ export function addOpenLandmarks(blocks, count, unit = SETTLEMENT_GRAMMAR.unit) 
 }
 
 /**
+ * Sample points over a building's DRAWN footprint (joint review, finding F2):
+ * the rectangle scaled about its own centre by the page's building-size dial
+ * and turned by the block's angle — the shape settlement-map.js draws. Always
+ * the four corners, the four edge midpoints and the centre; more, on an even
+ * grid, where a side is longer than twice `step`. In the block's own
+ * coordinate space.
+ * @param {Block} b @param {number} [scale] the building-size dial
+ * @param {number} [step] the widest spacing between samples, px
+ * @returns {Point[]}
+ */
+export function footprintPoints(b, scale = 1, step = Infinity) {
+  const a = (b.a || 0) * D2R;
+  const ca = Math.cos(a);
+  const sa = Math.sin(a);
+  const w = b.w * scale;
+  const h = b.h * scale;
+  const nu = Math.max(2, Math.ceil(w / step));
+  const nv = Math.max(2, Math.ceil(h / step));
+  /** @type {Point[]} */
+  const out = [];
+  for (let v = 0; v <= nv; v++) {
+    for (let u = 0; u <= nu; u++) {
+      const ox = (u / nu - 0.5) * w;
+      const oy = (v / nv - 0.5) * h;
+      out.push({ x: b.x + ox * ca - oy * sa, y: b.y + ox * sa + oy * ca });
+    }
+  }
+  return out;
+}
+
+/**
+ * The distance from a building's drawn footprint (see footprintPoints) to a
+ * polyline — 0 where the line touches or crosses the rectangle. Exact: each
+ * segment is turned into the rectangle's own frame and measured against the
+ * box. A single-point line measures the distance to that point.
+ * @param {Block} b @param {number} scale the building-size dial
+ * @param {Point[]} line in the block's coordinate space
+ * @returns {number}
+ */
+export function footprintGap(b, scale, line) {
+  const a = (b.a || 0) * D2R;
+  const ca = Math.cos(a);
+  const sa = Math.sin(a);
+  const hw = (b.w * scale) / 2;
+  const hh = (b.h * scale) / 2;
+  /** Into the box's frame. @param {Point} p @returns {Point} */
+  const local = (p) => ({ x: (p.x - b.x) * ca + (p.y - b.y) * sa, y: -(p.x - b.x) * sa + (p.y - b.y) * ca });
+  /** A point to the box. @param {Point} p */
+  const toBox = (p) => Math.hypot(Math.max(0, Math.abs(p.x) - hw), Math.max(0, Math.abs(p.y) - hh));
+  /** A point to a segment. @param {Point} p @param {Point} s @param {Point} e */
+  const toSeg = (p, s, e) => {
+    const dx = e.x - s.x;
+    const dy = e.y - s.y;
+    const len = dx * dx + dy * dy;
+    const t = len > 0 ? Math.max(0, Math.min(1, ((p.x - s.x) * dx + (p.y - s.y) * dy) / len)) : 0;
+    return Math.hypot(p.x - s.x - dx * t, p.y - s.y - dy * t);
+  };
+  const corners = [{ x: -hw, y: -hh }, { x: hw, y: -hh }, { x: hw, y: hh }, { x: -hw, y: hh }];
+  if (line.length === 0) return Infinity;
+  const pts = line.map(local);
+  let best = toBox(pts[0]);
+  for (let i = 1; i < pts.length && best > 0; i++) {
+    const s = pts[i - 1];
+    const e = pts[i];
+    // Does the segment pass through the box? Clip it to the two slabs.
+    let t0 = 0;
+    let t1 = 1;
+    let through = true;
+    for (const [from, d, half] of [[s.x, e.x - s.x, hw], [s.y, e.y - s.y, hh]]) {
+      if (Math.abs(d) < 1e-12) {
+        if (Math.abs(from) > half) through = false;
+        continue;
+      }
+      const ta = (-half - from) / d;
+      const tb = (half - from) / d;
+      t0 = Math.max(t0, Math.min(ta, tb));
+      t1 = Math.min(t1, Math.max(ta, tb));
+    }
+    if (through && t0 <= t1) return 0;
+    // Apart: the nearest pair is an end of the segment or a corner of the box.
+    best = Math.min(best, toBox(e), ...corners.map((c) => toSeg(c, s, e)));
+  }
+  return best;
+}
+
+/**
+ * Do two buildings' full (unscaled) footprints overlap?
+ * @param {Block} a @param {Block} b @returns {boolean}
+ */
+export function blocksOverlap(a, b) {
+  return sat(corn(a), corn(b));
+}
+
+/**
  * How much ground a settlement takes, as one radius (ho-08.2): the root-mean-
  * square distance of its buildings from its centre. The measured `extent` is
  * the farthest corner, which one stray house sets; this is the body of the

@@ -1190,3 +1190,54 @@ export function isAbove(hf, x, y, floor) {
   const j = Math.max(0, Math.min(rows - 1, Math.round(y / cell)));
   return field[j * cols + i] > floor && sample(hf, x, y) > floor;
 }
+
+/**
+ * Is a field point within `pad` px of drawn standing water (a lake, a
+ * mountain lake, a pond)? Stricter than isWet, which asks only about the one
+ * grid sample nearest the point: the plate paints a body's cells as squares
+ * and fills the land's contour at the water level, which runs through the
+ * grid squares beside those cells, then strokes it. So a point is near water
+ * when any grid sample of the squares it lies in — widened by `pad` — is in a
+ * drawn body (joint review, finding F2).
+ * @param {Water} water @param {Heightfield} hf @param {number} x @param {number} y
+ * @param {number} [pad] px — half the shoreline's stroke
+ * @returns {boolean}
+ */
+export function nearStandingWater(water, hf, x, y, pad = 0) {
+  if (water.bodies.length === 0) return false;
+  const { cols, rows, cell } = hf;
+  // Clamped at both ends: a point off the sheet is judged by the sheet's edge.
+  const i0 = Math.max(0, Math.min(cols - 1, Math.floor((x - pad) / cell)));
+  const i1 = Math.max(0, Math.min(cols - 1, Math.ceil((x + pad) / cell)));
+  const j0 = Math.max(0, Math.min(rows - 1, Math.floor((y - pad) / cell)));
+  const j1 = Math.max(0, Math.min(rows - 1, Math.ceil((y + pad) / cell)));
+  for (const b of water.bodies) {
+    if (b.outline.length === 0) continue;
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) if (b.mask[j * cols + i] === 1) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Is the ground around a field point above an elevation — every grid sample
+ * of the squares the point lies in, widened by `pad`? Stricter than isAbove:
+ * no part of the painted sea and no stretch of the coast's contour can come
+ * within `pad` of a point that passes (joint review, finding F2).
+ * @param {Heightfield} hf @param {number} x @param {number} y @param {number} floor
+ * @param {number} [pad] px
+ * @returns {boolean}
+ */
+export function standsAbove(hf, x, y, floor, pad = 0) {
+  const { field, cols, rows, cell } = hf;
+  // Clamped at both ends: a point off the sheet is judged by the sheet's edge.
+  const i0 = Math.max(0, Math.min(cols - 1, Math.floor((x - pad) / cell)));
+  const i1 = Math.max(0, Math.min(cols - 1, Math.ceil((x + pad) / cell)));
+  const j0 = Math.max(0, Math.min(rows - 1, Math.floor((y - pad) / cell)));
+  const j1 = Math.max(0, Math.min(rows - 1, Math.ceil((y + pad) / cell)));
+  for (let j = j0; j <= j1; j++) {
+    for (let i = i0; i <= i1; i++) if (!(field[j * cols + i] > floor)) return false;
+  }
+  return true;
+}

@@ -367,6 +367,29 @@ function proveTowns(towns, field, seed) {
     expect(shore, `the capital is off the shore (seed ${seed})`).toBeLessThanOrEqual(TOWN_DEFAULTS.shoreStandoff + 2 * hf.cell);
   }
 
+  // What the building proof below measures against.
+  const blockScale = LANDED_TUNERS.townBlockScale;
+  const riverInk = Math.max(LANDED_TUNERS.riverSpring, LANDED_TUNERS.riverMouth) / 2;
+  const coast = COAST_FRACTION * hf.max;
+  const paintedSea = seaMask(hf, coast);
+  const standing = field.water.bodies.filter((b) => b.outline.length > 0);
+  const channels = field.water.rivers
+    .filter((r) => r.pts.length >= 2)
+    .map((r) => {
+      const line = smoothRiver(r.pts);
+      const xs = line.map((p) => p.x);
+      const ys = line.map((p) => p.y);
+      return { id: r.id, line, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+    });
+  /** Distance from a point to a segment. @param {{x:number,y:number}} p @param {{x:number,y:number}} a @param {{x:number,y:number}} b */
+  const segDist = (p, a, b) => {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const len = dx * dx + dy * dy;
+    const f = len > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len)) : 0;
+    return Math.hypot(p.x - a.x - dx * f, p.y - a.y - dy * f);
+  };
+
   // Residents are the capital's boroughs and draw solid; a collected essay
   // (published by a venue, seated outside it) draws open.
   for (const id of ['the-bootstrapper-s-catch-22', 'everybody-is-making-out-with-ai-in-the-back-of-the-bus']) {
@@ -376,15 +399,49 @@ function proveTowns(towns, field, seed) {
   for (const t of towns) {
     expect(t.blocks.length, `${t.id} has no building (seed ${seed})`).toBeGreaterThan(0);
     expect(t.blocks.every((b) => Boolean(b.open) === (t.open || Boolean(b.terra && b.open)))).toBe(true);
-    // No building in the water — a lake or the sea. (The capital's own
-    // landmark stands on its seat, which is proven dry above.)
-    for (const b of t.blocks) {
-      if (b.terra) continue;
-      const x = t.seat.x + b.x;
-      const y = t.seat.y + b.y;
-      expect(isWet(field.water, hf, x, y), `${t.id} has a building in a lake (seed ${seed})`).toBe(false);
-      expect(sampleField(hf, x, y), `${t.id} has a building in the sea (seed ${seed})`).toBeGreaterThan(0);
-    }
+    // No building stands in water (review F2) — the building as the plate
+    // DRAWS it: a rectangle turned by its angle, at the page's building size,
+    // sampled at its corners, its edge midpoints and every pixel of its
+    // outline, with its centre. Every building: landmarks and the one a town
+    // is given back when all of its own were in the water. This used to look
+    // at one point per building, skip the landmarks and know no river.
+    t.blocks.forEach((b, k) => {
+      const what = `${t.id} building ${k}${b.terra ? ' (landmark)' : ''}`;
+      const cx = t.seat.x + b.x;
+      const cy = t.seat.y + b.y;
+      const rad = ((b.a || 0) * Math.PI) / 180;
+      const hw = (b.w * blockScale) / 2;
+      const hh = (b.h * blockScale) / 2;
+      /** @type {[number, number][]} unit-square positions: centre, corners, edge midpoints, then the outline */
+      const uv = [[0, 0], [-1, -1], [1, -1], [1, 1], [-1, 1], [0, -1], [1, 0], [0, 1], [-1, 0]];
+      const perSide = Math.ceil(2 * Math.max(hw, hh));
+      for (let q = 1; q < perSide; q++) {
+        const f = (q / perSide) * 2 - 1;
+        uv.push([f, -1], [f, 1], [-1, f], [1, f]);
+      }
+      const near = channels.filter((c) => cx > c.x0 - 20 && cx < c.x1 + 20 && cy > c.y0 - 20 && cy < c.y1 + 20);
+      for (const [u, v] of uv) {
+        const p = { x: cx + u * hw * Math.cos(rad) - v * hh * Math.sin(rad), y: cy + u * hw * Math.sin(rad) + v * hh * Math.cos(rad) };
+        const at = `at (${p.x.toFixed(1)}, ${p.y.toFixed(1)}) (seed ${seed})`;
+        // Standing water: the cells a body is painted on, and the grid squares its shore contour runs through.
+        const i0 = Math.floor(p.x / hf.cell);
+        const j0 = Math.floor(p.y / hf.cell);
+        for (const body of standing) {
+          for (const [di, dj] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+            if (body.mask[Math.min(hf.rows - 1, j0 + dj) * hf.cols + Math.min(hf.cols - 1, i0 + di)] === 1) expect.fail(`${what} lies in a ${body.kind} ${at}`);
+          }
+        }
+        // The sea: the painted mask at the coast level, and the coastline's own contour.
+        if (paintedSea[Math.round(p.y / hf.cell) * hf.cols + Math.round(p.x / hf.cell)] !== 0) expect.fail(`${what} lies in the drawn sea ${at}`);
+        if (!(sampleField(hf, p.x, p.y) > coast)) expect.fail(`${what} lies below the drawn coast ${at}`);
+        // A river: nearer its drawn centreline than half its heaviest stroke.
+        for (const c of near) {
+          for (let i = 1; i < c.line.length; i++) {
+            if (segDist(p, c.line[i - 1], c.line[i]) <= riverInk) expect.fail(`${what} lies on the river ${c.id} ${at}`);
+          }
+        }
+      }
+    });
   }
   expect(capital.blocks.filter((b) => b.terra && !b.open)).toHaveLength(1);
 }

@@ -11,6 +11,8 @@ import {
   computeWater,
   isWet,
   isAbove,
+  nearStandingWater,
+  standsAbove,
   nudgeDry,
   riverLine,
   holdLine,
@@ -732,5 +734,42 @@ describe('isWet and nudgeDry', () => {
     expect(isAbove(hf, 1.4 * c, 2 * c, 1)).toBe(false); // smooth ground 1.6, nearest sample 0
     expect(isAbove(hf, 1.9 * c, 1.9 * c, 3.5)).toBe(false); // nearest sample 4, smooth ground 3.24
     expect(isAbove(hf, 0, 0, -1)).toBe(true);
+  });
+
+  it('nearStandingWater reaches the grid squares beside a body, isWet only its own cells', () => {
+    const hf = makeHf(9, 9, () => 1);
+    const c = hf.cell;
+    const mask = new Uint8Array(81);
+    mask[4 * 9 + 4] = 1;
+    /** @type {any} — a hand-made body: only the fields the two functions read */
+    const body = { kind: 'pond', mask, outline: [{}] };
+    const water = { bodies: [body], rivers: [], site: null, outletCut: 0 };
+    const p = { x: 4.9 * c, y: 4 * c }; // nearest sample is (5, 4): dry by isWet
+    expect(isWet(water, hf, p.x, p.y)).toBe(false);
+    expect(nearStandingWater(water, hf, p.x, p.y)).toBe(true);
+    expect(nearStandingWater(water, hf, 5.1 * c, 4 * c)).toBe(false);
+    expect(nearStandingWater(water, hf, 5.1 * c, 4 * c, 0.2 * c)).toBe(true); // the pad
+    expect(nearStandingWater(noWater(), hf, p.x, p.y)).toBe(false);
+    // A body too small to draw wets nothing.
+    expect(nearStandingWater({ ...water, bodies: [{ ...body, outline: [] }] }, hf, p.x, p.y)).toBe(false);
+    // At the sheet's corner the search stays on the grid.
+    expect(nearStandingWater(water, hf, 0, 0, 3)).toBe(false);
+    const flooded = { ...water, bodies: [{ ...body, mask: new Uint8Array(81).fill(1) }] };
+    expect(nearStandingWater(flooded, hf, 4 * c, 20 * c)).toBe(true); // off the sheet, beside a flooded edge
+  });
+
+  it('standsAbove asks every grid sample around the point, widened by the pad', () => {
+    const hf = makeHf(5, 5, (x, y) => (x === 8 && y === 8 ? 0 : 4));
+    const c = hf.cell;
+    expect(standsAbove(hf, 0.5 * c, 0.5 * c, 1)).toBe(true);
+    expect(standsAbove(hf, 1.5 * c, 1.5 * c, 1)).toBe(false); // the low sample is a corner of its square
+    expect(standsAbove(hf, 0.9 * c, 0.5 * c, 1)).toBe(true);
+    expect(standsAbove(hf, 0.9 * c, 1.5 * c, 1, 0.2 * c)).toBe(false); // within the pad
+    expect(standsAbove(hf, 0, 0, -Infinity)).toBe(true);
+    expect(standsAbove(hf, 4 * c, 4 * c, 1, 2)).toBe(true); // at the corner the search stays on the grid
+    // Off the sheet a point is judged by the sheet's edge, never waved through.
+    const sea = makeHf(5, 5, () => 0);
+    expect(standsAbove(sea, 2 * c, 9 * c, 1)).toBe(false);
+    expect(standsAbove(sea, -3 * c, 2 * c, 1)).toBe(false);
   });
 });

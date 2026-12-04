@@ -15,6 +15,9 @@ import {
   addOpenLandmarks,
   bodyRadius,
   spreadSeats,
+  footprintPoints,
+  footprintGap,
+  blocksOverlap,
   SETTLEMENT_GRAMMAR,
 } from '../src/settlements.js';
 
@@ -364,6 +367,51 @@ describe('merging and boroughs (ho-08.2)', () => {
     const pts = [{ x: -10, y: 0 }, { x: 10, y: 0 }];
     expect(partitionBoroughs(blocks, pts).map((p) => p.length)).toEqual([4, 3]);
     expect(partitionBoroughs(blocks, pts, 0, [3, 1]).map((p) => p.length)).toEqual([5, 2]);
+  });
+
+  it('footprintPoints samples the drawn rectangle: corners, edge midpoints, centre — scaled and turned', () => {
+    const pts = footprintPoints({ x: 10, y: 20, w: 8, h: 4, a: 0 }, 0.5);
+    expect(pts).toHaveLength(9);
+    expect(pts).toContainEqual({ x: 8, y: 19 }); // a corner of the 4 × 2 drawn block
+    expect(pts).toContainEqual({ x: 12, y: 21 });
+    expect(pts).toContainEqual({ x: 10, y: 19 }); // an edge midpoint
+    expect(pts).toContainEqual({ x: 10, y: 20 }); // the centre
+    // Turned a quarter: the long side runs down the page.
+    const turned = footprintPoints({ x: 0, y: 0, w: 8, h: 4, a: 90 });
+    expect(Math.max(...turned.map((p) => Math.abs(p.y)))).toBeCloseTo(4);
+    expect(Math.max(...turned.map((p) => Math.abs(p.x)))).toBeCloseTo(2);
+    // A finer step adds samples and keeps the corners.
+    const fine = footprintPoints({ x: 0, y: 0, w: 8, h: 4, a: 0 }, 1, 1);
+    expect(fine).toHaveLength(9 * 5);
+    expect(fine).toContainEqual({ x: -4, y: -2 });
+    expect(fine).toContainEqual({ x: 4, y: 2 });
+  });
+
+  it('footprintGap measures from the drawn rectangle to a line, and is 0 where the line crosses it', () => {
+    const b = { x: 0, y: 0, w: 8, h: 4, a: 0 };
+    // A line passing 3 px beyond the right-hand side.
+    expect(footprintGap(b, 1, [{ x: 7, y: -50 }, { x: 7, y: 50 }])).toBeCloseTo(3);
+    // The same line against the block drawn at half size: 5 px away.
+    expect(footprintGap(b, 0.5, [{ x: 7, y: -50 }, { x: 7, y: 50 }])).toBeCloseTo(5);
+    // A line through the block between its sample points — no corner, midpoint or centre is near it.
+    expect(footprintGap(b, 1, [{ x: 2, y: -50 }, { x: 2.2, y: 50 }])).toBe(0);
+    // A line that ends inside the block, and one that lies along its axis.
+    expect(footprintGap(b, 1, [{ x: 1, y: 1 }, { x: 30, y: 1 }])).toBe(0);
+    expect(footprintGap(b, 1, [{ x: -30, y: 0 }, { x: 30, y: 0 }])).toBe(0);
+    // Parallel and outside: the slab test must not call it a crossing.
+    expect(footprintGap(b, 1, [{ x: -30, y: 5 }, { x: 30, y: 5 }])).toBeCloseTo(3);
+    // A slanted line off a corner: the corner is the nearest point.
+    expect(footprintGap(b, 1, [{ x: 4, y: 6 }, { x: 8, y: 2 }])).toBeCloseTo(Math.SQRT2 * 2);
+    // Turned 90°, the block is 4 wide: the line at x = 7 is 5 px off.
+    expect(footprintGap({ ...b, a: 90 }, 1, [{ x: 7, y: -50 }, { x: 7, y: 50 }])).toBeCloseTo(5);
+    // A single point, and no line at all.
+    expect(footprintGap(b, 1, [{ x: 4, y: 12 }])).toBeCloseTo(10);
+    expect(footprintGap(b, 1, [])).toBe(Infinity);
+  });
+
+  it('blocksOverlap tells touching buildings from clear ones', () => {
+    expect(blocksOverlap(blk(0, 0), blk(1, 0))).toBe(true);
+    expect(blocksOverlap(blk(0, 0), blk(40, 0))).toBe(false);
   });
 
   it('bodyRadius is the body of the town, not its farthest stray', () => {

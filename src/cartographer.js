@@ -15,7 +15,8 @@
 import { matchesFilter } from './filter.js';
 import { computePositions, buildHeightfield, hashSeed, applySeaDatum } from './field.js';
 import { layoutRanges, saddlePeaks } from './ranges.js';
-import { computeWater, noWater, nudgeDry, isWet, isAbove, WATER_DEFAULTS, COAST_FRACTION } from './hydrology.js';
+import { computeWater, noWater, nudgeDry, isWet, isAbove, standsAbove, nearStandingWater, WATER_DEFAULTS, COAST_FRACTION } from './hydrology.js';
+import { smoothRiver } from './river-map.js';
 import {
   townSeat,
   seatDownhill,
@@ -29,6 +30,9 @@ import {
   addOpenLandmarks,
   bodyRadius,
   spreadSeats,
+  footprintPoints,
+  footprintGap,
+  blocksOverlap,
   TOWN_DEFAULTS,
 } from './settlements.js';
 
@@ -498,10 +502,21 @@ function fieldWater(indexer, state, seed, opts, works, active, heightfield, refM
  *   density?: number, extentScale?: number, thresholds?: number[],
  *   boroughGap?: number, boroughLane?: number, boroughWeight?: number,
  *   townSpacing?: number, townShift?: number, besideDist?: number,
- *   shoreStandoff?: number, riverSeat?: number, riverBank?: number
+ *   shoreStandoff?: number, riverSeat?: number, riverBank?: number,
+ *   townBlockScale?: number, riverSpring?: number, riverMouth?: number,
+ *   riverClear?: number, riverDelta?: number, lakeWeight?: number
  * }} TownOpts
  * With a `seaFraction` datum in force the heightfield's sea is flat zero, and
  * town seats stop just above the shore (negative ground prohibits settlement).
+ *
+ * The last six are DISPLAY dials, owned by the page and read here by the names
+ * the page gives them, so that no building is placed where the page will draw
+ * water (joint review, finding F2). `townBlockScale` is the building-size dial
+ * — each block is drawn scaled about its own centre (default 1, the full
+ * block). `riverSpring`, `riverMouth` and `riverClear` are the river's stroke
+ * widths and its cream casing, `riverDelta` the length of the fan at a sea
+ * mouth, `lakeWeight` the shoreline's stroke; their defaults are the river
+ * and lake marks' own (0.5, 1.6, 1.2, 0, 0.7).
  */
 
 /**
@@ -807,10 +822,90 @@ export function computeTowns(indexer, state, field, opts = {}) {
   const levels = weights.map((wt) => sizeBand(wt, o.thresholds));
   /** Lead first: the capital where it is a member, else the heaviest writing. @param {number} a @param {number} b */
   const byLead = (a, b) => Number(works[b].id === CAPITAL) - Number(works[a].id === CAPITAL) || weights[b] - weights[a] || a - b;
-  /** No building in the water (practitioner, 2026-12-04) — but a settlement never vanishes. */
-  const dropWet = (/** @type {import('./settlements.js').Block[]} */ blocks, /** @type {Pt} */ seat) => {
-    const kept = blocks.filter((b) => b.terra || dry({ x: seat.x + b.x, y: seat.y + b.y }));
-    return kept.length > 0 || blocks.length === 0 ? kept : [{ ...blocks[0], x: 0, y: 0 }];
+
+  // No building stands in water (practitioner, 2026-12-04) — as it is DRAWN
+  // (review F2): the whole footprint, at the page's building size, stays
+  // clear of the sea out to the coastline, of every lake, mountain lake and
+  // pond with its shoreline stroke, and of every river's channel — the
+  // centreline that ships, half its heaviest stroke and its casing — with
+  // the fan at a sea mouth.
+  const blockScale = opts.townBlockScale ?? 1;
+  const shorePad = (opts.lakeWeight ?? 0.7) / 2;
+  const channel = Math.max(opts.riverSpring ?? 0.5, opts.riverMouth ?? 1.6) / 2 + (opts.riverClear ?? 1.2);
+  const fan = opts.riverDelta ?? 0;
+  const channels = water.rivers
+    .filter((r) => r.pts.length >= 2)
+    .map((r) => {
+      const line = smoothRiver(r.pts);
+      const xs = line.map((p) => p.x);
+      const ys = line.map((p) => p.y);
+      return {
+        line,
+        box: { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) },
+        // The fan spreads no wider than its own length around the mouth (river-map.js deltaPath).
+        mouth: r.mouth === 'sea' && fan > 0 ? [line[line.length - 1]] : null,
+      };
+    });
+  /** @typedef {import('./settlements.js').Block} Block */
+  const step = hf.cell / 2;
+  const slack = step * Math.SQRT1_2;
+  /** Is a building's drawn footprint on dry ground? @param {Block} b town-local @param {Pt} seat */
+  const standsDry = (b, seat) => {
+    const at = { ...b, x: seat.x + b.x, y: seat.y + b.y };
+    // Samples no more than `step` apart leave no point of the footprint
+    // farther than `slack` from one, so the padded tests cover all of it.
+    for (const p of footprintPoints(at, blockScale, step)) {
+      if (p.x < 0 || p.y < 0 || p.x > hf.width || p.y > hf.height) return false; // off the sheet
+      if (!standsAbove(hf, p.x, p.y, floor, slack) || nearStandingWater(water, hf, p.x, p.y, slack + shorePad)) return false;
+    }
+    const reach = (Math.hypot(b.w, b.h) * blockScale) / 2 + channel + fan + 2;
+    for (const c of channels) {
+      if (at.x < c.box.x0 - reach || at.x > c.box.x1 + reach || at.y < c.box.y0 - reach || at.y > c.box.y1 + reach) continue;
+      if (footprintGap(at, blockScale, c.line) < channel) return false;
+      if (c.mouth && footprintGap(at, blockScale, c.mouth) < fan + 2 + channel) return false;
+    }
+    return true;
+  };
+  /**
+   * Move a building to the nearest ground its footprint stands dry on, clear
+   * of the buildings in `clear`. It stays where it is if none turns up.
+   * @param {Block} b town-local @param {Pt} seat @param {Block[]} [clear] @returns {Block}
+   */
+  const moveDry = (b, seat, clear = []) => {
+    for (let r = 0; r <= 160; r += 2) {
+      const steps = r === 0 ? 1 : Math.max(8, Math.round(Math.PI * r));
+      for (let s = 0; s < steps; s++) {
+        const a = (s / steps) * 2 * Math.PI;
+        const to = { ...b, x: b.x + Math.cos(a) * r, y: b.y + Math.sin(a) * r };
+        if (standsDry(to, seat) && !clear.some((c) => blocksOverlap(c, to))) return to;
+      }
+    }
+    return b;
+  };
+  /**
+   * A settlement's buildings with none in the water: a house that would stand
+   * in it is not built; a landmark is moved to dry ground instead — the
+   * capital keeps its landmark — and takes the place of any house it lands
+   * on. A settlement never vanishes: one that lost every building is given
+   * one back, on the dry ground nearest its seat.
+   * @param {Block[]} blocks town-local @param {Pt} seat @returns {Block[]}
+   */
+  const keepDry = (blocks, seat) => {
+    /** @type {Block[]} */
+    let out = [];
+    for (const b of blocks) {
+      if (standsDry(b, seat)) {
+        out.push(b);
+      } else if (b.terra) {
+        const moved = moveDry(b, seat, out.filter((x) => x.terra));
+        out = out.filter((x) => x.terra || !blocksOverlap(x, moved));
+        out.push(moved);
+      }
+    }
+    // (A landmark moved onto houses later in the list clears those too.)
+    const landmarks = out.filter((x) => x.terra && !blocks.includes(x));
+    out = out.filter((x) => x.terra || !landmarks.some((m) => blocksOverlap(x, m)));
+    return out.length > 0 || blocks.length === 0 ? out : [moveDry({ ...blocks[0], x: 0, y: 0 }, seat)];
   };
 
   const group = clusterSeats(seatList, o.boroughGap);
@@ -874,10 +969,11 @@ export function computeTowns(indexer, state, field, opts = {}) {
   for (let g = 0; g < plans.length; g++) {
     const { members, lead, hasCapital, level, grown, home } = plans[g];
     const seat = stand[g];
-    let blocks = dropWet(deform(grown.blocks, hf, seat, opts), seat);
+    let blocks = keepDry(deform(grown.blocks, hf, seat, opts), seat);
     if (hasCapital) {
       const cities = works.filter((w, i) => indexer.venue(w.id) === CAPITAL && group[i] !== g && levels[i] >= 3);
-      blocks = addOpenLandmarks(blocks, cities.length);
+      // A raised landmark is larger than the house it replaces: check again.
+      blocks = keepDry(addOpenLandmarks(blocks, cities.length), seat);
     }
     // One point per member: the lead at the centre, the others out toward
     // where they would have sat, so a borough faces what it writes about.
@@ -900,7 +996,7 @@ export function computeTowns(indexer, state, field, opts = {}) {
       const w = works[i];
       const venue = indexer.venue(w.id);
       const open = venue != null && isTown.has(venue) && groupOf(venue) !== g;
-      const own = parts[k].length > 0 ? parts[k] : [{ x: points[k].x, y: points[k].y, w: 6, h: 6, a: 0 }];
+      const own = parts[k].length > 0 ? parts[k] : [moveDry({ x: points[k].x, y: points[k].y, w: 6, h: 6, a: 0 }, seat)];
       // The lead keeps the settlement's seat; a borough is seated on one of
       // its own buildings, clear of every other seat where it can be.
       const avoid = [...leadSeats.values(), ...towns.map((t) => t.seat)];

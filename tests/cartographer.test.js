@@ -13,8 +13,9 @@ import {
   TOWN_GROUP,
   CAPITAL,
 } from '../src/cartographer.js';
-import { isWet } from '../src/hydrology.js';
-import { sampleField } from '../src/settlements.js';
+import { isWet, nearStandingWater } from '../src/hydrology.js';
+import { smoothRiver } from '../src/river-map.js';
+import { sampleField, footprintPoints, footprintGap, blocksOverlap } from '../src/settlements.js';
 
 /**
  * Three works: two peaks (a methodology, a production system) and one town (a
@@ -679,6 +680,70 @@ describe('computeTowns — the capital and the towns (ho-08.2)', () => {
           if (!b.terra) expect(isWet(wet.water, hf, x.seat.x + b.x, x.seat.y + b.y), `${x.id}`).toBe(false);
         }
       }
+    });
+
+    // Review F2: the ruling is about buildings as they are drawn — a turned
+    // rectangle with area — and about every building, the landmarks among
+    // them. One point at a building's centre proves neither.
+    /** @param {{ water: import('../src/hydrology.js').Water }} f @param {ReturnType<typeof computeTowns>} towns @param {number} scale */
+    const footprintsInWater = (f, towns, scale) => {
+      const lines = f.water.rivers.map((r) => smoothRiver(r.pts));
+      /** @type {string[]} */
+      const found = [];
+      for (const x of towns) {
+        x.blocks.forEach((b, k) => {
+          const at = { ...b, x: x.seat.x + b.x, y: x.seat.y + b.y };
+          if (footprintPoints(at, scale, 1).some((p) => nearStandingWater(f.water, hf, p.x, p.y))) found.push(`${x.id} #${k} in standing water`);
+          if (lines.some((line) => footprintGap(at, scale, line) < 0.8)) found.push(`${x.id} #${k} on a river`);
+        });
+      }
+      return found;
+    };
+
+    it('no building\'s drawn footprint lies in a lake or across a river — landmarks included', () => {
+      expect(footprintsInWater(wet, t, 1)).toEqual([]);
+      // At the page's smaller building size too, passed in as an option.
+      const small = computeTowns(idx, empty, wet, { townBlockScale: 0.64 });
+      expect(footprintsInWater(wet, small, 0.64)).toEqual([]);
+      // A smaller building clears water a full-size one would touch, so no fewer stand.
+      const count = (/** @type {typeof t} */ towns) => towns.reduce((n, x) => n + x.blocks.length, 0);
+      expect(count(small)).toBeGreaterThanOrEqual(count(t));
+    });
+
+    it('a landmark that would stand in water is moved to dry ground, not dropped', () => {
+      // A pond laid exactly over the capital's landmark.
+      const capital = town(CAPITAL, t);
+      const mark = /** @type {import('../src/settlements.js').Block} */ (capital.blocks.find((b) => b.terra && !b.open));
+      const spot = { x: capital.seat.x + mark.x, y: capital.seat.y + mark.y };
+      const pondMask = new Uint8Array(hf.cols * hf.rows);
+      pondMask[Math.round(spot.y / hf.cell) * hf.cols + Math.round(spot.x / hf.cell)] = 1;
+      /** @type {any} — a hand-made body, like the lake above */
+      const pond = { kind: 'pond', x: spot.x, y: spot.y, level: 0, mask: pondMask, cells: 1, outline: [{}] };
+      const ponded = { ...wet, water: { ...wet.water, bodies: [lake, pond] } };
+      const towns = computeTowns(idx, empty, ponded);
+      const after = town(CAPITAL, towns);
+      expect(after.seat).toEqual(capital.seat); // the seat stands beside the pond's one cell, not in it
+      const marks = after.blocks.filter((b) => b.terra && !b.open);
+      expect(marks).toHaveLength(1);
+      expect(dist({ x: after.seat.x + marks[0].x, y: after.seat.y + marks[0].y }, spot)).toBeGreaterThan(hf.cell);
+      expect(footprintsInWater(ponded, towns, 1)).toEqual([]);
+      // No house is left standing under the landmark where it landed.
+      expect(after.blocks.filter((b) => !b.terra).some((b) => blocksOverlap(b, marks[0]))).toBe(false);
+    });
+
+    it('a settlement whose every building would stand in water keeps one, on dry ground', () => {
+      // Water everywhere within 30 px of the river town's seat, except the seat's own cell.
+      const seat = town('arguer', t).seat;
+      const moat = new Uint8Array(hf.cols * hf.rows);
+      const own = Math.round(seat.y / hf.cell) * hf.cols + Math.round(seat.x / hf.cell);
+      for (let j = 0; j < hf.rows; j++) {
+        for (let i = 0; i < hf.cols; i++) if (j * hf.cols + i !== own && dist({ x: i * hf.cell, y: j * hf.cell }, seat) <= 30) moat[j * hf.cols + i] = 1;
+      }
+      const moated = { ...field, water: { bodies: [{ ...lake, mask: moat }], rivers: [river], site: null, outletCut: 0 } };
+      const towns = computeTowns(idx, empty, moated);
+      const arguer = town('arguer', towns);
+      expect(arguer.blocks.length).toBeGreaterThan(0);
+      expect(footprintsInWater(moated, towns, 1)).toEqual([]);
     });
 
     it('where the site is known but no lake formed, the capital seats at the site', () => {
