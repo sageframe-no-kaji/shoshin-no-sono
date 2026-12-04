@@ -625,6 +625,27 @@ function proveTowns(towns, field, seed, unspaced) {
       const ys = line.map((p) => p.y);
       return { id: r.id, line, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
     });
+  // No seat stands in a river (review F1, round 2; ho-08.1 Decision 3). Every
+  // town's FINAL seat — a settlement's lead after town spacing and the last
+  // adjustments, and every borough's — keeps the clearance its buildings
+  // keep: half the heaviest stroke and the casing, from the centreline of
+  // EVERY river as `smoothRiver` draws it, its own included. (The sea and the
+  // standing water are held in `prove`, on the same final seats.) Spacing
+  // used to be able to put a seat in another essay's river: modelled seed 99
+  // under Agency, `everybody-is-lying`, 0.112 px from the centreline of
+  // `walking-without-google-maps`. This reaches the centreline's distance;
+  // it does not measure the fan at a sea mouth.
+  const channelClear = riverInk + LANDED_TUNERS.riverClear;
+  for (const t of towns) {
+    for (const c of channels) {
+      if (t.seat.x < c.x0 - 20 || t.seat.x > c.x1 + 20 || t.seat.y < c.y0 - 20 || t.seat.y > c.y1 + 20) continue;
+      let off = Infinity;
+      for (let i = 1; i < c.line.length; i++) off = Math.min(off, segDist(t.seat, c.line[i - 1], c.line[i]));
+      if (off < channelClear) {
+        expect.fail(`${t.id}: its seat at (${t.seat.x.toFixed(3)}, ${t.seat.y.toFixed(3)}) stands ${off.toFixed(3)} px from the river ${c.id}, inside its ink and casing (${channelClear}) (seed ${seed})`);
+      }
+    }
+  }
   // Residents are the capital's boroughs and draw solid; a collected essay
   // (published by a venue, seated outside it) draws open.
   for (const id of ['the-bootstrapper-s-catch-22', 'everybody-is-making-out-with-ai-in-the-back-of-the-bus']) {
@@ -889,6 +910,29 @@ describe('the water under a filter and during the emergence', () => {
     }
     expect(field.water.climbs).toEqual([]);
     proveBounds(field, dry, seed);
+  }, 30000);
+
+  // Review F1, round 2: the plate the reviewer found a seat in river ink on.
+  // Under Agency, on the modelled catalog at seed 99, town spacing left
+  // `everybody-is-lying` at (47.051, 392.998), 0.112 px from the drawn
+  // centreline of `walking-without-google-maps`. `prove` holds every seat on
+  // the plate clear of every river; this names the one that was not.
+  it('seed 99 under Agency, modelled catalog: town spacing leaves no seat in a river\'s ink', () => {
+    const state = { themes: ['agency'], media: [], status: [] };
+    const modelledIndexer = CATALOGS[1].indexer;
+    const { field } = prove(modelledIndexer, state, 99);
+    const towns = computeTowns(modelledIndexer, state, field, { ...LANDED, ...PROOF_DIALS });
+    const seat = /** @type {(typeof towns)[number]} */ (towns.find((t) => t.id === 'everybody-is-lying')).seat;
+    const river = /** @type {(typeof field.water.rivers)[number]} */ (field.water.rivers.find((r) => r.id === 'walking-without-google-maps'));
+    const line = smoothRiver(river.pts);
+    let off = Infinity;
+    for (let i = 1; i < line.length; i++) {
+      const dx = line[i].x - line[i - 1].x;
+      const dy = line[i].y - line[i - 1].y;
+      const f = Math.max(0, Math.min(1, ((seat.x - line[i - 1].x) * dx + (seat.y - line[i - 1].y) * dy) / (dx * dx + dy * dy || 1)));
+      off = Math.min(off, Math.hypot(seat.x - line[i - 1].x - dx * f, seat.y - line[i - 1].y - dy * f));
+    }
+    expect(off).toBeGreaterThanOrEqual(Math.max(LANDED_TUNERS.riverSpring, LANDED_TUNERS.riverMouth) / 2 + LANDED_TUNERS.riverClear);
   }, 30000);
 
   it('no water while any peak is still rising; the water arrives when the last one stands', () => {

@@ -769,12 +769,63 @@ export function computeTowns(indexer, state, field, opts = {}) {
   // zero — at COAST_FRACTION of the field's height. Ground is buildable above
   // that line, never merely above zero (joint review, finding F1).
   const floor = (opts.seaFraction ?? 0) > 0 ? COAST_FRACTION * hf.max : -Infinity;
-  /** Buildable ground: on the sheet, above the drawn coast, out of every lake. @param {Pt} p */
+  // The rivers as they are drawn: the centreline that ships, with the room
+  // its ink takes — half its heaviest stroke and its casing — and the fan at
+  // a sea mouth. Nothing of a town stands in that: no building's footprint
+  // (review F2), and no seat (review F1, round 2 — ho-08.1 Decision 3: no
+  // town seat lands in lake or river water).
+  const channel = Math.max(opts.riverSpring ?? 0.5, opts.riverMouth ?? 1.6) / 2 + (opts.riverClear ?? 1.2);
+  const fan = opts.riverDelta ?? 0;
+  const channels = water.rivers
+    .filter((r) => r.pts.length >= 2)
+    .map((r) => {
+      const line = smoothRiver(r.pts);
+      const xs = line.map((p) => p.x);
+      const ys = line.map((p) => p.y);
+      return {
+        line,
+        box: { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) },
+        // The fan spreads no wider than its own length around the mouth (river-map.js deltaPath).
+        mouth: r.mouth === 'sea' && fan > 0 ? [line[line.length - 1]] : null,
+      };
+    });
+  /** How near a seat may come to a river's centreline: the channel, and a hair for the arithmetic. */
+  const bankClear = channel + 0.01;
+  /** Is a point in a river as drawn — its channel, or the fan at its mouth? @param {Pt} p */
+  const inRiver = (p) => {
+    const at = { x: p.x, y: p.y, w: 0, h: 0, a: 0 };
+    const reach = bankClear + fan + 2;
+    for (const c of channels) {
+      if (p.x < c.box.x0 - reach || p.x > c.box.x1 + reach || p.y < c.box.y0 - reach || p.y > c.box.y1 + reach) continue;
+      if (footprintGap(at, 1, c.line) < bankClear) return true;
+      if (c.mouth && footprintGap(at, 1, c.mouth) < fan + 2 + bankClear) return true;
+    }
+    return false;
+  };
+  /** Buildable ground: on the sheet, above the drawn coast, out of every lake and every river. @param {Pt} p */
   const dry = (p) =>
     p.x >= 0 && p.y >= 0 && p.x <= hf.width && p.y <= hf.height &&
-    isAbove(hf, p.x, p.y, floor) && !isWet(water, hf, p.x, p.y);
-  /** Clear of the furniture, and out of the water (ho-08.1's floor). @param {Pt} p */
-  const settle = (p) => nudgeDry(nudgeOutOfReserves(p, reserves, 24), water, hf, Number.isFinite(floor) ? floor : 0);
+    isAbove(hf, p.x, p.y, floor) && !isWet(water, hf, p.x, p.y) && !inRiver(p);
+  /**
+   * Clear of the furniture, and out of the water (ho-08.1's floor): the sea
+   * and the standing water first (nudgeDry), then — where that leaves the
+   * point in a river — the nearest ground out of the furniture and out of
+   * all three. A point for which none turns up is returned as nudgeDry left it.
+   * @param {Pt} p
+   */
+  const settle = (p) => {
+    const out = nudgeDry(nudgeOutOfReserves(p, reserves, 24), water, hf, Number.isFinite(floor) ? floor : 0);
+    if (!inRiver(out)) return out;
+    for (let r = 1; r <= 60; r += 1) {
+      const steps = Math.max(8, Math.round(Math.PI * r));
+      for (let q = 0; q < steps; q++) {
+        const a = (q / steps) * 2 * Math.PI;
+        const pt = { x: out.x + Math.cos(a) * r, y: out.y + Math.sin(a) * r };
+        if (dry(pt) && nudgeOutOfReserves(pt, reserves, 24) === pt) return pt;
+      }
+    }
+    return out;
+  };
   /** The ho-07 rule. @param {import('./settlements.js').Anchor[]} anchors */
   const anchored = (anchors) => settle(seatDownhill(townSeat(anchors, centroid, opts), hf, o.footOffset, floor));
 
@@ -903,24 +954,9 @@ export function computeTowns(indexer, state, field, opts = {}) {
   // clear of the sea out to the coastline, of every lake, mountain lake and
   // pond with its shoreline stroke, and of every river's channel — the
   // centreline that ships, half its heaviest stroke and its casing — with
-  // the fan at a sea mouth.
+  // the fan at a sea mouth (`channels`, above).
   const blockScale = opts.townBlockScale ?? 1;
   const shorePad = (opts.lakeWeight ?? 0.7) / 2;
-  const channel = Math.max(opts.riverSpring ?? 0.5, opts.riverMouth ?? 1.6) / 2 + (opts.riverClear ?? 1.2);
-  const fan = opts.riverDelta ?? 0;
-  const channels = water.rivers
-    .filter((r) => r.pts.length >= 2)
-    .map((r) => {
-      const line = smoothRiver(r.pts);
-      const xs = line.map((p) => p.x);
-      const ys = line.map((p) => p.y);
-      return {
-        line,
-        box: { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) },
-        // The fan spreads no wider than its own length around the mouth (river-map.js deltaPath).
-        mouth: r.mouth === 'sea' && fan > 0 ? [line[line.length - 1]] : null,
-      };
-    });
   /** @typedef {import('./settlements.js').Block} Block */
   const step = hf.cell / 2;
   const slack = step * Math.SQRT1_2;
@@ -1041,8 +1077,9 @@ export function computeTowns(indexer, state, field, opts = {}) {
         )
       : plans.map((p) => p.home);
   // The plate's water boundary holds for the FINAL seat (review F1): a seat
-  // that spacing left in the water — or that was never moved and never was on
-  // land — goes ashore here. A seat already on land is not touched.
+  // that spacing left in the water — the sea, standing water, or a river's
+  // channel — or that was never moved and never was on land, goes ashore
+  // here. A seat already on land is not touched.
   stand.forEach((p, g) => {
     if (!dry(p)) stand[g] = settle(p);
   });
