@@ -59,6 +59,9 @@ export const TOWN_DEFAULTS = {
   // ho-08.2 — the capital and the towns. Provisional until landed by feel.
   boroughGap: 30, // px: seats closer than this merge into one town of boroughs (0 = never merge)
   boroughLane: 3, // px: the empty lane cleared between two boroughs (0 = none)
+  boroughWeight: 0.5, // 0 = boroughs share a town equally; higher = a heavier writing holds more of it
+  townSpacing: 1.3, // × the sum of two towns' sizes they are kept apart by (0 = towns may overlap)
+  townShift: 120, // px: the farthest a town is moved from its seat to clear a neighbour
   besideDist: 70, // px from the capital to a town seated beside it (Medium, a venue-less hamlet)
   shoreStandoff: 10, // px the capital stands back from the lake's edge
   riverSeat: 0.5, // 0–1 along its river (spring → mouth) where an arguing essay's town sits
@@ -666,18 +669,22 @@ export function clusterSeats(seats, gap, links = []) {
  * the building nearest its point from a member that can spare one. Buildings
  * that stand on a boundary are removed to leave a lane `lane` px wide between
  * boroughs, never taking a member's last building or the landmark.
+ * `sizes` weights the partition: a member's distance is divided by its size,
+ * so a member of size 2 reaches twice as far as one of size 1 and holds more
+ * of the town. Absent, every member counts the same.
  * @param {Block[]} blocks the town's buildings, town-local
  * @param {Point[]} points one per member, town-local; index 0 is the lead
  * @param {number} [lane] width of the cleared lane between boroughs
+ * @param {number[]} [sizes] one per member, relative reach (all 1 by default)
  * @returns {Block[][]} the buildings of each member, town-local, in member order
  */
-export function partitionBoroughs(blocks, points, lane = 0) {
+export function partitionBoroughs(blocks, points, lane = 0, sizes = []) {
   const n = points.length;
   /** @type {Block[][]} */
   const out = points.map(() => []);
   if (n === 0) return out;
   /** @param {Block} b @param {number} k @returns {number} */
-  const dist = (b, k) => Math.hypot(b.x - points[k].x, b.y - points[k].y);
+  const dist = (b, k) => Math.hypot(b.x - points[k].x, b.y - points[k].y) / (sizes[k] > 0 ? sizes[k] : 1);
   /** @param {Block} b @returns {number} */
   const nearest = (b) => {
     let best = 0;
@@ -787,4 +794,75 @@ export function addOpenLandmarks(blocks, count, unit = SETTLEMENT_GRAMMAR.unit) 
   }
   const crowded = (/** @type {Block} */ b) => raised.some((r) => Math.hypot(r.x - b.x, r.y - b.y) < unit * 1.4);
   return [...blocks.filter((b) => b.terra || !crowded(b)), ...raised];
+}
+
+/**
+ * How much ground a settlement takes, as one radius (ho-08.2): the root-mean-
+ * square distance of its buildings from its centre. The measured `extent` is
+ * the farthest corner, which one stray house sets; this is the body of the
+ * town, and is what neighbouring towns are kept apart by.
+ * @param {Block[]} blocks @returns {number}
+ */
+export function bodyRadius(blocks) {
+  if (blocks.length === 0) return 0;
+  let sum = 0;
+  for (const b of blocks) sum += b.x * b.x + b.y * b.y;
+  return Math.sqrt(sum / blocks.length) + Math.max(...blocks.map((b) => Math.max(b.w, b.h))) / 2;
+}
+
+/**
+ * Move towns off one another (practitioner, 2026-12-04: two towns running
+ * into each other does not work). Any two seats closer than `need(i, j)` are
+ * pushed apart along the line between them, the lighter town giving more
+ * way and a `fixed` town none; no town ends farther than `maxShift` from
+ * where it started, and each move goes through `settle` (dry ground, clear of
+ * the furniture). A few rounds, so a town pushed into a third is moved on.
+ * @param {Point[]} seats
+ * @param {(i: number, j: number) => number} need the distance two towns must keep
+ * @param {number[]} mass heavier towns move less
+ * @param {boolean[]} fixed towns that never move
+ * @param {number} maxShift
+ * @param {(p: Point) => Point} [settle]
+ * @returns {Point[]}
+ */
+export function spreadSeats(seats, need, mass, fixed, maxShift, settle = (p) => p) {
+  const pos = seats.map((p) => ({ x: p.x, y: p.y }));
+  for (let round = 0; round < 24; round++) {
+    let moved = false;
+    for (let i = 0; i < pos.length; i++) {
+      for (let j = i + 1; j < pos.length; j++) {
+        if (fixed[i] && fixed[j]) continue;
+        let dx = pos[j].x - pos[i].x;
+        let dy = pos[j].y - pos[i].y;
+        let d = Math.hypot(dx, dy);
+        const want = need(i, j);
+        if (d >= want - 0.01) continue;
+        if (d < 1e-6) {
+          // On the very same spot: part them along a bearing set by their order.
+          const a = (i * 2.399963229 + j) % (2 * Math.PI);
+          dx = Math.cos(a);
+          dy = Math.sin(a);
+          d = 1;
+        }
+        const push = want - Math.hypot(pos[j].x - pos[i].x, pos[j].y - pos[i].y);
+        const total = mass[i] + mass[j];
+        const shareI = fixed[i] ? 0 : fixed[j] ? 1 : mass[j] / total;
+        pos[i].x -= (dx / d) * push * shareI;
+        pos[i].y -= (dy / d) * push * shareI;
+        pos[j].x += (dx / d) * push * (1 - shareI);
+        pos[j].y += (dy / d) * push * (1 - shareI);
+        moved = true;
+      }
+    }
+    if (!moved) break;
+    for (let i = 0; i < pos.length; i++) {
+      if (fixed[i]) continue;
+      const dx = pos[i].x - seats[i].x;
+      const dy = pos[i].y - seats[i].y;
+      const d = Math.hypot(dx, dy);
+      const held = d > maxShift ? { x: seats[i].x + (dx / d) * maxShift, y: seats[i].y + (dy / d) * maxShift } : pos[i];
+      pos[i] = settle(held);
+    }
+  }
+  return pos;
 }

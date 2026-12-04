@@ -13,6 +13,8 @@ import {
   partitionBoroughs,
   boroughSeat,
   addOpenLandmarks,
+  bodyRadius,
+  spreadSeats,
   SETTLEMENT_GRAMMAR,
 } from '../src/settlements.js';
 
@@ -355,5 +357,44 @@ describe('merging and boroughs (ho-08.2)', () => {
     const blocks = [blk(0, 0, { terra: true }), blk(20, 0)];
     expect(addOpenLandmarks(blocks, 0)).toBe(blocks);
     expect(addOpenLandmarks(blocks, 3).filter((b) => b.open)).toHaveLength(1);
+  });
+
+  it('partitionBoroughs gives a larger member more of the town', () => {
+    const blocks = [-9, -6, -3, 0, 3, 6, 9].map((x) => blk(x, 0));
+    const pts = [{ x: -10, y: 0 }, { x: 10, y: 0 }];
+    expect(partitionBoroughs(blocks, pts).map((p) => p.length)).toEqual([4, 3]);
+    expect(partitionBoroughs(blocks, pts, 0, [3, 1]).map((p) => p.length)).toEqual([5, 2]);
+  });
+
+  it('bodyRadius is the body of the town, not its farthest stray', () => {
+    expect(bodyRadius([])).toBe(0);
+    const town = [blk(3, 0), blk(-3, 0), blk(0, 3), blk(0, -3)];
+    expect(bodyRadius(town)).toBeCloseTo(5);
+    expect(bodyRadius([...town, ...town, ...town, blk(60, 0)])).toBeLessThan(25);
+  });
+
+  it('spreadSeats moves two crowded towns apart, the lighter one farther', () => {
+    const out = spreadSeats([{ x: 0, y: 0 }, { x: 10, y: 0 }], () => 40, [3, 1], [false, false], 100);
+    expect(out[1].x - out[0].x).toBeCloseTo(40);
+    expect(Math.abs(out[0].x)).toBeLessThan(Math.abs(out[1].x - 10));
+  });
+
+  it('a fixed town never moves; towns already clear are left alone', () => {
+    const seats = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 500, y: 0 }];
+    const out = spreadSeats(seats, () => 40, [1, 1, 1], [true, false, false], 100);
+    expect(out[0]).toEqual({ x: 0, y: 0 });
+    expect(out[1].x).toBeCloseTo(40);
+    expect(out[2]).toEqual({ x: 500, y: 0 });
+    expect(spreadSeats(seats.slice(0, 2), () => 40, [1, 1], [true, true], 100)[1]).toEqual({ x: 10, y: 0 });
+  });
+
+  it('no town is moved farther than the limit, and towns on one spot are parted', () => {
+    const out = spreadSeats([{ x: 0, y: 0 }, { x: 0, y: 0 }], () => 100, [1, 1], [true, false], 30);
+    expect(Math.hypot(out[1].x, out[1].y)).toBeCloseTo(30);
+  });
+
+  it('each move goes through settle', () => {
+    const out = spreadSeats([{ x: 0, y: 0 }, { x: 10, y: 0 }], () => 40, [1, 1], [true, false], 100, (p) => ({ x: p.x, y: 7 }));
+    expect(out[1].y).toBe(7);
   });
 });

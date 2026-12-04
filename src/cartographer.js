@@ -28,6 +28,8 @@ import {
   partitionBoroughs,
   boroughSeat,
   addOpenLandmarks,
+  bodyRadius,
+  spreadSeats,
   TOWN_DEFAULTS,
 } from './settlements.js';
 
@@ -460,7 +462,8 @@ function fieldWater(indexer, state, seed, opts, works, active, heightfield, refM
  *   anchorBias?: number, strengthFull?: number, secondaryStrength?: number,
  *   footOffset?: number, elongK?: number, elongCap?: number, contourFollow?: number,
  *   density?: number, extentScale?: number, thresholds?: number[],
- *   boroughGap?: number, boroughLane?: number, besideDist?: number,
+ *   boroughGap?: number, boroughLane?: number, boroughWeight?: number,
+ *   townSpacing?: number, townShift?: number, besideDist?: number,
  *   shoreStandoff?: number, riverSeat?: number, riverBank?: number
  * }} TownOpts
  * With a `seaFraction` datum in force the heightfield's sea is flat zero, and
@@ -786,17 +789,13 @@ export function computeTowns(indexer, state, field, opts = {}) {
   // construction, and every borough's seat is chosen clear of them.
   /** @type {Map<number, Pt>} */
   const leadSeats = new Map();
-  for (let i = 0; i < works.length; i++) {
-    const lead = works.map((_, k) => k).filter((k) => group[k] === group[i]).sort(byLead)[0];
-    leadSeats.set(group[i], seatList[lead]);
-  }
+  // Plan each settlement: its members (lead first), what it is sized by, and
+  // its buildings grown in the abstract.
+  const plans = [];
   for (let g = 0; g <= Math.max(-1, ...group); g++) {
-    const members = works.map((_, i) => i).filter((i) => group[i] === g);
-    // The lead: the capital where it is a member, else the heaviest writing.
-    members.sort(byLead);
+    const members = works.map((_, i) => i).filter((i) => group[i] === g).sort(byLead);
     const lead = members[0];
     const hasCapital = works[lead].id === CAPITAL;
-    const seat = seatList[lead];
     // One settlement for all of them: a venue is sized by what it publishes
     // (its residents are among that), any other town by everything its
     // members document together.
@@ -811,6 +810,28 @@ export function computeTowns(indexer, state, field, opts = {}) {
       density *= 1.6; // every member writing gets at least a couple of buildings
       grown = growSettlement(level, hashSeed(works[lead].id, seed), { density });
     }
+    plans.push({ members, lead, hasCapital, weight, level, grown, home: seatList[lead] });
+  }
+  // No town runs into another (practitioner, 2026-12-04): settlements are
+  // moved apart until each pair stands clear by the sum of their sizes. The
+  // capital stays on its shore; the lighter town gives way.
+  const radii = plans.map((p) => bodyRadius(p.grown.blocks));
+  const stand =
+    o.townSpacing > 0
+      ? spreadSeats(
+          plans.map((p) => p.home),
+          (i, j) => Math.max(o.boroughGap, (radii[i] + radii[j]) * o.townSpacing),
+          plans.map((p) => 1 + p.weight),
+          plans.map((p) => p.hasCapital),
+          o.townShift,
+          settle,
+        )
+      : plans.map((p) => p.home);
+  plans.forEach((p, g) => leadSeats.set(g, stand[g]));
+
+  for (let g = 0; g < plans.length; g++) {
+    const { members, lead, hasCapital, level, grown, home } = plans[g];
+    const seat = stand[g];
     let blocks = dropWet(deform(grown.blocks, hf, seat, opts), seat);
     if (hasCapital) {
       const cities = works.filter((w, i) => indexer.venue(w.id) === CAPITAL && group[i] !== g && levels[i] >= 3);
@@ -821,13 +842,18 @@ export function computeTowns(indexer, state, field, opts = {}) {
     const reach = blocksExtent(blocks) * 0.55;
     const points = members.map((i, k) => {
       if (k === 0) return { x: 0, y: 0 };
-      const dx = seatList[i].x - seat.x;
-      const dy = seatList[i].y - seat.y;
+      const dx = seatList[i].x - home.x;
+      const dy = seatList[i].y - home.y;
       const h = hashSeed(works[i].id, seed);
       const bearing = Math.hypot(dx, dy) < 1 ? ((h % 360) * Math.PI) / 180 : Math.atan2(dy, dx) + ((h % 100) / 100 - 0.5);
       return { x: Math.cos(bearing) * reach, y: Math.sin(bearing) * reach };
     });
-    const parts = members.length === 1 ? [blocks] : partitionBoroughs(blocks, points, o.boroughLane);
+    // A heavier writing holds more of the town (the `boroughWeight` dial; 0 =
+    // equal shares). A member's mass is what it documents or publishes.
+    const masses = members.map((i) => Math.exp(weights[i]));
+    const mean = masses.reduce((sum, m) => sum + m, 0) / masses.length;
+    const sizes = masses.map((m) => Math.pow(m / mean, o.boroughWeight / 2));
+    const parts = members.length === 1 ? [blocks] : partitionBoroughs(blocks, points, o.boroughLane, sizes);
     members.forEach((i, k) => {
       const w = works[i];
       const venue = indexer.venue(w.id);

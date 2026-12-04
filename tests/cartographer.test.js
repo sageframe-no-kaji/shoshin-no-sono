@@ -568,8 +568,8 @@ describe('computeTowns — the capital and the towns (ho-08.2)', () => {
     expect(marks.filter((b) => b.open)).toHaveLength(1);
   });
 
-  it('with the gap at zero nothing merges: the residents stand on the capital’s own spot', () => {
-    const apart = computeTowns(idx, empty, field, { boroughGap: 0 });
+  it('with the gap and the spacing at zero nothing merges or moves: the residents stand on the capital’s own spot', () => {
+    const apart = computeTowns(idx, empty, field, { boroughGap: 0, townSpacing: 0 });
     expect(town('resident-a', apart).town).toBe('resident-a');
     expect(town('resident-a', apart).seat).toEqual(town(CAPITAL, apart).seat);
   });
@@ -582,6 +582,27 @@ describe('computeTowns — the capital and the towns (ho-08.2)', () => {
     for (let i = 0; i < towns.length; i++) {
       for (let j = i + 1; j < towns.length; j++) expect(dist(towns[i].seat, towns[j].seat)).toBeGreaterThan(1);
     }
+  });
+
+  it('no town runs into another: settlements stand clear by the sum of their sizes', () => {
+    const crowded = computeTowns(idx, empty, field, { townSpacing: 0 });
+    const spaced = computeTowns(idx, empty, field, { townSpacing: 1.5 });
+    const closest = (/** @type {typeof towns} */ list) => {
+      const leads = list.filter((t) => t.id === t.town);
+      let min = Infinity;
+      for (let i = 0; i < leads.length; i++) for (let j = i + 1; j < leads.length; j++) min = Math.min(min, dist(leads[i].seat, leads[j].seat));
+      return min;
+    };
+    expect(closest(spaced)).toBeGreaterThan(closest(crowded));
+    // the capital is never the one that moves
+    expect(town(CAPITAL, spaced).seat).toEqual(town(CAPITAL, crowded).seat);
+  });
+
+  it('a heavier writing holds more of a merged town; with the dial at zero shares are by nearness alone', () => {
+    const equal = computeTowns(idx, empty, field, { boroughWeight: 0 });
+    const weighted = computeTowns(idx, empty, field, { boroughWeight: 2 });
+    expect(town(CAPITAL, weighted).blocks.length).toBeGreaterThan(town(CAPITAL, equal).blocks.length);
+    expect(town('resident-a', weighted).blocks.length).toBeGreaterThanOrEqual(1);
   });
 
   it('two essays that would sit on one spot become boroughs of one town, led by the heavier', () => {

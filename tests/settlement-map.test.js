@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { settlementSvg, settlementClearingSvg, townInkColor } from '../src/settlement-map.js';
+import { settlementSvg, settlementClearingSvg, townInkColor, mixColor } from '../src/settlement-map.js';
 
 describe('settlementSvg', () => {
   it('renders nothing for an empty block list', () => {
@@ -24,9 +24,10 @@ describe('settlementSvg', () => {
     expect(svg).not.toContain('fill="#2B2B2B"');
   });
 
-  it('draws an open block as an ink outline over paper, inset to keep its footprint (ho-08.2)', () => {
+  it('draws an open block as an ink outline around a light shade, inset to keep its footprint (ho-08.2)', () => {
     const svg = settlementSvg([{ x: 0, y: 0, w: 8, h: 6, a: 0, open: true }]);
-    expect(svg).toContain('fill="#FDFCF9"');
+    expect(svg).toContain(`fill="${mixColor('#FDFCF9', '#2B2B2B', 0.25)}"`);
+    expect(settlementSvg([{ x: 0, y: 0, w: 8, h: 6, a: 0, open: true }], { openShade: 0 })).toContain('fill="rgb(253,252,249)"');
     expect(svg).toContain('stroke="#2B2B2B"');
     expect(svg).toContain('stroke-width="0.9"');
     expect(svg).toContain('width="7.1"');
@@ -37,6 +38,13 @@ describe('settlementSvg', () => {
     const svg = settlementSvg([{ x: 0, y: 0, w: 30, h: 12, a: 0, terra: true, open: true }]);
     expect(svg).toContain('stroke="#9A5B3C"');
     expect(svg).not.toContain('fill="#9A5B3C"');
+  });
+
+  it('mixColor lerps hex and rgb() colors and clamps', () => {
+    expect(mixColor('#000000', '#ffffff', 0.5)).toBe('rgb(128,128,128)');
+    expect(mixColor('rgb(10,20,30)', '#0A141E', 0.7)).toBe('rgb(10,20,30)');
+    expect(mixColor('#000000', '#ffffff', 2)).toBe('rgb(255,255,255)');
+    expect(mixColor('nonsense', '#000000', 0)).toBe('rgb(0,0,0)');
   });
 
   it('rounds coordinates to two decimals', () => {

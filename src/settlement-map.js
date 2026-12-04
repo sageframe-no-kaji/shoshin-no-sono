@@ -22,8 +22,30 @@ const round2 = (n) => Math.round(n * 100) / 100;
 const SEP = 0.4;
 
 /** Outline weight of an OPEN block (ho-08.2) — a collected essay's building,
- * or the capital's landmark for a city it publishes: paper inside, ink line. */
+ * or the capital's landmark for a city it publishes: an ink line around a
+ * light shade of the same color. */
 const OPEN = 0.9;
+
+/** How far an open block's inside is shaded from paper (0) toward its line
+ * color (1). Practitioner, 2026-12-04: pure paper inside could not be read. */
+const OPEN_SHADE = 0.25;
+
+/**
+ * Mix two `#RRGGBB` (or `rgb(r,g,b)`) colors: `t` = 0 gives `from`, 1 gives `to`.
+ * @param {string} from @param {string} to @param {number} t @returns {string}
+ */
+export function mixColor(from, to, t) {
+  /** @param {string} c @returns {number[]} */
+  const rgb = (c) =>
+    c.startsWith('#')
+      ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16))
+      : (c.match(/\d+/g) ?? ['0', '0', '0']).slice(0, 3).map(Number);
+  const a = rgb(from);
+  const b = rgb(to);
+  const u = Math.max(0, Math.min(1, t));
+  const c = a.map((v, i) => Math.round(v + (b[i] - v) * u));
+  return `rgb(${c[0]},${c[1]},${c[2]})`;
+}
 
 /** REGISTER.ink (#2B2B2B) as RGB channels — the dark end of the building lerp. */
 const INK_DARK = [0x2b, 0x2b, 0x2b];
@@ -44,7 +66,8 @@ export function townInkColor(t) {
 }
 
 /**
- * @typedef {{ ink?: string, paper?: string, terra?: string, sep?: number, open?: number, scale?: number }} SettlementMapOpts
+ * @typedef {{ ink?: string, paper?: string, terra?: string, sep?: number, open?: number, openShade?: number, scale?: number }} SettlementMapOpts
+ * `openShade` is how dark an outlined block's inside is: 0 = paper, 1 = the same as its line.
  * `scale` is the building-size dial: each block scales about its own center,
  * so the town keeps its seat and street pattern while the buildings shrink.
  */
@@ -81,7 +104,8 @@ export function settlementClearingSvg(blocks, pad = 16, paper = REGISTER.paper, 
  * The caller wraps this in a `<g transform="translate(seatX,seatY)">`, so the
  * blocks stay origin-relative here. Terracotta marks the city landmark; every
  * other block is ink. A block flagged `open` (ho-08.2) draws as an outline in
- * its own color over paper — resident essays solid, collected essays open.
+ * its own color around a light shade of it — resident essays solid, collected
+ * essays open.
  * An empty block list renders nothing.
  * @param {Block[]} blocks
  * @param {SettlementMapOpts} [opts]
@@ -94,6 +118,7 @@ export function settlementSvg(blocks, opts = {}) {
   const sep = opts.sep ?? SEP;
   const scale = opts.scale ?? 1;
   const open = opts.open ?? OPEN;
+  const openShade = opts.openShade ?? OPEN_SHADE;
   let svg = '';
   for (const b of blocks) {
     const color = b.terra ? terra : ink;
@@ -104,7 +129,7 @@ export function settlementSvg(blocks, opts = {}) {
       `<rect x="${round2(-w / 2)}" y="${round2(-h / 2)}" width="${round2(w)}" height="${round2(h)}" ` +
       `transform="translate(${round2(b.x)},${round2(b.y)}) rotate(${round2(b.a || 0)})" ` +
       (b.open
-        ? `fill="${paper}" stroke="${color}" stroke-width="${open}"/>`
+        ? `fill="${mixColor(paper, color, openShade)}" stroke="${color}" stroke-width="${open}"/>`
         : `fill="${color}" stroke="${paper}" stroke-width="${sep}"/>`);
   }
   return svg;

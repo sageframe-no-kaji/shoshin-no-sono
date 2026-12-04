@@ -107,6 +107,10 @@ const tuners = {
   // src/settlements.js; these mirror them — move the two together.
   boroughGap: 30, // towns whose seats are closer than this become boroughs of one town (0 = never merge)
   boroughLane: 3, // the empty lane between two boroughs, px (0 = none)
+  boroughWeight: 0.5, // 0 = boroughs share a town equally; higher = a heavier writing holds more of it
+  townSpacing: 1.3, // towns are kept apart by this × the sum of their sizes (0 = towns may overlap)
+  townShift: 120, // the farthest a town is moved to clear a neighbour, px
+  openShade: 0.25, // how dark an outlined building's inside is: 0 = paper, 1 = solid
   besideDist: 70, // how far Medium and the hamlet stand from the capital, px
   shoreStandoff: 10, // how far the capital stands back from the lake's edge, px
   riverSeat: 0.5, // where along its river an arguing essay's town sits (0 spring → 1 mouth)
@@ -558,6 +562,10 @@ const TOWN_TUNER_SPECS = [
 const CAPITAL_TUNER_SPECS = [
   { key: 'boroughGap', label: 'merge distance (0 = never)', min: 0, max: 80, step: 1, tip: 'Towns whose seats are closer than this become one town, divided into a borough for each writing. 0 = towns never merge and can sit on one another.' },
   { key: 'boroughLane', label: 'lane between boroughs', min: 0, max: 12, step: 0.5, tip: 'Width of the empty lane cleared between two boroughs of one town. 0 = no lane.' },
+  { key: 'boroughWeight', label: 'borough size by weight', min: 0, max: 3, step: 0.1, tip: 'How much of a merged town each writing holds. 0 = equal shares by nearness. Higher = a writing that documents or publishes more holds more buildings; a light one shrinks to a few.' },
+  { key: 'townSpacing', label: 'town spacing (0 = may overlap)', min: 0, max: 2.5, step: 0.05, tip: 'Towns are moved apart until each pair stands clear by this × the sum of their sizes. The capital never moves; the lighter town gives way. 0 = towns stay where they seat and may run into each other.' },
+  { key: 'townShift', label: 'town spacing: farthest move', min: 0, max: 200, step: 5, tip: 'The farthest a town may be moved from its seat to clear a neighbour. A town that would need more stays crowded.' },
+  { key: 'openShade', label: 'outlined building shade', min: 0, max: 1, step: 0.05, tip: 'How dark the inside of an outlined (collected-essay) building is. 0 = paper, 1 = as dark as a solid one.' },
   { key: 'besideDist', label: 'beside the capital', min: 30, max: 160, step: 2, tip: 'How far Medium and the venue-less hamlet stand from the capital.' },
   { key: 'shoreStandoff', label: 'capital: back from the shore', min: 0, max: 40, step: 1, tip: 'How far the capital stands back from the lake’s edge, toward the range.' },
   { key: 'riverSeat', label: 'river town: along the river', min: 0, max: 1, step: 0.05, tip: 'Where an arguing essay’s town sits on its river: 0 = at the spring, 1 = at the mouth.' },
@@ -812,17 +820,35 @@ const oneTownSvg = (t, fraction, drawLabel = true) => {
   const visible = ordered.slice(0, fullCount);
   let inner =
     settlementClearingSvg(visible, tuners.townClear, undefined, scale) +
-    settlementSvg(visible, { ink, scale });
+    settlementSvg(visible, { ink, scale, openShade: tuners.openShade });
   if (fullCount < n && fade > 0.001) {
-    inner += `<g opacity="${fade.toFixed(2)}">${settlementSvg([ordered[fullCount]], { ink, scale })}</g>`;
+    inner += `<g opacity="${fade.toFixed(2)}">${settlementSvg([ordered[fullCount]], { ink, scale, openShade: tuners.openShade })}</g>`;
   }
   const g = `<g transform="translate(${t.seat.x.toFixed(1)},${t.seat.y.toFixed(1)})">${inner}</g>`;
   if (!t.match) return `<g opacity="0.1">${g}</g>`;
   return drawLabel && fraction >= 0.999 ? g + townLabelSvg(t, nameLayerOpts()) : g;
 };
 
-/** All town buildings at full, no labels (the resting render places labels on top). @param {import('./cartographer.js').CartographyTown[]} towns */
-const townsSvg = (towns) => towns.map((t) => oneTownSvg(t, 1, false)).join('');
+/**
+ * All town buildings at full, no labels (the resting render places labels on
+ * top). Two passes: every town's cream clearing first, then every town's
+ * buildings — drawn town by town, one town's clearing painted over its
+ * neighbour's buildings and left them in pieces (practitioner, 2026-12-04).
+ * @param {import('./cartographer.js').CartographyTown[]} towns
+ */
+const townsSvg = (towns) => {
+  const scale = tuners.townBlockScale;
+  const ink = townInkColor(tuners.townInk);
+  /** @param {import('./cartographer.js').CartographyTown} t @param {string} inner */
+  const at = (t, inner) => {
+    const g = `<g transform="translate(${t.seat.x.toFixed(1)},${t.seat.y.toFixed(1)})">${inner}</g>`;
+    return t.match ? g : `<g opacity="0.1">${g}</g>`;
+  };
+  return (
+    towns.map((t) => (t.match ? at(t, settlementClearingSvg(t.blocks, tuners.townClear, undefined, scale)) : '')).join('') +
+    towns.map((t) => at(t, settlementSvg(revealedBlocks(t.blocks, 1), { ink, scale, openShade: tuners.openShade }))).join('')
+  );
+};
 
 /**
  * The collision-checked place-name layer for the resting map (src/label-map.js):
