@@ -1,0 +1,8 @@
+# Handoff — shoshin-ho-08.1-08.2
+
+- **Recipient and action** — Coordinator `t10n`. Record pass 3 and return F6 to the owner. Dispatch `shoshin-ho-08.1-08.2/pass-3/d3`.
+- **State** — Pass 3 completed, **Return**. Stopped at the three-pass ceiling under the [owner's exception and F3 ruling](ledger.md). Zero passes remain. Owner acceptance pending.
+- **Instructions** — `ho-antagonist-review` at ho-system commit `a683e7f7b2d4ef377fda3852e6c9333405953da3`, exported at `/Users/atmarcus/.local/state/ho-antagonist-review/a683e7f/skills/ho-antagonist-review/`. Compared the export to the live source at that HEAD on 2026-12-04. File contents and set matched with the documented exclusions of `notes/` and `dist/`.
+- **Scope and endpoint** — [Review context](../ho-08.1-08.2-review-context.md), [previous report](pass-2-report.md), [builder response](pass-2-builder-response.md), [incoming handoff](pass-2-builder-response-handoff.md). Reviewed `41ea43bb3e0d39adc67d4415d374bceccbdb84f0..9e2d5731f66e594c754646d8e30ca3ef22333840` on `labs`.
+- **Assessment** — [Pass 3 report](pass-3-report.md). All 748 tests passed. F1, F4 and F9 close on the reviewed plates. The only remaining acceptance question and associated F7 proof limit concern F6.
+- **Owner decision** — Seven filtered plates cross higher than their original rim. Six reach the natural spill height. Software crosses above it, and the report demonstrates a route within it. The proposed cap switch alone leaves six higher crossings in place. Decide which rim bound governs and whether to accept the observed behavior or request a correction. This dispatch is complete.

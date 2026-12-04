@@ -6,7 +6,7 @@ One joint ho review of ho-08.1 (the water) and ho-08.2 (the capital and the town
 |---|---|---|---|---|---|---|---|
 | 1 | `32b1ded` | `ho-system` @ `a683e7f`, export at `~/.local/state/ho-antagonist-review/a683e7f/` | `shoshin-ho-08.1-08.2/pass-1/d1` | Codex (GPT-6.2-Astra), hc terminal `shoshin-review` (`t110`) | prepared, sent, accepted and running 2026-12-04 (the first launch message was lost to a folder-trust prompt; read, then sent once) | [pass-1-report.md](pass-1-report.md) | **Return** (completed 2026-12-04) |
 | 2 | `41ea43b` (repairs `32b1ded..41ea43b`) | same | `shoshin-ho-08.1-08.2/pass-2/d2` | Codex, hc terminal `shoshin-review` (`t110`), the pass-1 session | prepared, sent, accepted, completed 2026-12-04 | [pass-2-report.md](pass-2-report.md) | **Return** (completed 2026-12-04) |
-| 3 | `9e2d573` (repairs `41ea43b..9e2d573`) | same | `shoshin-ho-08.1-08.2/pass-3/d3` | Codex, hc terminal `shoshin-review` (`t110`), the same session | prepared 2026-12-04 | — | — |
+| 3 | `9e2d573` (repairs `41ea43b..9e2d573`) | same | `shoshin-ho-08.1-08.2/pass-3/d3` | Codex, hc terminal `shoshin-review` (`t110`), the same session | prepared, sent, accepted, completed 2026-12-04 | [pass-3-report.md](pass-3-report.md) | **Return** (completed 2026-12-04) |
 
 Builder response to pass 2: [pass-2-builder-response.md](pass-2-builder-response.md). Handoff: [pass-2-builder-response-handoff.md](pass-2-builder-response-handoff.md).
 
@@ -24,20 +24,20 @@ Builder response to pass 1: [pass-1-builder-response.md](pass-1-builder-response
 
 ## Findings
 
-State after pass 2 (the reviewer's dispositions at repair endpoint `41ea43b`). Stable IDs; F9 is new in pass 2.
+State after pass 3 (the reviewer's dispositions at repair endpoint `9e2d573`).
 
-| ID | Finding | After pass 2 | Disposition |
+| ID | Finding | After pass 3 | Disposition |
 |---|---|---|---|
-| F1 | A town seat in the drawn sea | Sea cases repaired. Residual, new: spacing can put a seat in river ink (modelled seed 99, Agency: `everybody-is-lying` 0.112 px from a river centreline). Must fix. | repaired in round 2, awaiting pass 3 |
-| F2 | Building footprints in water | Resolved on the required plates. | closed by reviewer |
-| F3 | A river town moved off its river | Repaired for a river town that leads its settlement. A river essay MERGED into another town can lose its own bank (real 99 `the-same-lever` 117.67 px; modelled 314, 30.26 px in a river-led merger). | closed by owner ruling 2026-12-04: it may |
-| F4 | The drawn river climbs | Not repaired: the fix and its proof test vertices; between vertices 34 of 112 drawn paths still exceed the tolerance (worst single segment 0.192 against 0.010). Must fix. | repaired in round 2, awaiting pass 3 |
-| F5 | The rim allowance funds cuts downstream | Resolved. | closed by reviewer |
-| F6 | A surviving lake loses its outlet | Real seed 99 Craft repaired. Of the 8 undrained filtered lakes left, the reviewer found an outlet within budget for 3 (modelled 1 Craft, 7 Infrastructure, 314 Methodology); 5 unverified. Must fix before any exception is ruled. | repaired in round 2, awaiting pass 3 |
-| F7 | The proofs certify a different plate | Input mismatch and zero baseline resolved; the acceptance evidence stays partial where F1, F3, F4, F6 are open. | partly closed |
-| F8 | An ink dial rebuilds the reference terrain | Resolved. | closed by reviewer |
-| F9 | The final dry-seat adjustment can exceed the farthest-move dial (113.3 and 117.1 px against 110; one case predates the repairs) | New in pass 2. Must fix. | repaired in round 2, awaiting pass 3 |
+| F1 | A town seat in water | Resolved: all 7,392 final seats on 336 plates clear of sea, standing water and river centrelines. | closed by reviewer |
+| F2 | Building footprints in water | Resolved (pass 2). | closed by reviewer |
+| F3 | A river town moved off its river | Lead river towns repaired; merged river essays ruled on. | closed by owner ruling 2026-12-04 |
+| F4 | The drawn river climbs | Resolved: zero over-tolerance climbs on 2,329 drawn centrelines, segment interiors included. | closed by reviewer |
+| F5 | The rim allowance funds cuts downstream | Resolved (pass 2). | closed by reviewer |
+| F6 | A surviving lake and its outlet | All 313 standing lakes on 336 plates now drain. OPEN: seven filtered plates on the modelled catalog cross the rim higher than the original lowest-rim route (two of them did so before these repairs); on one, modelled 42 Software, the code cuts above the natural spill (0.494287) although a route at the spill (0.489046, 105 cells) is within budget. The builder's proposed one-argument switch does not do what the builder said: it undrains only Software. | open — owner ruling on the rim, then a small fix |
+| F7 | The proofs certify a different plate | Covers the reported defects; the remaining limit is F6's (the filtered outlet tests allow a higher rim). | closed except as F6 |
+| F8 | An ink dial rebuilds the reference terrain | Resolved (pass 2). | closed by reviewer |
+| F9 | A seat past the farthest-move dial | Resolved: no displacement over 110 px. | closed by reviewer |
 
 ## Budget
 
-Passes consumed: 2. Ceiling raised to 3 by the owner's exception of 2026-12-04 (this cycle only); pass 3 reserved. Workflow: reviewing. One owner decision is open: F6's outlets over a rim crossing other than the lowest (see the pass-2 builder response).
+Passes consumed: 3 of 3 (the owner's exception). Workflow: STOPPED. Reviewer assessment: Return, on F6 alone. Owner acceptance: none. No further repair or pass is authorized. The owner can rule on the rim and accept after a specified correction without re-review, authorize more, or accept as is with the limitation named.
