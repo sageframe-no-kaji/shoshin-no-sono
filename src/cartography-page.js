@@ -102,6 +102,16 @@ const tuners = {
   t2: 1.5,
   t3: 1.7,
 
+  // ho-08.2 the capital and the towns. PROVISIONAL — not yet landed by feel.
+  // The seed proofs (tests/hydrology.seeds.test.js) run at TOWN_DEFAULTS in
+  // src/settlements.js; these mirror them — move the two together.
+  boroughGap: 30, // towns whose seats are closer than this become boroughs of one town (0 = never merge)
+  boroughLane: 3, // the empty lane between two boroughs, px (0 = none)
+  besideDist: 70, // how far Medium and the hamlet stand from the capital, px
+  shoreStandoff: 10, // how far the capital stands back from the lake's edge, px
+  riverSeat: 0.5, // where along its river an arguing essay's town sits (0 spring → 1 mouth)
+  riverBank: 9, // how far a river town stands off the channel, px
+
   // ho-07.2 / ho-07.6 emergence — timing/feel for the world-then-writing populate.
   // Discrete cadence for the world (the perf gate chose it: continuous re-contour
   // is ~158ms): one recompute per beat, beats cross-faded on the compositor. The
@@ -542,6 +552,16 @@ const TOWN_TUNER_SPECS = [
   { key: 'townInk', label: 'building lightness', min: 0, max: 1, step: 0.02, locked: true, tip: 'Building fill from register ink (0) to a light warm grey (1).' },
   { key: 'townBlockScale', label: 'building size', min: 0.4, max: 1.4, step: 0.02, locked: true, tip: 'Building SIZE — each block scales about its own center; seats and street pattern hold.' },
   { key: 'townClear', label: 'town clearing', min: 0, max: 16, step: 0.5, locked: true, tip: 'Cream clearing around each building so towns read against the terrain ink.' },
+];
+
+/** The capital, the venue towns, river towns and boroughs (ho-08.2). @type {TunerSpec[]} */
+const CAPITAL_TUNER_SPECS = [
+  { key: 'boroughGap', label: 'merge distance (0 = never)', min: 0, max: 80, step: 1, tip: 'Towns whose seats are closer than this become one town, divided into a borough for each writing. 0 = towns never merge and can sit on one another.' },
+  { key: 'boroughLane', label: 'lane between boroughs', min: 0, max: 12, step: 0.5, tip: 'Width of the empty lane cleared between two boroughs of one town. 0 = no lane.' },
+  { key: 'besideDist', label: 'beside the capital', min: 30, max: 160, step: 2, tip: 'How far Medium and the venue-less hamlet stand from the capital.' },
+  { key: 'shoreStandoff', label: 'capital: back from the shore', min: 0, max: 40, step: 1, tip: 'How far the capital stands back from the lake’s edge, toward the range.' },
+  { key: 'riverSeat', label: 'river town: along the river', min: 0, max: 1, step: 0.05, tip: 'Where an arguing essay’s town sits on its river: 0 = at the spring, 1 = at the mouth.' },
+  { key: 'riverBank', label: 'river town: off the bank', min: 0, max: 30, step: 1, tip: 'How far a river town stands off the channel.' },
 ];
 
 /** Place names, iso elevation labels, town labels, and label treatment. @type {TunerSpec[]} */
@@ -1303,6 +1323,7 @@ const TUNER_SECTIONS = [
   { title: 'iso', specs: ISO_TUNER_SPECS },
   { title: 'hachure', specs: HACHURE_TUNER_SPECS },
   { title: 'towns', specs: TOWN_TUNER_SPECS },
+  { title: 'capital & boroughs (ho-08.2)', specs: CAPITAL_TUNER_SPECS },
   { title: 'labels', specs: LABEL_TUNER_SPECS },
   { title: 'beacons', specs: BEACON_TUNER_SPECS },
   { title: 'emergence', specs: EMERGENCE_TUNER_SPECS },
