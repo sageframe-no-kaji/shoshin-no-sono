@@ -140,7 +140,7 @@ trail the launch. Required path, in order: close ho-08 (§1) → the verso (§2)
 - [ ] **ASIDE (practitioner, 2026-12-03): the rune medallion in the wind
       rose's hub is cut off** — only its top half shows. Not looked into yet
       (`src/rose-map.js`, the hub chop).
-- [ ] **The Endeavors range as ONE ISLAND in the sea** — RULED 2026-12-03
+- [ ] **The Endeavors range as ONE ISLAND in the sea** ← NEXT STEP — RULED 2026-12-03
       (practitioner): a later ho of its own (ho-08.3), after ho-08.2. It
       changes the range layout; the Endeavors works are not in the catalog
       until the cutover, so it is built and proven against the modelled
@@ -153,7 +153,11 @@ trail the launch. Required path, in order: close ho-08 (§1) → the verso (§2)
       with four fixes from the first look (towns kept apart, boroughs sized by
       weight, outlined buildings shaded, clearings drawn before buildings) and
       the capital's name set on the city in italic capitals. ho-08.2 CLOSED.
-- [ ] **The joint antagonist review of ho-08.1 and ho-08.2.** ← NEXT STEP
+- [x] **The joint antagonist review of ho-08.1 and ho-08.2** — RAN
+      2026-12-04, three passes by an independent Codex reviewer; two repair
+      rounds inside the hos (`6c16de1..3894c9e`, tests 662 → 750). ACCEPTED
+      by the practitioner; both hos CLOSED. Records:
+      `ho-process/reviews/shoshin-ho-08.1-08.2/`.
 - [ ] **`paired_with` twin-peaks call** — the last unmet "done means" bullet of
       ho-08. Data-sharpened: 3 edges, two inside ranges (sutra↔shodō in Kekkai,
       forteller↔palana in Shōjiki — the latter already pair-plus-sub-peak);
