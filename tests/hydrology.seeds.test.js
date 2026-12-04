@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createIndexer } from '../src/indexer.js';
 import { computeField, computeTowns, LAKE_ANCHOR, CAPITAL } from '../src/cartographer.js';
-import { isWet, seaCells, COAST_FRACTION, FALL_TOLERANCE } from '../src/hydrology.js';
+import { isWet, seaCells, drainage, COAST_FRACTION, FALL_TOLERANCE } from '../src/hydrology.js';
 import { smoothRiver } from '../src/river-map.js';
 import { seaMask } from '../src/water-map.js';
 import { sampleField, TOWN_DEFAULTS } from '../src/settlements.js';
@@ -177,6 +177,121 @@ function drawnClimb(hf, line) {
 }
 
 /**
+ * Could the lake drain inside the notch budget? An independent search, by the
+ * reviewer's rule (review F6, round 2) — it does not read `outletBlock`, the
+ * outlet, or any ground the water code returned.
+ *
+ * The ground is rebuilt from the field with the water OFF: the basin's
+ * Gaussian carved at the reported site and radius (land only, never below
+ * one and a half times the drawn coast level), then the lake's mask
+ * flattened to its level. The way out of the lake is the lowest one — the
+ * drainage toward the sea, followed from the lake's low point to the last
+ * lake cell, then over the rim (ground above the lake's level) to the first
+ * ground at or below it. `drainage` is the water's own routing primitive;
+ * everything after it is this function's.
+ *
+ * From that first cell beyond the rim the tail is searched for: it carries
+ * the lowest ground reached so far; a step (along the grid, four ways) onto
+ * land is admissible when the land is no higher, or when lowering it to the
+ * level carried costs at most the budget; a sea cell — at or below the drawn
+ * coast and connected to the sheet's edge — is entered only at or below the
+ * level carried; a cell reached again carrying a higher level is gone
+ * through again, for a higher level can do all a lower one can.
+ *
+ * What it reaches: whether ANY tail from the lowest rim's exit drains within
+ * the budget. What it does not: the rim's other crossings, which the code
+ * also tries — so the code may drain a lake this says cannot, never the
+ * other way round.
+ * @param {import('../src/cartographer.js').CartographyField} field the water on
+ * @param {import('../src/cartographer.js').CartographyField} dry the same field with `rivers: 0`
+ * @param {number} [notchBudget] the dial
+ * @returns {{ feasible: boolean, rim: number[], rimCut: number, deepest: number, ground: Float64Array } | null} null = no standing lake
+ */
+function outletWitness(field, dry, notchBudget = PROOF_DIALS.notchBudget) {
+  const { cols, rows, cell } = dry.heightfield;
+  const lake = field.water.bodies.find((b) => b.kind === 'lake');
+  const site = field.water.site;
+  if (!lake || !site) return null;
+  const tallest = field.peaks.reduce((m, p) => Math.max(m, p.amplitude), 0);
+  const coast = COAST_FRACTION * dry.heightfield.max;
+  const F = Float64Array.from(dry.heightfield.field);
+  const sea = seaCells(F, cols, rows, coast);
+  // The sheet's edge is where a river leaves the map: the water treats it as a mouth and never carves it.
+  const edge = Uint8Array.from(sea);
+  for (let i = 0; i < cols; i++) edge[i] = edge[(rows - 1) * cols + i] = 1;
+  for (let j = 0; j < rows; j++) edge[j * cols] = edge[j * cols + cols - 1] = 1;
+  const sigma = /** @type {number} */ (field.water.basinRadius);
+  const span = Math.ceil((3 * sigma) / cell);
+  const ci = Math.round(site.x / cell);
+  const cj = Math.round(site.y / cell);
+  for (let j = Math.max(0, cj - span); j <= Math.min(rows - 1, cj + span); j++) {
+    for (let i = Math.max(0, ci - span); i <= Math.min(cols - 1, ci + span); i++) {
+      const k = j * cols + i;
+      if (edge[k] || F[k] <= 1.5 * coast) continue;
+      const fall = PROOF_DIALS.basinDepth * tallest * Math.exp(-((i * cell - site.x) ** 2 + (j * cell - site.y) ** 2) / (2 * sigma * sigma));
+      F[k] = Math.max(1.5 * coast, F[k] - fall);
+    }
+  }
+  for (let k = 0; k < F.length; k++) if (lake.mask[k]) F[k] = lake.level;
+
+  const { down } = drainage(F, cols, rows, edge);
+  let at = Math.round(lake.y / cell) * cols + Math.round(lake.x / cell);
+  let exit = at;
+  while (!edge[at]) {
+    if (lake.mask[at]) exit = at;
+    at = down[at];
+  }
+  /** @type {number[]} */
+  const rim = [];
+  let beyond = down[exit];
+  while (!edge[beyond] && F[beyond] > lake.level) {
+    rim.push(beyond);
+    beyond = down[beyond];
+  }
+  const rimCut = rim.reduce((m, c) => Math.max(m, F[c] - lake.level), 0);
+
+  const budget = notchBudget * tallest;
+  const carried = new Float64Array(F.length).fill(-Infinity);
+  const prev = new Int32Array(F.length).fill(-1);
+  carried[beyond] = F[beyond];
+  const work = [beyond];
+  let mouth = sea[beyond] ? beyond : -1;
+  while (work.length > 0 && mouth < 0) {
+    const c = /** @type {number} */ (work.pop());
+    const run = carried[c];
+    const i = c % cols;
+    for (const m of [i > 0 ? c - 1 : -1, i < cols - 1 ? c + 1 : -1, c - cols, c + cols]) {
+      if (m < 0 || m >= F.length || lake.mask[m]) continue;
+      if (sea[m]) {
+        if (F[m] > run) continue;
+        prev[m] = c;
+        mouth = m;
+        break;
+      }
+      const next = F[m] <= run ? F[m] : F[m] - run <= budget ? run : -Infinity;
+      if (next > carried[m]) {
+        carried[m] = next;
+        prev[m] = c;
+        work.push(m);
+      }
+    }
+  }
+  // The deepest cut on the tail found, walked again from its start.
+  let deepest = 0;
+  if (mouth >= 0) {
+    /** @type {number[]} */
+    const path = [];
+    for (let c = mouth; c >= 0; c = prev[c]) path.push(c);
+    let run = F[beyond];
+    for (const c of path.reverse()) {
+      if (F[c] > run) deepest = Math.max(deepest, F[c] - run);
+      else run = F[c];
+    }
+  }
+  return { feasible: mouth >= 0, rim, rimCut, deepest, ground: F };
+}
+
+/**
  * Assert the Decision-4 proofs on one computed field.
  * @param {ReturnType<typeof createIndexer>} indexer
  * @param {import('../src/gate.js').FilterState} state
@@ -261,6 +376,14 @@ function prove(indexer, state, seed) {
   // notch budget, and then it says so and nothing was cut for it.
   const outlet = rivers.find((r) => r.kind === 'outlet');
   if (lake && PROOF_DIALS.lakeOutlet > 0) {
+    // What the lake says of itself is not the evidence (review F6, round 2:
+    // the recorded obstruction was 0.412 on a lake with a way out that cut
+    // 0.296). The evidence is a search this file makes on its own: where it
+    // finds a way to the sea inside the budget, the lake has an outlet.
+    const could = outletWitness(field, dryField(indexer, state, seed));
+    if (could?.feasible) {
+      expect(outlet, `the lake has a way to the sea cutting ${could.deepest.toFixed(6)} — inside the budget — and no outlet (seed ${seed})`).toBeDefined();
+    }
     if (outlet) {
       expect(outlet.mouth).toBe('sea');
       expect(lake.mask[outlet.cells[0]]).toBe(1);
@@ -638,6 +761,19 @@ describe('the lake rim\'s allowance stops at the rim (review F5)', () => {
     for (const r of field.water.rivers) {
       for (let i = 1; i < r.cells.length; i++) expect(field.heightfield.field[r.cells[i]]).toBeLessThanOrEqual(field.heightfield.field[r.cells[i - 1]]);
     }
+    // And the outlet is held to the search here too (review F6, round 2): at
+    // a zero budget a lake drains exactly where its water can fall to the sea
+    // with no cut at all beyond the rim. Where this file's search finds such
+    // a way the lake has its outlet; where the lake has none, it finds none,
+    // and what the lake records is a budget above the one it was given.
+    const could = /** @type {NonNullable<ReturnType<typeof outletWitness>>} */ (outletWitness(field, dryField(indexer, NEUTRAL, seed), 0));
+    const outlet = field.water.rivers.find((r) => r.kind === 'outlet');
+    if (could.feasible) expect(outlet).toBeDefined();
+    if (!outlet) {
+      expect(could.feasible).toBe(false);
+      expect(field.water.outletCut).toBe(0);
+      expect(field.water.outletBlock).toBeGreaterThan(0);
+    }
   }, 30000);
 });
 
@@ -665,19 +801,94 @@ describe('the water under a filter and during the emergence', () => {
     proveBounds(field, dryField(indexer, state, 99), 99);
   }, 30000);
 
-  // The report's other case, on the modelled catalog: seed 1 under Craft. A
-  // hollow 0.412 deep lies on the lake's way to the sea and the notch budget
-  // there is 0.315, so within the cut limits this lake cannot drain. It is
-  // held to exactly that: prove accepts a standing lake without an outlet
-  // only where the recorded climb is over the budget, and nothing may be cut
-  // for an outlet that is not there. Whether such a lake should drain some
-  // other way is the practitioner's to rule.
-  it('seed 1 under Craft, modelled catalog: a lake with no outlet is one whose way to the sea is over the cut budget', () => {
-    const state = { themes: ['craft'], media: [], status: [] };
+  // Round 2 of the review, F6. Following one line of drainage, the outlet
+  // gave up at the first climb over the budget; three filtered lakes on the
+  // modelled catalog had a way to the sea inside the budget from the very
+  // rim exit they already used (the report's table: the deepest cut on the
+  // reviewer's tail was 0.296443, 0.128006 and 0.312663, against budgets of
+  // 0.315, 0.245 and 0.315). Each now drains. The first of them was this
+  // file's example of a lake that "cannot drain" — it recorded an
+  // obstruction of 0.412 and the proof took its word.
+  it.each(/** @type {[number, string, import('../src/gate.js').FilterState][]} */ ([
+    [1, 'Craft', { themes: ['craft'], media: [], status: [] }],
+    [7, 'Infrastructure', { themes: ['infrastructure'], media: [], status: [] }],
+    [314, 'Methodology', { themes: [], media: ['methodology'], status: [] }],
+  ]))('seed %i under %s, modelled catalog: a lake with a way to the sea inside the cut budget has its outlet', (seed, _name, state) => {
     const modelledIndexer = CATALOGS[1].indexer;
-    const { field, lake } = prove(modelledIndexer, state, 1);
+    const { field, lake, tallest } = prove(modelledIndexer, state, seed);
     expect(lake?.outline.length).toBeGreaterThan(0);
-    proveBounds(field, dryField(modelledIndexer, state, 1), 1);
+    const dry = dryField(modelledIndexer, state, seed);
+    // The independent search finds a way, inside the budget...
+    const could = /** @type {NonNullable<ReturnType<typeof outletWitness>>} */ (outletWitness(field, dry));
+    expect(could.feasible).toBe(true);
+    expect(could.deepest).toBeLessThanOrEqual(PROOF_DIALS.notchBudget * tallest);
+    // ...and the lake drains: an outlet from the lake to the sea, over the
+    // same rim, every cut inside its allowance.
+    const outlet = /** @type {import('../src/hydrology.js').River} */ (field.water.rivers.find((r) => r.kind === 'outlet'));
+    expect(outlet.mouth).toBe('sea');
+    expect(lake?.mask[outlet.cells[0]]).toBe(1);
+    expect(outlet.cells.slice(1, 1 + could.rim.length)).toEqual(could.rim);
+    expect(field.water.outletCut).toBeCloseTo(could.rimCut, 9);
+    expect(field.water.outletBlock).toBe(0);
+    proveBounds(field, dry, seed);
+    if (seed === 1) {
+      // The reviewer's own tail, cell for cell, on the ground this file
+      // rebuilds: rim 18242 → 17990 → 17738 cut 0.038289, deepest cut beyond it 0.296443.
+      const tail = [
+        17486, 17487, 17488, 17489, 17238, 17239, 16988, 16989, 16738, 16487, 16236, 15985, 15734, 15483, 15232, 14981, 14730, 14479, 14228, 13977,
+        13726, 13727, 13476, 13225, 12974, 12723, 12722, 12721, 12720, 12469, 12468, 12217, 11966, 11715, 11464, 11213, 10962, 10711, 10460, 10209,
+        10210, 10211, 10212, 10213, 10214, 10215, 10216, 10217, 10218, 10219, 10220, 10221, 10222, 10223, 10224, 10225, 10226, 10227, 10228, 10229, 10230,
+      ];
+      expect([outlet.cells[0], ...could.rim]).toEqual([18242, 17990, 17738]);
+      expect(could.rimCut).toBeCloseTo(0.038289, 6);
+      let run = could.ground[tail[0]];
+      let deepest = 0;
+      for (const c of tail) {
+        if (could.ground[c] > run) deepest = Math.max(deepest, could.ground[c] - run);
+        else run = could.ground[c];
+      }
+      expect(deepest).toBeCloseTo(0.296443, 6);
+    }
+  }, 30000);
+
+  // The other five filtered lakes that had no outlet (all modelled): seed 7
+  // under `shipped`, and seed 42 under `software`, `published`, `image` and
+  // `archived` — the last two are one lake, and `image` stands for both
+  // here. From the lowest rim's exit there is no way inside the budget — the
+  // search in this file agrees — and each drains over another crossing of
+  // its rim, one standing no more than the notch budget above the lowest.
+  // With these, none of the 320 single-filter plates (20 filters, 8 seeds, 2
+  // catalogs) has a standing lake without an outlet; it was 8. (The towns of
+  // these plates are not proven here: the water is.)
+  it.each(/** @type {[number, string, import('../src/gate.js').FilterState][]} */ ([
+    [7, 'shipped', { themes: [], media: [], status: ['shipped'] }],
+    [42, 'software', { themes: [], media: ['software'], status: [] }],
+    [42, 'image', { themes: [], media: ['image'], status: [] }],
+    [42, 'published', { themes: [], media: [], status: ['published'] }],
+  ]))('seed %i under %s, modelled catalog: closed at the lowest rim, the lake drains over another crossing', (seed, _name, state) => {
+    const modelledIndexer = CATALOGS[1].indexer;
+    const field = wetField(modelledIndexer, state, seed);
+    const dry = dryField(modelledIndexer, state, seed);
+    const hf = field.heightfield;
+    const tallest = field.peaks.reduce((m, p) => Math.max(m, p.amplitude), 0);
+    const lake = field.water.bodies.find((b) => b.kind === 'lake');
+    expect(lake?.outline.length).toBeGreaterThan(0);
+    const could = /** @type {NonNullable<ReturnType<typeof outletWitness>>} */ (outletWitness(field, dry));
+    expect(could.feasible).toBe(false);
+    const outlet = /** @type {import('../src/hydrology.js').River} */ (field.water.rivers.find((r) => r.kind === 'outlet'));
+    expect(outlet.mouth).toBe('sea');
+    expect(lake?.mask[outlet.cells[0]]).toBe(1);
+    expect(field.water.outletBlock).toBe(0);
+    // The rim it crosses is higher than the lowest, by no more than the notch budget.
+    expect(field.water.outletCut).toBeGreaterThan(could.rimCut);
+    expect(field.water.outletCut).toBeLessThanOrEqual(could.rimCut + PROOF_DIALS.notchBudget * tallest);
+    // Every river on the plate falls — cells and drawn line — and every cut is inside its allowance.
+    for (const r of field.water.rivers) {
+      for (let i = 1; i < r.cells.length; i++) expect(hf.field[r.cells[i]]).toBeLessThanOrEqual(hf.field[r.cells[i - 1]] + tallest * FALL_TOLERANCE);
+      if (r.pts.length >= 2) expect(drawnClimb(hf, smoothRiver(r.pts)).rise, `${r.id} climbs (seed ${seed})`).toBeLessThanOrEqual(tallest * FALL_TOLERANCE);
+    }
+    expect(field.water.climbs).toEqual([]);
+    proveBounds(field, dry, seed);
   }, 30000);
 
   it('no water while any peak is still rising; the water arrives when the last one stands', () => {

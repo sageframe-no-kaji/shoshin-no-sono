@@ -17,6 +17,7 @@ import {
   riverLine,
   holdLine,
   bedRivers,
+  seekOutlet,
   FALL_TOLERANCE,
 } from '../src/hydrology.js';
 import { sampleField } from '../src/settlements.js';
@@ -465,8 +466,12 @@ describe('the lake outlet', () => {
   it('the rim allowance stops at the rim: beyond it the outlet cuts no deeper than the notch budget (review F5)', () => {
     // The same island with a hollow on the outlet's way down, between 0.1 and
     // 0.2 deep — shallower than the rim cut (0.35), so an outlet allowed to
-    // spend the rim's allowance downstream would cut straight through it.
-    const hollowed = () => makeHf(81, 81, (x, y) => cone(160, 160, 10, 150)(x, y) - dimple(272, 160, 1, 6)(x, y));
+    // spend the rim's allowance downstream would cut straight through it. The
+    // hollow is a moat, all the way round the island: a single dimple here
+    // is one the outlet now goes round (the next test; review F6, round 2),
+    // and this test is about a climb that cannot be avoided.
+    const hollowed = () =>
+      makeHf(81, 81, (x, y) => cone(160, 160, 10, 150)(x, y) - Math.exp(-((Math.hypot(x - 160, y - 160) - 112) ** 2) / (2 * 6 * 6)));
     const quiet = { ...input, springs: [] };
     const run = (/** @type {number} */ notchBudget, /** @type {number} */ lakeOutlet) => {
       const hf = hollowed();
@@ -502,6 +507,29 @@ describe('the lake outlet', () => {
     expect(Math.max(...beyond)).toBeLessThanOrEqual(0.2 + 1e-9);
     expect(rises(loose.hf.field, outlet.cells)).toBe(false);
     expect(loose.water.outletBlock).toBe(0);
+  });
+
+  it('a hollow deeper than the budget on the lowest way out is gone round, not given up at (review F6, round 2)', () => {
+    // One dimple on the outlet's way down, deeper than the budget. Following
+    // the drainage runs into it and stops; the ground to either side of it
+    // falls to the sea untroubled.
+    const dimpled = () => makeHf(81, 81, (x, y) => cone(160, 160, 10, 150)(x, y) - dimple(272, 160, 1, 6)(x, y));
+    const quiet = { ...input, springs: [] };
+    const hf = dimpled();
+    const { water } = computeWater(hf, quiet, { ...dials, notchBudget: 0.01, lakeOutlet: 1 });
+    const uncutHf = dimpled();
+    computeWater(uncutHf, quiet, { ...dials, notchBudget: 0.01, lakeOutlet: 0 });
+    const outlet = /** @type {import('../src/hydrology.js').River} */ (water.rivers.find((r) => r.kind === 'outlet'));
+    expect(outlet.mouth).toBe('sea');
+    expect(water.outletBlock).toBe(0);
+    expect(rises(hf.field, outlet.cells)).toBe(false);
+    // It does not go through the dimple, and beyond its rim nothing on it is cut past the budget.
+    expect(outlet.cells).not.toContain(at(hf, 272, 160));
+    const lake = water.bodies[0];
+    let rimEnd = 1;
+    while (hf.field[outlet.cells[rimEnd]] === lake.level) rimEnd++;
+    for (const c of outlet.cells.slice(rimEnd)) expect(uncutHf.field[c] - hf.field[c]).toBeLessThanOrEqual(0.1 + 1e-9);
+    for (let k = 0; k < hf.field.length; k++) expect(uncutHf.field[k] - hf.field[k]).toBeLessThanOrEqual(water.outletCut + 0.1 + 1e-9);
   });
 
   it('where the lowest way out runs into ground below the sea that the sea does not reach, the outlet goes round it (review F6)', () => {
@@ -549,6 +577,115 @@ describe('the lake outlet', () => {
     const hf = makeHf(81, 81, cone(160, 160, 10, 150));
     const low = computeWater(hf, { ...input, springs: [], site: { x: 296, y: 160 } }, { ...dials, basinDepth: 0.05, basinRadius: 6, lakeOutlet: 1 }).water;
     expect(low.rivers.some((r) => r.kind === 'outlet' && r.mouth !== 'sea')).toBe(false);
+  });
+});
+
+describe('the outlet search (review F6, round 2)', () => {
+  // A walled board, nine by seven. Ground is 9 unless set; the right-hand
+  // column is the sea, at 0; the lake is one cell at (1, 3), level 5.
+  const cols = 9;
+  const rows = 7;
+  const k = (/** @type {number} */ i, /** @type {number} */ j) => j * cols + i;
+  /** @param {[number, number, number][]} ground cells as [i, j, height] */
+  const board = (ground) => {
+    const F = new Float64Array(cols * rows).fill(9);
+    const sea = new Uint8Array(cols * rows);
+    const lake = new Uint8Array(cols * rows);
+    for (let j = 0; j < rows; j++) {
+      sea[k(8, j)] = 1;
+      F[k(8, j)] = 0;
+    }
+    lake[k(1, 3)] = 1;
+    F[k(1, 3)] = 5;
+    for (const [i, j, h] of ground) F[k(i, j)] = h;
+    return { F, sea, lake };
+  };
+  /** A rim at (2, 3), then a channel falling east along row 3 to the sea. @type {[number, number, number][]} */
+  const channel = [[2, 3, 6], [3, 3, 4], [4, 3, 3], [5, 3, 2], [6, 3, 1], [7, 3, 0.5]];
+  const row3 = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => k(i, 3));
+  const seek = (/** @type {ReturnType<typeof board>} */ b, budget = 1, rimCap = 7, /** @type {any} */ first = undefined) =>
+    seekOutlet(b.F, cols, rows, b.sea, b.lake, 5, budget, rimCap, first);
+
+  it('leaves the lake over its rim, cut to the lake\'s level, and falls to the sea', () => {
+    const found = seek(board(channel));
+    expect(found?.trace.cells).toEqual(row3);
+    expect(found?.trace.end).toBe('sea');
+    expect(found?.rim).toEqual([k(2, 3)]);
+    expect(found?.rimCut).toBe(1);
+    expect(found?.trace.cuts).toEqual([{ k: k(2, 3), target: 5 }]);
+  });
+
+  it('cuts a climb inside the budget down to the level the water has reached', () => {
+    const found = seek(board([...channel, [5, 3, 3.5]]));
+    expect(found?.trace.cells).toEqual(row3);
+    expect(found?.trace.cuts).toEqual([{ k: k(2, 3), target: 5 }, { k: k(5, 3), target: 3 }]);
+  });
+
+  it('goes round a climb over the budget where the ground beside it lets it, and takes the shortest way round', () => {
+    // (5, 3) stands 5 above the water: no way through. Row 4 goes round it — and so, the long way, does row 2.
+    const b = board([...channel, [5, 3, 8], [4, 4, 2.9], [5, 4, 2.8], [6, 4, 2.7], [4, 2, 2.9], [4, 1, 2.9], [5, 1, 2.8], [6, 1, 2.7], [6, 2, 2.6]]);
+    const found = seek(b);
+    expect(found?.trace.cells).toEqual([k(1, 3), k(2, 3), k(3, 3), k(4, 3), k(4, 4), k(5, 4), k(6, 4), k(6, 3), k(7, 3), k(8, 3)]);
+    expect(found?.trace.cuts).toEqual([{ k: k(2, 3), target: 5 }]);
+    // With no way round, there is no outlet — until the budget covers the climb.
+    const walled = board([...channel, [5, 3, 8]]);
+    expect(seek(walled)).toBeNull();
+    expect(seek(walled, 4.9)).toBeNull();
+    expect(seek(walled, 5)?.trace.cuts).toContainEqual({ k: k(5, 3), target: 3 });
+  });
+
+  it('never asks the water to rise: the sea is entered only at or below the level carried', () => {
+    const b = board(channel);
+    b.F[k(8, 3)] = 0.8; // the sea cell at the channel's foot stands above the channel's last cell
+    expect(seek(b)).toBeNull();
+    b.F[k(7, 3)] = 0.8;
+    expect(seek(b)?.trace.cells).toEqual(row3);
+  });
+
+  it('takes the lowest rim crossing that has a way, and none whose rim stands above the cap', () => {
+    // The low rim (6) leads into a pocket with no way on; a higher rim (6.5), north of the lake, leads to the sea.
+    const b = board([[2, 3, 6], [3, 3, 4], [1, 2, 6.5], [1, 1, 4], [2, 1, 3], [3, 1, 2], [4, 1, 1.5], [5, 1, 1], [6, 1, 0.8], [7, 1, 0.5]]);
+    const found = seek(b);
+    expect(found?.trace.cells).toEqual([k(1, 3), k(1, 2), k(1, 1), k(2, 1), k(3, 1), k(4, 1), k(5, 1), k(6, 1), k(7, 1), k(8, 1)]);
+    expect(found?.rimCut).toBe(1.5);
+    expect(found?.rim).toEqual([k(1, 2)]);
+    expect(seek(b, 1, 6.4)).toBeNull(); // that rim is over the cap
+    // The crossing handed in is tried before any other, whatever its rim — unless the ground beyond it stands above the lake.
+    const handed = { exit: k(1, 3), rim: [k(1, 2)], beyond: k(1, 1) };
+    expect(seek(b, 1, 6.4, handed)?.rimCut).toBe(1.5);
+    b.F[k(1, 1)] = 5.5;
+    expect(seek(b, 0.1, 6.4, handed)).toBeNull();
+  });
+
+  it('a rim that runs straight into the sea is an outlet of its own', () => {
+    const b = board([[2, 3, 6]]);
+    b.sea[k(3, 3)] = 1;
+    b.F[k(3, 3)] = 0;
+    expect(seek(b)?.trace.cells).toEqual([k(1, 3), k(2, 3), k(3, 3)]);
+  });
+
+  it('the sheet\'s edge standing above the lake is no way out', () => {
+    const b = board([[2, 3, 6]]);
+    b.sea[k(3, 3)] = 1; // sea by decree (the frame), but its ground is at 9
+    expect(seek(b)).toBeNull();
+  });
+
+  it('a tail that comes back through its own rim leaves by the rim as far as that cell', () => {
+    // The rim is two cells, (2, 3) and (3, 3); beyond it (4, 3) is a pocket.
+    // The only way on is back through (3, 3) and north. So the outlet leaves
+    // by (2, 3) and (3, 3) and turns north there; the pocket is not on it.
+    const b = board([[2, 3, 6], [3, 3, 5.5], [4, 3, 4], [3, 2, 3.9], [3, 1, 3.8], [4, 1, 3], [5, 1, 2], [6, 1, 1], [7, 1, 0.5]]);
+    const handed = { exit: k(1, 3), rim: [k(2, 3), k(3, 3)], beyond: k(4, 3) };
+    const found = seek(b, 2, 7, handed);
+    expect(found?.trace.cells).toEqual([k(1, 3), k(2, 3), k(3, 3), k(3, 2), k(3, 1), k(4, 1), k(5, 1), k(6, 1), k(7, 1), k(8, 1)]);
+    expect(found?.trace.cuts).toEqual([{ k: k(2, 3), target: 5 }, { k: k(3, 3), target: 5 }]);
+    expect(found?.rimCut).toBe(1);
+  });
+
+  it('a second crossing does not go over ground a first has already been over at the same level', () => {
+    // Two rims of the same height into the same closed pocket: the second finds nothing new, and there is no outlet.
+    const b = board([[2, 3, 6], [3, 3, 4], [1, 4, 6], [1, 5, 4.5], [2, 5, 4.2], [3, 5, 4.1], [3, 4, 4]]);
+    expect(seek(b)).toBeNull();
   });
 });
 

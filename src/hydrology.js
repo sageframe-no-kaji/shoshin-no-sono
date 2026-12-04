@@ -134,9 +134,9 @@ export const WATER_DEFAULTS = {
  *   a river's drawn line still climbs along, because mending them would break a cut budget
  *   (bedRivers). Empty or absent = every drawn line falls along its whole length.
  * @property {number} [outletBlock] why a standing lake has no outlet though the dial is on: the
- *   shallowest climb, deeper than the notch budget, that stops its way to the sea (elevation;
- *   Infinity where the way ends in ground below the sea). 0 or absent = the lake drains, or there
- *   is no lake, or the dial is off.
+ *   least notch budget (elevation) at which the outlet search would find it a way to the sea —
+ *   more than the budget it has; Infinity where no budget would do. 0 or absent = the lake
+ *   drains, or there is no lake, or the dial is off.
  * @property {number} [basinRadius] the radius (Gaussian sigma, px) the lake's basin was carved at —
  *   the dialed one, or the wider one tried for a lake with a size target. 0 or absent = no basin was carved.
  * @property {Point | null} site the lake site — chosen under the anchor, or the fixed one passed in.
@@ -665,6 +665,209 @@ export function lakeCandidates(hf, sea, anchor, peaks, p) {
 }
 
 /**
+ * A binary heap of (key, cell) pairs, smallest key first.
+ * @returns {{ push: (key: number, v: number) => void, pop: () => { key: number, v: number }, size: () => number }}
+ */
+function minHeap() {
+  /** @type {number[]} */
+  const keys = [];
+  /** @type {number[]} */
+  const vals = [];
+  return {
+    size: () => keys.length,
+    push(key, v) {
+      let i = keys.length;
+      keys.push(key);
+      vals.push(v);
+      while (i > 0) {
+        const p = (i - 1) >> 1;
+        if (keys[p] <= key) break;
+        keys[i] = keys[p];
+        vals[i] = vals[p];
+        i = p;
+      }
+      keys[i] = key;
+      vals[i] = v;
+    },
+    pop() {
+      const top = { key: keys[0], v: vals[0] };
+      const key = /** @type {number} */ (keys.pop());
+      const v = /** @type {number} */ (vals.pop());
+      const size = keys.length;
+      if (size > 0) {
+        let i = 0;
+        for (;;) {
+          let c = 2 * i + 1;
+          if (c >= size) break;
+          if (c + 1 < size && keys[c + 1] < keys[c]) c++;
+          if (keys[c] >= key) break;
+          keys[i] = keys[c];
+          vals[i] = vals[c];
+          i = c;
+        }
+        keys[i] = key;
+        vals[i] = v;
+      }
+      return top;
+    },
+  };
+}
+
+/**
+ * Search for a lake's way to the sea (joint review, finding F6, round 2).
+ * Following the drainage from the rim tries one way down, and a lake was
+ * left undrained when that one way met a climb over the budget though
+ * another, a little to one side, did not. This is the whole search, and a
+ * lake is without an outlet only when it finds nothing.
+ *
+ * An outlet is a rim crossing and a tail. The crossing leaves the lake over
+ * ground above its level — the rim, cut down to the level, the one cut
+ * allowed past the notch budget — to the first ground at or below the level.
+ * Crossings are taken lowest first (a flood outward from the lake, by the
+ * height of the rim to be cut), and none is taken whose rim stands above
+ * `rimCap`: the rim's allowance is for the rim the lake has, not for a gorge
+ * through whatever stands beside it.
+ *
+ * The tail runs from there to the sea as a river does: it carries the lowest
+ * ground it has reached, steps freely onto ground no higher, steps onto
+ * higher ground only where cutting that ground down to the level it carries
+ * costs no more than `budget`, and enters the sea only at or below the level
+ * it carries — the water never has to rise. A way that reaches a cell
+ * carrying a higher level can do everything a lower one can, so a cell is
+ * gone through again only when it is reached carrying more than before; of
+ * the ways that reach the sea the shortest is taken, over the lowest
+ * crossing that has one. Every step is along the grid, where the ground between two
+ * samples is a straight line, so the outlet falls as drawn wherever its cells
+ * do. `sea` includes the sheet's edge, as everywhere in the water.
+ * @param {Float64Array} F the ground, the lake flattened to its level
+ * @param {number} cols @param {number} rows
+ * @param {Uint8Array} sea @param {Uint8Array} lake the lake's mask
+ * @param {number} level the lake's level @param {number} budget absolute elevation
+ * @param {number} rimCap the highest rim ground that may be cut down to the lake's level (elevation)
+ * @param {{ exit: number, rim: number[], beyond: number }} [first] a crossing to try before any
+ *   other: the lake cell it leaves by, its rim, and the first ground beyond — the drainage's own
+ * @returns {{ trace: Trace, rimCut: number, rim: number[] } | null}
+ */
+export function seekOutlet(F, cols, rows, sea, lake, level, budget, rimCap, first) {
+  const n = cols * rows;
+  /** The four neighbours of a cell. @param {number} k @returns {number[]} */
+  const beside = (k) => {
+    const i = k % cols;
+    const out = [];
+    if (i > 0) out.push(k - 1);
+    if (i < cols - 1) out.push(k + 1);
+    if (k >= cols) out.push(k - cols);
+    if (k < n - cols) out.push(k + cols);
+    return out;
+  };
+  // The highest level any tail has carried to a cell, over every crossing
+  // tried so far: a later arrival carrying no more has nothing new to find.
+  const carried = new Float64Array(n).fill(-Infinity);
+  /**
+   * The shortest tail from `start`, the first ground beyond a rim. Breadth
+   * first, so the first way to reach the sea is the shortest there is; a cell
+   * is gone through again whenever it is reached carrying a higher level than
+   * before, so a longer way round is found where the short one is closed.
+   * @param {number} start @returns {number[] | null}
+   */
+  const tail = (start) => {
+    if (sea[start]) return [start];
+    if (carried[start] >= F[start]) return null;
+    carried[start] = F[start];
+    // Arrivals, in the order they were made: the cell, the level carried to it, the arrival before.
+    const cellOf = [start];
+    const runOf = [F[start]];
+    const prior = [-1];
+    for (let at = 0; at < cellOf.length; at++) {
+      const k = cellOf[at];
+      const run = runOf[at];
+      for (const m of beside(k)) {
+        if (lake[m]) continue;
+        if (sea[m]) {
+          if (F[m] > run) continue;
+          const path = [m];
+          for (let c = at; c >= 0; c = prior[c]) path.push(cellOf[c]);
+          return path.reverse();
+        }
+        const next = F[m] <= run ? F[m] : F[m] - run <= budget ? run : -Infinity;
+        if (next > carried[m]) {
+          carried[m] = next;
+          cellOf.push(m);
+          runOf.push(next);
+          prior.push(at);
+        }
+      }
+    }
+    return null;
+  };
+  /**
+   * The outlet over one crossing, if its tail reaches the sea.
+   * @param {number} exit @param {number[]} rim @param {number} beyond
+   * @returns {{ trace: Trace, rimCut: number, rim: number[] } | null}
+   */
+  const over = (exit, rim, beyond) => {
+    let path = tail(beyond);
+    if (!path) return null;
+    // A tail may come back through its own rim, cutting it deeper. Then the
+    // outlet leaves by the rim as far as that cell and goes on from there —
+    // carrying the lake's level, which is higher than the tail carried, so
+    // every step after is as open to it as it was to the tail.
+    let back = -1;
+    path.forEach((c, q) => {
+      if (rim.includes(c)) back = q;
+    });
+    if (back >= 0) {
+      rim = rim.slice(0, rim.indexOf(path[back]) + 1);
+      path = path.slice(back + 1);
+    }
+    /** @type {{ k: number, target: number }[]} */
+    const cuts = rim.map((c) => ({ k: c, target: level }));
+    let run = level;
+    for (const c of path) {
+      if (F[c] > run) cuts.push({ k: c, target: run });
+      else run = F[c];
+    }
+    const rimCut = rim.reduce((m, c) => Math.max(m, F[c] - level), 0);
+    return { trace: { cells: [exit, ...rim, ...path], cuts, end: /** @type {'sea'} */ ('sea') }, rimCut, rim };
+  };
+  if (first && F[first.beyond] <= level) {
+    const found = over(first.exit, first.rim, first.beyond);
+    if (found) return found;
+  }
+  // The rim crossings, lowest first.
+  const pass = new Float64Array(n).fill(Infinity);
+  const from = new Int32Array(n).fill(-1);
+  const heap = minHeap();
+  for (let k = 0; k < n; k++) {
+    if (!lake[k]) continue;
+    pass[k] = level;
+    heap.push(level, k);
+  }
+  while (heap.size() > 0) {
+    const { v: k } = heap.pop();
+    if (pass[k] > rimCap) return null; // every crossing left has a higher rim than may be cut
+    if (!lake[k] && F[k] <= level) {
+      // The first ground beyond the rim.
+      /** @type {number[]} */
+      const rim = [];
+      let exit = from[k];
+      for (; !lake[exit]; exit = from[exit]) rim.unshift(exit);
+      const found = over(exit, rim, k);
+      if (found) return found;
+      continue;
+    }
+    if (sea[k]) continue; // the sheet's edge, standing above the lake: no way out
+    for (const m of beside(k)) {
+      if (pass[m] !== Infinity) continue;
+      pass[m] = Math.max(pass[k], F[m]);
+      from[m] = k;
+      heap.push(pass[m], m);
+    }
+  }
+  return null;
+}
+
+/**
  * Carve a basin at `site`, fill the hollow it opens, and trace every river
  * against the result. Mutates `hf`. Returns null when the site opens no
  * closed hollow near itself (a basin on a slope that drains away is no lake).
@@ -685,6 +888,7 @@ function stage(hf, site, input, o, sea, summits, springCells, withOutlet = false
   const sink = Uint8Array.from(sea);
   /** @type {WaterBody | null} */
   let lake = null;
+  let spill = 0; // the level at which the lake's hollow would overflow
   if (site) {
     carveBasin(hf, site, o.basinDepth * unit, o.basinRadius, sea, BASIN_FLOOR * hf.max);
     const start = Math.round(site.y / cell) * cols + Math.round(site.x / cell);
@@ -693,7 +897,7 @@ function stage(hf, site, input, o, sea, summits, springCells, withOutlet = false
     const bi = bottom % cols;
     const strayed = Math.hypot(bi * cell - site.x, ((bottom - bi) / cols) * cell - site.y) > 1.5 * o.basinRadius;
     if (sea[bottom] || strayed) return null;
-    const spill = flood(F, cols, rows, sea).filled[bottom];
+    spill = flood(F, cols, rows, sea).filled[bottom];
     if (spill - F[bottom] <= 1e-9) return null;
     lake = fillHollow(hf, 'lake', bottom, spill, o.lakeFill, sea, summits, o.lakeArea);
     for (let k = 0; k < sink.length; k++) if (lake.mask[k]) sink[k] = LAKE;
@@ -708,8 +912,9 @@ function stage(hf, site, input, o, sea, summits, springCells, withOutlet = false
   // a river like any other and may cut no deeper than the notch budget. It
   // is cut FIRST and its channel becomes a sink, so a river that meets it
   // joins it rather than crossing it. A lake that cannot reach the sea within
-  // those limits — a hollow deeper than the budget lies on its way — keeps no
-  // outlet, and the climb that stopped it is recorded (`outletBlock`).
+  // those limits — on every way the search can find, a climb deeper than the
+  // budget lies between it and the sea — keeps no outlet, and the budget a
+  // way would have taken is recorded (`outletBlock`).
   /** @type {Trace | null} */
   let outlet = null;
   let outletCut = 0;
@@ -724,7 +929,7 @@ function stage(hf, site, input, o, sea, summits, springCells, withOutlet = false
      * The outlet along one drainage: out of the lake where that drainage
      * leaves it, the rim cut to the lake's level, then a river under the
      * notch budget.
-     * @param {Int32Array} down @returns {{ trace: Trace, rimCut: number, rim: number[] }}
+     * @param {Int32Array} down @returns {{ trace: Trace, rimCut: number, rim: number[], exit: number, beyond: number }}
      */
     const route = (down) => {
       let k = bottom;
@@ -744,12 +949,11 @@ function stage(hf, site, input, o, sea, summits, springCells, withOutlet = false
       }
       const tail = traceRiver(F, down, sea, beyond, budget);
       const cuts = [...rim.map((c) => ({ k: c, target: level })), ...tail.cuts];
-      return { trace: { ...tail, cells: [exit, ...rim, ...tail.cells], cuts }, rimCut, rim };
+      return { trace: { ...tail, cells: [exit, ...rim, ...tail.cells], cuts }, rimCut, rim, exit, beyond };
     };
-    // What stopped a way that did not reach the sea: the climb, where it was
-    // deeper than the budget; otherwise the way ended in ground below the sea.
-    const stopped = (/** @type {Trace} */ t) => (/** @type {number} */ (t.need) > budget ? /** @type {number} */ (t.need) : Infinity);
-    let way = route(drainage(F, cols, rows, sea).down);
+    const lowest = route(drainage(F, cols, rows, sea).down);
+    /** @type {{ trace: Trace, rimCut: number, rim: number[] }} */
+    let way = lowest;
     if (way.trace.end !== 'sea') {
       // The lowest way out is closed. Under a filter the ground between the
       // lake and the coast can sink below the drawn sea level without the sea
@@ -764,7 +968,39 @@ function stage(hf, site, input, o, sea, summits, springCells, withOutlet = false
       for (let k = 0; k < dryLand.length; k++) if (!sea[k] && F[k] <= coast) dryLand[k] = wall;
       const round = route(drainage(dryLand, cols, rows, sea).down);
       if (round.trace.end === 'sea') way = round;
-      else outletBlock = Math.min(stopped(way.trace), stopped(round.trace));
+    }
+    if (way.trace.end !== 'sea') {
+      // Both of those follow one line of drainage and stop at the first climb
+      // over the budget. Before the lake is left undrained the way is
+      // searched for in earnest — every route from the rim, and from the
+      // rim's other crossings (seekOutlet; finding F6, round 2).
+      const mask = lake.mask;
+      // A crossing other than the lowest costs more rim. The rim's allowance
+      // is the lake's depth below its spill; a crossing may stand above the
+      // spill by what any river may cut, the notch budget, and no more.
+      const seek = (/** @type {number} */ b) => seekOutlet(F, cols, rows, sea, mask, level, b, spill + b, lowest);
+      const found = seek(budget);
+      if (found) way = found;
+      else {
+        // No way inside the budget. What is recorded is how much budget a
+        // way would take: the least that lets the search through, to a
+        // millionth of the tallest summit — or Infinity where none would.
+        let over = budget;
+        let enough = Math.max(2 * budget, unit);
+        while (enough < 64 * unit && !seek(enough)) {
+          over = enough;
+          enough *= 2;
+        }
+        if (enough >= 64 * unit) outletBlock = Infinity;
+        else {
+          while (enough - over > 1e-6 * unit) {
+            const mid = (over + enough) / 2;
+            if (seek(mid)) enough = mid;
+            else over = mid;
+          }
+          outletBlock = enough;
+        }
+      }
     }
     if (way.trace.end === 'sea') {
       outlet = way.trace;
