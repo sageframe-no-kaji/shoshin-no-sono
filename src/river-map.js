@@ -7,7 +7,8 @@
  * Indexer, no Gate, no URL. The routed path is a chain of grid cells; the
  * mark draws it as a smoothed curve. The smoothing moves the line off the
  * route, onto ground that can stand higher, so the hydrology holds the line
- * to the route wherever it would otherwise climb (joint review, finding F4).
+ * to the route wherever it would otherwise climb, and beds the route itself
+ * where a diagonal step would (joint review, finding F4).
  */
 
 import { REGISTER } from './register.js';

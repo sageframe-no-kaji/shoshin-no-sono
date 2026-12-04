@@ -117,6 +117,66 @@ const CATALOGS = [
 ];
 
 /**
+ * How far the ground climbs along a drawn line — the whole line, between its
+ * vertices as well as at them (review F4, round 2; the reviewer's method).
+ * Each segment is split at every grid line it crosses. Inside one grid square
+ * the plate's ground is bilinear, so along a straight piece it is a
+ * quadratic, fixed by its heights at the piece's two ends and its middle: the
+ * ends and the quadratic's one stationary point, where it has one inside the
+ * piece, are every extreme the ground has there. They are taken in
+ * downstream order against the lowest point before them. Written here from
+ * `sampleField`, not taken from the code under test.
+ * @param {import('../src/field.js').Heightfield} hf
+ * @param {{ x: number, y: number }[]} line
+ * @returns {{ rise: number, x: number, y: number }} the worst climb above the lowest point before it, and where
+ */
+function drawnClimb(hf, line) {
+  const { cell } = hf;
+  let low = Infinity;
+  const worst = { rise: 0, x: line[0].x, y: line[0].y };
+  const see = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ v) => {
+    if (v - low > worst.rise) Object.assign(worst, { rise: v - low, x, y });
+    low = Math.min(low, v);
+  };
+  see(line[0].x, line[0].y, sampleField(hf, line[0].x, line[0].y));
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1];
+    const dx = line[i].x - a.x;
+    const dy = line[i].y - a.y;
+    const ts = [0, 1];
+    for (const [from, d] of [[a.x, dx], [a.y, dy]]) {
+      if (d === 0) continue;
+      for (let g = Math.ceil(Math.min(from, from + d) / cell); g * cell <= Math.max(from, from + d); g++) {
+        const t = (g * cell - from) / d;
+        if (t > 0 && t < 1) ts.push(t);
+      }
+    }
+    ts.sort((p, q) => p - q);
+    const at = (/** @type {number} */ t) => ({ x: a.x + dx * t, y: a.y + dy * t });
+    const h = (/** @type {number} */ t) => sampleField(hf, a.x + dx * t, a.y + dy * t);
+    for (let k = 1; k < ts.length; k++) {
+      const t0 = ts[k - 1];
+      const t1 = ts[k];
+      if (t1 - t0 < 1e-12) continue;
+      const h0 = h(t0);
+      const hm = h((t0 + t1) / 2);
+      const h1 = h(t1);
+      // h0 + p·s + q·s² through the three heights, s from 0 to 1 along the piece.
+      const q = 2 * (h0 + h1 - 2 * hm);
+      const p = h1 - h0 - q;
+      const s = Math.abs(q) > 1e-15 ? -p / (2 * q) : -1;
+      if (s > 0 && s < 1) {
+        const peak = at(t0 + (t1 - t0) * s);
+        see(peak.x, peak.y, h(t0 + (t1 - t0) * s));
+      }
+      const end = at(t1);
+      see(end.x, end.y, h1);
+    }
+  }
+  return worst;
+}
+
+/**
  * Assert the Decision-4 proofs on one computed field.
  * @param {ReturnType<typeof createIndexer>} indexer
  * @param {import('../src/gate.js').FilterState} state
@@ -156,6 +216,19 @@ function prove(indexer, state, seed) {
         if (v > low + tol) expect.fail(`${r.id}: the drawn line climbs ${(v - low).toFixed(6)} by vertex ${i} at (${p.x}, ${p.y}) (seed ${seed})`);
         low = Math.min(low, v);
       });
+      // And between the vertices (review F4, round 2). A straight segment
+      // whose two ends stand at the same height can cross a grid square over
+      // its two higher corners: modelled seed 42's outlet did, from (560, 196)
+      // to (564, 192), both at 0.828360, by way of 1.020375. So the ground is
+      // followed along the whole rendered path, segment interiors included,
+      // and nowhere may it stand more than the tolerance above the lowest
+      // point before it. This reaches the line as `smoothRiver` returns it —
+      // the vertices river-map.js writes — over the plate's bilinear ground;
+      // it does not reach the stroke's width, the casing or the delta's fan.
+      const climb = drawnClimb(hf, smoothRiver(r.pts));
+      if (climb.rise > tol) {
+        expect.fail(`${r.id}: the drawn line climbs ${climb.rise.toFixed(6)} to (${climb.x.toFixed(2)}, ${climb.y.toFixed(2)}), over the tolerance ${tol.toFixed(6)} (seed ${seed})`);
+      }
     }
     // The mouth is in the lake, a mountain lake, or the sea.
     const mouth = r.cells[r.cells.length - 1];
@@ -177,6 +250,8 @@ function prove(indexer, state, seed) {
     else expect(tarns.some((b) => b.mask[mouth] === 1)).toBe(true);
     expect(r.pts).toHaveLength(r.cells.length);
   }
+  // No step was left climbing for want of budget.
+  expect(field.water.climbs, `a river's line was left climbing (seed ${seed})`).toEqual([]);
 
   // A lake that stands, with the outlet dial on, drains: its outlet runs from
   // the lake all the way to the sea (review F6 — this used to accept a

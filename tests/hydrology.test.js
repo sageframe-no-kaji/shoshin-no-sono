@@ -16,6 +16,7 @@ import {
   nudgeDry,
   riverLine,
   holdLine,
+  bedRivers,
   FALL_TOLERANCE,
 } from '../src/hydrology.js';
 import { sampleField } from '../src/settlements.js';
@@ -605,6 +606,216 @@ describe('the drawn line and the ground (review F4)', () => {
     const { water } = computeWater(hf, { anchor: null, peaks: [{ x: 160, y: 160 }], springs, seed: 3, refMax: 10 }, { rivers: 1, notchBudget: 0.3, notchWidth: 10 });
     expect(water.rivers).toHaveLength(1);
     for (const r of water.rivers) expect(climb(hf, riverLine(r.pts))).toBeLessThanOrEqual(tol);
+  });
+});
+
+describe('the drawn line between its vertices (review F4, round 2)', () => {
+  const cols = 16;
+  const tol = FALL_TOLERANCE * 10;
+  // A canyon running down the diagonal of a plateau: eleven cells, each a
+  // hundredth lower than the last, the plateau 5 above them. Every vertex of
+  // the route falls; every step crosses a grid square over two plateau corners.
+  const canyon = () => {
+    const hf = makeHf(cols, cols, () => 10);
+    /** @type {number[]} */
+    const cells = [];
+    for (let n = 0; n <= 10; n++) {
+      cells.push((2 + n) * cols + 2 + n);
+      hf.field[cells[n]] = 5 - 0.01 * n;
+    }
+    /** @type {import('../src/hydrology.js').River} */
+    const river = { kind: 'river', id: 'essay', peakId: 'p', cells, pts: [], mouth: 'sea' };
+    return { hf, river, F: hf.field };
+  };
+  /** @param {import('../src/field.js').Heightfield} hf @param {Partial<import('../src/hydrology.js').Bed>} [over] @returns {import('../src/hydrology.js').Bed} */
+  const bedOf = (hf, over = {}) => ({
+    fixed: new Uint8Array(hf.field.length),
+    water: new Float64Array(hf.field.length).fill(NaN),
+    floor: () => -Infinity,
+    points: (r) => r.cells.map((c) => ({ x: (c % cols) * 4, y: Math.floor(c / cols) * 4 })),
+    tol,
+    ...over,
+  });
+  /** The worst climb along a line, sampled every twentieth of a pixel — vertices and everything between. */
+  const climbAlong = (/** @type {import('../src/field.js').Heightfield} */ hf, /** @type {{x:number,y:number}[]} */ line) => {
+    let low = Infinity;
+    let worst = 0;
+    for (let i = 1; i < line.length; i++) {
+      const steps = Math.ceil(Math.hypot(line[i].x - line[i - 1].x, line[i].y - line[i - 1].y) / 0.05);
+      for (let q = 0; q <= steps; q++) {
+        const v = sampleField(hf, line[i - 1].x + ((line[i].x - line[i - 1].x) * q) / steps, line[i - 1].y + ((line[i].y - line[i - 1].y) * q) / steps);
+        worst = Math.max(worst, v - low);
+        low = Math.min(low, v);
+      }
+    }
+    return worst;
+  };
+  const upper = (/** @type {number} */ k) => k % cols > Math.floor(k / cols); // the corners on one side of the diagonal
+
+  it('holding cannot mend a diagonal step: the vertices fall, the ground between them does not', () => {
+    const { hf, river, F } = canyon();
+    const ground = Float64Array.from(F);
+    const pts = bedOf(hf).points(river);
+    const stuck = holdLine(hf, pts, tol);
+    expect(stuck).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]); // every step of the route
+    expect(pts.every((p) => p.hold)).toBe(true);
+    const line = riverLine(pts);
+    let low = Infinity;
+    for (const p of line) {
+      expect(sampleField(hf, p.x, p.y)).toBeLessThanOrEqual(low); // vertex by vertex it falls
+      low = sampleField(hf, p.x, p.y);
+    }
+    expect(climbAlong(hf, line)).toBeGreaterThan(2); // and midway across each square it stands 2.5 higher
+    expect(F).toEqual(ground); // holdLine never touches the ground
+  });
+
+  it('the bed: both corners are cut down to the cell above, no further, and the line falls', () => {
+    const { hf, river, F } = canyon();
+    const cells = [...river.cells];
+    expect(bedRivers(hf, [river], bedOf(hf))).toEqual([]);
+    expect(river.cells).toEqual(cells); // the route is the route still
+    expect(climbAlong(hf, riverLine(river.pts))).toBeLessThanOrEqual(tol);
+    for (let n = 0; n < cells.length - 1; n++) {
+      expect(F[cells[n] + 1]).toBe(F[cells[n]]);
+      expect(F[cells[n] + cols]).toBe(F[cells[n]]);
+    }
+    expect(F[cells[0] - 1]).toBe(10); // nothing else moved
+    expect(F.filter((v) => v < 10)).toHaveLength(11 + 20);
+  });
+
+  it('the bed, one corner already low: the other is cut only until the two sum to twice the cell above', () => {
+    const { hf, river, F } = canyon();
+    const [A] = river.cells;
+    F[A + 1] = F[A] - 0.004; // between the cell above (5) and the cell below (4.99)
+    bedRivers(hf, [river], bedOf(hf));
+    expect(F[A + 1]).toBe(5 - 0.004);
+    expect(F[A + cols]).toBeCloseTo(5 + 0.004, 12);
+    expect(climbAlong(hf, riverLine(river.pts))).toBeLessThanOrEqual(tol);
+  });
+
+  it('the bend: where only one corner may be cut the river goes round by it, along the grid', () => {
+    const { hf, river, F } = canyon();
+    const before = [...river.cells];
+    expect(bedRivers(hf, [river], bedOf(hf, { floor: (k) => (upper(k) ? -Infinity : Infinity) }))).toEqual([]);
+    expect(river.cells).toHaveLength(21);
+    expect(river.pts).toHaveLength(21);
+    for (let n = 1; n < river.cells.length; n++) {
+      const d = Math.abs(river.cells[n] - river.cells[n - 1]);
+      expect(d === 1 || d === cols).toBe(true); // every step along the grid
+      expect(F[river.cells[n]]).toBeLessThanOrEqual(F[river.cells[n - 1]]);
+    }
+    for (const k of before) expect(F[k + cols]).toBe(10); // the corners that may not be cut were not
+    expect(climbAlong(hf, riverLine(river.pts))).toBeLessThanOrEqual(tol);
+  });
+
+  it('a step that cannot be mended inside the budget is left, and reported', () => {
+    const { hf, river, F } = canyon();
+    const ground = Float64Array.from(F);
+    const left = bedRivers(hf, [river], bedOf(hf, { floor: () => 9 })); // a budget of 1 against a cut of 5
+    expect(left).toHaveLength(10);
+    expect(left[0]).toEqual({ id: 'essay', a: river.cells[0], b: river.cells[1] });
+    expect(F).toEqual(ground);
+  });
+
+  it('no summit is cut and no shore is cut below its water', () => {
+    const { hf, river, F } = canyon();
+    const [A, B] = river.cells;
+    const fixed = new Uint8Array(F.length);
+    fixed[A + 1] = 255; // a summit on one corner of the first step
+    const water = new Float64Array(F.length).fill(NaN);
+    water[B + 2] = 6; // water standing at 6 beside a corner of the second step
+    const left = bedRivers(hf, [river], bedOf(hf, { fixed, water }));
+    expect(left).toEqual([]);
+    expect(F[A + 1]).toBe(10);
+    expect(river.cells.slice(0, 3)).toEqual([A, A + cols, B]); // round by the other corner
+    expect(F[B + 1]).toBe(10); // beside the water: left standing
+    expect(river.cells.slice(2, 5)).toEqual([B, B + cols, B + cols + 1]);
+  });
+
+  it('the deepening: a river that dips under the cell below has its channel cut down to the dip', () => {
+    const { hf, river, F } = canyon();
+    const [, , , A, B, next] = river.cells;
+    F[A + 1] = 4.9;
+    F[A + cols] = 4.92; // both corners lie under B (4.96)
+    expect(bedRivers(hf, [river], bedOf(hf))).toEqual([]);
+    expect(F[B]).toBeCloseTo(4.91, 12); // the corners' mean
+    expect(F[next]).toBeCloseTo(4.91, 12); // and the channel below, as far as it stood higher
+    expect(F[river.cells[9]]).toBeCloseTo(4.91, 12);
+    expect(F[river.cells[10]]).toBe(4.9); // already below the dip: not touched
+    expect(F[A]).toBe(5 - 0.03);
+    for (let n = 1; n < river.cells.length; n++) expect(F[river.cells[n]]).toBeLessThanOrEqual(F[river.cells[n - 1]]);
+    expect(climbAlong(hf, riverLine(river.pts))).toBeLessThanOrEqual(tol);
+  });
+
+  it('the deepening stops at water: the mouth is not cut, and the step is reported', () => {
+    const { hf, river, F } = canyon();
+    const A = river.cells[9];
+    const B = river.cells[10];
+    F[A + 1] = 4.8;
+    F[A + cols] = 4.8;
+    const fixed = new Uint8Array(F.length);
+    fixed[B] = 1;
+    const left = bedRivers(hf, [river], bedOf(hf, { fixed }));
+    expect(left).toEqual([{ id: 'essay', a: A, b: B }]);
+    expect(F[B]).toBe(4.9);
+  });
+
+  it('at the mouth, a corner in the same water is where the river ends', () => {
+    const { hf, river, F } = canyon();
+    const A = river.cells[9];
+    const B = river.cells[10];
+    const fixed = new Uint8Array(F.length);
+    fixed[B] = 1;
+    fixed[A + 1] = 1; // the sea reaches the corner too
+    F[A + 1] = F[B];
+    expect(bedRivers(hf, [river], bedOf(hf, { fixed, floor: (k) => (k === A + cols ? Infinity : -Infinity) }))).toEqual([]);
+    expect(river.cells[10]).toBe(A + 1);
+    expect(river.cells).toHaveLength(11);
+    expect(F[A + cols]).toBe(10);
+    // Water of another kind is no mouth for it: the step stays.
+    const again = canyon();
+    const fixed2 = new Uint8Array(F.length);
+    fixed2[again.river.cells[10]] = 1;
+    fixed2[again.river.cells[9] + 1] = 2;
+    again.F[again.river.cells[9] + 1] = again.F[again.river.cells[10]];
+    const left = bedRivers(again.hf, [again.river], bedOf(again.hf, { fixed: fixed2, floor: (k) => (k === again.river.cells[9] + cols ? Infinity : -Infinity) }));
+    expect(left).toEqual([{ id: 'essay', a: again.river.cells[9], b: again.river.cells[10] }]);
+  });
+
+  it('a corner that is another river\'s cell is cut with that river\'s channel below it', () => {
+    const { hf, river, F } = canyon();
+    const [A, B] = river.cells;
+    // A second river comes down through the corner beside the first step and joins at B.
+    const C = A + 1;
+    F[C - cols] = 7;
+    F[C] = 6;
+    /** @type {import('../src/hydrology.js').River} */
+    const other = { kind: 'river', id: 'other', peakId: 'p', cells: [C - cols, C, B], pts: [], mouth: 'outlet' };
+    expect(bedRivers(hf, [river, other], bedOf(hf))).toEqual([]);
+    expect(F[C]).toBe(F[A]); // cut to the cell above, as any corner
+    expect(F[C - cols]).toBe(7); // upstream of it nothing moves
+    for (const r of [river, other]) {
+      for (let n = 1; n < r.cells.length; n++) expect(F[r.cells[n]]).toBeLessThanOrEqual(F[r.cells[n - 1]]);
+      expect(climbAlong(hf, riverLine(r.pts))).toBeLessThanOrEqual(tol);
+    }
+  });
+
+  it('a river of one cell has nothing to lay', () => {
+    const { hf, river } = canyon();
+    river.cells = river.cells.slice(0, 1);
+    expect(bedRivers(hf, [river], bedOf(hf))).toEqual([]);
+    expect(river.pts).toHaveLength(1);
+  });
+
+  it('computeWater beds the rivers it returns, inside the notch budget', () => {
+    const fn = (/** @type {number} */ x, /** @type {number} */ y) => cone(160, 160, 10, 150)(x, y) - dimple(230, 190, 2, 10)(x, y);
+    const hf = makeHf(81, 81, fn);
+    const plain = makeHf(81, 81, fn);
+    const springs = [{ id: 'essay-a', peakId: 'p', x: 200, y: 160, radius: 0 }, { id: 'essay-b', peakId: 'p', x: 130, y: 120, radius: 0 }];
+    const { water } = computeWater(hf, { anchor: null, peaks: [{ x: 160, y: 160 }], springs, seed: 3, refMax: 10 }, { rivers: 1, notchBudget: 0.3, notchWidth: 10 });
+    expect(water.climbs).toEqual([]);
+    for (const r of water.rivers) expect(climbAlong(hf, riverLine(r.pts))).toBeLessThanOrEqual(tol);
+    for (let k = 0; k < hf.field.length; k++) expect(plain.field[k] - hf.field[k]).toBeLessThanOrEqual(3 + 1e-9);
   });
 });
 

@@ -117,7 +117,9 @@ export const WATER_DEFAULTS = {
  * @property {'river' | 'outlet'} kind an `argues_for` river, or the lake's outlet to the sea
  * @property {string} id the arguing writing (`lake-outlet` for the outlet)
  * @property {string} peakId the argued-for peak the river rises on ('' for the outlet)
- * @property {number[]} cells the routed grid path, spring → mouth (the proof runs on these)
+ * @property {number[]} cells the routed grid path, spring → mouth (the proof runs on these). A step
+ *   is to one of the eight neighbours; where a diagonal step could not be made to fall, the route
+ *   goes round by the corner between (bedRivers)
  * @property {RoutePoint[]} pts the same path as field points; the ones marked `hold` pin the
  *   drawn line to the route where a cut corner would climb (riverLine draws it)
  * @property {'lake' | 'tarn' | 'sea' | 'outlet'} mouth where it ends — `outlet` = it joins the lake's outlet river on its way to the sea
@@ -128,6 +130,9 @@ export const WATER_DEFAULTS = {
  * @property {WaterBody[]} bodies the lake first (when there is one), then mountain lakes
  * @property {River[]} rivers
  * @property {number} outletCut how deep the lake's rim was cut for its outlet (0 = no outlet)
+ * @property {{ id: string, a: number, b: number }[]} [climbs] route steps (river id, the two cells)
+ *   a river's drawn line still climbs along, because mending them would break a cut budget
+ *   (bedRivers). Empty or absent = every drawn line falls along its whole length.
  * @property {number} [outletBlock] why a standing lake has no outlet though the dial is on: the
  *   shallowest climb, deeper than the notch budget, that stops its way to the sea (elevation;
  *   Infinity where the way ends in ground below the sea). 0 or absent = the lake drains, or there
@@ -672,7 +677,7 @@ export function lakeCandidates(hf, sea, anchor, peaks, p) {
  * @param {number[]} summits
  * @param {number[]} springCells
  * @param {boolean} [withOutlet] also trace the lake's outlet (the last trace returned)
- * @returns {{ lake: WaterBody | null, sink: Uint8Array, traces: Trace[], outlet: boolean, outletCut: number, outletBlock: number } | null}
+ * @returns {{ lake: WaterBody | null, sink: Uint8Array, traces: Trace[], outlet: boolean, outletCut: number, outletBlock: number, rim: number[] } | null}
  */
 function stage(hf, site, input, o, sea, summits, springCells, withOutlet = false) {
   const { field: F, cols, rows, cell } = hf;
@@ -709,6 +714,8 @@ function stage(hf, site, input, o, sea, summits, springCells, withOutlet = false
   let outlet = null;
   let outletCut = 0;
   let outletBlock = 0;
+  /** @type {number[]} */
+  let rim = [];
   if (lake && withOutlet) {
     const level = lake.level;
     const budget = o.notchBudget * unit;
@@ -717,7 +724,7 @@ function stage(hf, site, input, o, sea, summits, springCells, withOutlet = false
      * The outlet along one drainage: out of the lake where that drainage
      * leaves it, the rim cut to the lake's level, then a river under the
      * notch budget.
-     * @param {Int32Array} down @returns {{ trace: Trace, rimCut: number }}
+     * @param {Int32Array} down @returns {{ trace: Trace, rimCut: number, rim: number[] }}
      */
     const route = (down) => {
       let k = bottom;
@@ -737,7 +744,7 @@ function stage(hf, site, input, o, sea, summits, springCells, withOutlet = false
       }
       const tail = traceRiver(F, down, sea, beyond, budget);
       const cuts = [...rim.map((c) => ({ k: c, target: level })), ...tail.cuts];
-      return { trace: { ...tail, cells: [exit, ...rim, ...tail.cells], cuts }, rimCut };
+      return { trace: { ...tail, cells: [exit, ...rim, ...tail.cells], cuts }, rimCut, rim };
     };
     // What stopped a way that did not reach the sea: the climb, where it was
     // deeper than the budget; otherwise the way ended in ground below the sea.
@@ -762,6 +769,7 @@ function stage(hf, site, input, o, sea, summits, springCells, withOutlet = false
     if (way.trace.end === 'sea') {
       outlet = way.trace;
       outletCut = way.rimCut;
+      rim = way.rim;
       applyNotches(hf, [outlet], sink, o.notchWidth);
       for (const c of outlet.cells) if (!sink[c]) sink[c] = OUTLET;
     }
@@ -769,7 +777,7 @@ function stage(hf, site, input, o, sea, summits, springCells, withOutlet = false
   const { down } = drainage(F, cols, rows, sink);
   const traces = springCells.map((s) => traceRiver(F, down, sink, s, o.notchBudget * unit));
   if (outlet) traces.push({ ...outlet, cuts: [] }); // already cut
-  return { lake, sink, traces, outlet: outlet != null, outletCut, outletBlock };
+  return { lake, sink, traces, outlet: outlet != null, outletCut, outletBlock, rim };
 }
 
 /** Every Nth routed cell is kept before smoothing (plus both ends, plus every held point). */
@@ -843,34 +851,94 @@ export function riverLine(pts, passes = 3) {
 }
 
 /**
+ * The ground along one straight piece of a drawn line, in order: `see` is
+ * called with the height at every point where the piece's height can turn —
+ * each crossing of a grid line, any high or low point between two crossings,
+ * and the far end (not the near end; the caller has seen it). Inside one grid
+ * square the field is bilinear, so along a straight line it is a quadratic:
+ * its ends and its one stationary point are all the extremes it has. A line
+ * whose two ends stand at the same height can still rise between them — the
+ * diagonal of a square with two high corners does (joint review, finding F4,
+ * round 2).
+ * @param {Heightfield} hf @param {Point} a @param {Point} b
+ * @param {(h: number, inside: boolean) => void} see `inside` = not the far end
+ */
+function walkGround(hf, a, b, see) {
+  const { cell } = hf;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const ts = [0, 1];
+  for (const [from, d] of [[a.x, dx], [a.y, dy]]) {
+    if (d === 0) continue;
+    const lo = Math.min(from, from + d);
+    const hi = Math.max(from, from + d);
+    for (let g = Math.ceil(lo / cell); g * cell <= hi; g++) {
+      const t = (g * cell - from) / d;
+      if (t > 0 && t < 1) ts.push(t);
+    }
+  }
+  ts.sort((p, q) => p - q);
+  const at = (/** @type {number} */ t) => sample(hf, a.x + dx * t, a.y + dy * t);
+  let h0 = at(0);
+  for (let k = 1; k < ts.length; k++) {
+    const t0 = ts[k - 1];
+    const t1 = ts[k];
+    if (t1 - t0 < 1e-12) continue;
+    const hm = at((t0 + t1) / 2);
+    const h1 = at(t1);
+    // The quadratic through the two ends and the middle: h0 + p·s + q·s², s in 0–1.
+    const q = 2 * (h0 + h1 - 2 * hm);
+    const p = h1 - h0 - q;
+    if (Math.abs(q) > 1e-15) {
+      const s = -p / (2 * q);
+      if (s > 0 && s < 1) see(h0 + p * s + q * s * s, true);
+    }
+    see(h1, k < ts.length - 1);
+    h0 = h1;
+  }
+}
+
+/**
  * Make the drawn line and the ground agree (joint review, finding F4). The
  * routed cells fall from spring to mouth, but the line drawn through them
- * cuts corners and can cross higher ground beside the route. Wherever a
- * vertex of the drawn line stands more than `tol` above the lowest vertex
- * before it, the route point nearest the middle of that stretch is held —
- * the line is pulled back onto the route there — and the line is drawn
- * again, until it falls everywhere. The worst case is a reach drawn on the
- * route itself, whose cells are already known to fall. The ground is not
- * touched: the cut budgets stay what they were.
+ * cuts corners and can cross higher ground beside the route. Wherever the
+ * ground under the drawn line — anywhere along it, between its vertices as
+ * well as at them (walkGround) — stands more than `tol` above the lowest
+ * point before it, the route point nearest the middle of that stretch is
+ * held: the line is pulled back onto the route there, and drawn again, until
+ * it falls everywhere it can. The ground is not touched.
+ *
+ * Holding has an end: a reach drawn on the route itself. Where the line
+ * still climbs there — between two held neighbours — no hold is left to
+ * make, and the step is returned: the index `s` of each route step
+ * `pts[s] → pts[s + 1]` the line cannot fall along. A step along the grid
+ * falls whenever its two cells do; a diagonal step crosses a grid square and
+ * can climb over its other two corners. Those are bedRivers' to mend.
  * @param {Heightfield} hf the finished ground
  * @param {RoutePoint[]} pts mutated: points gain `hold`
  * @param {number} tol absolute elevation
+ * @returns {number[]} the route steps the line still climbs along, ascending; empty = it falls
  */
 export function holdLine(hf, pts, tol) {
+  /** @type {Set<number>} */
+  let stuck = new Set();
   for (let round = 0; round <= pts.length; round++) {
     const line = lineOf(pts, 3);
+    stuck = new Set();
     let held = false;
     let low = sample(hf, line[0].x, line[0].y);
-    let lowAt = 0;
+    let lowU = line[0].u;
     for (let i = 1; i < line.length; i++) {
-      const cur = sample(hf, line[i].x, line[i].y);
-      if (cur <= low) {
-        low = cur;
-        lowAt = i;
-        continue;
-      }
-      if (cur <= low + tol) continue;
-      const a = Math.floor(line[lowAt].u);
+      let climbed = false;
+      walkGround(hf, line[i - 1], line[i], (cur, inside) => {
+        if (climbed) return;
+        if (cur <= low) {
+          low = cur;
+          lowU = inside ? line[i - 1].u : line[i].u;
+        } else if (cur > low + tol) climbed = true;
+      });
+      if (!climbed) continue;
+      const a = Math.floor(lowU);
       const b = Math.ceil(line[i].u);
       let pick = -1;
       for (let k = a; k <= b; k++) {
@@ -879,13 +947,197 @@ export function holdLine(hf, pts, tol) {
       if (pick >= 0) {
         pts[pick].hold = true;
         held = true;
+      } else {
+        // Every route point of the stretch is held already: the climb is on the route.
+        stuck.add(Math.min(Math.floor(line[i - 1].u), pts.length - 2));
       }
       // One hold a climb: measure the rest of the line from here.
-      low = cur;
-      lowAt = i;
+      low = sample(hf, line[i].x, line[i].y);
+      lowU = line[i].u;
     }
-    if (!held) return;
+    if (!held) break;
   }
+  return [...stuck].sort((p, q) => p - q);
+}
+
+/**
+ * @typedef {Object} Bed What bedRivers may and may not do to the ground.
+ * @property {Uint8Array} fixed non-zero = a sample that is never lowered — water or a summit —
+ *   and the same number on every sample of one water
+ * @property {Float64Array} water per sample, the level of the water standing there (NaN = none)
+ * @property {(k: number) => number} floor the lowest a sample may be cut to — its ground before
+ *   any river cut, less the cut the river's budgets allow there
+ * @property {(r: River) => RoutePoint[]} points a river's route as field points, from its cells
+ * @property {number} tol the rise the drawn line is held to, absolute elevation
+ */
+
+/**
+ * Lay every river's drawn line on ground it falls along — the WHOLE line,
+ * between its vertices too (joint review, finding F4, round 2). holdLine pulls
+ * a climbing line back onto its route; what it cannot mend is a diagonal
+ * route step, which crosses a grid square: from cell A down to cell B, over
+ * the square's other two corners C and D. Along that diagonal the ground is
+ *
+ *     A(1−t)² + B·t² + (C + D)·t(1−t)
+ *
+ * which falls all the way exactly when 2B ≤ C + D ≤ 2A. Where a step fails
+ * that, the ground is made to agree with the river (Decision 4), by the
+ * least change that does it:
+ *
+ *   the bed    C and D are cut until C + D = 2A — neither below A, so the
+ *              ground beside a river is never cut lower than the river above
+ *              it — and the diagonal falls
+ *   the bend   or the river goes round by one of the corners, A → C → B,
+ *              along two grid edges, where the ground between two samples is
+ *              a straight line and falls when they do; the corner is cut
+ *              down to A first if it stands above it, and joins the route
+ *   the deepening   where both corners lie below B the river has run into
+ *              a dip it would have to climb out of, and no cut beside it
+ *              helps: B is cut down to the corners' mean, and the channel
+ *              below B with it as far as it stood higher — the notch,
+ *              carried on
+ *
+ * Every cut is a river's cut and is held to the river's budgets (`floor`):
+ * the notch budget, within the notch's width — the corner is one sample from
+ * the route — and the rim's allowance beside the rim. No water and no summit
+ * is cut, nothing is cut below the water it stands beside, and nothing is
+ * raised. A cell of another river is cut only together with whatever lies
+ * downstream of it and would otherwise stand above it, so that river still
+ * falls. Since no cut goes below the river beside it, a bed opens no ground
+ * to the sea that the river's own channel has not. A step that cannot be
+ * mended inside those limits is left as it is and returned.
+ *
+ * A cut lowers the ground under other lines, so the rivers are laid again
+ * until nothing changes.
+ * @param {Heightfield} hf mutated
+ * @param {River[]} rivers mutated: `cells` may gain a corner, `pts` is set
+ * @param {Bed} bed
+ * @returns {{ id: string, a: number, b: number }[]} the steps left climbing: river id and the two cells
+ */
+export function bedRivers(hf, rivers, bed) {
+  const { field: F, cols, rows } = hf;
+  const onRiver = new Uint8Array(cols * rows);
+  for (const r of rivers) for (const c of r.cells) onRiver[c] = 1;
+  /** Is sample `k` free to be cut to `to` — whoever's it is? */
+  const free = (/** @type {number} */ k, /** @type {number} */ to) => {
+    if (bed.fixed[k] || to < bed.floor(k)) return false;
+    const i = k % cols;
+    const j = (k - i) / cols;
+    for (let dj = -1; dj <= 1; dj++) {
+      for (let di = -1; di <= 1; di++) {
+        const ii = i + di;
+        const jj = j + dj;
+        if (ii < 0 || jj < 0 || ii >= cols || jj >= rows) continue;
+        if (to < bed.water[jj * cols + ii]) return false; // no shore is cut below its water
+      }
+    }
+    return true;
+  };
+  /**
+   * The cuts that bring sample `k` down to `to`: itself, and — where it is a
+   * river's cell — every cell downstream of it, on every river through it,
+   * that would otherwise stand above the cell before it, so each of those
+   * rivers still falls. All of it or nothing: null where any of it is water,
+   * a summit, or past a budget. A sample already at or below `to` needs none.
+   * @param {number} k @param {number} to @returns {Map<number, number> | null}
+   */
+  const lower = (k, to) => {
+    /** @type {Map<number, number>} */
+    const cuts = new Map();
+    if (F[k] <= to) return cuts;
+    cuts.set(k, to);
+    const queue = [k];
+    while (queue.length > 0) {
+      const c = /** @type {number} */ (queue.pop());
+      const level = /** @type {number} */ (cuts.get(c));
+      if (!free(c, level)) return null;
+      if (!onRiver[c]) continue;
+      for (const r of rivers) {
+        const at = r.cells.indexOf(c);
+        if (at < 0 || at === r.cells.length - 1) continue;
+        const next = r.cells[at + 1];
+        if (Math.min(F[next], cuts.get(next) ?? Infinity) > level) {
+          cuts.set(next, level);
+          queue.push(next);
+        }
+      }
+    }
+    return cuts;
+  };
+  /** Make cuts, where there are any to make. @param {(Map<number, number> | null)[]} plans @returns {boolean} all were possible */
+  const cut = (...plans) => {
+    if (plans.some((p) => p === null)) return false;
+    for (const p of plans) for (const [k, to] of /** @type {Map<number, number>} */ (p)) F[k] = Math.min(F[k], to);
+    return true;
+  };
+  /**
+   * Mend one diagonal step. @param {River} r @param {number} s
+   * @returns {boolean} the ground or the route changed
+   */
+  const mend = (r, s) => {
+    const A = r.cells[s];
+    const B = r.cells[s + 1];
+    const di = (B % cols) - (A % cols);
+    const dj = Math.floor(B / cols) - Math.floor(A / cols);
+    if (Math.abs(di) !== 1 || Math.abs(dj) !== 1) return false; // along the grid: nothing to mend
+    const C = A + di;
+    const D = A + dj * cols;
+    const a = F[A];
+    const b = F[B];
+    const over = F[C] + F[D] - 2 * a;
+    if (over <= 0 && F[C] + F[D] >= 2 * b) return false; // the diagonal falls: the climb is not this step's
+    // The bed, where the diagonal goes over the top: cut the corners to a sum of 2A.
+    if (over > 0) {
+      const both = F[C] > a && F[D] > a;
+      if (cut(lower(C, both ? a : Math.max(a, 2 * a - F[D])), lower(D, both ? a : Math.max(a, 2 * a - F[C])))) return true;
+    }
+    // The bend, by the corner that needs the smaller cut. (Where the corners
+    // lie under the cell below, no cut beside the river helps.)
+    const last = s + 1 === r.cells.length - 1;
+    for (const X of F[C] <= F[D] ? [C, D] : [D, C]) {
+      if (bed.fixed[X]) {
+        // The corner is the mouth's own water: the river ends there instead.
+        if (last && bed.fixed[X] === bed.fixed[B] && F[X] <= a) {
+          r.cells[s + 1] = X;
+          return true;
+        }
+        continue;
+      }
+      if (F[X] < b) continue; // ground the river would have to climb out of
+      if (!cut(lower(X, a))) continue;
+      r.cells.splice(s + 1, 0, X);
+      onRiver[X] = 1;
+      return true;
+    }
+    // The deepening, where both corners lie under the cell below.
+    return over < 0 && cut(lower(B, (F[C] + F[D]) / 2));
+  };
+  /** @type {{ id: string, a: number, b: number }[]} */
+  let left = [];
+  for (let round = 0; round < 64; round++) {
+    let changed = false;
+    left = [];
+    for (const r of rivers) {
+      if (r.cells.length < 2) {
+        r.pts = bed.points(r);
+        continue;
+      }
+      for (;;) {
+        r.pts = bed.points(r);
+        const stuck = holdLine(hf, r.pts, bed.tol);
+        let mended = false;
+        // From the mouth up, so a corner joining the route moves no step still to mend.
+        for (let n = stuck.length - 1; n >= 0; n--) if (mend(r, stuck[n])) mended = true;
+        if (!mended) {
+          for (const at of stuck) left.push({ id: r.id, a: r.cells[at], b: r.cells[at + 1] });
+          break;
+        }
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+  return left;
 }
 
 /**
@@ -1020,7 +1272,21 @@ export function computeWater(hf, input, opts = {}) {
       const first = r.cells.findIndex((c) => body.mask[c]);
       r.cells = r.cells.slice(0, first + 1);
     }
-    r.pts = r.cells.map((c) => ({ x: (c % cols) * cell, y: Math.floor(c / cols) * cell }));
+  }
+
+  const ponds = o.ponds >= 1 ? fillPonds(hf, sink, [...(lake ? [lake] : []), ...tarns], summits, o, input.refMax) : [];
+  const bodies = [...(lake ? [lake] : []), ...tarns, ...ponds];
+
+  // The ground is finished but for the rivers' beds. Lay each river's drawn
+  // line on it — held to its route where a cut corner would climb, the ground
+  // under a diagonal step cut where the route itself would — so the line that
+  // ships falls along its whole length (half the proof's tolerance, for a
+  // margin). bedRivers has the rule and its limits.
+  const coast = COAST_FRACTION * hf.max;
+  /** A river's route as field points. @param {River} r @returns {RoutePoint[]} */
+  const points = (r) => {
+    /** @type {RoutePoint[]} */
+    const pts = r.cells.map((c) => ({ x: (c % cols) * cell, y: Math.floor(c / cols) * cell }));
     // A river that reaches the sea is drawn to the coastline, not to the
     // centre of the first sea cell beyond it: slide the last point back to
     // where the ground crosses the coast level.
@@ -1028,28 +1294,60 @@ export function computeWater(hf, input, opts = {}) {
     if (r.mouth === 'sea' && n >= 2) {
       const ha = F[r.cells[n - 2]];
       const hb = F[r.cells[n - 1]];
-      const coast = COAST_FRACTION * hf.max;
       if (ha > coast && hb < coast) {
         const t = (ha - coast) / (ha - hb);
-        const a = r.pts[n - 2];
-        const b = r.pts[n - 1];
-        r.pts[n - 1] = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+        const a = pts[n - 2];
+        const b = pts[n - 1];
+        pts[n - 1] = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+      }
+    }
+    return pts;
+  };
+  // What a river's bed may cut: measured from the ground as the basin left
+  // it, the notch budget beside the route (a corner is one sample from it,
+  // inside the notch's width or not at all) and the rim's allowance within a
+  // notch's width of the rim. Water and summits are never cut.
+  const fixed = Uint8Array.from(sink);
+  const standing = new Float64Array(cols * rows).fill(NaN);
+  bodies.forEach((b, n) => {
+    for (let k = 0; k < fixed.length; k++) {
+      if (!b.mask[k]) continue;
+      if (!fixed[k]) fixed[k] = Math.min(254, 4 + n);
+      standing[k] = b.level;
+    }
+  });
+  for (const k of summits) if (!fixed[k]) fixed[k] = 255;
+  const uncut = Float64Array.from(original);
+  if (site) carveBasin({ ...hf, field: uncut }, site, o.basinDepth * input.refMax, o.basinRadius, sea, BASIN_FLOOR * hf.max);
+  const beside = cell < o.notchWidth ? o.notchBudget * input.refMax : 0;
+  const nearRim = new Uint8Array(cols * rows);
+  const reach = Math.max(0, Math.floor(o.notchWidth / cell));
+  for (const k of staged.rim) {
+    const i = k % cols;
+    const j = (k - i) / cols;
+    for (let dj = -reach; dj <= reach; dj++) {
+      for (let di = -reach; di <= reach; di++) {
+        const ii = i + di;
+        const jj = j + dj;
+        if (ii < 0 || jj < 0 || ii >= cols || jj >= rows || Math.hypot(di, dj) * cell >= o.notchWidth) continue;
+        nearRim[jj * cols + ii] = 1;
       }
     }
   }
-
-  const ponds = o.ponds >= 1 ? fillPonds(hf, sink, [...(lake ? [lake] : []), ...tarns], summits, o, input.refMax) : [];
-
-  // The ground is finished. Hold each river's drawn line to it, so the line
-  // that ships falls as its routed cells do (half the proof's tolerance, for
-  // a margin).
-  for (const r of rivers) if (r.pts.length >= 2) holdLine(hf, r.pts, 0.5 * FALL_TOLERANCE * input.refMax);
+  const climbs = bedRivers(hf, rivers, {
+    fixed,
+    water: standing,
+    floor: (k) => uncut[k] - beside - (nearRim[k] ? staged.outletCut : 0),
+    points,
+    tol: 0.5 * FALL_TOLERANCE * input.refMax,
+  });
 
   return {
     heightfield: hf,
     water: {
-      bodies: [...(lake ? [lake] : []), ...tarns, ...ponds],
+      bodies,
       rivers,
+      climbs,
       site: site ?? input.site ?? null,
       outletCut: staged.outletCut,
       basinRadius: site ? o.basinRadius : 0,
