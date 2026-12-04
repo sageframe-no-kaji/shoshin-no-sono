@@ -228,7 +228,8 @@ function prove(indexer, state, seed) {
     expect(sampleField(hf, t.seat.x, t.seat.y), `${t.id} seat is below the drawn coast (seed ${seed})`).toBeGreaterThan(coast);
     expect(isWet(field.water, hf, t.seat.x, t.seat.y), `${t.id} seat in a lake (seed ${seed})`).toBe(false);
   }
-  proveTowns(towns, field, seed);
+  // The same towns before town spacing moves any of them: what Medium's place is measured from.
+  proveTowns(towns, field, seed, computeTowns(indexer, state, field, { ...opts, townSpacing: 0 }));
   return { field, lake, tallest };
 }
 
@@ -330,8 +331,9 @@ function proveBounds(field, dry, seed, dials = /** @type {any} — PROOF_DIALS i
  * @param {import('../src/cartographer.js').CartographyTown[]} towns
  * @param {import('../src/cartographer.js').CartographyField} field
  * @param {number} seed
+ * @param {import('../src/cartographer.js').CartographyTown[]} unspaced the same towns computed with town spacing at 0
  */
-function proveTowns(towns, field, seed) {
+function proveTowns(towns, field, seed, unspaced) {
   const hf = field.heightfield;
   const dist = (/** @type {{x:number,y:number}} */ a, /** @type {{x:number,y:number}} */ b) => Math.hypot(a.x - b.x, a.y - b.y);
   const town = (/** @type {string} */ id) => /** @type {(typeof towns)[number]} */ (towns.find((t) => t.id === id));
@@ -357,7 +359,22 @@ function proveTowns(towns, field, seed) {
   expect(capital.level).toBe(3);
   expect(medium.level).toBeLessThan(3);
   expect(medium.town, `Medium was swallowed (seed ${seed})`).not.toBe(CAPITAL);
-  expect(dist(medium.seat, capital.seat)).toBeLessThan(TOWN_DEFAULTS.besideDist * 3);
+  // "Beside the capital", held to what the code guarantees (review F7; this
+  // was one loose bound, three times the dial). Three facts, each exact:
+  //   1. Medium is SEATED on the ring around the capital at the `beside the
+  //      capital` dial. (The code widens the ring by 1.4, up to three times,
+  //      only when a ring has no free buildable ground; on no plate proven
+  //      here does it need to, and this fails if one ever does.)
+  //   2. Town spacing then moves it no farther than the `farthest move` dial.
+  //   3. The capital does not move at all.
+  // So Medium ends within the two dials' sum of the capital — and, from the
+  // settlement proof above, never nearer than the merge gap. Not guaranteed,
+  // and not claimed: that no other town stands between them.
+  const before = (/** @type {string} */ id) => /** @type {(typeof towns)[number]} */ (unspaced.find((t) => t.id === id));
+  expect(before(CAPITAL).seat, `spacing moved the capital (seed ${seed})`).toEqual(capital.seat);
+  expect(dist(before('medium-outlet').seat, capital.seat), `Medium is not seated on the ring beside the capital (seed ${seed})`).toBeCloseTo(TOWN_DEFAULTS.besideDist, 6);
+  expect(dist(medium.seat, before('medium-outlet').seat), `spacing moved Medium past the cap (seed ${seed})`).toBeLessThanOrEqual(TOWN_DEFAULTS.townShift + 1e-6);
+  expect(dist(medium.seat, capital.seat)).toBeLessThanOrEqual(TOWN_DEFAULTS.besideDist + TOWN_DEFAULTS.townShift + 1e-6);
   const lake = field.water.bodies.find((b) => b.kind === 'lake' && b.outline.length > 0);
   if (lake) {
     let shore = Infinity;
