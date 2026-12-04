@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createIndexer } from '../src/indexer.js';
 import { computeField, computeTowns, LAKE_ANCHOR, CAPITAL } from '../src/cartographer.js';
-import { isWet, COAST_FRACTION, FALL_TOLERANCE } from '../src/hydrology.js';
+import { isWet, seaCells, COAST_FRACTION, FALL_TOLERANCE } from '../src/hydrology.js';
 import { smoothRiver } from '../src/river-map.js';
 import { sampleField, TOWN_DEFAULTS } from '../src/settlements.js';
 import { LANDED_TUNERS, townOptsFor } from '../src/landed.js';
@@ -175,6 +175,7 @@ function prove(indexer, state, seed) {
   } else expect(outlet).toBeUndefined();
 
   // Every summit is dry: above the sea and outside every lake.
+  const drawnSea = seaCells(F, hf.cols, hf.rows, COAST_FRACTION * hf.max);
   for (const p of field.peaks) {
     // A peak the filter has sunk can go under the sea at the tester's
     // settings (pptx-builder, Craft, seed 2026). That is ho-08's parked
@@ -182,6 +183,11 @@ function prove(indexer, state, seed) {
     // doing; the sea proof here is for peaks standing at full height.
     const sunk = p.amplitude < p.importance;
     if (!sunk) expect(sampleField(hf, p.x, p.y), `${p.id} drowned (seed ${seed})`).toBeGreaterThan(0);
+    // Positive ground is not yet dry ground: the plate draws the sea out to
+    // the coast level, above zero (review F7). A standing summit is outside
+    // the sea as it is drawn.
+    const cellAt = Math.round(p.y / hf.cell) * hf.cols + Math.round(p.x / hf.cell);
+    if (!sunk) expect(drawnSea[cellAt], `${p.id} stands in the drawn sea (seed ${seed})`).toBe(0);
     expect(isWet(field.water, hf, p.x, p.y), `${p.id} in a lake (seed ${seed})`).toBe(false);
   }
   // Every town seat is dry.
@@ -352,23 +358,57 @@ function proveTowns(towns, field, seed) {
 }
 
 describe.each(CATALOGS)('the water, proven across seeds — $name', ({ indexer }) => {
-  it.each(SEEDS)('seed %i: rivers fall to water, summits and towns stay dry, the lake stands under the range, no two towns coincide', (seed) => {
-    const { field, lake } = prove(indexer, NEUTRAL, seed);
-    // The lake draws on every seed, in the ring under the anchor summit.
-    expect(lake, `no lake on seed ${seed}`).toBeDefined();
-    const anchor = field.peaks.find((p) => p.id === LAKE_ANCHOR);
-    const site = /** @type {{ x: number, y: number }} */ (field.water.site);
-    const d = Math.hypot(site.x - /** @type {any} */ (anchor).x, site.y - /** @type {any} */ (anchor).y);
-    expect(d).toBeGreaterThanOrEqual(PROOF_DIALS.lakeRingMin);
-    expect(d).toBeLessThanOrEqual(PROOF_DIALS.lakeRingMax);
-    expect(lake?.outline.length).toBeGreaterThan(0);
+  // One block a seed, so the proofs that share a terrain run back to back and
+  // the terrain is built once for them.
+  describe.each(SEEDS)('seed %i', (seed) => {
+    it('rivers fall to water, summits and towns stay dry, the lake stands under the range, no two towns coincide', () => {
+      const { field, lake } = prove(indexer, NEUTRAL, seed);
+      // The lake draws on every seed, in the ring under the anchor summit.
+      expect(lake, `no lake on seed ${seed}`).toBeDefined();
+      const anchor = field.peaks.find((p) => p.id === LAKE_ANCHOR);
+      const site = /** @type {{ x: number, y: number }} */ (field.water.site);
+      const d = Math.hypot(site.x - /** @type {any} */ (anchor).x, site.y - /** @type {any} */ (anchor).y);
+      expect(d).toBeGreaterThanOrEqual(PROOF_DIALS.lakeRingMin);
+      expect(d).toBeLessThanOrEqual(PROOF_DIALS.lakeRingMax);
+      expect(lake?.outline.length).toBeGreaterThan(0);
 
-    // With nothing filtered the lake drains to the sea on every seed (prove
-    // holds the outlet to the lake and the sea).
-    expect(field.water.rivers.some((r) => r.kind === 'outlet'), `the lake does not drain on seed ${seed}`).toBe(true);
-    // Bounded, cell by cell, against the same field with the water off.
-    proveBounds(field, dryField(indexer, NEUTRAL, seed), seed);
-  }, 30000);
+      // With nothing filtered the lake drains to the sea on every seed (prove
+      // holds the outlet to the lake and the sea).
+      expect(field.water.rivers.some((r) => r.kind === 'outlet'), `the lake does not drain on seed ${seed}`).toBe(true);
+      // Bounded, cell by cell, against the same field with the water off.
+      proveBounds(field, dryField(indexer, NEUTRAL, seed), seed);
+    }, 30000);
+
+    // "With every new dial at zero the heightfield is identical, sample for
+    // sample, to today's" (Decision 4) — on every seed and both catalogs
+    // (review F7; this ran on two seeds of the real catalog).
+    //
+    // The baseline, stated: "today's" field is the CURRENT field
+    // implementation with no water option set at all (`LANDED`: the tester's
+    // terrain, reserves and datum, and not one water key). It is not the
+    // field of the revision ho-08.1 opened on. The practitioner approved an
+    // approximate optimisation inside the field on 2026-12-03 (peaks are
+    // skipped where their profile is under 1% of their summit — ho-08.1's
+    // Surfacings), which moves the dry field itself by about a ten-thousandth
+    // of a unit against that revision; that change is the field's, it is
+    // kept, and it is on both sides of this comparison. What is proven here
+    // is that the WATER adds no deformation to the dry field: not with its
+    // master dial off and every other water dial at its landed value, and
+    // not with the master on and every deformation dial at zero.
+    it('with the deformation dials at zero the heightfield is identical to today\'s', () => {
+      const today = computeField(indexer, NEUTRAL, seed, LANDED);
+      const off = dryField(indexer, NEUTRAL, seed);
+      const zero = computeField(indexer, NEUTRAL, seed, { ...LANDED, rivers: 1 });
+      expect(off.heightfield.field).toEqual(today.heightfield.field);
+      expect(zero.heightfield.field).toEqual(today.heightfield.field);
+      expect(today.water.rivers).toEqual([]);
+      expect(zero.water.rivers).toHaveLength(6);
+      expect(zero.water.bodies.every((b) => b.kind === 'tarn')).toBe(true);
+      // With the master off the towns stand exactly where they stand today.
+      const seats = (/** @type {typeof today} */ f) => computeTowns(indexer, NEUTRAL, f, LANDED).map((t) => t.seat);
+      expect(seats(off)).toEqual(seats(today));
+    }, 30000);
+  });
 });
 
 describe('the lake rim\'s allowance stops at the rim (review F5)', () => {
@@ -386,24 +426,6 @@ describe('the lake rim\'s allowance stops at the rim (review F5)', () => {
     for (const r of field.water.rivers) {
       for (let i = 1; i < r.cells.length; i++) expect(field.heightfield.field[r.cells[i]]).toBeLessThanOrEqual(field.heightfield.field[r.cells[i - 1]]);
     }
-  }, 30000);
-});
-
-describe('the water at zero', () => {
-  const indexer = CATALOGS[0].indexer;
-
-  it.each([12345, 99])('seed %i: with the deformation dials at zero the heightfield is identical to today\'s', (seed) => {
-    const today = computeField(indexer, NEUTRAL, seed, LANDED);
-    const off = computeField(indexer, NEUTRAL, seed, { ...LANDED, ...PROOF_DIALS, rivers: 0 });
-    const zero = computeField(indexer, NEUTRAL, seed, { ...LANDED, rivers: 1 });
-    expect(off.heightfield.field).toEqual(today.heightfield.field);
-    expect(zero.heightfield.field).toEqual(today.heightfield.field);
-    expect(today.water.rivers).toEqual([]);
-    expect(zero.water.rivers).toHaveLength(6);
-    expect(zero.water.bodies.every((b) => b.kind === 'tarn')).toBe(true);
-    // With the master off the towns stand exactly where they stand today.
-    const seats = (/** @type {typeof today} */ f) => computeTowns(indexer, NEUTRAL, f, LANDED).map((t) => t.seat);
-    expect(seats(off)).toEqual(seats(today));
   }, 30000);
 });
 
