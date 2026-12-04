@@ -306,3 +306,45 @@ describe('the family (range) API — schema v5/v5.1', () => {
     ).toThrowError(/nesting is one level — c → b → a/);
   });
 });
+
+describe('the venue queries (ho-08.2)', () => {
+  /** @param {string} id @param {string | null} outlet @returns {any} */
+  const w = (id, outlet) => ({ id, group: 'writing', media: ['writing'], themes: [], status: 'published', sort_order_within_group: 1, relationships: [], outlet });
+  /** @type {any} */
+  const venues = {
+    work_groups: [{ id: 'writing', number: 1, name: 'Writing', intro: '' }],
+    works: [
+      w('constructive-interference', 'Substack — Constructive Interference'),
+      w('essay-a', 'Substack — Constructive Interference'),
+      w('essay-b', 'Substack — Constructive Interference'),
+      w('essay-m', 'Medium'),
+      w('essay-l', 'LinkedIn'),
+      w('essay-none', null),
+    ],
+  };
+  const idx = createIndexer(venues);
+
+  it('venue answers the venue work id for a listed outlet', () => {
+    expect(idx.venue('essay-a')).toBe('constructive-interference');
+  });
+
+  it('a venue is not published through itself', () => {
+    expect(idx.venue('constructive-interference')).toBeNull();
+    expect(idx.venueWorks('constructive-interference').map((x) => x.id)).toEqual(['essay-a', 'essay-b']);
+  });
+
+  it('an unlisted outlet, a null outlet and an unknown id answer null', () => {
+    expect(idx.venue('essay-l')).toBeNull();
+    expect(idx.venue('essay-none')).toBeNull();
+    expect(idx.venue('nope')).toBeNull();
+  });
+
+  it('a listed outlet whose venue work is absent answers null', () => {
+    expect(idx.venue('essay-m')).toBeNull();
+    expect(idx.venueWorks('medium-outlet')).toEqual([]);
+  });
+
+  it('venueWorks is empty for a work that is not a venue', () => {
+    expect(idx.venueWorks('essay-a')).toEqual([]);
+  });
+});

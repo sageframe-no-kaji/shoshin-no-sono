@@ -141,4 +141,14 @@ describe('the Indexer against the real corpus', () => {
       expect(w.conceived).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     }
   });
+
+  it('the venues: the Substack publishes 13 essays, Medium 2 (ho-08.2)', () => {
+    expect(idx.venueWorks('constructive-interference')).toHaveLength(13);
+    expect(idx.venueWorks('medium-outlet').map((w) => w.id).sort()).toEqual([
+      'everybody-is-lying',
+      'i-just-want-to-own-my-audiobooks',
+    ]);
+    expect(idx.venue('the-wrong-rand')).toBeNull();
+    expect(idx.venue('constructive-interference')).toBeNull();
+  });
 });

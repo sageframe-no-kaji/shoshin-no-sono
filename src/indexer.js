@@ -110,6 +110,21 @@
 const SYMMETRIC_TYPES = new Set(['paired_with', 'companion_to']);
 
 /**
+ * Outlet text → the work that IS that venue (ho-08.1 Decision 2, built in
+ * ho-08.2). `outlet` is free text in works.json; this table is the one place
+ * it is read, so the rest of the system asks `venue()` / `venueWorks()` and
+ * never sees the string. An outlet that is not listed here (atmarcus.net,
+ * LinkedIn, Pinkteaming) has no venue work and answers null. When keisaku
+ * delivers the venue as an id, this table is swapped for the field and no
+ * caller changes.
+ * @type {Record<string, string>}
+ */
+const VENUE_BY_OUTLET = {
+  'Substack — Constructive Interference': 'constructive-interference',
+  Medium: 'medium-outlet',
+};
+
+/**
  * Fetch and parse works.json. The only I/O in the module — construction itself
  * is pure so the index is testable from fixtures. "Hot reload" during
  * development is re-fetch, re-construct, re-assign (a page refresh).
@@ -238,6 +253,20 @@ export function createIndexer(data) {
     settlementWeights.set(w.id, Math.log(1 + sum));
   }
 
+  // Venues: which work each writing is published through. A venue is not
+  // published through itself (Constructive Interference names itself as its
+  // outlet), and a table entry whose venue work is absent answers null.
+  /** @type {Map<string, string>} */
+  const venueOf = new Map();
+  /** @type {Map<string, Work[]>} */
+  const publishedBy = new Map();
+  for (const w of allWorks) {
+    const venueId = w.outlet != null ? VENUE_BY_OUTLET[w.outlet] : undefined;
+    if (venueId == null || venueId === w.id || !byId.has(venueId)) continue;
+    venueOf.set(w.id, venueId);
+    publishedBy.set(venueId, [...(publishedBy.get(venueId) ?? []), w]);
+  }
+
   // Membership maps.
   /** @type {Map<string, Work[]>} */
   const byTheme = new Map();
@@ -347,6 +376,24 @@ export function createIndexer(data) {
      */
     settlementWeight(workId) {
       return settlementWeights.get(workId) ?? 0;
+    },
+
+    /**
+     * The venue a work is published through, as that venue's work id — or null
+     * when it has no outlet, its outlet is not itself a work, or it IS the venue.
+     * @param {string} workId @returns {string | null}
+     */
+    venue(workId) {
+      return venueOf.get(workId) ?? null;
+    },
+
+    /**
+     * The works published through a venue, catalog order (the venue itself
+     * excluded). Empty for a work that is not a venue.
+     * @param {string} venueId @returns {Work[]}
+     */
+    venueWorks(venueId) {
+      return [...(publishedBy.get(venueId) ?? [])];
     },
 
     /** All families (ranges), catalog order. @returns {Family[]} */
