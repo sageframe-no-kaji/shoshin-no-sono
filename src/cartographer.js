@@ -15,7 +15,7 @@
 import { matchesFilter } from './filter.js';
 import { computePositions, buildHeightfield, hashSeed, applySeaDatum } from './field.js';
 import { layoutRanges, saddlePeaks } from './ranges.js';
-import { computeWater, noWater, nudgeDry } from './hydrology.js';
+import { computeWater, noWater, nudgeDry, isWet } from './hydrology.js';
 import {
   townSeat,
   seatDownhill,
@@ -23,6 +23,11 @@ import {
   growSettlement,
   deform,
   blocksExtent,
+  sampleField,
+  clusterSeats,
+  partitionBoroughs,
+  boroughSeat,
+  addOpenLandmarks,
   TOWN_DEFAULTS,
 } from './settlements.js';
 
@@ -41,6 +46,14 @@ export const TOWN_GROUP = 'writing';
  * A cartographic convention, owned here — the Indexer knows nothing of it.
  */
 export const LAKE_ANCHOR = 'destructive-interference';
+
+/**
+ * The capital city (session 11 ruling, built in ho-08.2): Constructive
+ * Interference — the Substack, a writing, never a mountain — seated on the
+ * lake shore under the Interference range and sized by what it publishes.
+ * Like LAKE_ANCHOR, a cartographic convention owned here.
+ */
+export const CAPITAL = 'constructive-interference';
 
 /**
  * Default sink depth for works that don't match the active filter (Decision 2/8).
@@ -427,22 +440,28 @@ function fieldWater(indexer, state, seed, opts, works, active, heightfield, refM
 }
 
 /**
- * @typedef {Object} CartographyTown
+ * @typedef {Object} CartographyTown One writing's settlement. Where towns
+ * merged (ho-08.2) each member writing is still one of these — a borough,
+ * holding its share of the merged town's buildings around a seat of its own.
  * @property {string} id
  * @property {string} name label text (typography variant B)
  * @property {{ x: number, y: number }} seat placed position in field space
  * @property {number} level size band — 0 hamlet, 1 village, 2 town, 3 city
- * @property {number} weight settlementWeight that drove the band
+ * @property {number} weight the weight that drove the band — documents strengths, or for a venue what it publishes
  * @property {import('./settlements.js').Block[]} blocks deformed, settlement-local
  * @property {number} extent measured max corner radius (post-deform, for the label)
  * @property {boolean} match whether the town matches the active filter
+ * @property {string} town the settlement this writing belongs to — its own id, or the lead member's id when it is a borough
+ * @property {boolean} open drawn in outline: a collected essay — published through a venue, with a town of its own outside it
  */
 
 /**
  * @typedef {CartographyOpts & {
  *   anchorBias?: number, strengthFull?: number, secondaryStrength?: number,
  *   footOffset?: number, elongK?: number, elongCap?: number, contourFollow?: number,
- *   density?: number, extentScale?: number, thresholds?: number[]
+ *   density?: number, extentScale?: number, thresholds?: number[],
+ *   boroughGap?: number, boroughLane?: number, besideDist?: number,
+ *   shoreStandoff?: number, riverSeat?: number, riverBank?: number
  * }} TownOpts
  * With a `seaFraction` datum in force the heightfield's sea is flat zero, and
  * town seats stop just above the shore (negative ground prohibits settlement).
@@ -465,16 +484,152 @@ function fieldCentroid(peaks, hf) {
   return { x: sx / peaks.length, y: sy / peaks.length };
 }
 
+/** @typedef {{ x: number, y: number }} Pt */
+
 /**
- * Place the writing-group towns on a computed field (Decisions 2–6). Each town
- * is seated from the peaks it documents (blended barycenter, biased to
- * strength-3, pulled off the summit toward the foot), sized from its
- * settlementWeight (band + within-band density), grown in the abstract, then
- * deformed to the slope it lands on. A town with no documents edge falls back to
- * any outgoing edge to a peak (the-same-lever's argues_for → Glassroom) at a low
- * synthetic strength, so it seats central but leaning that anchor. Non-matching
- * towns are flagged for recession (Decision 6); they keep their seats. Pure and
- * seed-deterministic.
+ * The capital's seat (ho-08.1 Decision 1): the lake-shore point nearest the
+ * anchor summit — between the range and the water — stood back a little from
+ * the edge. Where the site is known but no lake formed on it (the basin dial
+ * at zero, or a filter that sank the ground) the capital seats at the site.
+ * Null when there is no water at all; the caller falls back to the old rule.
+ * @param {CartographyField} field
+ * @param {(p: Pt) => boolean} dry is this point buildable ground
+ * @param {number} standoff px back from the water's edge
+ * @returns {Pt | null}
+ */
+function shoreSeat(field, dry, standoff) {
+  const { heightfield: hf, water } = field;
+  const site = water.site;
+  if (!site) return null;
+  const lake = water.bodies.find((b) => b.kind === 'lake' && b.outline.length > 0);
+  if (!lake) return site;
+  const anchor = field.peaks.find((p) => p.id === LAKE_ANCHOR) ?? site;
+  const { cols, rows, cell } = hf;
+  /** @type {Pt | null} */
+  let best = null;
+  let bestD = Infinity;
+  for (let j = 1; j < rows - 1; j++) {
+    for (let i = 1; i < cols - 1; i++) {
+      const k = j * cols + i;
+      if (lake.mask[k]) continue;
+      const onShore =
+        lake.mask[k - 1] || lake.mask[k + 1] || lake.mask[k - cols] || lake.mask[k + cols] ||
+        lake.mask[k - cols - 1] || lake.mask[k - cols + 1] || lake.mask[k + cols - 1] || lake.mask[k + cols + 1];
+      if (!onShore) continue;
+      const pt = { x: i * cell, y: j * cell };
+      const d = Math.hypot(pt.x - anchor.x, pt.y - anchor.y);
+      if (d < bestD && dry(pt)) {
+        best = pt;
+        bestD = d;
+      }
+    }
+  }
+  if (!best) return site;
+  // Stand back from the edge, toward the range, as far as the ground allows.
+  const ux = bestD > 0 ? (anchor.x - best.x) / bestD : 0;
+  const uy = bestD > 0 ? (anchor.y - best.y) / bestD : 0;
+  for (let back = Math.min(standoff, bestD); back > 0; back -= cell / 2) {
+    const pt = { x: best.x + ux * back, y: best.y + uy * back };
+    if (dry(pt)) return pt;
+  }
+  return best;
+}
+
+/**
+ * A river town's seat (session 11): on the bank, part-way down the river its
+ * essay argues into being. The point `frac` of the way along the drawn path,
+ * stepped `bank` px off the channel to whichever side is buildable — the side
+ * tried first is seeded from the essay, so towns on one river take both banks.
+ * @param {Pt[]} pts the river's path, spring → mouth
+ * @param {number} frac 0–1 along it @param {number} bank px off the channel
+ * @param {number} side +1 or −1, the bank tried first
+ * @param {(p: Pt) => boolean} dry
+ * @returns {Pt}
+ */
+function riverSeat(pts, frac, bank, side, dry) {
+  let total = 0;
+  for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+  let left = Math.max(0, Math.min(1, frac)) * total;
+  let i = 1;
+  while (i < pts.length - 1) {
+    const seg = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    if (left <= seg) break;
+    left -= seg;
+    i++;
+  }
+  const a = pts[i - 1];
+  const b = pts[i];
+  const seg = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  const t = Math.min(1, left / seg);
+  const at = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+  const nx = -(b.y - a.y) / seg;
+  const ny = (b.x - a.x) / seg;
+  for (const sgn of [side, -side]) {
+    const pt = { x: at.x + nx * bank * sgn, y: at.y + ny * bank * sgn };
+    if (dry(pt)) return pt;
+  }
+  return at;
+}
+
+/**
+ * Seats beside the capital (ho-08.2): for a venue town that is not the
+ * capital (Medium) and for an essay with no venue and nothing it writes about
+ * (a small hamlet). Candidates stand on a ring around the capital; buildable
+ * ones are taken farthest-from-the-lake first, each at least `minSep` from
+ * the ones already taken, and the ring widens until all are seated. A town
+ * for which no ground turns up seats at the capital itself and so joins it.
+ * @param {Pt} center the capital's seat @param {number} n how many seats
+ * @param {number} dist ring radius @param {number} minSep spacing between seats
+ * @param {Pt | null} away the lake — candidates farther from it are preferred
+ * @param {number} phase seeded rotation of the ring, radians
+ * @param {(p: Pt) => boolean} ok buildable and clear of the furniture
+ * @returns {Pt[]}
+ */
+function besideSeats(center, n, dist, minSep, away, phase, ok) {
+  /** @type {Pt[]} */
+  const out = [];
+  for (let r = dist, tries = 0; out.length < n && tries < 4; r *= 1.4, tries++) {
+    const ring = [];
+    for (let s = 0; s < 16; s++) {
+      const a = phase + (s / 16) * 2 * Math.PI;
+      const pt = { x: center.x + Math.cos(a) * r, y: center.y + Math.sin(a) * r };
+      if (ok(pt)) ring.push({ pt, far: away ? Math.hypot(pt.x - away.x, pt.y - away.y) : 0 });
+    }
+    ring.sort((p, q) => q.far - p.far);
+    for (const c of ring) {
+      if (out.length >= n) break;
+      if (out.every((o) => Math.hypot(o.x - c.pt.x, o.y - c.pt.y) >= minSep)) out.push(c.pt);
+    }
+  }
+  while (out.length < n) out.push({ x: center.x, y: center.y });
+  return out;
+}
+
+/**
+ * Place the writing-group towns on a computed field. ho-07 seats a town from
+ * the peaks it documents (blended barycenter, biased to strength-3, pulled off
+ * the summit toward the foot), sizes it from its settlementWeight, grows it in
+ * the abstract and deforms it to the slope. ho-08.2 adds, in this order:
+ *
+ * 1. The capital (CAPITAL) seats on the lake shore under LAKE_ANCHOR and is
+ *    sized — like any venue — by what it publishes: ln(1 + venueWorks).
+ * 2. An essay that argues for a peak and documents nothing seats on the bank
+ *    of its own river.
+ * 3. A venue that is not the capital, and an essay with no venue and no
+ *    anchor, seat beside the capital. An essay with a venue and no anchor
+ *    seats AT its venue: it lives there.
+ * 4. Everything else seats by the ho-07 rule; a town that documents other
+ *    towns is anchored on their seats, after they are placed.
+ * 5. No two towns land on one another (ho-08.1 Decision 3): seats closer than
+ *    `boroughGap` become ONE settlement, grown once and divided among its
+ *    member writings as boroughs. Each member is still returned as its own
+ *    town, with its own buildings and a seat among them.
+ * 6. No building stands in water. A collected essay — published through a
+ *    venue, seated outside it — draws open; the capital raises one open
+ *    landmark for each city it publishes.
+ *
+ * Non-matching towns are flagged for recession; they keep their seats. Pure
+ * and seed-deterministic.
  * @param {Indexer} indexer
  * @param {FilterState} state
  * @param {CartographyField} field
@@ -482,62 +637,224 @@ function fieldCentroid(peaks, hf) {
  * @returns {CartographyTown[]}
  */
 export function computeTowns(indexer, state, field, opts = {}) {
-  const { peaks, heightfield: hf, seed } = field;
-  /** @type {Map<string, { x: number, y: number }>} */
+  const { peaks, heightfield: hf, seed, water } = field;
+  const o = { ...TOWN_DEFAULTS, ...opts };
+  /** @type {Map<string, Pt>} */
   const peakPos = new Map(peaks.map((p) => [p.id, { x: p.x, y: p.y }]));
   const centroid = fieldCentroid(peaks, hf);
-  const secondaryStrength = opts.secondaryStrength ?? TOWN_DEFAULTS.secondaryStrength;
-  const footOffset = opts.footOffset ?? TOWN_DEFAULTS.footOffset;
-  const baseDensity = opts.density ?? TOWN_DEFAULTS.density;
-  const extentScale = opts.extentScale ?? TOWN_DEFAULTS.extentScale;
-  const thresholds = opts.thresholds ?? TOWN_DEFAULTS.thresholds;
+  const reserves = opts.reserves ?? [];
+  const works = townWorks(indexer);
+  const isTown = new Set(works.map((w) => w.id));
 
-  return townWorks(indexer).map((town) => {
-    // Primary anchors: the peaks this writing documents, by edge strength.
-    /** @type {import('./settlements.js').Anchor[]} */
-    let anchors = indexer
-      .getOutgoing(town.id, 'documents')
-      .filter((e) => peakPos.has(e.target))
-      .map((e) => ({ pos: /** @type {{x:number,y:number}} */ (peakPos.get(e.target)), strength: e.strength ?? 0 }));
-    // Fallback: a town that documents nothing leans on any edge to a peak.
-    if (anchors.length === 0) {
-      anchors = indexer
-        .getOutgoing(town.id)
-        .filter((e) => peakPos.has(e.target))
-        .map((e) => ({ pos: /** @type {{x:number,y:number}} */ (peakPos.get(e.target)), strength: secondaryStrength }));
+  // The datum floor (ho-08): the heightfield is already datumed (sea = flat
+  // 0), so seats stop a small standoff above the shore, never in the sea.
+  const floor = (opts.seaFraction ?? 0) > 0 ? 0.02 * hf.max : -Infinity;
+  /** Buildable ground: on the sheet, above the shore, out of every lake. @param {Pt} p */
+  const dry = (p) =>
+    p.x >= 0 && p.y >= 0 && p.x <= hf.width && p.y <= hf.height &&
+    sampleField(hf, p.x, p.y) > floor && !isWet(water, hf, p.x, p.y);
+  /** Clear of the furniture, and out of the water (ho-08.1's floor). @param {Pt} p */
+  const settle = (p) => nudgeDry(nudgeOutOfReserves(p, reserves, 24), water, hf, Number.isFinite(floor) ? floor : 0);
+  /** The ho-07 rule. @param {import('./settlements.js').Anchor[]} anchors */
+  const anchored = (anchors) => settle(seatDownhill(townSeat(anchors, centroid, opts), hf, o.footOffset, floor));
+
+  /** @param {Work} w what the town is sized by */
+  const weightOf = (w) => {
+    const published = indexer.venueWorks(w.id).length;
+    return published > 0 ? Math.log(1 + published) : indexer.settlementWeight(w.id);
+  };
+
+  // ---- seats ----
+  /** @type {Map<string, Pt>} */
+  const seats = new Map();
+  /** @type {Work[]} */
+  const beside = [];
+  /** @type {Work[]} */
+  const residents = [];
+  /** @type {Work[]} */
+  const later = [];
+  const capital = works.find((w) => w.id === CAPITAL);
+  if (capital) {
+    const shore = shoreSeat(field, dry, o.shoreStandoff);
+    seats.set(CAPITAL, shore ? settle(shore) : anchored([]));
+  }
+  for (const w of works) {
+    if (w.id === CAPITAL) continue;
+    const documents = indexer.getOutgoing(w.id, 'documents');
+    if (documents.some((e) => peakPos.has(e.target) || isTown.has(e.target))) {
+      later.push(w);
+      continue;
     }
+    const river = water.rivers.find((r) => r.kind === 'river' && r.id === w.id && r.pts.length >= 2);
+    if (river) {
+      const side = hashSeed(w.id, seed) % 2 === 0 ? 1 : -1;
+      seats.set(w.id, settle(riverSeat(river.pts, o.riverSeat, o.riverBank, side, dry)));
+    } else if (indexer.getOutgoing(w.id).some((e) => peakPos.has(e.target))) {
+      later.push(w); // leans on any edge to a peak (the ho-07 fallback)
+    } else if (capital && indexer.venueWorks(w.id).length === 0 && isTown.has(indexer.venue(w.id) ?? '')) {
+      residents.push(w);
+    } else if (capital) {
+      beside.push(w);
+    } else {
+      later.push(w);
+    }
+  }
+  // Anchored towns. One that documents (or is published by) a town not yet
+  // seated waits; a ring of towns waiting on each other is broken, at the
+  // end, by seating them on what is known.
+  let pending = later;
+  /** @param {Work} w the towns this one must be seated after */
+  const needs = (w) =>
+    [
+      ...indexer.getOutgoing(w.id, 'documents').map((e) => e.target),
+      ...(residents.includes(w) ? [/** @type {string} */ (indexer.venue(w.id))] : []),
+    ].filter((id) => isTown.has(id) && !seats.has(id));
+  /** @param {boolean} breakRings seat even the towns still waiting on one another */
+  const seatAnchored = (breakRings) => {
+    while (pending.length > 0) {
+      let ready = pending.filter((w) => needs(w).length === 0);
+      if (ready.length === 0) {
+        if (!breakRings) return;
+        ready = pending;
+      }
+      for (const w of ready) {
+        const venueSeat = residents.includes(w) ? seats.get(/** @type {string} */ (indexer.venue(w.id))) : undefined;
+        if (venueSeat) {
+          seats.set(w.id, { x: venueSeat.x, y: venueSeat.y });
+          continue;
+        }
+        /** @param {string} id */
+        const posOf = (id) => peakPos.get(id) ?? seats.get(id);
+        /** @type {import('./settlements.js').Anchor[]} */
+        let anchors = indexer
+          .getOutgoing(w.id, 'documents')
+          .filter((e) => posOf(e.target))
+          .map((e) => ({ pos: /** @type {Pt} */ (posOf(e.target)), strength: e.strength ?? 0 }));
+        // Fallback: a town that documents nothing leans on any edge to a peak.
+        if (anchors.length === 0) {
+          anchors = indexer
+            .getOutgoing(w.id)
+            .filter((e) => peakPos.has(e.target))
+            .map((e) => ({ pos: /** @type {Pt} */ (peakPos.get(e.target)), strength: o.secondaryStrength }));
+        }
+        seats.set(w.id, anchored(anchors));
+      }
+      pending = pending.filter((w) => !ready.includes(w));
+    }
+  };
+  seatAnchored(false);
+  // Beside the capital — on ground no town seated so far is standing on.
+  if (capital && beside.length > 0) {
+    const center = /** @type {Pt} */ (seats.get(CAPITAL));
+    const lake = water.bodies.find((b) => b.kind === 'lake' && b.outline.length > 0) ?? null;
+    const phase = ((hashSeed('beside', seed) % 360) * Math.PI) / 180;
+    const minSep = Math.max(o.boroughGap, 20) * 1.5;
+    const taken = [...seats.values()];
+    const spots = besideSeats(center, beside.length, o.besideDist, minSep, lake, phase, (p) =>
+      dry(p) && nudgeOutOfReserves(p, reserves, 24) === p && taken.every((q) => Math.hypot(p.x - q.x, p.y - q.y) >= minSep));
+    beside.forEach((w, i) => seats.set(w.id, spots[i]));
+  }
+  // An essay with a venue and nothing it writes about lives at its venue.
+  for (const w of residents) {
+    const at = seats.get(/** @type {string} */ (indexer.venue(w.id)));
+    if (at) seats.set(w.id, { x: at.x, y: at.y });
+    else pending.push(w);
+  }
+  seatAnchored(true);
 
-    // The datum floor (ho-08): the heightfield is already datumed (sea = flat
-    // 0), so seats stop a small standoff above the shore, never in the sea.
-    const floor = (opts.seaFraction ?? 0) > 0 ? 0.02 * hf.max : -Infinity;
-    // The water floor (ho-08.1): no seat stands in a lake or a mountain lake.
-    const seat = nudgeDry(
-      nudgeOutOfReserves(
-        seatDownhill(townSeat(anchors, centroid, opts), hf, footOffset, floor),
-        opts.reserves ?? [],
-        24,
-      ),
-      field.water,
-      hf,
-      Number.isFinite(floor) ? floor : 0,
-    );
-    const weight = indexer.settlementWeight(town.id);
-    const level = sizeBand(weight, thresholds);
-    const density = baseDensity + weight * extentScale;
-    const grown = growSettlement(level, hashSeed(town.id, seed), { density });
-    const blocks = deform(grown.blocks, hf, seat, opts);
+  // ---- settlements ----
+  const seatList = works.map((w) => /** @type {Pt} */ (seats.get(w.id)));
+  const weights = works.map(weightOf);
+  const levels = weights.map((wt) => sizeBand(wt, o.thresholds));
+  /** Lead first: the capital where it is a member, else the heaviest writing. @param {number} a @param {number} b */
+  const byLead = (a, b) => Number(works[b].id === CAPITAL) - Number(works[a].id === CAPITAL) || weights[b] - weights[a] || a - b;
+  /** No building in the water (practitioner, 2026-12-04) — but a settlement never vanishes. */
+  const dropWet = (/** @type {import('./settlements.js').Block[]} */ blocks, /** @type {Pt} */ seat) => {
+    const kept = blocks.filter((b) => b.terra || dry({ x: seat.x + b.x, y: seat.y + b.y }));
+    return kept.length > 0 || blocks.length === 0 ? kept : [{ ...blocks[0], x: 0, y: 0 }];
+  };
 
-    return {
-      id: town.id,
-      name: town.name,
-      seat,
-      level,
-      weight,
-      blocks,
-      extent: blocksExtent(blocks),
-      match: matchesFilter(town, state),
-    };
-  });
+  const group = clusterSeats(seatList, o.boroughGap);
+  /** @param {string} id the settlement a town id ended up in, or -1 */
+  const groupOf = (id) => {
+    const i = works.findIndex((w) => w.id === id);
+    return i < 0 ? -1 : group[i];
+  };
+  /** @type {CartographyTown[]} */
+  const towns = [];
+  // Each settlement stands where its lead sat; those seats are a gap apart by
+  // construction, and every borough's seat is chosen clear of them.
+  /** @type {Map<number, Pt>} */
+  const leadSeats = new Map();
+  for (let i = 0; i < works.length; i++) {
+    const lead = works.map((_, k) => k).filter((k) => group[k] === group[i]).sort(byLead)[0];
+    leadSeats.set(group[i], seatList[lead]);
+  }
+  for (let g = 0; g <= Math.max(-1, ...group); g++) {
+    const members = works.map((_, i) => i).filter((i) => group[i] === g);
+    // The lead: the capital where it is a member, else the heaviest writing.
+    members.sort(byLead);
+    const lead = members[0];
+    const hasCapital = works[lead].id === CAPITAL;
+    const seat = seatList[lead];
+    // One settlement for all of them: a venue is sized by what it publishes
+    // (its residents are among that), any other town by everything its
+    // members document together.
+    const weight =
+      members.length === 1 || hasCapital
+        ? weights[lead]
+        : Math.log(1 + members.reduce((sum, i) => sum + Math.exp(weights[i]) - 1, 0));
+    const level = Math.max(sizeBand(weight, o.thresholds), ...members.map((i) => levels[i]));
+    let density = o.density + weight * o.extentScale;
+    let grown = growSettlement(level, hashSeed(works[lead].id, seed), { density });
+    for (let tries = 0; tries < 4 && grown.blocks.length < members.length * 2; tries++) {
+      density *= 1.6; // every member writing gets at least a couple of buildings
+      grown = growSettlement(level, hashSeed(works[lead].id, seed), { density });
+    }
+    let blocks = dropWet(deform(grown.blocks, hf, seat, opts), seat);
+    if (hasCapital) {
+      const cities = works.filter((w, i) => indexer.venue(w.id) === CAPITAL && group[i] !== g && levels[i] >= 3);
+      blocks = addOpenLandmarks(blocks, cities.length);
+    }
+    // One point per member: the lead at the centre, the others out toward
+    // where they would have sat, so a borough faces what it writes about.
+    const reach = blocksExtent(blocks) * 0.55;
+    const points = members.map((i, k) => {
+      if (k === 0) return { x: 0, y: 0 };
+      const dx = seatList[i].x - seat.x;
+      const dy = seatList[i].y - seat.y;
+      const h = hashSeed(works[i].id, seed);
+      const bearing = Math.hypot(dx, dy) < 1 ? ((h % 360) * Math.PI) / 180 : Math.atan2(dy, dx) + ((h % 100) / 100 - 0.5);
+      return { x: Math.cos(bearing) * reach, y: Math.sin(bearing) * reach };
+    });
+    const parts = members.length === 1 ? [blocks] : partitionBoroughs(blocks, points, o.boroughLane);
+    members.forEach((i, k) => {
+      const w = works[i];
+      const venue = indexer.venue(w.id);
+      const open = venue != null && isTown.has(venue) && groupOf(venue) !== g;
+      const own = parts[k].length > 0 ? parts[k] : [{ x: points[k].x, y: points[k].y, w: 6, h: 6, a: 0 }];
+      // The lead keeps the settlement's seat; a borough is seated on one of
+      // its own buildings, clear of every other seat where it can be.
+      const avoid = [...leadSeats.values(), ...towns.map((t) => t.seat)];
+      const placed = k === 0 ? { seat, blocks: own } : boroughSeat(own, seat, avoid, o.boroughGap);
+      const drawn = open ? placed.blocks.map((b) => ({ ...b, open: true })) : placed.blocks;
+      towns.push({
+        id: w.id,
+        name: w.name,
+        seat: placed.seat,
+        level: members.length === 1 ? level : k === 0 && hasCapital ? level : levels[i],
+        weight: weights[i],
+        blocks: drawn,
+        extent: blocksExtent(drawn),
+        match: matchesFilter(w, state),
+        town: works[lead].id,
+        open,
+      });
+    });
+  }
+  // Catalog order, as before — callers index and find by id.
+  const order = new Map(works.map((w, i) => [w.id, i]));
+  return towns.sort((a, b) => /** @type {number} */ (order.get(a.id)) - /** @type {number} */ (order.get(b.id)));
 }
 
 /**

@@ -24,6 +24,21 @@ describe('settlementSvg', () => {
     expect(svg).not.toContain('fill="#2B2B2B"');
   });
 
+  it('draws an open block as an ink outline over paper, inset to keep its footprint (ho-08.2)', () => {
+    const svg = settlementSvg([{ x: 0, y: 0, w: 8, h: 6, a: 0, open: true }]);
+    expect(svg).toContain('fill="#FDFCF9"');
+    expect(svg).toContain('stroke="#2B2B2B"');
+    expect(svg).toContain('stroke-width="0.9"');
+    expect(svg).toContain('width="7.1"');
+    expect(svg).toContain('height="5.1"');
+  });
+
+  it('an open landmark is a terracotta outline', () => {
+    const svg = settlementSvg([{ x: 0, y: 0, w: 30, h: 12, a: 0, terra: true, open: true }]);
+    expect(svg).toContain('stroke="#9A5B3C"');
+    expect(svg).not.toContain('fill="#9A5B3C"');
+  });
+
   it('rounds coordinates to two decimals', () => {
     const svg = settlementSvg([{ x: 1.2345, y: 0, w: 8, h: 8, a: 0 }]);
     expect(svg).toContain('translate(1.23,0)');

@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createIndexer } from '../src/indexer.js';
-import { computeField, computeTowns, LAKE_ANCHOR } from '../src/cartographer.js';
+import { computeField, computeTowns, LAKE_ANCHOR, CAPITAL } from '../src/cartographer.js';
 import { isWet, COAST_FRACTION } from '../src/hydrology.js';
-import { sampleField } from '../src/settlements.js';
+import { sampleField, TOWN_DEFAULTS } from '../src/settlements.js';
 
 /**
  * The ho-08.1 seed proofs (Decision 4). Nothing about the water is tuned to
@@ -130,15 +130,83 @@ function prove(indexer, state, seed) {
     expect(isWet(field.water, hf, p.x, p.y), `${p.id} in a lake (seed ${seed})`).toBe(false);
   }
   // Every town seat is dry.
-  for (const t of computeTowns(indexer, state, field, opts)) {
+  const towns = computeTowns(indexer, state, field, opts);
+  for (const t of towns) {
     expect(sampleField(hf, t.seat.x, t.seat.y), `${t.id} seat drowned (seed ${seed})`).toBeGreaterThan(0);
     expect(isWet(field.water, hf, t.seat.x, t.seat.y), `${t.id} seat in a lake (seed ${seed})`).toBe(false);
   }
+  proveTowns(towns, field, seed);
   return { field, lake, tallest };
 }
 
+/**
+ * The ho-08.2 proofs, on the same field: no two towns land on one another,
+ * the capital stands on the lake shore with Medium beside it, residents are
+ * its boroughs, and no building stands in water.
+ * @param {import('../src/cartographer.js').CartographyTown[]} towns
+ * @param {import('../src/cartographer.js').CartographyField} field
+ * @param {number} seed
+ */
+function proveTowns(towns, field, seed) {
+  const hf = field.heightfield;
+  const dist = (/** @type {{x:number,y:number}} */ a, /** @type {{x:number,y:number}} */ b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const town = (/** @type {string} */ id) => /** @type {(typeof towns)[number]} */ (towns.find((t) => t.id === id));
+
+  // Settlements stand at least the merge gap apart; towns that would not are
+  // boroughs of one settlement, and every borough has a seat of its own.
+  const leads = towns.filter((t) => t.id === t.town);
+  for (let i = 0; i < leads.length; i++) {
+    for (let j = i + 1; j < leads.length; j++) {
+      expect(dist(leads[i].seat, leads[j].seat), `${leads[i].id} lands on ${leads[j].id} (seed ${seed})`).toBeGreaterThanOrEqual(TOWN_DEFAULTS.boroughGap);
+    }
+  }
+  for (let i = 0; i < towns.length; i++) {
+    expect(leads.some((l) => l.id === towns[i].town), `${towns[i].id} has no settlement (seed ${seed})`).toBe(true);
+    for (let j = i + 1; j < towns.length; j++) {
+      expect(dist(towns[i].seat, towns[j].seat), `${towns[i].id} coincides with ${towns[j].id} (seed ${seed})`).toBeGreaterThan(1);
+    }
+  }
+
+  // The capital: a city on the lake shore, Medium a smaller town beside it.
+  const capital = town(CAPITAL);
+  const medium = town('medium-outlet');
+  expect(capital.level).toBe(3);
+  expect(medium.level).toBeLessThan(3);
+  expect(medium.town, `Medium was swallowed (seed ${seed})`).not.toBe(CAPITAL);
+  expect(dist(medium.seat, capital.seat)).toBeLessThan(TOWN_DEFAULTS.besideDist * 3);
+  const lake = field.water.bodies.find((b) => b.kind === 'lake' && b.outline.length > 0);
+  if (lake) {
+    let shore = Infinity;
+    for (let k = 0; k < lake.mask.length; k++) {
+      if (lake.mask[k]) shore = Math.min(shore, dist(capital.seat, { x: (k % hf.cols) * hf.cell, y: Math.floor(k / hf.cols) * hf.cell }));
+    }
+    expect(shore, `the capital is off the shore (seed ${seed})`).toBeLessThanOrEqual(TOWN_DEFAULTS.shoreStandoff + 2 * hf.cell);
+  }
+
+  // Residents are the capital's boroughs and draw solid; a collected essay
+  // (published by a venue, seated outside it) draws open.
+  for (const id of ['the-bootstrapper-s-catch-22', 'everybody-is-making-out-with-ai-in-the-back-of-the-bus']) {
+    expect(town(id).town).toBe(CAPITAL);
+    expect(town(id).open).toBe(false);
+  }
+  for (const t of towns) {
+    expect(t.blocks.length, `${t.id} has no building (seed ${seed})`).toBeGreaterThan(0);
+    expect(t.blocks.every((b) => Boolean(b.open) === (t.open || Boolean(b.terra && b.open)))).toBe(true);
+    // No building in the water — a lake or the sea. (The capital's own
+    // landmark stands on its seat, which is proven dry above.)
+    for (const b of t.blocks) {
+      if (b.terra) continue;
+      const x = t.seat.x + b.x;
+      const y = t.seat.y + b.y;
+      expect(isWet(field.water, hf, x, y), `${t.id} has a building in a lake (seed ${seed})`).toBe(false);
+      expect(sampleField(hf, x, y), `${t.id} has a building in the sea (seed ${seed})`).toBeGreaterThan(0);
+    }
+  }
+  expect(capital.blocks.filter((b) => b.terra && !b.open)).toHaveLength(1);
+}
+
 describe.each(CATALOGS)('the water, proven across seeds — $name', ({ indexer }) => {
-  it.each(SEEDS)('seed %i: rivers fall to water, summits and towns stay dry, the lake stands under the range', (seed) => {
+  it.each(SEEDS)('seed %i: rivers fall to water, summits and towns stay dry, the lake stands under the range, no two towns coincide', (seed) => {
     const { field, lake, tallest } = prove(indexer, NEUTRAL, seed);
     // The lake draws on every seed, in the ring under the anchor summit.
     expect(lake, `no lake on seed ${seed}`).toBeDefined();

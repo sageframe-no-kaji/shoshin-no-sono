@@ -21,6 +21,10 @@ const round2 = (n) => Math.round(n * 100) / 100;
  * stroke weight, not a color, so it stays local; colors come from src/register.js. */
 const SEP = 0.4;
 
+/** Outline weight of an OPEN block (ho-08.2) — a collected essay's building,
+ * or the capital's landmark for a city it publishes: paper inside, ink line. */
+const OPEN = 0.9;
+
 /** REGISTER.ink (#2B2B2B) as RGB channels — the dark end of the building lerp. */
 const INK_DARK = [0x2b, 0x2b, 0x2b];
 /** The light end of the building lerp — a light warm grey, deliberately NOT a
@@ -40,7 +44,7 @@ export function townInkColor(t) {
 }
 
 /**
- * @typedef {{ ink?: string, paper?: string, terra?: string, sep?: number, scale?: number }} SettlementMapOpts
+ * @typedef {{ ink?: string, paper?: string, terra?: string, sep?: number, open?: number, scale?: number }} SettlementMapOpts
  * `scale` is the building-size dial: each block scales about its own center,
  * so the town keeps its seat and street pattern while the buildings shrink.
  */
@@ -76,7 +80,9 @@ export function settlementClearingSvg(blocks, pad = 16, paper = REGISTER.paper, 
  * Render one settlement's blocks as SVG `<rect>`s in settlement-local space.
  * The caller wraps this in a `<g transform="translate(seatX,seatY)">`, so the
  * blocks stay origin-relative here. Terracotta marks the city landmark; every
- * other block is ink. An empty block list renders nothing.
+ * other block is ink. A block flagged `open` (ho-08.2) draws as an outline in
+ * its own color over paper — resident essays solid, collected essays open.
+ * An empty block list renders nothing.
  * @param {Block[]} blocks
  * @param {SettlementMapOpts} [opts]
  * @returns {string} SVG fragment
@@ -87,15 +93,19 @@ export function settlementSvg(blocks, opts = {}) {
   const terra = opts.terra ?? REGISTER.terra;
   const sep = opts.sep ?? SEP;
   const scale = opts.scale ?? 1;
+  const open = opts.open ?? OPEN;
   let svg = '';
   for (const b of blocks) {
-    const fill = b.terra ? terra : ink;
-    const w = b.w * scale;
-    const h = b.h * scale;
+    const color = b.terra ? terra : ink;
+    // An open block is inset by half its line so it keeps a solid block's footprint.
+    const w = Math.max(0, b.w * scale - (b.open ? open : 0));
+    const h = Math.max(0, b.h * scale - (b.open ? open : 0));
     svg +=
       `<rect x="${round2(-w / 2)}" y="${round2(-h / 2)}" width="${round2(w)}" height="${round2(h)}" ` +
       `transform="translate(${round2(b.x)},${round2(b.y)}) rotate(${round2(b.a || 0)})" ` +
-      `fill="${fill}" stroke="${paper}" stroke-width="${sep}"/>`;
+      (b.open
+        ? `fill="${paper}" stroke="${color}" stroke-width="${open}"/>`
+        : `fill="${color}" stroke="${paper}" stroke-width="${sep}"/>`);
   }
   return svg;
 }

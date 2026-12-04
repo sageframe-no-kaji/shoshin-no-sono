@@ -11,7 +11,10 @@ import {
   computeTrailEdges,
   createCartographer,
   TOWN_GROUP,
+  CAPITAL,
 } from '../src/cartographer.js';
+import { isWet } from '../src/hydrology.js';
+import { sampleField } from '../src/settlements.js';
 
 /**
  * Three works: two peaks (a methodology, a production system) and one town (a
@@ -481,5 +484,196 @@ describe('reserves — content keeps out of the furniture (ho-08)', () => {
       t1.seat.y < reserve.y + reserve.h + pad - 0.001;
     expect(inside).toBe(false);
     expect(t1?.seat).not.toEqual(t0.seat); // the nudge actually moved it
+  });
+});
+
+describe('computeTowns — the capital and the towns (ho-08.2)', () => {
+  const SUBSTACK = 'Substack — Constructive Interference';
+  /** @param {string} id @param {number} importance @returns {any} */
+  const peak = (id, importance) => ({ id, name: id, group: 'tools', importance, themes: [], media: ['software'], status: 'shipped', sort_order_within_group: 1, relationships: [] });
+  /** @param {string} id @param {string | null} outlet @param {any[]} [relationships] @returns {any} */
+  const essay = (id, outlet, relationships = []) => ({ id, name: id, group: 'writing', importance: 3, themes: [], media: ['writing'], status: 'published', sort_order_within_group: 1, outlet, relationships });
+  const doc = (/** @type {string} */ target, strength = 3) => ({ target, type: 'documents', strength });
+  /** @param {any[]} writings @returns {any} */
+  const catalog = (writings) => ({
+    work_groups: [],
+    theme_vocabulary: {},
+    works: [peak('ho-system', 9), peak('kanyo', 8), peak('destructive-interference', 7), peak('glassroom', 6), ...writings],
+  });
+  const base = [
+    essay(CAPITAL, SUBSTACK),
+    essay('medium-outlet', null),
+    essay('resident-a', SUBSTACK),
+    essay('resident-b', SUBSTACK),
+    essay('city-essay', SUBSTACK, [doc('kanyo'), doc('ho-system')]),
+    essay('village-essay', SUBSTACK, [doc('glassroom', 2)]),
+    essay('arguer', SUBSTACK, [{ target: 'ho-system', type: 'argues_for' }]),
+    essay('stray', 'LinkedIn'),
+    essay('medium-essay', 'Medium', [doc('glassroom', 1)]),
+    essay('medium-essay-2', 'Medium', [doc('kanyo', 1)]),
+  ];
+  const idx = createIndexer(catalog(base));
+  const field = computeField(idx, empty, 42);
+  const towns = computeTowns(idx, empty, field);
+  const town = (/** @type {string} */ id, list = towns) => /** @type {import('../src/cartographer.js').CartographyTown} */ (list.find((t) => t.id === id));
+  const dist = (/** @type {{x:number,y:number}} */ a, /** @type {{x:number,y:number}} */ b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+  it('returns one town per writing, in catalog order', () => {
+    expect(towns.map((t) => t.id)).toEqual(base.map((w) => w.id));
+  });
+
+  it('a venue is sized by what it publishes: five essays make the capital a city, two make Medium a village', () => {
+    expect(town(CAPITAL).weight).toBeCloseTo(Math.log(6));
+    expect(town(CAPITAL).level).toBe(3);
+    expect(town('medium-outlet').weight).toBeCloseTo(Math.log(3));
+    expect(town('medium-outlet').level).toBe(1);
+  });
+
+  it('essays with a venue and nothing they write about live in the capital, as its boroughs, solid', () => {
+    for (const id of ['resident-a', 'resident-b']) {
+      expect(town(id).town).toBe(CAPITAL);
+      expect(town(id).open).toBe(false);
+      expect(town(id).blocks.length).toBeGreaterThan(0);
+      expect(town(id).blocks.some((b) => b.open)).toBe(false);
+    }
+    expect(town(CAPITAL).town).toBe(CAPITAL);
+    // each borough has a seat of its own, on one of its buildings
+    expect(dist(town('resident-a').seat, town('resident-b').seat)).toBeGreaterThan(1);
+    expect(dist(town('resident-a').seat, town(CAPITAL).seat)).toBeGreaterThan(1);
+    expect(town('resident-a').blocks.some((b) => b.x === 0 && b.y === 0)).toBe(true);
+  });
+
+  it('Medium and a venue-less, anchor-less essay seat beside the capital, apart from it and from each other', () => {
+    for (const id of ['medium-outlet', 'stray']) {
+      expect(town(id).town).toBe(id); // a town of its own — not in the capital, not on a neighbour
+      expect(dist(town(id).seat, town(CAPITAL).seat)).toBeGreaterThan(69);
+      expect(dist(town(id).seat, town(CAPITAL).seat)).toBeLessThan(200);
+    }
+    expect(dist(town('medium-outlet').seat, town('stray').seat)).toBeGreaterThanOrEqual(45);
+    expect(town('stray').level).toBe(0);
+  });
+
+  it('a collected essay — published by a venue, seated outside it — draws open', () => {
+    for (const id of ['city-essay', 'village-essay', 'medium-essay', 'medium-essay-2']) {
+      expect(town(id).open).toBe(true);
+      expect(town(id).blocks.every((b) => b.open)).toBe(true);
+    }
+    expect(town('stray').open).toBe(false);
+  });
+
+  it('the capital carries its own solid landmark and one open landmark per city it publishes', () => {
+    expect(town('city-essay').level).toBe(3);
+    const marks = town(CAPITAL).blocks.filter((b) => b.terra);
+    expect(marks.filter((b) => !b.open)).toHaveLength(1);
+    expect(marks.filter((b) => b.open)).toHaveLength(1);
+  });
+
+  it('with the gap at zero nothing merges: the residents stand on the capital’s own spot', () => {
+    const apart = computeTowns(idx, empty, field, { boroughGap: 0 });
+    expect(town('resident-a', apart).town).toBe('resident-a');
+    expect(town('resident-a', apart).seat).toEqual(town(CAPITAL, apart).seat);
+  });
+
+  it('settlement seats are at least the gap apart; every seat is distinct', () => {
+    const leads = towns.filter((t) => t.id === t.town);
+    for (let i = 0; i < leads.length; i++) {
+      for (let j = i + 1; j < leads.length; j++) expect(dist(leads[i].seat, leads[j].seat)).toBeGreaterThanOrEqual(30);
+    }
+    for (let i = 0; i < towns.length; i++) {
+      for (let j = i + 1; j < towns.length; j++) expect(dist(towns[i].seat, towns[j].seat)).toBeGreaterThan(1);
+    }
+  });
+
+  it('two essays that would sit on one spot become boroughs of one town, led by the heavier', () => {
+    const twins = createIndexer(catalog([essay('twin-a', null, [doc('kanyo', 3)]), essay('twin-b', null, [doc('kanyo', 3), doc('kanyo', 3)])]));
+    const f = computeField(twins, empty, 42);
+    const t = computeTowns(twins, empty, f);
+    expect(t.map((x) => x.town)).toEqual(['twin-b', 'twin-b']);
+    expect(dist(t[0].seat, t[1].seat)).toBeGreaterThan(1);
+    // sized by what the two document together: strengths 3 + 6 → ln 10 → a city
+    expect(t[1].blocks.length + t[0].blocks.length).toBeGreaterThan(10);
+    expect(t[0].level).toBe(1); // each borough keeps its own band for its label (ln 4 → a village)
+  });
+
+  it('a town that documents towns is anchored on their seats', () => {
+    const about = createIndexer(catalog([...base, essay('about-towns', null, [doc('city-essay'), doc('village-essay')])]));
+    const t = computeTowns(about, empty, computeField(about, empty, 42));
+    const a = town('city-essay', t).seat;
+    const b = town('village-essay', t).seat;
+    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    expect(dist(town('about-towns', t).seat, mid)).toBeLessThan(dist(a, b) / 2 + 60);
+    expect(dist(town('about-towns', t).seat, town(CAPITAL, t).seat)).toBeGreaterThan(1);
+  });
+
+  it('towns that document each other in a ring are still seated', () => {
+    const ring = createIndexer(catalog([essay('ring-a', null, [doc('ring-b')]), essay('ring-b', null, [doc('ring-a'), doc('kanyo')])]));
+    const t = computeTowns(ring, empty, computeField(ring, empty, 42));
+    expect(t).toHaveLength(2);
+    t.forEach((x) => expect(Number.isFinite(x.seat.x) && Number.isFinite(x.seat.y)).toBe(true));
+  });
+
+  it('an essay lives at its venue even when the venue is seated late', () => {
+    // Medium documents a peak here, so it is an anchored town; its essay waits for it.
+    const late = createIndexer(catalog([essay(CAPITAL, SUBSTACK), essay('medium-outlet', null, [doc('glassroom')]), essay('lodger', 'Medium')]));
+    const t = computeTowns(late, empty, computeField(late, empty, 42));
+    expect(town('lodger', t).town).toBe('medium-outlet');
+    expect(town('lodger', t).open).toBe(false);
+  });
+
+  describe('on the water', () => {
+    // A hand-made lake and river on the real field: a round lake 60 px east of
+    // the anchor summit, and a river running south from ho-system.
+    const hf = field.heightfield;
+    const anchor = /** @type {{x:number,y:number}} */ (field.peaks.find((p) => p.id === 'destructive-interference'));
+    const centre = { x: anchor.x + 60, y: anchor.y };
+    const mask = new Uint8Array(hf.cols * hf.rows);
+    for (let j = 0; j < hf.rows; j++) {
+      for (let i = 0; i < hf.cols; i++) if (dist({ x: i * hf.cell, y: j * hf.cell }, centre) <= 24) mask[j * hf.cols + i] = 1;
+    }
+    /** @type {any} */
+    const lake = { kind: 'lake', x: centre.x, y: centre.y, level: 0, mask, cells: 1, outline: [{}] };
+    const spring = /** @type {{x:number,y:number}} */ (field.peaks.find((p) => p.id === 'ho-system'));
+    const pts = Array.from({ length: 21 }, (_, k) => ({ x: spring.x, y: spring.y + k * 4 }));
+    /** @type {any} */
+    const river = { kind: 'river', id: 'arguer', peakId: 'ho-system', cells: [], pts, mouth: 'sea' };
+    const wet = { ...field, water: { bodies: [lake], rivers: [river], site: centre, outletCut: 0 } };
+    const t = computeTowns(idx, empty, wet);
+
+    it('the capital stands on the lake shore, on the side of the anchor summit', () => {
+      const seat = town(CAPITAL, t).seat;
+      expect(isWet(wet.water, hf, seat.x, seat.y)).toBe(false);
+      expect(dist(seat, centre)).toBeLessThan(24 + 10 + 2 * hf.cell);
+      expect(dist(seat, anchor)).toBeLessThan(dist(centre, anchor));
+    });
+
+    it('an arguing essay sits on the bank, half-way down its river', () => {
+      const seat = town('arguer', t).seat;
+      expect(Math.abs(seat.y - (spring.y + 40))).toBeLessThan(1);
+      expect(Math.abs(Math.abs(seat.x - spring.x) - 9)).toBeLessThan(1);
+    });
+
+    it('no building stands in the water', () => {
+      for (const x of t) {
+        for (const b of x.blocks) {
+          if (!b.terra) expect(isWet(wet.water, hf, x.seat.x + b.x, x.seat.y + b.y), `${x.id}`).toBe(false);
+        }
+      }
+    });
+
+    it('where the site is known but no lake formed, the capital seats at the site', () => {
+      const bare = { ...field, water: { bodies: [], rivers: [], site: centre, outletCut: 0 } };
+      expect(town(CAPITAL, computeTowns(idx, empty, bare)).seat).toEqual(centre);
+    });
+
+    it('a river town whose banks are both under water sits on the nearest dry ground', () => {
+      const flood = new Uint8Array(hf.cols * hf.rows);
+      for (let j = 0; j < hf.rows; j++) {
+        for (let i = 0; i < hf.cols; i++) if (dist({ x: i * hf.cell, y: j * hf.cell }, { x: spring.x, y: spring.y + 40 }) <= 20) flood[j * hf.cols + i] = 1;
+      }
+      const drowned = { ...field, water: { bodies: [{ ...lake, mask: flood }], rivers: [river], site: null, outletCut: 0 } };
+      const seat = town('arguer', computeTowns(idx, empty, drowned)).seat;
+      expect(isWet(drowned.water, hf, seat.x, seat.y)).toBe(false);
+      expect(sampleField(hf, seat.x, seat.y)).toBeGreaterThan(0);
+    });
   });
 });

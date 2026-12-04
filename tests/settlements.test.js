@@ -9,6 +9,11 @@ import {
   seatDownhill,
   sizeBand,
   deform,
+  clusterSeats,
+  partitionBoroughs,
+  boroughSeat,
+  addOpenLandmarks,
+  SETTLEMENT_GRAMMAR,
 } from '../src/settlements.js';
 
 /**
@@ -262,5 +267,93 @@ describe('revealedBlocks — house-by-house construction (ho-07.6)', () => {
     ];
     expect(revealedBlocks(hamlet, 0.5)).toHaveLength(1);
     expect(revealedBlocks(hamlet, 1)).toHaveLength(2);
+  });
+});
+
+describe('merging and boroughs (ho-08.2)', () => {
+  /** @param {number} x @param {number} y @param {object} [extra] */
+  const blk = (x, y, extra = {}) => ({ x, y, w: 4, h: 4, a: 0, ...extra });
+
+  it('clusterSeats groups seats closer than the gap, and chains', () => {
+    const seats = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 20, y: 0 }, { x: 40, y: 0 }, { x: 100, y: 10 }];
+    expect(clusterSeats(seats, 25)).toEqual([0, 1, 0, 0, 1]);
+  });
+
+  it('clusterSeats with a zero gap merges nothing, even identical seats', () => {
+    expect(clusterSeats([{ x: 5, y: 5 }, { x: 5, y: 5 }], 0)).toEqual([0, 1]);
+  });
+
+  it('clusterSeats joins linked seats whatever their distance', () => {
+    const seats = [{ x: 0, y: 0 }, { x: 500, y: 0 }, { x: 900, y: 0 }];
+    expect(clusterSeats(seats, 25, [[2, 0]])).toEqual([0, 1, 0]);
+  });
+
+  it('partitionBoroughs gives each building to the nearest member', () => {
+    const blocks = [blk(-10, 0), blk(-8, 2), blk(10, 0), blk(9, -3)];
+    const parts = partitionBoroughs(blocks, [{ x: -10, y: 0 }, { x: 10, y: 0 }]);
+    expect(parts.map((p) => p.length)).toEqual([2, 2]);
+    expect(parts[0].every((b) => b.x < 0)).toBe(true);
+  });
+
+  it('landmarks stay with the lead wherever they stand', () => {
+    const blocks = [blk(10, 0, { terra: true }), blk(-10, 0), blk(11, 0), blk(12, 1, { terra: true, open: true })];
+    const parts = partitionBoroughs(blocks, [{ x: -10, y: 0 }, { x: 10, y: 0 }]);
+    expect(parts[0].filter((b) => b.terra)).toHaveLength(2);
+    expect(parts[1].some((b) => b.terra)).toBe(false);
+  });
+
+  it('a member with no building takes the nearest spare one', () => {
+    const blocks = [blk(0, 0), blk(1, 0), blk(2, 0)];
+    const parts = partitionBoroughs(blocks, [{ x: 0, y: 0 }, { x: 0.4, y: 0 }, { x: 50, y: 0 }]);
+    expect(parts.every((p) => p.length >= 1)).toBe(true);
+    expect(parts[2][0].x).toBe(2);
+  });
+
+  it('with fewer buildings than members someone goes without, and nothing throws', () => {
+    const parts = partitionBoroughs([blk(0, 0)], [{ x: 0, y: 0 }, { x: 9, y: 0 }]);
+    expect(parts.map((p) => p.length)).toEqual([1, 0]);
+    expect(partitionBoroughs([blk(0, 0)], [])).toEqual([]);
+  });
+
+  it('the lane clears buildings on a boundary but never a last building or the landmark', () => {
+    const blocks = [blk(-10, 0), blk(-0.5, 0), blk(0.5, 5, { terra: true }), blk(10, 0)];
+    const parts = partitionBoroughs(blocks, [{ x: -10, y: 0 }, { x: 10, y: 0 }], 4);
+    expect(parts[0].map((b) => b.x)).toEqual([-10, 0.5]); // the boundary house went; the landmark stayed
+    const only = partitionBoroughs([blk(-0.5, 0), blk(10, 0)], [{ x: -10, y: 0 }, { x: 10, y: 0 }], 4);
+    expect(only[0]).toHaveLength(1); // its last building is kept
+  });
+
+  it('boroughSeat seats a borough on its most central building and re-bases', () => {
+    const { seat, blocks } = boroughSeat([blk(10, 0), blk(12, 0), blk(20, 0)], { x: 100, y: 50 });
+    expect(seat).toEqual({ x: 112, y: 50 });
+    expect(blocks.map((b) => b.x)).toEqual([-2, 0, 8]);
+    expect(boroughSeat([], { x: 3, y: 4 })).toEqual({ seat: { x: 3, y: 4 }, blocks: [] });
+  });
+
+  it('boroughSeat keeps clear of other seats, or as clear as its buildings allow', () => {
+    const blocks = [blk(10, 0), blk(12, 0), blk(20, 0)];
+    const origin = { x: 100, y: 50 };
+    // the central building (112) is 2 px from a neighbour's seat — the next most central clear one is taken
+    expect(boroughSeat(blocks, origin, [{ x: 114, y: 50 }], 5).seat).toEqual({ x: 120, y: 50 });
+    // nothing is 50 px clear — the farthest building is taken
+    expect(boroughSeat(blocks, origin, [{ x: 121, y: 50 }], 50).seat).toEqual({ x: 110, y: 50 });
+  });
+
+  it('addOpenLandmarks raises spaced, outlined landmarks and clears the houses crowding them', () => {
+    const u = SETTLEMENT_GRAMMAR.unit;
+    const blocks = [blk(0, 0, { terra: true }), blk(3 * u, 0), blk(3 * u + 2, 2), blk(-3 * u, 0), blk(0, 3 * u), blk(40 * u, 0)];
+    const out = addOpenLandmarks(blocks, 2);
+    const raised = out.filter((b) => b.terra && b.open);
+    expect(raised).toHaveLength(2);
+    expect(Math.hypot(raised[0].x - raised[1].x, raised[0].y - raised[1].y)).toBeGreaterThanOrEqual(3 * u);
+    expect(out.some((b) => b.x === 3 * u + 2)).toBe(false); // the crowding neighbour went
+    expect(out.filter((b) => b.terra && !b.open)).toHaveLength(1); // the capital's own stands
+    expect(out.some((b) => b.x === 40 * u)).toBe(true);
+  });
+
+  it('addOpenLandmarks raises none for a count of 0, and only as many as there are houses', () => {
+    const blocks = [blk(0, 0, { terra: true }), blk(20, 0)];
+    expect(addOpenLandmarks(blocks, 0)).toBe(blocks);
+    expect(addOpenLandmarks(blocks, 3).filter((b) => b.open)).toHaveLength(1);
   });
 });

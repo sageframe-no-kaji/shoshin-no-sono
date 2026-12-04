@@ -28,9 +28,11 @@ const RELAX_ITERS = 14; // overlap-relaxation passes after the deform (dense clo
 
 /**
  * A settlement block (one building) in settlement-local coordinates,
- * origin-centered. `a` is rotation in degrees; `terra` marks the single
- * terracotta landmark a city carries.
- * @typedef {{ x: number, y: number, w: number, h: number, a: number, terra?: boolean }} Block
+ * origin-centered. `a` is rotation in degrees; `terra` marks the terracotta
+ * landmark a city carries. `open` (ho-08.2) draws the block in outline
+ * instead of solid — a collected essay's town, or the capital's landmark for
+ * a city it publishes.
+ * @typedef {{ x: number, y: number, w: number, h: number, a: number, terra?: boolean, open?: boolean }} Block
  */
 
 /**
@@ -54,6 +56,13 @@ export const TOWN_DEFAULTS = {
   density: 1.4, // base within-band count multiplier (>1 = more buildings — "populated enough")
   extentScale: 0.3, // added density per unit weight (within-band count grows with weight)
   thresholds: [0.7, 1.5, 1.7], // weight → hamlet / village / town / city band edges
+  // ho-08.2 — the capital and the towns. Provisional until landed by feel.
+  boroughGap: 30, // px: seats closer than this merge into one town of boroughs (0 = never merge)
+  boroughLane: 3, // px: the empty lane cleared between two boroughs (0 = none)
+  besideDist: 70, // px from the capital to a town seated beside it (Medium, a venue-less hamlet)
+  shoreStandoff: 10, // px the capital stands back from the lake's edge
+  riverSeat: 0.5, // 0–1 along its river (spring → mouth) where an arguing essay's town sits
+  riverBank: 9, // px the river town stands off the channel
 };
 
 /* ---------------- growth primitives (ported from the spike) ---------------- */
@@ -603,4 +612,179 @@ export function deform(blocks, hf, seat, opts = {}) {
   for (const b of warped) minDim = Math.min(minDim, b.w, b.h);
   if (!Number.isFinite(minDim)) minDim = 0;
   return relaxBlocks(warped, minDim * 0.12, minDim * 0.55, RELAX_ITERS);
+}
+
+/* ---------------- merging and boroughs (ho-08.2) ---------------- */
+
+/**
+ * Group seats that land on one another (ho-08.1 Decision 3): two seats closer
+ * than `gap` belong to one town, and the grouping chains (A near B, B near C
+ * → one town of three). Returns a group number per seat, numbered in order of
+ * first appearance, so the result is deterministic. A gap of 0 merges nothing.
+ * `links` are pairs of seat indices that belong together whatever their
+ * distance — the caller's way to join towns that only turned out to crowd one
+ * another once their buildings were placed.
+ * @param {Point[]} seats @param {number} gap @param {[number, number][]} [links]
+ * @returns {number[]}
+ */
+export function clusterSeats(seats, gap, links = []) {
+  const parent = seats.map((_, i) => i);
+  /** @param {number} i @returns {number} */
+  const find = (i) => {
+    while (parent[i] !== i) {
+      parent[i] = parent[parent[i]];
+      i = parent[i];
+    }
+    return i;
+  };
+  /** @param {number} i @param {number} j */
+  const join = (i, j) => {
+    const a = find(i);
+    const b = find(j);
+    if (a !== b) parent[Math.max(a, b)] = Math.min(a, b);
+  };
+  for (let i = 0; i < seats.length; i++) {
+    for (let j = i + 1; j < seats.length; j++) {
+      if (Math.hypot(seats[i].x - seats[j].x, seats[i].y - seats[j].y) < gap) join(i, j);
+    }
+  }
+  for (const [i, j] of links) join(i, j);
+  /** @type {Map<number, number>} */
+  const number = new Map();
+  return seats.map((_, i) => {
+    const root = find(i);
+    if (!number.has(root)) number.set(root, number.size);
+    return /** @type {number} */ (number.get(root));
+  });
+}
+
+/**
+ * Divide one town's buildings among its member writings (ho-08.2): each
+ * building goes to the nearest member point — a Voronoi partition of the
+ * fabric. Landmarks always belong to member 0 (the town's lead). Every
+ * member is guaranteed at least one building: a member left with none takes
+ * the building nearest its point from a member that can spare one. Buildings
+ * that stand on a boundary are removed to leave a lane `lane` px wide between
+ * boroughs, never taking a member's last building or the landmark.
+ * @param {Block[]} blocks the town's buildings, town-local
+ * @param {Point[]} points one per member, town-local; index 0 is the lead
+ * @param {number} [lane] width of the cleared lane between boroughs
+ * @returns {Block[][]} the buildings of each member, town-local, in member order
+ */
+export function partitionBoroughs(blocks, points, lane = 0) {
+  const n = points.length;
+  /** @type {Block[][]} */
+  const out = points.map(() => []);
+  if (n === 0) return out;
+  /** @param {Block} b @param {number} k @returns {number} */
+  const dist = (b, k) => Math.hypot(b.x - points[k].x, b.y - points[k].y);
+  /** @param {Block} b @returns {number} */
+  const nearest = (b) => {
+    let best = 0;
+    for (let k = 1; k < n; k++) if (dist(b, k) < dist(b, best)) best = k;
+    return best;
+  };
+  const owner = blocks.map((b) => (b.terra ? 0 : nearest(b)));
+  const count = points.map((_, k) => owner.filter((o) => o === k).length);
+
+  // No member goes without: take the nearest building from one that can spare it.
+  for (let k = 0; k < n; k++) {
+    if (count[k] > 0) continue;
+    let pick = -1;
+    for (let i = 0; i < blocks.length; i++) {
+      if (blocks[i].terra || count[owner[i]] < 2) continue;
+      if (pick < 0 || dist(blocks[i], k) < dist(blocks[pick], k)) pick = i;
+    }
+    if (pick < 0) continue; // fewer buildings than members — the caller grows more
+    count[owner[pick]]--;
+    owner[pick] = k;
+    count[k]++;
+  }
+
+  // The lane: a building whose two nearest member points are almost equally
+  // far stands on a boundary. Clear it, unless it is its borough's last.
+  const keep = blocks.map((b, i) => {
+    if (lane <= 0 || n < 2 || b.terra) return true;
+    let second = Infinity;
+    for (let k = 0; k < n; k++) if (k !== owner[i]) second = Math.min(second, dist(b, k));
+    if (second - dist(b, owner[i]) >= lane || count[owner[i]] < 2) return true;
+    count[owner[i]]--;
+    return false;
+  });
+
+  blocks.forEach((b, i) => {
+    if (keep[i]) out[owner[i]].push(b);
+  });
+  return out;
+}
+
+/**
+ * Give a borough its own seat (ho-08.2): the centre of one of its buildings —
+ * so the seat is certainly on built, dry ground — with its buildings re-based
+ * to it. The building nearest the borough's centroid is taken, among those at
+ * least `gap` from every point in `avoid` (other towns' seats, field px);
+ * where none is that clear, the building farthest from them. An empty borough
+ * keeps `origin`.
+ * @param {Block[]} blocks town-local @param {Point} origin the town's seat, field px
+ * @param {Point[]} [avoid] seats to keep clear of, field px @param {number} [gap]
+ * @returns {{ seat: Point, blocks: Block[] }} the seat in field px, blocks seat-local
+ */
+export function boroughSeat(blocks, origin, avoid = [], gap = 0) {
+  if (blocks.length === 0) return { seat: { x: origin.x, y: origin.y }, blocks: [] };
+  let cx = 0;
+  let cy = 0;
+  for (const b of blocks) {
+    cx += b.x;
+    cy += b.y;
+  }
+  cx /= blocks.length;
+  cy /= blocks.length;
+  /** @param {Block} b how far the building stands from the nearest seat to avoid */
+  const clear = (b) => {
+    let d = Infinity;
+    for (const p of avoid) d = Math.min(d, Math.hypot(origin.x + b.x - p.x, origin.y + b.y - p.y));
+    return d;
+  };
+  /** @param {Block} b */
+  const central = (b) => Math.hypot(b.x - cx, b.y - cy);
+  const free = blocks.filter((b) => clear(b) >= gap);
+  let at = blocks[0];
+  if (free.length > 0) {
+    at = free[0];
+    for (const b of free) if (central(b) < central(at)) at = b;
+  } else {
+    for (const b of blocks) if (clear(b) > clear(at)) at = b;
+  }
+  return {
+    seat: { x: origin.x + at.x, y: origin.y + at.y },
+    blocks: blocks.map((b) => ({ ...b, x: b.x - at.x, y: b.y - at.y })),
+  };
+}
+
+/**
+ * Raise the capital's open landmarks (session 11 ruling): one outlined
+ * terracotta landmark for each city the capital publishes. Each takes the
+ * place of a house standing about three units out from the town's centre —
+ * near the capital's own landmark, clear of it — spaced apart from one
+ * another; houses crowding a new landmark are cleared. Fewer are raised when
+ * the town has too few houses to convert.
+ * @param {Block[]} blocks town-local @param {number} count how many to raise
+ * @param {number} [unit] the settlement grammar's building unit
+ * @returns {Block[]}
+ */
+export function addOpenLandmarks(blocks, count, unit = SETTLEMENT_GRAMMAR.unit) {
+  if (count <= 0) return blocks;
+  const houses = blocks
+    .map((b, i) => ({ b, i, off: Math.abs(Math.hypot(b.x, b.y) - unit * 3) }))
+    .filter((h) => !h.b.terra)
+    .sort((p, q) => p.off - q.off || p.i - q.i);
+  /** @type {Block[]} */
+  const raised = [];
+  for (const h of houses) {
+    if (raised.length >= count) break;
+    if (raised.some((r) => Math.hypot(r.x - h.b.x, r.y - h.b.y) < unit * 3)) continue;
+    raised.push({ ...h.b, w: unit * 2, h: unit * 1.1, terra: true, open: true });
+  }
+  const crowded = (/** @type {Block} */ b) => raised.some((r) => Math.hypot(r.x - b.x, r.y - b.y) < unit * 1.4);
+  return [...blocks.filter((b) => b.terra || !crowded(b)), ...raised];
 }
