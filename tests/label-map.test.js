@@ -16,6 +16,7 @@ import {
   townLabelY,
   townLabelSvg,
   CAPITAL_LABEL_SCALE,
+  CAPITAL_LABEL_DROP,
   placeLabels,
   placeNameLayer,
   elevationLabelsSvg,
@@ -481,10 +482,10 @@ describe('town label fallbacks — the writing that appeared then disappeared', 
 });
 
 describe('the capital’s name (ho-08.2)', () => {
-  it('is set upright, in tracked capitals, larger, under a ringed dot', () => {
+  it('is set in tracked italic capitals, larger, under a ringed dot', () => {
     const svg = townLabel(50, 60, 'Constructive Interference', 1, opts, true);
     expect(svg).toContain('CONSTRUCTIVE');
-    expect(svg).not.toContain('font-style="italic"');
+    expect(svg).toContain('font-style="italic"'); // still writing — upright capitals are the peaks' voice
     expect(svg).toContain('letter-spacing:0.14em');
     expect(svg).toContain(`font-size="${(12.5 * CAPITAL_LABEL_SCALE).toFixed(1)}"`);
     expect(svg.match(/<circle/g)).toHaveLength(2);
@@ -498,12 +499,27 @@ describe('the capital’s name (ho-08.2)', () => {
     expect(svg).not.toContain('<circle');
   });
 
-  it('sits lower than a town’s label, to leave room for the dot, and flows through the layer', () => {
-    const town = { seat: { x: 100, y: 100 }, extent: 20, name: 'Constructive Interference' };
-    expect(townLabelY({ ...town, capital: true }, 4)).toBeGreaterThan(townLabelY(town, 4));
+  it('sits on the city, just under its seat, however wide the city is — and flows through the layer', () => {
+    const town = { seat: { x: 100, y: 100 }, extent: 120, name: 'Constructive Interference' };
+    expect(townLabelY(town, 4)).toBe(224); // an ordinary town: below its farthest building
+    expect(townLabelY({ ...town, capital: true }, 4)).toBe(100 + CAPITAL_LABEL_DROP * CAPITAL_LABEL_SCALE);
+    expect(townLabelY({ ...town, capital: true, extent: 500 }, 4)).toBe(townLabelY({ ...town, capital: true }, 4));
     expect(townLabelSvg({ ...town, capital: true }, { ...nameOpts, townLabelGap: 4, townLabelScale: 1 })).toContain('CONSTRUCTIVE');
     const layer = placeNameLayer([], [{ ...town, capital: true, match: true, importance: 9 }], { ...nameOpts, obstacles: [] });
     expect(layer).toContain('CONSTRUCTIVE');
     expect(layer).toContain('<circle');
+  });
+
+  it('holds its place against an equal peak and falls back close under the seat', () => {
+    const town = { seat: { x: 100, y: 100 }, extent: 120, name: 'Constructive Interference', capital: true, match: true, importance: 9 };
+    const y = townLabelY(town, 0, nameOpts.townLabelScale);
+    // a peak whose name lands on the same spot: the capital's name stays, on its first placement
+    const layer = placeNameLayer([{ x: 100, y: y - 4, name: 'Rival', native: null, importance: 9 }], [town], { ...nameOpts, obstacles: [] });
+    expect(layer).toContain(`y="${y.toFixed(1)}"`);
+    // an obstacle over the first placement: the name moves, but stays within a label-height of the city
+    const blocked = placeNameLayer([], [town], { ...nameOpts, obstacles: [{ x1: 60, y1: y - 12, x2: 140, y2: y + 2 }] });
+    const at = Number(/** @type {RegExpMatchArray} */ (blocked.match(/<text x="100.0" y="([\d.]+)"/))[1]);
+    expect(Math.abs(at - y)).toBeLessThan(60);
+    expect(at).not.toBe(Number(y.toFixed(1)));
   });
 });

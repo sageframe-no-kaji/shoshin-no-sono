@@ -163,7 +163,7 @@ export const wrapLabel = (name) => {
  * the contours.
  * @param {number} x @param {number} y @param {string} name @param {number} scale
  * @param {LabelOpts} opts
- * @param {boolean} [capital] the capital city: upright tracked capitals, larger, under a ringed dot (ho-08.2)
+ * @param {boolean} [capital] the capital city: tracked italic capitals, larger, under a ringed dot (ho-08.2)
  */
 export const townLabel = (x, y, name, scale, opts, capital = false) => {
   const lines = wrapLabel(capital ? name.toUpperCase() : name);
@@ -172,9 +172,11 @@ export const townLabel = (x, y, name, scale, opts, capital = false) => {
     .map((ln, i) => `<tspan x="${x.toFixed(1)}" dy="${i === 0 ? 0 : (LABEL_LINE_HEIGHT * size).toFixed(1)}">${ln}</tspan>`)
     .join('');
   const fs = 12.5 * size;
-  // The capital speaks upright, in tracked capitals, under a ringed dot — the
-  // atlas convention for a seat of government. Every other town is italic.
-  const face = capital ? 'font-weight="500" style="letter-spacing:0.14em;"' : 'font-style="italic" style="letter-spacing:0.04em;"';
+  // The capital speaks in tracked ITALIC capitals under a ringed dot — the
+  // atlas convention for a seat of government. Italic, because it is still
+  // writing: upright capitals are the peaks' voice and read as a mountain
+  // (practitioner's first look, 2026-12-04). Every other town is mixed case.
+  const face = capital ? 'font-style="italic" font-weight="500" style="letter-spacing:0.14em;"' : 'font-style="italic" style="letter-spacing:0.04em;"';
   const ink = labelColor(LABEL_PRIMARY_STOPS, opts.labelRed);
   const mark = capital
     ? `<circle cx="${x.toFixed(1)}" cy="${(y - fs - 3.2 * size).toFixed(1)}" r="${(3.1 * size).toFixed(2)}" fill="${REGISTER.paper}" stroke="${ink}" stroke-width="${(0.8 * size).toFixed(2)}"/>` +
@@ -217,10 +219,17 @@ export const CAPITAL_LABEL_SCALE = 1.3;
 
 /**
  * The y of a town's label — below the settlement's outer edge plus the gap
- * (ho-07.6). The capital's sits lower by the room its ringed dot takes.
+ * (ho-07.6). The capital's name sits ON the city instead, just under its
+ * landmark at the seat: a city is wide, and a name below its farthest
+ * building landed a hundred px from it and read as some other place.
  * @param {TownLabelGeom} t @param {number} gap @param {number} [scale] the town label scale
  */
-export const townLabelY = (t, gap, scale = 1) => t.seat.y + t.extent + gap + (t.capital ? 7 * scale * CAPITAL_LABEL_SCALE : 0);
+export const townLabelY = (t, gap, scale = 1) =>
+  t.capital ? t.seat.y + CAPITAL_LABEL_DROP * scale * CAPITAL_LABEL_SCALE : t.seat.y + t.extent + gap;
+
+/** How far under its seat the capital's name is set, in px at label scale 1 —
+ * room for the landmark and the ringed dot. */
+export const CAPITAL_LABEL_DROP = 30;
 
 /** A town's label markup. @param {TownLabelGeom} t @param {TownLabelOpts} opts */
 export const townLabelSvg = (t, opts) =>
@@ -337,16 +346,20 @@ export const placeNameLayer = (peaks, towns, opts) => {
     });
     const mainY = townLabelY(t, opts.townLabelGap, opts.townLabelScale);
     const boxH = h + 6 + 2 * townCardPad;
+    // The capital's name holds its place on the city: it outranks an equal
+    // peak, and its fallbacks stay close under the seat, not off the flanks.
     items.push({
       ...at(t.seat.x, mainY),
       w,
       h: boxH,
-      priority: t.importance,
-      alts: [
-        at(t.seat.x, mainY + boxH + 2), // one full label-box lower
-        at(t.seat.x - (w / 2 + t.extent + 12), t.seat.y + fs * 0.35),
-        at(t.seat.x + (w / 2 + t.extent + 12), t.seat.y + fs * 0.35),
-      ],
+      priority: t.capital ? t.importance + 0.6 : t.importance,
+      alts: t.capital
+        ? [at(t.seat.x, mainY + boxH * 0.5), at(t.seat.x, mainY - boxH)]
+        : [
+            at(t.seat.x, mainY + boxH + 2), // one full label-box lower
+            at(t.seat.x - (w / 2 + t.extent + 12), t.seat.y + fs * 0.35),
+            at(t.seat.x + (w / 2 + t.extent + 12), t.seat.y + fs * 0.35),
+          ],
     });
   }
   return placeLabels(items, opts.obstacles);
