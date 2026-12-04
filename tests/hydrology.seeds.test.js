@@ -4,6 +4,7 @@ import { createIndexer } from '../src/indexer.js';
 import { computeField, computeTowns, LAKE_ANCHOR, CAPITAL } from '../src/cartographer.js';
 import { isWet, seaCells, COAST_FRACTION, FALL_TOLERANCE } from '../src/hydrology.js';
 import { smoothRiver } from '../src/river-map.js';
+import { seaMask } from '../src/water-map.js';
 import { sampleField, TOWN_DEFAULTS } from '../src/settlements.js';
 import { LANDED_TUNERS, townOptsFor } from '../src/landed.js';
 
@@ -213,10 +214,18 @@ function prove(indexer, state, seed) {
     if (!sunk) expect(drawnSea[cellAt], `${p.id} stands in the drawn sea (seed ${seed})`).toBe(0);
     expect(isWet(field.water, hf, p.x, p.y), `${p.id} in a lake (seed ${seed})`).toBe(false);
   }
-  // Every town seat is dry.
+  // Every town seat is dry — the FINAL seat, after spacing and borough
+  // seating, against the sea as the plate draws it (review F1): outside the
+  // rendered sea mask at the coast level (src/water-map.js seaMask, the cell
+  // nearest the seat) and on ground above the drawn coastline, not merely
+  // above zero.
   const towns = computeTowns(indexer, state, field, opts);
+  const coast = COAST_FRACTION * hf.max;
+  const paintedSea = seaMask(hf, coast);
   for (const t of towns) {
-    expect(sampleField(hf, t.seat.x, t.seat.y), `${t.id} seat drowned (seed ${seed})`).toBeGreaterThan(0);
+    const seatCell = Math.round(t.seat.y / hf.cell) * hf.cols + Math.round(t.seat.x / hf.cell);
+    expect(paintedSea[seatCell], `${t.id} seat stands in the drawn sea at (${t.seat.x.toFixed(1)}, ${t.seat.y.toFixed(1)}) (seed ${seed})`).toBe(0);
+    expect(sampleField(hf, t.seat.x, t.seat.y), `${t.id} seat is below the drawn coast (seed ${seed})`).toBeGreaterThan(coast);
     expect(isWet(field.water, hf, t.seat.x, t.seat.y), `${t.id} seat in a lake (seed ${seed})`).toBe(false);
   }
   proveTowns(towns, field, seed);

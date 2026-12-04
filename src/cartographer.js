@@ -15,7 +15,7 @@
 import { matchesFilter } from './filter.js';
 import { computePositions, buildHeightfield, hashSeed, applySeaDatum } from './field.js';
 import { layoutRanges, saddlePeaks } from './ranges.js';
-import { computeWater, noWater, nudgeDry, isWet, WATER_DEFAULTS } from './hydrology.js';
+import { computeWater, noWater, nudgeDry, isWet, isAbove, WATER_DEFAULTS, COAST_FRACTION } from './hydrology.js';
 import {
   townSeat,
   seatDownhill,
@@ -23,7 +23,6 @@ import {
   growSettlement,
   deform,
   blocksExtent,
-  sampleField,
   clusterSeats,
   partitionBoroughs,
   boroughSeat,
@@ -685,12 +684,14 @@ export function computeTowns(indexer, state, field, opts = {}) {
   const isTown = new Set(works.map((w) => w.id));
 
   // The datum floor (ho-08): the heightfield is already datumed (sea = flat
-  // 0), so seats stop a small standoff above the shore, never in the sea.
-  const floor = (opts.seaFraction ?? 0) > 0 ? 0.02 * hf.max : -Infinity;
-  /** Buildable ground: on the sheet, above the shore, out of every lake. @param {Pt} p */
+  // 0) and the plate draws the sea out to the coastline, which stands above
+  // zero — at COAST_FRACTION of the field's height. Ground is buildable above
+  // that line, never merely above zero (joint review, finding F1).
+  const floor = (opts.seaFraction ?? 0) > 0 ? COAST_FRACTION * hf.max : -Infinity;
+  /** Buildable ground: on the sheet, above the drawn coast, out of every lake. @param {Pt} p */
   const dry = (p) =>
     p.x >= 0 && p.y >= 0 && p.x <= hf.width && p.y <= hf.height &&
-    sampleField(hf, p.x, p.y) > floor && !isWet(water, hf, p.x, p.y);
+    isAbove(hf, p.x, p.y, floor) && !isWet(water, hf, p.x, p.y);
   /** Clear of the furniture, and out of the water (ho-08.1's floor). @param {Pt} p */
   const settle = (p) => nudgeDry(nudgeOutOfReserves(p, reserves, 24), water, hf, Number.isFinite(floor) ? floor : 0);
   /** The ho-07 rule. @param {import('./settlements.js').Anchor[]} anchors */
@@ -862,6 +863,12 @@ export function computeTowns(indexer, state, field, opts = {}) {
           settle,
         )
       : plans.map((p) => p.home);
+  // The plate's water boundary holds for the FINAL seat (review F1): a seat
+  // that spacing left in the water — or that was never moved and never was on
+  // land — goes ashore here. A seat already on land is not touched.
+  stand.forEach((p, g) => {
+    if (!dry(p)) stand[g] = settle(p);
+  });
   plans.forEach((p, g) => leadSeats.set(g, stand[g]));
 
   for (let g = 0; g < plans.length; g++) {

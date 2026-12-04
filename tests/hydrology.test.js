@@ -10,6 +10,7 @@ import {
   lakeCandidates,
   computeWater,
   isWet,
+  isAbove,
   nudgeDry,
   riverLine,
   holdLine,
@@ -702,5 +703,34 @@ describe('isWet and nudgeDry', () => {
     const ashore = nudgeDry({ x: 4, y: 160 }, noWater(), hf, 0.2);
     expect(ashore.x).toBeGreaterThan(4);
     expect(hf.field[at(hf, ashore.x, ashore.y)]).toBeGreaterThan(0);
+  });
+
+  // Review F1: the floor is the drawn coast, which stands above zero. Ground
+  // that is positive and still under the floor is in the drawn sea; nudgeDry
+  // used to hand such a point straight back.
+  it('moves a point off ground that is above zero but under the floor it was given', () => {
+    const hf = makeHf(81, 81, cone(160, 160, 10, 150));
+    const low = { x: 20, y: 160 };
+    const here = hf.field[at(hf, low.x, low.y)];
+    expect(here).toBeGreaterThan(0);
+    expect(here).toBeLessThan(2);
+    const moved = nudgeDry(low, noWater(), hf, 2);
+    expect(moved).not.toBe(low);
+    expect(isAbove(hf, moved.x, moved.y, 2)).toBe(true);
+    expect(hf.field[at(hf, moved.x, moved.y)]).toBeGreaterThan(2);
+    // Above the floor already: untouched.
+    const high = { x: 150, y: 160 };
+    expect(nudgeDry(high, noWater(), hf, 2)).toBe(high);
+  });
+
+  it('isAbove asks the smooth ground and the nearest grid sample both', () => {
+    // One high sample in flat low ground: half-way to it the smooth ground is
+    // above 1 while the nearest sample may not be, and the other way round.
+    const hf = makeHf(5, 5, (x, y) => (x === 8 && y === 8 ? 4 : 0));
+    const c = hf.cell;
+    expect(isAbove(hf, 2 * c, 2 * c, 1)).toBe(true);
+    expect(isAbove(hf, 1.4 * c, 2 * c, 1)).toBe(false); // smooth ground 1.6, nearest sample 0
+    expect(isAbove(hf, 1.9 * c, 1.9 * c, 3.5)).toBe(false); // nearest sample 4, smooth ground 3.24
+    expect(isAbove(hf, 0, 0, -1)).toBe(true);
   });
 });

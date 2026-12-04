@@ -1152,15 +1152,16 @@ function sample(hf, x, y) {
 
 /**
  * Move a point out of the water — a lake, a mountain lake, or the sea — to
- * the nearest dry land, found on rings of growing radius around it. A point
- * already on land is returned unchanged (the same object); so is a point for
- * which no dry land turns up within the search.
+ * the nearest dry land, found on rings of growing radius around it. Dry land
+ * stands above `floor` (isAbove) and outside every standing body. A point
+ * already on such land is returned unchanged (the same object); so is a point
+ * for which no dry land turns up within the search.
  * @param {Point} pt @param {Water} water @param {Heightfield} hf
- * @param {number} [floor] elevation the new point must exceed (the shore standoff)
+ * @param {number} [floor] elevation dry land must exceed (the drawn coast)
  * @returns {Point}
  */
 export function nudgeDry(pt, water, hf, floor = 0) {
-  if (!isWet(water, hf, pt.x, pt.y) && sample(hf, pt.x, pt.y) > 0) return pt;
+  if (!isWet(water, hf, pt.x, pt.y) && isAbove(hf, pt.x, pt.y, floor)) return pt;
   const { cell } = hf;
   for (let r = cell; r <= 240; r += cell) {
     const steps = Math.max(8, Math.round((2 * Math.PI * r) / cell));
@@ -1169,8 +1170,23 @@ export function nudgeDry(pt, water, hf, floor = 0) {
       const x = pt.x + Math.cos(a) * r;
       const y = pt.y + Math.sin(a) * r;
       if (x < 0 || y < 0 || x > hf.width || y > hf.height) continue;
-      if (sample(hf, x, y) > floor && !isWet(water, hf, x, y)) return { x, y };
+      if (isAbove(hf, x, y, floor) && !isWet(water, hf, x, y)) return { x, y };
     }
   }
   return pt;
+}
+
+/**
+ * Is a field point above an elevation — by the smooth ground under it AND by
+ * the grid sample nearest it? The plate paints the sea cell by cell and draws
+ * the coast along the smooth ground's contour, so ground counts as ashore only
+ * where both say so (joint review, finding F1).
+ * @param {Heightfield} hf @param {number} x @param {number} y @param {number} floor
+ * @returns {boolean}
+ */
+export function isAbove(hf, x, y, floor) {
+  const { field, cols, rows, cell } = hf;
+  const i = Math.max(0, Math.min(cols - 1, Math.round(x / cell)));
+  const j = Math.max(0, Math.min(rows - 1, Math.round(y / cell)));
+  return field[j * cols + i] > floor && sample(hf, x, y) > floor;
 }
