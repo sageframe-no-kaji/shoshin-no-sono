@@ -231,6 +231,17 @@ trail the launch. Required path, in order: close ho-08 (§1) → the verso (§2)
 - [ ] Click-through from map marks to canonical homes.
 - [ ] Card overlays; "read more" resolves to gazetteer anchors on the verso.
 - [ ] The flip — the gesture that turns the map over and back.
+- [ ] **IDEA (practitioner, 2026-12-03, not ruled): the map opens quiet and
+      fills in.** The map is very dense, and it has to be readable as a way
+      into the work. At rest it shows only the ranges and the major peaks;
+      the rest — minor peaks, towns, roads, trails, their names — fades in
+      under the pointer or as the reader zooms in. Open questions for its
+      Think: what counts as "major" (an importance threshold, or each
+      range's summit); whether the trigger is hover, zoom, or both (the map
+      has no zoom today); how it combines with the theme filter, which
+      already sinks non-matching works but removes nothing from the page;
+      what a touch screen does instead of hover. It belongs with ho-09 or as
+      its own ho beside it, and likely wants a design session first.
 
 ## 4. The Chrome
 
