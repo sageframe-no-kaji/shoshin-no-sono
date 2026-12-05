@@ -504,6 +504,8 @@ export const rangeNameLayer = (ranges, opts) => {
 /** The archipelago's name is set at this size (× the range-name scale) and tracking — the top-level range register. */
 const ARCHIPELAGO_FONT = 9.5;
 const ARCHIPELAGO_TRACK = 0.32;
+/** Water between the islands' discs and the ends of the name's baseline, px (practitioner, 2026-12-05: closer than the first 9). */
+const NAME_GAP = 4;
 
 /**
  * The archipelago's name (ho-08.3): the range-name register — letterspaced
@@ -536,7 +538,7 @@ export const archipelagoNameSvg = (archipelago, opts) => {
   const cx = Math.max(half + 8, Math.min(W - half - 8, (x1 + x2) / 2));
   const sag = Math.min(16, Math.max(8, half * 0.08));
   // Baseline ends just landward of the islands; the middle bows farther from them.
-  const y = atBottom ? inner - 9 : inner + 9 + fs * 0.7;
+  const y = atBottom ? inner - NAME_GAP : inner + NAME_GAP + fs * 0.7;
   const mid = atBottom ? y - sag : y + sag;
   const id = 'rgn-archipelago';
   return (

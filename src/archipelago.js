@@ -6,8 +6,8 @@
  *   archipelagoRegions the strips of sea the chain could stand in — against
  *                      the top edge in the upper left, or the bottom edge in
  *                      the lower middle — in the seed's order of preference
- *   seatIslands        stands one island per work in a straight line along
- *                      the strip, the largest at one end
+ *   seatIslands        stands one island per work in a line along the strip,
+ *                      slightly curved, the largest at one end
  *   regionSink         the factor the Cartographer multiplies the main land's
  *                      raw ground by, to sink it around the chain
  *   raiseIslands       raises the islands' own profiles into that field, the
@@ -40,6 +40,7 @@ import { mulberry32, hashSeed, preparePeaks, buildHeightfield, applySeaDatum, ma
  * @property {number} [islandHeight] An island's height: its importance × this (a 9 in the
  *   archipelago is not a 9 on the main land — practitioner, 2026-12-04).
  * @property {number} [islandChannel] Open water kept between neighbouring islands, in px.
+ * @property {number} [islandCurve] How far, in px, the middle of the chain bows off a straight line (0 = straight).
  * @property {number} [islandCrater] The crater in the largest island's summit, as a fraction
  *   of its height (0 = no crater).
  * @property {number} [islandLabel] An island work's label size, as a fraction of the size its
@@ -55,6 +56,7 @@ export const ARCHIPELAGO_DEFAULTS = Object.freeze({
   islandScale: 0.2,
   islandHeight: 1,
   islandChannel: 14,
+  islandCurve: 8,
   islandCrater: 0.35,
   islandLabel: 0.7,
 });
@@ -239,8 +241,8 @@ function landReach(p, height, sea, summitExp) {
 }
 
 /**
- * Stand one island per work in a straight line along the strip — an island
- * chain, the largest at one end and the rest trailing off it by size.
+ * Stand one island per work in a slightly curved line along the strip — an
+ * island chain, the largest at one end and the rest trailing off it by size.
  * Neighbours keep their two reaches plus the channel between their summits;
  * every disc keeps clear of the plate's edge, of the strip's ends and of its
  * inner side, where the main land's shore begins. The seed chooses which end
@@ -298,18 +300,23 @@ export function seatIslands(works, region, seed, sea, opts) {
   const total = lengthOf(order);
   const start = region.x + END_INSET + Math.max(0, room.along - total) * rng();
   const leftward = rng() < 0.5; // the largest stands at the strip's right end, the chain trailing left
-  const line = EDGE_INSET + (order[0]?.reach ?? 0); // the depth of the line: the largest island against the edge inset
-  const wobble = [0, 1, 2, 3].map(() => (rng() - 0.5) * 5);
+  // The depth of the line: the largest island, a curve's depth in from the edge inset — room to bow either way.
+  const line = EDGE_INSET + (order[0]?.reach ?? 0) + Math.max(0, o.islandCurve);
+  const wobble = [0, 1, 2, 3].map(() => (rng() - 0.5) * 3);
+  const bow = rng() < 0.5 ? 1 : -1; // the curve bows toward the main land, or toward the plate's edge
   let u = 0;
   order.forEach((isl, n) => {
     u += isl.reach;
     const along = leftward ? total - u : u;
-    // A straight line (practitioner, 2026-12-05: an arc makes no geological
-    // sense beside the main land): every summit at the depth the largest
-    // island needs, give or take a couple of px so the line is not ruled.
+    // A slight curve (practitioner, 2026-12-05: not a volcanic arc, which
+    // makes no geological sense beside the main land, and not a ruled line
+    // either): the summits follow a shallow bow off the depth the largest
+    // island stands at, by the curve dial, a px or two of wobble on top.
     const lo = EDGE_INSET + isl.reach;
     const hi = Math.max(lo, region.h - OFFSHORE - isl.reach);
-    const v = Math.max(lo, Math.min(hi, line + (n === 0 ? 0 : wobble[n % wobble.length])));
+    const t = order.length > 1 ? n / (order.length - 1) : 0;
+    const bowed = line + bow * Math.max(0, o.islandCurve) * Math.sin(Math.PI * t) + (n === 0 ? 0 : wobble[n % wobble.length]);
+    const v = Math.max(lo, Math.min(hi, bowed));
     isl.x = start + along;
     isl.y = atBottom ? region.y + region.h - v : region.y + v;
     u += isl.reach + ch;

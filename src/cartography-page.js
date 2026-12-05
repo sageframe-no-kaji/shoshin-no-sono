@@ -472,6 +472,7 @@ const ARCHIPELAGO_TUNER_SPECS = [
   { key: 'islandScale', label: 'island scale', min: 0.05, max: 0.4, step: 0.01, tip: 'An island\'s footprint: the ordinary mountain radius × this. The chain stands in a strip of fixed size, so past what fits, all the islands are shrunk together and this dial stops growing them.' },
   { key: 'islandHeight', label: 'island height', min: 0.2, max: 1, step: 0.01, tip: 'An island\'s summit height: its importance × this. A 9 in the archipelago is not a 9 on the main land.' },
   { key: 'islandChannel', label: 'channel', min: 12, max: 60, step: 1, tip: 'Open water kept between neighbouring islands in the chain, in px. Never under 12, so two shores cannot touch.' },
+  { key: 'islandCurve', label: 'chain curve', min: 0, max: 24, step: 1, tip: 'How far the middle of the island chain bows off a straight line, in px. 0 = a straight line. The seed chooses which way it bows.' },
   { key: 'islandCrater', label: 'volcano crater', min: 0, max: 0.5, step: 0.01, tip: 'The largest island is a volcano: the depth of the crater in its summit, as a fraction of its height. 0 = no crater.' },
   { key: 'islandLabel', label: 'island label size', min: 0.3, max: 1, step: 0.05, tip: 'The size of an island work\'s name, as a fraction of what its importance would give it on the main land.' },
 ];

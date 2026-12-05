@@ -203,6 +203,7 @@ export const LANDED_TUNERS = Object.freeze({
   islandScale: 0.2, // an island's footprint: the ordinary radius × this
   islandHeight: 1, // an island's summit height: its importance × this (full height — the works carry modest importances instead)
   islandChannel: 14, // px of open water between neighbouring islands
+  islandCurve: 8, // px the middle of the chain bows off a straight line (0 = straight)
   islandCrater: 0.35, // the crater in the largest island's summit × its height (0 = none)
   islandLabel: 0.7, // an island work's label size × what its importance would give it on the main land
 });

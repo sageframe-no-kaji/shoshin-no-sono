@@ -42,13 +42,14 @@ export function modelInterference(real) {
  * The Endeavors works at the importances the practitioner ruled (2026-12-05,
  * superseding the 10 / 9 / 7 / 3 of the day before): modest importances at
  * full island height, so a work's name is never set large — not even in the
- * emergence, before the island stands. Maitri Massage keeps its 3.
+ * emergence, before the island stands. Alone Together is a 5 beside Blueprint
+ * for Creativity; Maitri Massage keeps its 3.
  * The first three are the members keisaku's projection lists today; Blueprint
  * for Creativity joins when it launches.
  */
 export const ENDEAVORS = Object.freeze([
   { id: 'atmarcus-net', name: 'atmarcus.net', importance: 6 },
-  { id: 'alone-together', name: 'Alone Together', importance: 4 },
+  { id: 'alone-together', name: 'Alone Together', importance: 5 },
   { id: 'maitri-massage', name: 'Maitri Massage', importance: 3 },
   { id: 'blueprint-for-creativity', name: 'Blueprint for Creativity', importance: 5 },
 ]);

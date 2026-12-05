@@ -98,15 +98,22 @@ describe('seatIslands — an island chain along the strip', () => {
     }
   });
 
-  it('the line is straight: every summit within a few px of one depth; the seed chooses the end the largest stands at', () => {
+  it('the line is slightly curved: the middle bows off the ends by about the curve dial, either way by the seed; at 0 it is straight', () => {
     const ends = new Set();
+    const bows = new Set();
     for (let seed = 1; seed <= 24; seed++) {
       const { islands } = seatIslands(WORKS, top, seed, SEA);
       ends.add(islands[0].x < islands[3].x);
-      const ys = islands.map((i) => i.y);
-      expect(Math.max(...ys) - Math.min(...ys)).toBeLessThanOrEqual(6);
+      const chain = [...islands].sort((p, q) => p.x - q.x);
+      const off = (chain[1].y + chain[2].y) / 2 - (chain[0].y + chain[3].y) / 2;
+      bows.add(Math.sign(off));
+      expect(Math.abs(off)).toBeGreaterThan(2);
+      expect(Math.abs(off)).toBeLessThanOrEqual(ARCHIPELAGO_DEFAULTS.islandCurve + 3);
+      const flat = seatIslands(WORKS, top, seed, SEA, { islandCurve: 0 }).islands.map((i) => i.y);
+      expect(Math.max(...flat) - Math.min(...flat)).toBeLessThanOrEqual(3);
     }
     expect(ends.size).toBe(2);
+    expect(bows.size).toBe(2);
   });
 
   it('an island\'s height is its importance × the island height, never under the floor; its radius the ordinary radius × the scale', () => {
