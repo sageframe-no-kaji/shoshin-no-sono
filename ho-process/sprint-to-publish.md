@@ -176,14 +176,17 @@ trail the launch. Required path, in order: close ho-08 (§1) → the verso (§2)
         practitioner's to give.
       - **The lake under a filter:** RULED the same day, once asked in plain
         words — the lake is always there, whatever filter is on.
-      - **Endeavors, ruled the same day:** three islands, labelled "the
-        Endeavor Archipelago". (The range has four works — atmarcus-net and
-        three ventures; which three islands hold them was asked back.)
+      - **Endeavors, ruled the same day:** an archipelago, one island for
+        each work in the range — "however many islands there are" (four
+        today: atmarcus-net and the three ventures) — labelled "the Endeavor
+        Archipelago". This supersedes the 2026-12-03 "ONE ISLAND" wording.
       - **Monastery mark, ruled the same day:** "a small town ON the mountain
         there. 100%." So the mark is a settlement seated on Pink Teaming's
         own slope or summit, not a symbol.
-      - **The lake's name:** candidates were offered; the practitioner has
-        not chosen.
+      - **The lake's name, ruled the same day: Lake Coherence.** Waves that
+        agree are coherent; that is what makes interference constructive, and
+        it is why the capital stands on its shore. It has no label on the map
+        yet — drawing the name is a build item for the ho-08 remainder.
       - **IDEA (not ruled, "we will visit that later"): the theme chips may
         stop changing the topography and only change what is LABELLED.**
         Today a chip sinks the works that do not match. If chips only chose
@@ -192,7 +195,7 @@ trail the launch. Required path, in order: close ho-08 (§1) → the verso (§2)
         ho-08.1 / ho-08.2 review spent most of its findings on (the lake
         under a filter, filtered outlets, drowned works). It belongs with the
         ho-09 Think, beside the quiet-map and zoom ideas.
-- [ ] **The Endeavors range as ONE ISLAND in the sea** ← NEXT STEP — RULED 2026-12-03
+- [ ] **The Endeavor Archipelago (ho-08.3)** ← NEXT STEP — RULED 2026-12-03
       (practitioner): a later ho of its own (ho-08.3), after ho-08.2. It
       changes the range layout; the Endeavors works are not in the catalog
       until the cutover, so it is built and proven against the modelled
