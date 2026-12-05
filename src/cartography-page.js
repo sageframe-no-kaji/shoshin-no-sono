@@ -31,6 +31,7 @@ import {
   computeTowns,
   computeRoadEdges,
   computeTrailEdges,
+  ARCHIPELAGO,
 } from './cartographer.js';
 import { contourMapSvg } from './contour-map.js';
 import { hachureMapSvg } from './hachure-map.js';
@@ -50,6 +51,7 @@ import {
   placeNameLayer,
   elevationLabelsSvg,
   rangeNameLayer,
+  archipelagoNameSvg,
 } from './label-map.js';
 import { beaconSvg, corpusFloorSvg, BEACON_AMBER } from './beacon-map.js';
 import { rangeCrestSvg, familyBeaconColors } from './range-map.js';
@@ -66,7 +68,26 @@ import {
   roseRect as landedRoseRect,
 } from './landed.js';
 
-const indexer = createIndexer(await loadWorks('./works.json'));
+// The tester's catalog switch (ho-08.3): the catalog as it stands, or the
+// catalog as the keisaku cutover is expected to leave it (the Interference
+// range, and the Endeavors works that stand as the archipelago), modelled in
+// memory by the same fixture the seed proofs run on. A tester convenience —
+// the choice lives in localStorage, never the URL, and the fixture is loaded
+// only when asked for. Gone at the cutover, when the works are in works.json.
+const MODEL_KEY = 'shoshin.tester.modelled.v1';
+const modelChoice = (() => {
+  try {
+    return window.localStorage.getItem(MODEL_KEY) ?? '0';
+  } catch {
+    return '0';
+  }
+})();
+const catalogData = await loadWorks('./works.json');
+const indexer = createIndexer(
+  modelChoice === '0'
+    ? catalogData
+    : (await import('../tests/fixtures/modelled-catalog.js')).modelled(catalogData, { members: Number(modelChoice) }),
+);
 const gate = createGate(window);
 const carto = createCartographer(indexer, gate);
 window.indexer = indexer;
@@ -180,11 +201,13 @@ const rangeNamesSvg = (field) => {
       memberNames: r.memberIds.map((id) => indexer.getWork(id)?.name ?? ''),
     }))
     .filter((r) => r.pts.length > 0 || r.childPts.length > 0);
-  return rangeNameLayer(inputs, {
-    ...labelOpts(),
-    rangeNameScale: tuners.rangeNameScale,
-    rangeNameInk: tuners.rangeNameInk,
-  });
+  const nameOpts = { ...labelOpts(), rangeNameScale: tuners.rangeNameScale, rangeNameInk: tuners.rangeNameInk };
+  // The archipelago is named once, straight, in its own water — its range
+  // name is not also arced over the islands (ho-08.3).
+  return (
+    rangeNameLayer(field.archipelago ? inputs.filter((r) => r.id !== ARCHIPELAGO) : inputs, nameOpts) +
+    archipelagoNameSvg(field.archipelago, nameOpts)
+  );
 };
 
 /**
@@ -423,6 +446,16 @@ const ROUTE_TUNER_SPECS = [
   { key: 'trailWeight', label: 'trail weight', min: 0.2, max: 2, step: 0.05, locked: true, tip: 'Stroke weight of trail rails and rungs alike.' },
   { key: 'trailTick', label: 'trail tick length', min: 0, max: 6, step: 0.1, locked: true, tip: 'Half-length of the trail rungs.' },
   { key: 'trailClear', label: 'trail clearing', min: 0, max: 6, step: 0.1, locked: true, tip: 'Cream halo around trails. 0 is the uncased session-5 lock; raise for legibility.' },
+];
+
+/** The archipelago (ho-08.3) — only a catalog with Endeavors works has one (the `catalog` switch). @type {TunerSpec[]} */
+const ARCHIPELAGO_TUNER_SPECS = [
+  { key: 'islandScale', label: 'island scale', min: 0.1, max: 1, step: 0.01, tip: 'An island\'s footprint: the ordinary mountain radius × this. When the islands do not all fit the region at this size, all are shrunk together until they do.' },
+  { key: 'islandHeight', label: 'island height', min: 0.2, max: 1, step: 0.02, tip: 'An island\'s summit height: its importance × this. A 9 in the archipelago is not a 9 on the main land. Labels and beacons keep their rank from importance.' },
+  { key: 'islandChannel', label: 'channel', min: 4, max: 80, step: 1, tip: 'Open water kept between islands, and between an island and the edge of the region, in px.' },
+  { key: 'islandRegionW', label: 'region width', min: 160, max: 600, step: 10, tip: 'Width of the stretch of sea the main island gives up to the archipelago. The seed chooses where along the plate\'s edge it lies, clear of the furniture.' },
+  { key: 'islandRegionH', label: 'region height', min: 140, max: 420, step: 10, tip: 'Height of the archipelago\'s stretch of sea.' },
+  { key: 'islandFeather', label: 'facing shore', min: 6, max: 90, step: 1, tip: 'The main land\'s roll down to the sea facing the islands. The sunk ground\'s edge wanders up to this far outside the region, and the land rises over as much again. Wider = a deeper, gentler bay, and summits kept farther back.' },
 ];
 
 /** The inland water — lake, rivers, mountain lakes (ho-08.1, session 11). @type {TunerSpec[]} */
@@ -1151,6 +1184,7 @@ const TUNER_SECTIONS = [
     { key: 'reliefCliff', label: 'cliff emphasis (pencil)', min: 0, max: 1, step: 0.05, tip: 'Steep faces read as cliffs: strokes shorten, pack denser, and darken as slope approaches vertical. 0 restores the even hachure.' },
   ]},
   { title: 'water (session 11)', specs: WATER_TUNER_SPECS },
+  { title: 'the archipelago (ho-08.3)', specs: ARCHIPELAGO_TUNER_SPECS },
   { title: 'coast & sea', specs: COAST_TUNER_SPECS },
   { title: 'waves', specs: WAVE_TUNER_SPECS },
   { title: 'roads & trails', specs: ROUTE_TUNER_SPECS },
@@ -1387,6 +1421,21 @@ document.getElementById('togglePencilStyle')?.addEventListener('change', (ev) =>
   pencilStyle = ev.target instanceof HTMLInputElement ? ev.target.checked : false;
   staticRender();
 });
+
+// The catalog switch: store the choice and load the page again on it (the
+// Indexer is built once, at the top). A reload — the URL is not touched.
+const modelSelect = /** @type {HTMLSelectElement | null} */ (document.getElementById('modelCatalog'));
+if (modelSelect) {
+  modelSelect.value = modelChoice;
+  modelSelect.addEventListener('change', () => {
+    try {
+      window.localStorage.setItem(MODEL_KEY, modelSelect.value);
+    } catch {
+      /* storage unavailable — the switch cannot hold */
+    }
+    window.location.reload();
+  });
+}
 
 document.getElementById('toggleWriting')?.addEventListener('change', (ev) => {
   showWriting = ev.target instanceof HTMLInputElement ? ev.target.checked : true;

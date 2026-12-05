@@ -248,3 +248,39 @@ describe('saddlePeaks', () => {
     expect(bridged - apart).toBeGreaterThan(0.5);
   });
 });
+
+describe('layoutRanges — the strict keep-out (ho-08.3)', () => {
+  const units = [bondedPair(), peerSuite()];
+  const singles = [
+    { id: 's1', importance: 6 },
+    { id: 's2', importance: 4 },
+    { id: 's3', importance: 2 },
+  ];
+  const keepOut = [{ x: 300, y: 0, w: 360, h: 300 }];
+  const pad = 70;
+
+  it('without one the scatter is what it was, and reports itself clear', () => {
+    const plain = layoutRanges(units, singles, 12345);
+    expect(plain.clear).toBe(true);
+    expect(layoutRanges(units, singles, 12345, { keepOut: [] }).pos).toEqual(plain.pos);
+  });
+
+  it('keeps every member\'s summit, not only a cluster\'s center, clear of the keep-out by the pad', () => {
+    for (const seed of [12345, 7, 2026, 1, 42]) {
+      const layout = layoutRanges(units, singles, seed, { keepOut, keepOutPad: pad });
+      expect(layout.clear).toBe(true);
+      expect(layout.pos.size).toBe(units[0].members.length + units[1].members.length + singles.length);
+      const r = keepOut[0];
+      for (const [id, p] of layout.pos) {
+        const out = p.x < r.x - pad || p.x > r.x + r.w + pad || p.y < r.y - pad || p.y > r.y + r.h + pad;
+        expect(out, `${id} at (${p.x.toFixed(0)}, ${p.y.toFixed(0)}) is inside the keep-out (seed ${seed})`).toBe(true);
+      }
+    }
+  });
+
+  it('reports the scatter not clear when an item has no legal seat anywhere', () => {
+    const layout = layoutRanges(units, singles, 5, { keepOut: [{ x: 0, y: 0, w: 1000, h: 620 }], keepOutPad: 0 });
+    expect(layout.clear).toBe(false);
+    expect(layout.pos.size).toBe(units[0].members.length + units[1].members.length + singles.length); // still seated, somewhere
+  });
+});

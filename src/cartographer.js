@@ -15,6 +15,7 @@
 import { matchesFilter } from './filter.js';
 import { computePositions, buildHeightfield, hashSeed, applySeaDatum } from './field.js';
 import { layoutRanges, saddlePeaks } from './ranges.js';
+import { archipelagoRegions, seatIslands, raiseIslands, regionSink, sinkReach, ARCHIPELAGO_DEFAULTS, ARCHIPELAGO_KEYS, ISLAND_FLOOR } from './archipelago.js';
 import { computeWater, noWater, nudgeDry, isWet, isAbove, standsAbove, nearStandingWater, WATER_DEFAULTS, COAST_FRACTION } from './hydrology.js';
 import { smoothRiver } from './river-map.js';
 import {
@@ -59,6 +60,18 @@ export const LAKE_ANCHOR = 'destructive-interference';
  * Like LAKE_ANCHOR, a cartographic convention owned here.
  */
 export const CAPITAL = 'constructive-interference';
+
+/**
+ * The range that stands in the sea as an archipelago, one island per work
+ * (ho-08.3): Endeavors — atmarcus.net and the ventures, kindred to the rest
+ * of the body of work and coupled to none of it. By name: a later kindred
+ * range stays on the main island unless the practitioner rules otherwise.
+ * Like LAKE_ANCHOR, a cartographic convention owned here.
+ */
+export const ARCHIPELAGO = 'endeavors';
+
+/** The archipelago's name on the recto. The verso keeps the range's catalog name. */
+export const ARCHIPELAGO_NAME = 'the Endeavor Archipelago';
 
 /**
  * Default sink depth for works that don't match the active filter (Decision 2/8).
@@ -113,7 +126,7 @@ export function relevance(work, state, floor) {
 }
 
 /**
- * @typedef {FieldOpts & import('./ranges.js').RangeLayoutOpts & import('./ranges.js').SaddleOpts & import('./hydrology.js').WaterOpts & {
+ * @typedef {FieldOpts & import('./ranges.js').RangeLayoutOpts & import('./ranges.js').SaddleOpts & import('./hydrology.js').WaterOpts & import('./archipelago.js').ArchipelagoOpts & {
  *   relevanceFloor?: number,
  *   emergenceScale?: (id: string) => number,
  *   seaFraction?: number,
@@ -233,6 +246,16 @@ export function rangeMeta(indexer) {
  * @property {CartographyRange[]} ranges the family metadata (empty pre-v5 catalogs)
  * @property {CartographyCrest[]} crests spine segments between standing members
  * @property {import('./hydrology.js').Water} water the lake, mountain lakes and rivers (ho-08.1; empty when the rivers dial is 0)
+ * @property {CartographyArchipelago | null} archipelago the islands' region and seats (ho-08.3); null when the
+ *   catalog has no ARCHIPELAGO works, or there is no sea for them to stand in
+ */
+
+/**
+ * @typedef {Object} CartographyArchipelago
+ * @property {string} name the name drawn among the islands
+ * @property {{ x: number, y: number, w: number, h: number }} region the stretch of sea the main land gives up
+ * @property {import('./archipelago.js').Island[]} islands every work's island as seated — filter-independent
+ * @property {number} shrink below 1 when the islands were shrunk to fit the region
  */
 
 /**
@@ -249,15 +272,30 @@ export function rangeMeta(indexer) {
 export function computeField(indexer, state, seed, opts = {}) {
   const floor = opts.relevanceFloor ?? DEFAULT_RELEVANCE_FLOOR;
   const emergenceScale = opts.emergenceScale ?? (() => 1);
-  const works = peakWorks(indexer);
-  const units = rangeUnits(indexer);
+  const allWorks = peakWorks(indexer);
+  const seaFraction = opts.seaFraction ?? 0;
+
+  // The archipelago (ho-08.3): the works of the ARCHIPELAGO range leave the
+  // main scatter and stand in a region of sea the seed chooses. With no such
+  // works, or no sea, there is no region and everything below is what it was.
+  const islandIds = new Set(indexer.familyMembers(ARCHIPELAGO).map((w) => w.id));
+  const islanders = allWorks.filter((w) => islandIds.has(w.id));
+  const regions = islanders.length > 0 && seaFraction > 0 ? archipelagoRegions(seed, opts.reserves ?? [], opts) : [];
+  const offshore = regions.length > 0;
+  const works = offshore ? allWorks.filter((w) => !islandIds.has(w.id)) : allWorks;
+  const units = rangeUnits(indexer).filter((u) => !(offshore && u.id === ARCHIPELAGO));
+  const feather = sinkReach(opts);
+  /** @type {{ x: number, y: number, w: number, h: number } | null} */
+  let region = offshore ? regions[0] : null;
 
   // Positions come from the full peak set so a peak rises in place — its seat is
   // fixed from frame 0 and does not shift as the others emerge (positions are
   // seed-only, filter- and emergence-independent). With families in the catalog
   // (session 10) the placement is range-aware — members lay out adjacent along
   // their spine and the clusters scatter with the singles; a pre-v5 catalog
-  // takes the plain ho-05 scatter unchanged.
+  // takes the plain ho-05 scatter unchanged. Either way no summit seats in the
+  // archipelago's region or within the sinking's reach of it, where the land is
+  // rolled down to the sea.
   /** @type {import('./field.js').PositionedPeak[]} */
   let positioned;
   /** @type {import('./ranges.js').RangeConnector[]} */
@@ -266,7 +304,15 @@ export function computeField(indexer, state, seed, opts = {}) {
     positioned = computePositions(
       works.map((w) => ({ id: w.id, importance: w.importance, amplitude: w.importance })),
       seed,
-      opts,
+      region
+        ? {
+            ...opts,
+            reserves: [
+              ...(opts.reserves ?? []),
+              { x: region.x - feather, y: region.y - feather, w: region.w + 2 * feather, h: region.h + 2 * feather },
+            ],
+          }
+        : opts,
     );
   } else {
     /** @type {Set<string>} */
@@ -280,7 +326,25 @@ export function computeField(indexer, state, seed, opts = {}) {
     const singles = works
       .filter((w) => !memberIds.has(w.id))
       .map((w) => ({ id: w.id, importance: w.importance }));
-    const layout = layoutRanges(units, singles, seed, opts);
+    // The region is the first of the seed's candidates the scatter can keep
+    // every summit out of: a big range cannot be seated around a stretch of
+    // sea just anywhere (measured: on seed 5150 Kekkai had no legal seat
+    // around a region at the bottom's middle, and Voice DNA was drowned).
+    // Should none allow it, the seed's first choice stands.
+    let layout = layoutRanges(units, singles, seed, opts);
+    for (let r = 0; r < regions.length; r++) {
+      const tried = layoutRanges(units, singles, seed, {
+        ...opts,
+        keepOut: [regions[r]],
+        keepOutPad: feather + KEEP_OUT_STANDOFF,
+      });
+      if (r === 0) layout = tried;
+      if (tried.clear) {
+        layout = tried;
+        region = regions[r];
+        break;
+      }
+    }
     connectors = layout.connectors;
     positioned = works.map((w) => {
       // Every peak work is a range member or a single; the fallback is defensive.
@@ -317,23 +381,70 @@ export function computeField(indexer, state, seed, opts = {}) {
     if (!a || !b) continue;
     crests.push({ aId: c.a, bId: c.b, grade: c.grade, ax: a.x, ay: a.y, bx: b.x, by: b.y });
   }
+
+  // The islands. They are seated against a sea level that does not move with
+  // the filter or the emergence — the datum fraction of the tallest main-land
+  // work as catalogued — so an island's seat, its disc and its own shoreline
+  // are properties of the seed. An island's height is its importance × the
+  // island-height dial (a 9 in the archipelago is not a 9 on the main land),
+  // sunk by the filter like any peak but never below ISLAND_FLOOR sea levels:
+  // an island stays an island under a filter.
+  const islandHeight = opts.islandHeight ?? ARCHIPELAGO_DEFAULTS.islandHeight;
+  const tallestMain = works.reduce((m, w) => Math.max(m, w.importance), 0);
+  const tallest = tallestMain > 0 ? tallestMain : islanders.reduce((m, w) => Math.max(m, w.importance * islandHeight), 0);
+  const islandSea = seaFraction * tallest;
+  const seating = region
+    ? seatIslands(islanders.map((w) => ({ id: w.id, importance: w.importance })), region, seed, islandSea, opts)
+    : null;
+  const islandsNow = (seating?.islands ?? []).map((isl, i) => ({
+    ...isl,
+    amplitude:
+      Math.max(isl.importance * islandHeight * relevance(islanders[i], state, floor), ISLAND_FLOOR * islandSea) *
+      emergenceScale(isl.id),
+  }));
+
   // The datum references the tallest SINGLE summit, not the summed field —
   // range clustering stacks the field max and would otherwise raise the sea
   // over every low-lying single (the drowned-works regression at the range
-  // pass).
+  // pass). The islands take no part in it: a work joining the archipelago
+  // moves no shoreline on the main land.
   const refMax = active.reduce((m, p) => Math.max(m, p.amplitude), 0);
-  const heightfield = applySeaDatum(
-    rawHeightfield([...active, ...saddles], seed, opts),
-    opts.seaFraction ?? 0,
-    {
-      ruggedness: opts.coastRuggedness ?? 0,
-      seed,
-      refMax,
-    },
-  );
-  const water = fieldWater(indexer, state, seed, opts, works, active, heightfield, refMax);
-  return { peaks: active, heightfield, seed, ranges: rangeMeta(indexer), crests, water };
+  const heightfield = applySeaDatum(rawHeightfield([...active, ...saddles], seed, opts), seaFraction, {
+    ruggedness: opts.coastRuggedness ?? 0,
+    seed,
+    refMax,
+    // The main land yields the region: its raw ground is sunk to the sea
+    // floor across it, feathered outside it, so the shore facing the islands
+    // falls along the terrain's own contours.
+    ...(region ? { sink: regionSink(region, seed, opts) } : {}),
+  });
+  if (region) raiseIslands(heightfield, islandsNow, seed, islandSea, opts);
+
+  // The returned peaks, in catalog order: the main land's and the islands'
+  // that stand. An island's amplitude is the height it stands at.
+  /** @type {Map<string, import('./field.js').PositionedPeak>} */
+  const byId = new Map(active.map((p) => [p.id, p]));
+  for (const isl of islandsNow) {
+    if (isl.amplitude > 0) {
+      byId.set(isl.id, { id: isl.id, importance: isl.importance, amplitude: isl.amplitude, x: isl.x, y: isl.y });
+    }
+  }
+  /** @type {import('./field.js').PositionedPeak[]} */
+  const peaks = [];
+  for (const w of allWorks) {
+    const p = byId.get(w.id);
+    if (p) peaks.push(p);
+  }
+
+  const water = fieldWater(indexer, state, seed, opts, allWorks, peaks, heightfield, refMax);
+  /** @type {CartographyArchipelago | null} */
+  const archipelago =
+    region && seating ? { name: ARCHIPELAGO_NAME, region, islands: seating.islands, shrink: seating.shrink } : null;
+  return { peaks, heightfield, seed, ranges: rangeMeta(indexer), crests, water, archipelago };
 }
+
+/** How far beyond the feather, in px, the main scatter keeps its summits from the archipelago's region. */
+const KEEP_OUT_STANDOFF = 12;
 
 /**
  * The last few raw heightfields built, by what they were built from. Sampling
@@ -391,6 +502,7 @@ const SITE_KEYS = [
   'saddleSub', 'saddleBonded', 'saddleShared', 'saddleSuite', 'saddleWidth',
   'seaFraction', 'coastRuggedness',
   ...Object.keys(WATER_DEFAULTS),
+  ...ARCHIPELAGO_KEYS,
 ];
 
 /**
@@ -759,7 +871,10 @@ export function computeTowns(indexer, state, field, opts = {}) {
   const o = { ...TOWN_DEFAULTS, ...opts };
   /** @type {Map<string, Pt>} */
   const peakPos = new Map(peaks.map((p) => [p.id, { x: p.x, y: p.y }]));
-  const centroid = fieldCentroid(peaks, hf);
+  // The islands take no part in the centroid an unanchored town drifts to:
+  // it is the main land's middle, and a work joining the archipelago moves no town.
+  const islandIds = new Set((field.archipelago?.islands ?? []).map((i) => i.id));
+  const centroid = fieldCentroid(peaks.filter((p) => !islandIds.has(p.id)), hf);
   const reserves = opts.reserves ?? [];
   const works = townWorks(indexer);
   const isTown = new Set(works.map((w) => w.id));
@@ -910,6 +1025,14 @@ export function computeTowns(indexer, state, field, opts = {}) {
           .getOutgoing(w.id, 'documents')
           .filter((e) => posOf(e.target))
           .map((e) => ({ pos: /** @type {Pt} */ (posOf(e.target)), strength: e.strength ?? 0 }));
+        // A town on an island (ho-08.3): an essay that documents only works of
+        // the archipelago seats on ONE island — the work it documents most
+        // strongly — never at a barycenter out in a channel, from where the
+        // nearest dry ground could be the main land.
+        const documented = indexer.getOutgoing(w.id, 'documents').filter((e) => posOf(e.target));
+        if (anchors.length > 1 && documented.every((e) => islandIds.has(e.target))) {
+          anchors = [anchors.reduce((best, a) => (a.strength > best.strength ? a : best))];
+        }
         // Fallback: a town that documents nothing leans on any edge to a peak.
         if (anchors.length === 0) {
           anchors = indexer

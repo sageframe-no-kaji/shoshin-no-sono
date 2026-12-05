@@ -64,6 +64,13 @@ import { mulberry32, hashSeed } from './field.js';
  * @property {number} [rangeSubNest] Sub-peak distance as a fraction of its anchor's radius.
  * @property {number} [rangeChildGap] Child-range separation factor × (coreExtent + childExtent).
  * @property {{ x: number, y: number, w: number, h: number }[]} [reserves] Furniture keep-outs.
+ * @property {{ x: number, y: number, w: number, h: number }[]} [keepOut] Ground that will be
+ *   sea (ho-08.3: the archipelago's region). Stricter than `reserves`, which
+ *   only turns away a cluster's CENTER: here every member's summit, and the
+ *   middle of every saddle, stays `keepOutPad` clear — a summit inside would
+ *   be drowned when the land is rolled down. Absent, the scatter is exactly
+ *   what it was.
+ * @property {number} [keepOutPad] Clearance around each keep-out, in px.
  */
 
 /** Layout defaults — the session-10 tuner openings, dialed by feel on the tester. */
@@ -92,6 +99,9 @@ export const CLOSENESS_SPREAD = Object.freeze({
   suite: 1.0,
   kindred: 1.35,
 });
+
+/** With a keep-out in force, how many times the usual darts an item may throw before it gives up. */
+const KEEP_OUT_PATIENCE = 60;
 
 /** @param {RangeLayoutOpts} [opts] @returns {typeof RANGE_DEFAULTS & RangeLayoutOpts} */
 function withDefaults(opts) {
@@ -219,6 +229,7 @@ export function layoutUnit(unit, seed, opts) {
  * @typedef {Object} RangesLayout
  * @property {Map<string, { x: number, y: number }>} pos every member and single, by work id
  * @property {RangeConnector[]} connectors all saddle pairs across all ranges
+ * @property {boolean} clear whether every item found a seat clear of the keep-outs (always true without one)
  */
 
 /**
@@ -262,14 +273,37 @@ export function layoutRanges(units, singles, seed, opts) {
         py <= r.y + r.h + standoff,
     );
 
+  const kos = o.keepOut ?? [];
+  const koPad = o.keepOutPad ?? 0;
+  /** Is every one of the item's points, with the item centered here, clear of the keep-outs? */
+  const clearOfKeepOut = (/** @type {{ x: number, y: number }[]} */ pts, /** @type {number} */ cx, /** @type {number} */ cy) =>
+    kos.every((r) =>
+      pts.every(
+        (q) =>
+          cx + q.x < r.x - koPad || cx + q.x > r.x + r.w + koPad || cy + q.y < r.y - koPad || cy + q.y > r.y + r.h + koPad,
+      ),
+    );
+
   /** @type {{ x: number, y: number, extent: number }[]} */
   const placed = [];
   /** @type {Map<string, { x: number, y: number }>} */
   const pos = new Map();
   /** @type {RangeConnector[]} */
   const connectors = [];
+  let clear = true;
 
   for (const item of items) {
+    // What must stay out of a keep-out: each summit and each saddle's middle.
+    /** @type {{ x: number, y: number }[]} */
+    const pts = [{ x: 0, y: 0 }];
+    if (kos.length > 0 && item.layout) {
+      pts.push(...item.layout.offsets.values());
+      for (const c of item.layout.connectors) {
+        const a = item.layout.offsets.get(c.a);
+        const b = item.layout.offsets.get(c.b);
+        if (a && b) pts.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+      }
+    }
     // The edge keep-out grows with the item's footprint, clamped so a giant
     // cluster still has somewhere legal to stand.
     const emX = Math.min(o.margin + item.extent * 0.55, (o.width - 60) / 2);
@@ -279,10 +313,16 @@ export function layoutRanges(units, singles, seed, opts) {
     let bx = emX;
     let by = emY;
     let best = -Infinity;
-    for (let c = 0; c < Math.max(1, o.candidates); c++) {
+    // With a keep-out in force an item is never left without a legal seat for
+    // want of darts: the throw goes on, well past the usual count, until one
+    // lands clear. (Without one this is the usual count exactly.)
+    const tries = Math.max(1, o.candidates);
+    const limit = kos.length > 0 ? tries * KEEP_OUT_PATIENCE : tries;
+    for (let c = 0; c < limit && (c < tries || best === -Infinity); c++) {
       const px = emX + rnd() * spanX;
       const py = emY + rnd() * spanY;
       if (inReserve(px, py, 30 + item.extent * 0.3)) continue;
+      if (!clearOfKeepOut(pts, px, py)) continue;
       let clearance = Infinity;
       for (const q of placed) {
         const d = Math.hypot(px - q.x, py - q.y) - (item.extent + q.extent);
@@ -294,6 +334,7 @@ export function layoutRanges(units, singles, seed, opts) {
         by = py;
       }
     }
+    if (best === -Infinity && kos.length > 0) clear = false;
     placed.push({ x: bx, y: by, extent: item.extent });
     if (item.layout) {
       for (const [id, off] of item.layout.offsets) pos.set(id, { x: bx + off.x, y: by + off.y });
@@ -303,7 +344,7 @@ export function layoutRanges(units, singles, seed, opts) {
     }
   }
 
-  return { pos, connectors };
+  return { pos, connectors, clear };
 }
 
 /**

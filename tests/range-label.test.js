@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { rangeNameLayer, splitRangeName } from '../src/label-map.js';
+import { rangeNameLayer, splitRangeName, archipelagoNameSvg } from '../src/label-map.js';
 import { beaconSvg, BEACON_AMBER } from '../src/beacon-map.js';
 
 /** @type {import('../src/label-map.js').RangeNameOpts} */
@@ -97,5 +97,43 @@ describe('rangeNameLayer — eponymous suppression', () => {
       opts,
     );
     expect(suppressed).toBe('');
+  });
+});
+
+describe('archipelagoNameSvg — the archipelago named among its islands (ho-08.3)', () => {
+  const nameOpts = { ...opts, rangeNameScale: 1, rangeNameInk: 0.8 };
+  const region = { x: 0, y: 0, w: 360, h: 300 };
+
+  it('draws nothing without an archipelago, or with the range names off', () => {
+    const a = { name: 'the Endeavor Archipelago', region, islands: [] };
+    expect(archipelagoNameSvg(null, nameOpts)).toBe('');
+    expect(archipelagoNameSvg(a, { ...nameOpts, rangeNameScale: 0 })).toBe('');
+    expect(archipelagoNameSvg(a, { ...nameOpts, rangeNameInk: 0 })).toBe('');
+  });
+
+  it('sets the name straight, in capitals, in the range register, on one line where one line clears the islands', () => {
+    const svg = archipelagoNameSvg({ name: 'the Endeavor Archipelago', region, islands: [{ x: 60, y: 60, reach: 30 }] }, nameOpts);
+    expect(svg.match(/<text/g)).toHaveLength(1);
+    expect(svg).toContain('>THE ENDEAVOR ARCHIPELAGO</text>');
+    expect(svg).toContain('letter-spacing:0.32em');
+    expect(svg).toContain('text-anchor="middle"');
+    expect(svg).not.toContain('textPath'); // straight, not arced
+    expect(svg).toContain('opacity="0.80"');
+  });
+
+  it('breaks the name in two at its last space where one line cannot clear the islands and two sit freer', () => {
+    // Two islands side by side leave a gap too narrow for the whole name.
+    const islands = [{ x: 70, y: 150, reach: 68 }, { x: 290, y: 150, reach: 68 }];
+    const svg = archipelagoNameSvg({ name: 'the Endeavor Archipelago', region: { x: 0, y: 80, w: 360, h: 140 }, islands }, nameOpts);
+    expect(svg.match(/<text/g)).toHaveLength(2);
+    expect(svg).toContain('>THE ENDEAVOR</text>');
+    expect(svg).toContain('>ARCHIPELAGO</text>');
+    const ys = [...svg.matchAll(/ y="([\d.]+)"/g)].map((m) => Number(m[1]));
+    expect(ys[1]).toBeGreaterThan(ys[0]);
+  });
+
+  it('a name of one word stays on one line whatever the room', () => {
+    const svg = archipelagoNameSvg({ name: 'Archipelago', region, islands: [{ x: 180, y: 150, reach: 400 }] }, nameOpts);
+    expect(svg.match(/<text/g)).toHaveLength(1);
   });
 });

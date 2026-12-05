@@ -11,6 +11,7 @@
  * Pure: values in, SVG strings out. No DOM, no Indexer, no Gate, no URL.
  */
 
+import { labelSeat } from './archipelago.js';
 import { extractContour } from './contours.js';
 import { REGISTER } from './register.js';
 
@@ -498,6 +499,48 @@ export const rangeNameLayer = (ranges, opts) => {
     }
   }
   return defs ? `<defs>${defs}</defs>${out}` : out;
+};
+
+/** The archipelago's name is set at this size (× the range-name scale) and tracking — the top-level range register. */
+const ARCHIPELAGO_FONT = 10.5;
+const ARCHIPELAGO_TRACK = 0.32;
+
+/**
+ * The archipelago's name (ho-08.3): the range-name register — letterspaced
+ * upright capitals in the faint second-read ink — set STRAIGHT, in the widest
+ * water among the islands. On one line where one line clears every island;
+ * otherwise broken in two at its last space, wherever that sits freer.
+ * @param {{ name: string, region: { x: number, y: number, w: number, h: number },
+ *   islands: { x: number, y: number, reach: number }[] } | null} archipelago
+ * @param {RangeNameOpts} opts
+ * @returns {string}
+ */
+export const archipelagoNameSvg = (archipelago, opts) => {
+  const sc = opts.rangeNameScale;
+  const ink = opts.rangeNameInk;
+  if (!archipelago || sc <= 0 || ink <= 0) return '';
+  const label = archipelago.name.toUpperCase();
+  const fs = ARCHIPELAGO_FONT * sc;
+  /** A line's set width: Spectral capitals run about 0.66 em, plus the tracking. @param {string} t */
+  const widthOf = (t) => t.length * fs * (0.66 + ARCHIPELAGO_TRACK);
+  const cut = label.lastIndexOf(' ');
+  const lines = [[label]];
+  if (cut > 0) lines.push([label.slice(0, cut), label.slice(cut + 1)]);
+  const leading = fs * 1.5;
+  const seats = lines.map((ls) =>
+    labelSeat(archipelago.region, archipelago.islands, Math.max(...ls.map(widthOf)), ls.length * leading),
+  );
+  const pick = seats.length > 1 && seats[0].clearance < 4 && seats[1].clearance > seats[0].clearance ? 1 : 0;
+  const at = seats[pick];
+  const y0 = at.y - ((lines[pick].length - 1) * leading) / 2 + fs * 0.35;
+  return lines[pick]
+    .map(
+      (t, n) =>
+        `<text x="${at.x.toFixed(1)}" y="${(y0 + n * leading).toFixed(1)}" text-anchor="middle" ` +
+        `font-family="Spectral, Georgia, serif" font-size="${fs.toFixed(1)}" fill="${RANGE_FAINT}" ` +
+        `opacity="${ink.toFixed(2)}" style="letter-spacing:${ARCHIPELAGO_TRACK}em;"${haloAttrs(opts, 3 * sc)}>${t}</text>`,
+    )
+    .join('');
 };
 
 /** Heightfield units → feet: an importance-9 summit (height ≈ 9) reads ≈ 9000 ft. */

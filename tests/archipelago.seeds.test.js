@@ -1,0 +1,306 @@
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { createIndexer } from '../src/indexer.js';
+import { computeField, computeTowns, ARCHIPELAGO, ARCHIPELAGO_NAME } from '../src/cartographer.js';
+import { sinkReach } from '../src/archipelago.js';
+import { LANDED_TUNERS, townOptsFor, furnitureReserves } from '../src/landed.js';
+import { modelled, modelInterference, modelEndeavors, ENDEAVORS, ENDEAVORS_ESSAY } from './fixtures/modelled-catalog.js';
+
+/**
+ * The Endeavor Archipelago, proven across seeds (ho-08.3) at the landed dials
+ * (src/landed.js — the tester's own settings), on the modelled catalog: the
+ * works arrive in works.json at the keisaku cutover. With three members, as
+ * keisaku's projection lists them today, and with four.
+ */
+
+const SEEDS = [12345, 7, 2026, 1, 42, 99, 314, 5150];
+const OPTS = townOptsFor(LANDED_TUNERS);
+const NEUTRAL = { themes: [], media: [], status: [] };
+/** A filter that sinks most of the map and every Endeavors work (the modelled works carry their donor's themes: craft, agency). */
+const FILTERED = { themes: ['sovereignty'], media: [], status: [] };
+const AGENCY = { themes: ['agency'], media: [], status: [] };
+
+const real = JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 'utf8'));
+const realIndexer = createIndexer(real);
+const MODELS = [3, 4].map((members) => ({ members, indexer: createIndexer(modelled(real, { members })) }));
+
+/** @typedef {import('../src/cartographer.js').CartographyField} Field */
+
+/**
+ * Label every connected piece of land (eight-connected, above zero).
+ * @param {import('../src/field.js').Heightfield} hf
+ * @returns {{ lab: Int32Array, size: number[] }}
+ */
+function landPieces(hf) {
+  const { cols, rows, field } = hf;
+  const lab = new Int32Array(cols * rows).fill(-1);
+  /** @type {number[]} */
+  const size = [];
+  for (let k = 0; k < field.length; k++) {
+    if (field[k] <= 0 || lab[k] >= 0) continue;
+    const n = size.length;
+    const stack = [k];
+    lab[k] = n;
+    let count = 0;
+    while (stack.length > 0) {
+      const q = /** @type {number} */ (stack.pop());
+      count++;
+      const i = q % cols;
+      const j = (q - i) / cols;
+      for (let dj = -1; dj <= 1; dj++) {
+        for (let di = -1; di <= 1; di++) {
+          const a = i + di;
+          const b = j + dj;
+          if (a < 0 || b < 0 || a >= cols || b >= rows) continue;
+          const m = b * cols + a;
+          if (field[m] > 0 && lab[m] < 0) {
+            lab[m] = n;
+            stack.push(m);
+          }
+        }
+      }
+    }
+    size.push(count);
+  }
+  return { lab, size };
+}
+
+/** The land piece under a point (-1 = sea). @param {import('../src/field.js').Heightfield} hf @param {Int32Array} lab @param {{x:number,y:number}} p */
+const pieceAt = (hf, lab, p) => lab[Math.round(p.y / hf.cell) * hf.cols + Math.round(p.x / hf.cell)];
+
+/**
+ * Every Endeavors work on an island of its own: its summit dry, its land
+ * touching neither the main land nor another island; every main-land summit
+ * dry and on the main land; no island or region under the furniture.
+ * @param {Field} field @param {number} members @param {number} seed
+ */
+function proveArchipelago(field, members, seed) {
+  const a = /** @type {NonNullable<Field['archipelago']>} */ (field.archipelago);
+  expect(a, `no archipelago (seed ${seed})`).not.toBeNull();
+  expect(a.name).toBe(ARCHIPELAGO_NAME);
+  expect(a.islands.map((i) => i.id)).toEqual(ENDEAVORS.slice(0, members).map((e) => e.id));
+  const hf = field.heightfield;
+  const { lab, size } = landPieces(hf);
+  const main = size.indexOf(Math.max(...size));
+  const islandIds = new Set(a.islands.map((i) => i.id));
+
+  const pieces = a.islands.map((i) => pieceAt(hf, lab, i));
+  for (const [n, piece] of pieces.entries()) {
+    expect(piece, `${a.islands[n].id}: its summit is under water (seed ${seed})`).toBeGreaterThanOrEqual(0);
+    expect(piece, `${a.islands[n].id}: joined to the main land (seed ${seed})`).not.toBe(main);
+  }
+  expect(new Set(pieces).size, `two islands share one piece of land (seed ${seed})`).toBe(pieces.length);
+
+  // The islands are returned among the peaks, at their seats, with their rank.
+  for (const i of a.islands) {
+    const p = field.peaks.find((q) => q.id === i.id);
+    expect(p, `${i.id} is not among the peaks (seed ${seed})`).toBeDefined();
+    expect([p?.x, p?.y, p?.importance]).toEqual([i.x, i.y, i.importance]);
+  }
+
+  // The main land's summits: dry, on the main land, beyond the sinking's reach.
+  const reach = sinkReach(OPTS);
+  const r = a.region;
+  for (const p of field.peaks) {
+    if (islandIds.has(p.id)) continue;
+    expect(pieceAt(hf, lab, p), `${p.id}: a main-land summit off the main land (seed ${seed})`).toBe(main);
+    const dx = Math.max(r.x - p.x, 0, p.x - (r.x + r.w));
+    const dy = Math.max(r.y - p.y, 0, p.y - (r.y + r.h));
+    expect(Math.hypot(dx, dy), `${p.id}: inside the sinking's reach (seed ${seed})`).toBeGreaterThanOrEqual(reach);
+  }
+
+  // Nothing of the archipelago under the furniture; every disc inside the region, on the plate.
+  expect(r.x >= 0 && r.y >= 0 && r.x + r.w <= 1000 && r.y + r.h <= 620).toBe(true);
+  for (const f of furnitureReserves(LANDED_TUNERS)) {
+    expect(r.x < f.x + f.w && f.x < r.x + r.w && r.y < f.y + f.h && f.y < r.y + r.h, `the region is under the furniture (seed ${seed})`).toBe(false);
+  }
+  for (const i of a.islands) {
+    expect(i.x - i.reach >= r.x && i.x + i.reach <= r.x + r.w && i.y - i.reach >= r.y && i.y + i.reach <= r.y + r.h, `${i.id}: its disc leaves the region (seed ${seed})`).toBe(true);
+  }
+  // No main land inside the region: every piece of land there is an island's disc.
+  const { cols, cell } = hf;
+  for (let k = 0; k < hf.field.length; k++) {
+    if (hf.field[k] <= 0) continue;
+    const x = (k % cols) * cell;
+    const y = Math.floor(k / cols) * cell;
+    if (x < r.x || x > r.x + r.w || y < r.y || y > r.y + r.h) continue;
+    if (!a.islands.some((i) => Math.hypot(x - i.x, y - i.y) < i.reach)) {
+      expect.fail(`land at (${x}, ${y}) inside the region and outside every island's disc (seed ${seed})`);
+    }
+  }
+}
+
+describe.each(MODELS)('the Endeavor Archipelago across seeds — $members members', ({ members, indexer }) => {
+  describe.each(SEEDS)('seed %i', (seed) => {
+    const field = computeField(indexer, NEUTRAL, seed, OPTS);
+
+    it('every Endeavors work stands on an island of its own, apart from the main island and from the others', () => {
+      proveArchipelago(field, members, seed);
+    });
+
+    it('the same holds under a filter, with every island at its seat and every summit dry', () => {
+      const filtered = computeField(indexer, FILTERED, seed, OPTS);
+      proveArchipelago(filtered, members, seed);
+      expect(filtered.archipelago).toEqual(field.archipelago);
+    });
+
+    it('the essay on atmarcus.net is a town on atmarcus.net\'s island', () => {
+      const towns = computeTowns(indexer, NEUTRAL, field, OPTS);
+      const essay = towns.find((t) => t.id === ENDEAVORS_ESSAY);
+      expect(essay).toBeDefined();
+      const { lab } = landPieces(field.heightfield);
+      const island = /** @type {NonNullable<Field['archipelago']>} */ (field.archipelago).islands[0];
+      expect(island.id).toBe('atmarcus-net');
+      const seat = /** @type {{ x: number, y: number }} */ (essay?.seat);
+      expect(pieceAt(field.heightfield, lab, seat), `the essay's town is off its island (seed ${seed})`).toBe(pieceAt(field.heightfield, lab, island));
+      // And no other town has crossed the water onto an island.
+      const islandPieces = new Set(/** @type {NonNullable<Field['archipelago']>} */ (field.archipelago).islands.map((i) => pieceAt(field.heightfield, lab, i)));
+      for (const t of towns) {
+        if (t.id === ENDEAVORS_ESSAY) continue;
+        expect(islandPieces.has(pieceAt(field.heightfield, lab, t.seat)), `${t.id} is seated on an island (seed ${seed})`).toBe(false);
+      }
+    });
+  });
+});
+
+describe('a work joining or leaving the archipelago moves nothing on the main island', () => {
+  it.each(SEEDS)('seed %i: with one, three and four members the region and every main-land peak are the same', (seed) => {
+    const one = createIndexer(modelled(real, { members: 1 }));
+    const fields = [one, MODELS[0].indexer, MODELS[1].indexer].map((ix) => computeField(ix, NEUTRAL, seed, OPTS));
+    const ids = new Set(ENDEAVORS.map((e) => e.id));
+    const main = (/** @type {Field} */ f) => f.peaks.filter((p) => !ids.has(p.id));
+    expect(fields[1].archipelago?.region).toEqual(fields[0].archipelago?.region);
+    expect(fields[2].archipelago?.region).toEqual(fields[0].archipelago?.region);
+    expect(main(fields[1])).toEqual(main(fields[0]));
+    expect(main(fields[2])).toEqual(main(fields[0]));
+    expect(main(fields[0]).length).toBeGreaterThan(30);
+  });
+
+  it('seed 12345: nor does the essay, and the main land\'s ground outside the islands\' discs is the same sample for sample', () => {
+    const bare = createIndexer(modelled(real, { members: 3, essay: false }));
+    const three = computeField(MODELS[0].indexer, NEUTRAL, 12345, { ...OPTS, rivers: 0 });
+    const four = computeField(MODELS[1].indexer, NEUTRAL, 12345, { ...OPTS, rivers: 0 });
+    expect(computeField(bare, NEUTRAL, 12345, { ...OPTS, rivers: 0 }).heightfield.field).toEqual(three.heightfield.field);
+    const r = /** @type {NonNullable<Field['archipelago']>} */ (three.archipelago).region;
+    const { cols, cell } = three.heightfield;
+    for (let k = 0; k < three.heightfield.field.length; k++) {
+      const x = (k % cols) * cell;
+      const y = Math.floor(k / cols) * cell;
+      if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) continue;
+      if (three.heightfield.field[k] !== four.heightfield.field[k]) expect.fail(`the main land differs at (${x}, ${y})`);
+    }
+  });
+});
+
+describe('the real catalog, which has no Endeavors, is the map it was before ho-08.3', () => {
+  // Hashes taken from the code at b07ddc0 (the commit before this ho's build),
+  // at the landed dials: the heightfield, the peaks, the rivers' cells and the
+  // town seats.
+  it.each([
+    [12345, NEUTRAL, '43f6eeb3efe0262b'],
+    [7, NEUTRAL, 'fe9360a58140eb31'],
+    [2026, AGENCY, '397e3a58ff79ee8b'],
+  ])('seed %i', (seed, state, hash) => {
+    // The archipelago's dials are new; the old code was called without them.
+    const dials = Object.fromEntries(Object.entries(LANDED_TUNERS).filter(([k]) => !k.startsWith('island')));
+    const opts = townOptsFor(dials);
+    const field = computeField(realIndexer, state, seed, opts);
+    expect(field.archipelago).toBeNull();
+    const towns = computeTowns(realIndexer, state, field, opts);
+    const h = createHash('sha256');
+    h.update(Buffer.from(field.heightfield.field.buffer));
+    h.update(JSON.stringify(field.peaks));
+    h.update(JSON.stringify(field.water.rivers.map((r) => r.cells)));
+    h.update(JSON.stringify(towns.map((t) => [t.id, t.seat])));
+    expect(h.digest('hex').slice(0, 16)).toBe(hash);
+    // And the dials themselves change nothing where there is no archipelago.
+    expect(computeField(realIndexer, state, seed, OPTS).heightfield.field).toEqual(field.heightfield.field);
+  });
+});
+
+describe('the archipelago\'s edges', () => {
+  const indexer = MODELS[1].indexer;
+
+  it('with no sea there is no archipelago: Endeavors stands in the main scatter like any range', () => {
+    const field = computeField(indexer, NEUTRAL, 12345, { ...OPTS, seaFraction: 0 });
+    expect(field.archipelago).toBeNull();
+    expect(field.peaks.filter((p) => ENDEAVORS.some((e) => e.id === p.id))).toHaveLength(4);
+    expect(field.ranges.some((r) => r.id === ARCHIPELAGO)).toBe(true);
+  });
+
+  it('with furniture that leaves no stretch of edge there is no archipelago either', () => {
+    const field = computeField(indexer, NEUTRAL, 12345, { ...OPTS, reserves: [{ x: 0, y: 0, w: 1000, h: 620 }] });
+    expect(field.archipelago).toBeNull();
+  });
+
+  it('during the emergence the region is sea from the first frame, an island is absent until its work rises, and seats never move', () => {
+    const full = computeField(indexer, NEUTRAL, 7, OPTS);
+    const a = /** @type {NonNullable<Field['archipelago']>} */ (full.archipelago);
+    const none = computeField(indexer, NEUTRAL, 7, { ...OPTS, emergenceScale: (id) => (ENDEAVORS.some((e) => e.id === id) ? 0 : 1) });
+    expect(none.archipelago).toEqual(a);
+    expect(none.peaks.some((p) => ENDEAVORS.some((e) => e.id === p.id))).toBe(false);
+    const { cols, cell } = none.heightfield;
+    for (let k = 0; k < none.heightfield.field.length; k++) {
+      const x = (k % cols) * cell;
+      const y = Math.floor(k / cols) * cell;
+      if (x >= a.region.x && x <= a.region.x + a.region.w && y >= a.region.y && y <= a.region.y + a.region.h) {
+        expect(none.heightfield.field[k]).toBe(0);
+      }
+    }
+    const half = computeField(indexer, NEUTRAL, 7, { ...OPTS, emergenceScale: () => 0.5 });
+    expect(half.archipelago).toEqual(a);
+    const risen = half.peaks.find((p) => p.id === 'atmarcus-net');
+    const whole = full.peaks.find((p) => p.id === 'atmarcus-net');
+    expect(risen?.amplitude).toBeCloseTo(/** @type {number} */ (whole?.amplitude) / 2, 9);
+  });
+
+  it('an island\'s height is its importance × the island-height dial, and a filtered island keeps two sea levels', () => {
+    const field = computeField(indexer, NEUTRAL, 1, OPTS);
+    const at = (/** @type {Field} */ f, /** @type {string} */ id) => /** @type {number} */ (f.peaks.find((p) => p.id === id)?.amplitude);
+    expect(at(field, 'atmarcus-net')).toBeCloseTo(10 * LANDED_TUNERS.islandHeight, 9);
+    expect(at(field, 'blueprint-for-creativity')).toBeCloseTo(9 * LANDED_TUNERS.islandHeight, 9);
+    const sunk = computeField(indexer, FILTERED, 1, OPTS);
+    const sea = LANDED_TUNERS.waveThreshold * 10; // the tallest main-land work is a 10
+    expect(at(sunk, 'atmarcus-net')).toBeCloseTo(10 * LANDED_TUNERS.islandHeight * LANDED_TUNERS.relevanceFloor, 9);
+    expect(at(sunk, 'maitri-massage')).toBeCloseTo(2 * sea, 9); // 3 × 0.7 × 0.45 is under the floor
+  });
+
+  it('a catalog of nothing but Endeavors still stands them as islands (the plain scatter\'s branch)', () => {
+    const only = modelEndeavors({ ...real, families: [], works: real.works.filter((/** @type {any} */ w) => w.id === 'sageframe').map((/** @type {any} */ w) => ({ ...w, family: null, peak: null, peak_of: null, relationships: [] })) }, { members: 3, essay: false });
+    const field = computeField(createIndexer(only), NEUTRAL, 12345, OPTS);
+    expect(field.archipelago?.islands).toHaveLength(3);
+    const a = /** @type {NonNullable<Field['archipelago']>} */ (field.archipelago);
+    const sage = /** @type {{ x: number, y: number }} */ (field.peaks.find((p) => p.id === 'sageframe'));
+    const dx = Math.max(a.region.x - sage.x, 0, sage.x - (a.region.x + a.region.w));
+    const dy = Math.max(a.region.y - sage.y, 0, sage.y - (a.region.y + a.region.h));
+    expect(Math.hypot(dx, dy)).toBeGreaterThanOrEqual(sinkReach(OPTS));
+    // With no main land at all the sea is taken from the islands themselves.
+    const alone = modelEndeavors({ ...real, families: [], works: [real.works.find((/** @type {any} */ w) => w.id === 'sageframe')].map((/** @type {any} */ w) => ({ ...w, family: null, peak: null, peak_of: null, relationships: [] })) }, { members: 2, essay: false });
+    alone.works = alone.works.filter((/** @type {any} */ w) => w.id !== 'sageframe');
+    const lone = computeField(createIndexer(alone), NEUTRAL, 12345, OPTS);
+    expect(lone.archipelago?.islands).toHaveLength(2);
+    expect(lone.peaks).toHaveLength(2);
+  });
+
+  it('an essay that documents two Endeavors works seats on the island of the one it documents most strongly', () => {
+    const data = modelled(real, { members: 4 });
+    const essay = data.works.find((/** @type {any} */ w) => w.id === ENDEAVORS_ESSAY);
+    essay.relationships = [
+      { target: 'atmarcus-net', type: 'documents', strength: 1, articulated_in: null, note: null },
+      { target: 'blueprint-for-creativity', type: 'documents', strength: 3, articulated_in: null, note: null },
+    ];
+    const ix = createIndexer(data);
+    for (const seed of [12345, 99]) {
+      const field = computeField(ix, NEUTRAL, seed, OPTS);
+      const town = computeTowns(ix, NEUTRAL, field, OPTS).find((t) => t.id === ENDEAVORS_ESSAY);
+      const { lab } = landPieces(field.heightfield);
+      const blueprint = /** @type {NonNullable<Field['archipelago']>} */ (field.archipelago).islands.find((i) => i.id === 'blueprint-for-creativity');
+      expect(pieceAt(field.heightfield, lab, /** @type {any} */ (town).seat)).toBe(pieceAt(field.heightfield, lab, /** @type {any} */ (blueprint)));
+    }
+  });
+
+  it('the Interference-only model has no archipelago', () => {
+    expect(computeField(createIndexer(modelInterference(real)), NEUTRAL, 12345, OPTS).archipelago).toBeNull();
+  });
+});

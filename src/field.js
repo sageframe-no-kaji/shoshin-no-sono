@@ -418,7 +418,13 @@ export function buildHeightfield(peaks, seed, opts) {
  * holds still no matter how the ranges cluster.
  * @param {Heightfield} hf
  * @param {number} fraction sea level as a fraction of refMax (0 = no sea)
- * @param {{ ruggedness?: number, seed?: number, reserve?: { x: number, y: number, w: number, h: number }, feather?: number, refMax?: number }} [opts]
+ * `sink` (ho-08.3, the archipelago's region): a factor in [0, 1] the RAW
+ * ground is multiplied by at each point before the datum is taken — 0 sinks
+ * it to the sea floor, 1 leaves it alone. Unlike `reserve`, which scales
+ * what is already land and so leaves the shore standing on the rectangle's
+ * edge, sinking the raw ground lets the shoreline fall where the lowered
+ * terrain meets the sea, along its own contours.
+ * @param {{ ruggedness?: number, seed?: number, reserve?: { x: number, y: number, w: number, h: number }, feather?: number, refMax?: number, sink?: (x: number, y: number) => number }} [opts]
  * @returns {Heightfield}
  */
 export function applySeaDatum(hf, fraction, opts = {}) {
@@ -430,12 +436,13 @@ export function applySeaDatum(hf, fraction, opts = {}) {
   const w = 0.5 * sl; // envelope half-width in elevation units — the coast band
   const rsv = opts.reserve;
   const feather = opts.feather ?? 45;
+  const sink = opts.sink;
   const { cols, rows, cell } = hf;
   let max = 0;
   for (let j = 0; j < rows; j++) {
     for (let i = 0; i < cols; i++) {
       const k = j * cols + i;
-      let v = hf.field[k] - sl;
+      let v = (sink ? hf.field[k] * sink(i * cell, j * cell) : hf.field[k]) - sl;
       if (noise) {
         const env = Math.exp(-(v * v) / (2 * w * w));
         v += amp * noise(i / (cols - 1), j / (rows - 1)) * env;

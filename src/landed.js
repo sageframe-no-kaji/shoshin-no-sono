@@ -197,6 +197,14 @@ export const LANDED_TUNERS = Object.freeze({
   roseScale: 0.3, // 0 hides (landed by feel 2026-07-19)
   roseBorder: 0.6, // hairline on the disc reserve (landed by feel 2026-07-19)
   roseMargin: 10, // disc gap from the plate's right/bottom edges (landed by feel 2026-07-19)
+  // ho-08.3 — the Endeavor Archipelago. PROVISIONAL until the by-feel landing;
+  // the same numbers as ARCHIPELAGO_DEFAULTS in src/archipelago.js — the two move together.
+  islandScale: 0.3, // an island's footprint: the ordinary radius × this
+  islandHeight: 0.7, // an island's summit height: its importance × this
+  islandChannel: 28, // px of open water between islands, and to the region's edge
+  islandRegionW: 360, // the region's width, px
+  islandRegionH: 300, // the region's height, px
+  islandFeather: 32, // px: the width of the main land's roll down to the sea facing the islands
 });
 
 /** @typedef {Record<string, number>} Tuners */
