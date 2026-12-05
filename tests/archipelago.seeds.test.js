@@ -303,8 +303,9 @@ describe('the archipelago\'s edges', () => {
     expect(at(field, 'blueprint-for-creativity')).toBeCloseTo(5 * LANDED_TUNERS.islandHeight, 9);
     const sunk = computeField(indexer, FILTERED, 1, OPTS);
     const sea = LANDED_TUNERS.waveThreshold * 10; // the tallest main-land work is a 10
-    expect(at(sunk, 'atmarcus-net')).toBeCloseTo(6 * LANDED_TUNERS.islandHeight * LANDED_TUNERS.relevanceFloor, 9);
-    expect(at(sunk, 'maitri-massage')).toBeCloseTo(3 * sea, 9); // 3 × 1 × 0.45 is under the floor
+    // 6 × 0.83 × 0.45 is under the floor too, at the landed height.
+    expect(at(sunk, 'atmarcus-net')).toBeCloseTo(Math.max(6 * LANDED_TUNERS.islandHeight * LANDED_TUNERS.relevanceFloor, 3 * sea), 9);
+    expect(at(sunk, 'maitri-massage')).toBeCloseTo(3 * sea, 9); // 3 × 0.83 × 0.45 is under the floor
   });
 
   it('a catalog of nothing but Endeavors still stands them as islands (the plain scatter\'s branch)', () => {

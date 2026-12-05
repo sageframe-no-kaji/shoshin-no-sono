@@ -197,13 +197,12 @@ export const LANDED_TUNERS = Object.freeze({
   roseScale: 0.3, // 0 hides (landed by feel 2026-07-19)
   roseBorder: 0.6, // hairline on the disc reserve (landed by feel 2026-07-19)
   roseMargin: 10, // disc gap from the plate's right/bottom edges (landed by feel 2026-07-19)
-  // ho-08.3 — the Endeavor Archipelago. PROVISIONAL until the by-feel landing;
+  // ho-08.3 — the Endeavor Archipelago. LANDED BY FEEL 2026-12-05 (practitioner);
   // the same numbers as ARCHIPELAGO_DEFAULTS in src/archipelago.js — the two move together.
-  // Opened on the practitioner's first look (2026-12-05): small islands, 75% height, near each other.
-  islandScale: 0.2, // an island's footprint: the ordinary radius × this
-  islandHeight: 1, // an island's summit height: its importance × this (full height — the works carry modest importances instead)
+  islandScale: 0.18, // an island's footprint: the ordinary radius × this
+  islandHeight: 0.83, // an island's summit height: its importance × this
   islandChannel: 14, // px of open water between neighbouring islands
-  islandCurve: 8, // px the middle of the chain bows off a straight line (0 = straight)
+  islandCurve: 7, // px the middle of the chain bows off a straight line (0 = straight)
   islandCrater: 0.35, // the crater in the largest island's summit × its height (0 = none)
   islandLabel: 0.7, // an island work's label size × what its importance would give it on the main land
 });

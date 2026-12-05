@@ -48,15 +48,15 @@ import { mulberry32, hashSeed, preparePeaks, buildHeightfield, applySeaDatum, ma
  */
 
 /**
- * The archipelago's dials. PROVISIONAL until the by-feel landing; the tester's
- * defaults (`LANDED_TUNERS` in src/landed.js) are the same numbers — the two
- * move together.
+ * The archipelago's dials. LANDED BY FEEL 2026-12-05 (practitioner). The
+ * tester's defaults (`LANDED_TUNERS` in src/landed.js) are the same numbers —
+ * the two move together.
  */
 export const ARCHIPELAGO_DEFAULTS = Object.freeze({
-  islandScale: 0.2,
-  islandHeight: 1,
+  islandScale: 0.18,
+  islandHeight: 0.83,
   islandChannel: 14,
-  islandCurve: 8,
+  islandCurve: 7,
   islandCrater: 0.35,
   islandLabel: 0.7,
 });

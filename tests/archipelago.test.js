@@ -129,7 +129,7 @@ describe('seatIslands — an island chain along the strip', () => {
     expect(shrink).toBe(1);
     expect(islands[0].height).toBeCloseTo(6 * ARCHIPELAGO_DEFAULTS.islandHeight, 9);
     expect(islands[0].radius).toBeCloseTo((12 + 6 * 8) * ARCHIPELAGO_DEFAULTS.islandScale, 9);
-    expect(islands[1].height).toBeCloseTo(ISLAND_FLOOR * SEA, 9); // 1 × 1 is under three sea levels
+    expect(islands[1].height).toBeCloseTo(ISLAND_FLOOR * SEA, 9); // 1 × 0.83 is under three sea levels
     expect(islands[1].reach).toBeGreaterThan(0);
     const tall = seatIslands([{ id: 'a', importance: 6 }], top, 5, SEA, { islandHeight: 1.5 }).islands[0];
     expect(tall.reach).toBeGreaterThan(islands[0].reach);
