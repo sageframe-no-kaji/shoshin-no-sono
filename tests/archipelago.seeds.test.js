@@ -194,7 +194,7 @@ describe('a work joining or leaving the archipelago moves nothing on the main is
 });
 
 describe('the real catalog, which has no Endeavors, is the map it was before ho-08.3', () => {
-  // Hashes taken from the code at b07ddc0 (the commit before this ho's build),
+  // Hashes taken from the code at 8282b50 (the commit before this ho's build),
   // at the landed dials: the heightfield, the peaks, the rivers' cells and the
   // town seats.
   it.each([
