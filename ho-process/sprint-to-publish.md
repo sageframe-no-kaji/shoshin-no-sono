@@ -208,8 +208,10 @@ trail the launch. Required path, in order: close ho-08 (§1) → the verso (§2)
       set straight; islands stay islands under a filter; an essay's town
       stands on its island; antagonist review yes. Measured: the projection
       lists three members today (Blueprint at launch), and the ventures carry
-      no importance, which this repo's validator requires (upstream, before
-      the cutover). Next: build it.
+      no importance, which this repo's validator requires. IMPORTANCES RULED
+      the same day (practitioner): atmarcus.net 10, Blueprint for Creativity
+      9, Alone Together 7, Maitri Massage 3 — logged in the ho, the fixture
+      uses them, keisaku told to write them upstream. Next: build it.
 - [x] **Build ho-08.2 — the capital and the towns.** BUILT 2026-12-04
       (`445791d`, `d982b01`, `7f2e11c`): the venue query, the capital on the
       lake shore, Medium and the hamlet beside it, river towns, boroughs,
