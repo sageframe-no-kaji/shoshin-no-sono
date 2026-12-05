@@ -409,15 +409,22 @@ export function computeField(indexer, state, seed, opts = {}) {
   // pass). The islands take no part in it: a work joining the archipelago
   // moves no shoreline on the main land.
   const refMax = active.reduce((m, p) => Math.max(m, p.amplitude), 0);
-  const heightfield = applySeaDatum(rawHeightfield([...active, ...saddles], seed, opts), seaFraction, {
-    ruggedness: opts.coastRuggedness ?? 0,
-    seed,
-    refMax,
-    // The main land yields the islands their water: its raw ground is sunk
-    // to the sea floor around the chain and out to the plate's edge, so the
-    // shore facing the islands follows them.
-    ...(region && seating ? { sink: regionSink(region, seating.islands, seed, opts) } : {}),
-  });
+  const raw = rawHeightfield([...active, ...saddles], seed, opts);
+  // The main land yields the islands their water: its raw ground is sunk to
+  // the sea floor around the chain and out to the plate's edge, before the
+  // datum is taken, so the shore facing the islands follows them. Done here,
+  // on the Cartographer's own copy of the ground, and not inside the field
+  // module: the practitioner's browser ran a cached field.js that knew
+  // nothing of the sinking, and the main land stood straight through the
+  // islands (2026-12-05).
+  if (region && seating) {
+    const sink = regionSink(region, seating.islands, seed, opts);
+    const { cols, rows, cell } = raw;
+    for (let j = 0; j < rows; j++) {
+      for (let i = 0; i < cols; i++) raw.field[j * cols + i] *= sink(i * cell, j * cell);
+    }
+  }
+  const heightfield = applySeaDatum(raw, seaFraction, { ruggedness: opts.coastRuggedness ?? 0, seed, refMax });
   if (region) raiseIslands(heightfield, islandsNow, seed, islandSea, opts);
 
   // The returned peaks, in catalog order: the main land's and the islands'

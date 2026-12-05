@@ -6,13 +6,12 @@
  *   archipelagoRegions the strips of sea the chain could stand in — against
  *                      the top edge in the upper left, or the bottom edge in
  *                      the lower middle — in the seed's order of preference
- *   seatIslands        stands one island per work in a line along the strip,
- *                      the largest at one end, on a gentle arc
- *   regionSink         the factor that sinks the main land's raw ground to
- *                      the sea floor across the strip (applySeaDatum's `sink`)
+ *   seatIslands        stands one island per work in a straight line along
+ *                      the strip, the largest at one end
+ *   regionSink         the factor the Cartographer multiplies the main land's
+ *                      raw ground by, to sink it around the chain
  *   raiseIslands       raises the islands' own profiles into that field, the
  *                      largest with a crater
- *   labelSeat          the widest water among the islands for the name
  *
  * The strip is a FIXED size (the practitioner's first look, 2026-12-05: with
  * its size on dials a small change re-arranged the whole map and could leave
@@ -53,11 +52,11 @@ import { mulberry32, hashSeed, preparePeaks, buildHeightfield, applySeaDatum, ma
  * move together.
  */
 export const ARCHIPELAGO_DEFAULTS = Object.freeze({
-  islandScale: 0.13,
-  islandHeight: 0.75,
+  islandScale: 0.2,
+  islandHeight: 1,
   islandChannel: 14,
   islandCrater: 0.35,
-  islandLabel: 0.5,
+  islandLabel: 0.7,
 });
 
 /** The dials that decide the archipelago — for callers that key a memo on them. */
@@ -240,13 +239,12 @@ function landReach(p, height, sea, summitExp) {
 }
 
 /**
- * Stand one island per work in a line along the strip — an island chain, the
- * largest at one end and the rest trailing off it by size, on a gentle arc.
+ * Stand one island per work in a straight line along the strip — an island
+ * chain, the largest at one end and the rest trailing off it by size.
  * Neighbours keep their two reaches plus the channel between their summits;
  * every disc keeps clear of the plate's edge, of the strip's ends and of its
  * inner side, where the main land's shore begins. The seed chooses which end
- * the largest stands at, where along the strip the chain lies, and which way
- * the arc bows. When the chain is too long or too deep for the strip, every
+ * the largest stands at and where along the strip the chain lies. When the chain is too long or too deep for the strip, every
  * island is shrunk by the same factor until it fits — so any count is
  * seated, and the strip never grows. Deterministic from the seed; nothing
  * here depends on the filter.
@@ -300,18 +298,18 @@ export function seatIslands(works, region, seed, sea, opts) {
   const total = lengthOf(order);
   const start = region.x + END_INSET + Math.max(0, room.along - total) * rng();
   const leftward = rng() < 0.5; // the largest stands at the strip's right end, the chain trailing left
-  const bow = rng() < 0.5; // the arc bows toward the main land (else toward the plate's edge)
+  const line = EDGE_INSET + (order[0]?.reach ?? 0); // the depth of the line: the largest island against the edge inset
+  const wobble = [0, 1, 2, 3].map(() => (rng() - 0.5) * 5);
   let u = 0;
   order.forEach((isl, n) => {
     u += isl.reach;
     const along = leftward ? total - u : u;
-    // Depth in from the plate's edge: between the disc touching the edge inset
-    // and touching the offshore line, by where the island sits on the arc.
+    // A straight line (practitioner, 2026-12-05: an arc makes no geological
+    // sense beside the main land): every summit at the depth the largest
+    // island needs, give or take a couple of px so the line is not ruled.
     const lo = EDGE_INSET + isl.reach;
     const hi = Math.max(lo, region.h - OFFSHORE - isl.reach);
-    const t = order.length > 1 ? n / (order.length - 1) : 0.5;
-    const arc = Math.sin(Math.PI * (0.15 + 0.7 * t)); // 0.45 at the ends, 1 at the middle
-    const v = lo + (hi - lo) * (bow ? arc : 1 - arc);
+    const v = Math.max(lo, Math.min(hi, line + (n === 0 ? 0 : wobble[n % wobble.length])));
     isl.x = start + along;
     isl.y = atBottom ? region.y + region.h - v : region.y + v;
     u += isl.reach + ch;
@@ -377,34 +375,4 @@ export function raiseIslands(hf, islands, seed, sea, opts) {
   }
   hf.max = max;
   return hf;
-}
-
-/**
- * Where a label box of the given size sits among the islands: the position
- * inside the region that keeps the box farthest from every island's disc.
- * `clearance` is that distance in px — negative when the box must overlap an
- * island wherever it goes.
- * @param {Rect} region
- * @param {{ x: number, y: number, reach: number }[]} islands
- * @param {number} w box width @param {number} h box height
- * @returns {{ x: number, y: number, clearance: number }} the box's centre
- */
-export function labelSeat(region, islands, w, h) {
-  const x0 = region.x + Math.min(w, region.w) / 2;
-  const x1 = region.x + region.w - Math.min(w, region.w) / 2;
-  const y0 = region.y + Math.min(h, region.h) / 2;
-  const y1 = region.y + region.h - Math.min(h, region.h) / 2;
-  let best = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, clearance: -Infinity };
-  for (let y = y0; y <= y1; y += 6) {
-    for (let x = x0; x <= x1; x += 6) {
-      let clearance = Infinity;
-      for (const isl of islands) {
-        const dx = Math.max(Math.abs(isl.x - x) - w / 2, 0);
-        const dy = Math.max(Math.abs(isl.y - y) - h / 2, 0);
-        clearance = Math.min(clearance, Math.hypot(dx, dy) - isl.reach);
-      }
-      if (clearance > best.clearance) best = { x, y, clearance };
-    }
-  }
-  return best;
 }

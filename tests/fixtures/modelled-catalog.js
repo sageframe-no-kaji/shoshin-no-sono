@@ -39,15 +39,18 @@ export function modelInterference(real) {
 }
 
 /**
- * The Endeavors works at the importances the practitioner ruled (2026-12-04).
+ * The Endeavors works at the importances the practitioner ruled (2026-12-05,
+ * superseding the 10 / 9 / 7 / 3 of the day before): modest importances at
+ * full island height, so a work's name is never set large — not even in the
+ * emergence, before the island stands. Maitri Massage keeps its 3.
  * The first three are the members keisaku's projection lists today; Blueprint
  * for Creativity joins when it launches.
  */
 export const ENDEAVORS = Object.freeze([
-  { id: 'atmarcus-net', name: 'atmarcus.net', importance: 10 },
-  { id: 'alone-together', name: 'Alone Together', importance: 7 },
+  { id: 'atmarcus-net', name: 'atmarcus.net', importance: 6 },
+  { id: 'alone-together', name: 'Alone Together', importance: 4 },
   { id: 'maitri-massage', name: 'Maitri Massage', importance: 3 },
-  { id: 'blueprint-for-creativity', name: 'Blueprint for Creativity', importance: 9 },
+  { id: 'blueprint-for-creativity', name: 'Blueprint for Creativity', importance: 5 },
 ]);
 
 /** The modelled essay that documents an Endeavors work — a town on its island. */

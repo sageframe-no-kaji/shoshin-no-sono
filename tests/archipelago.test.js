@@ -10,7 +10,6 @@ import {
   STRIP,
   SHORE_FEATHER,
   raiseIslands,
-  labelSeat,
 } from '../src/archipelago.js';
 import { buildHeightfield, applySeaDatum } from '../src/field.js';
 
@@ -99,26 +98,25 @@ describe('seatIslands — an island chain along the strip', () => {
     }
   });
 
-  it('the seed chooses the end the largest stands at and the way the arc bows', () => {
+  it('the line is straight: every summit within a few px of one depth; the seed chooses the end the largest stands at', () => {
     const ends = new Set();
-    const bows = new Set();
     for (let seed = 1; seed <= 24; seed++) {
       const { islands } = seatIslands(WORKS, top, seed, SEA);
       ends.add(islands[0].x < islands[3].x);
-      bows.add(islands[1].y > islands[3].y);
+      const ys = islands.map((i) => i.y);
+      expect(Math.max(...ys) - Math.min(...ys)).toBeLessThanOrEqual(6);
     }
     expect(ends.size).toBe(2);
-    expect(bows.size).toBe(2);
   });
 
   it('an island\'s height is its importance × the island height, never under the floor; its radius the ordinary radius × the scale', () => {
-    const { islands, shrink } = seatIslands([{ id: 'a', importance: 10 }, { id: 'z', importance: 1 }], top, 5, SEA);
+    const { islands, shrink } = seatIslands([{ id: 'a', importance: 6 }, { id: 'z', importance: 1 }], top, 5, SEA);
     expect(shrink).toBe(1);
-    expect(islands[0].height).toBeCloseTo(10 * ARCHIPELAGO_DEFAULTS.islandHeight, 9);
-    expect(islands[0].radius).toBeCloseTo((12 + 10 * 8) * ARCHIPELAGO_DEFAULTS.islandScale, 9);
-    expect(islands[1].height).toBeCloseTo(ISLAND_FLOOR * SEA, 9); // 1 × 0.75 is under three sea levels
+    expect(islands[0].height).toBeCloseTo(6 * ARCHIPELAGO_DEFAULTS.islandHeight, 9);
+    expect(islands[0].radius).toBeCloseTo((12 + 6 * 8) * ARCHIPELAGO_DEFAULTS.islandScale, 9);
+    expect(islands[1].height).toBeCloseTo(ISLAND_FLOOR * SEA, 9); // 1 × 1 is under three sea levels
     expect(islands[1].reach).toBeGreaterThan(0);
-    const tall = seatIslands([{ id: 'a', importance: 10 }], top, 5, SEA, { islandHeight: 1 }).islands[0];
+    const tall = seatIslands([{ id: 'a', importance: 6 }], top, 5, SEA, { islandHeight: 1.5 }).islands[0];
     expect(tall.reach).toBeGreaterThan(islands[0].reach);
   });
 
@@ -253,28 +251,6 @@ describe('the volcano — a crater in the tallest island', () => {
     // The dial is held to half the island's height.
     const deep = raiseIslands(plate(), now, 11, SEA, { islandScale: 0.3, islandCrater: 5 });
     expect(at(deep, islands[0])).toBeGreaterThan(at(flat, islands[0]) * 0.45);
-  });
-});
-
-describe('labelSeat — the widest water among the islands', () => {
-  const region = { x: 0, y: 0, w: 360, h: 300 };
-
-  it('keeps the box inside the region and as far from the islands as it can be', () => {
-    const islands = [{ x: 80, y: 80, reach: 60 }, { x: 280, y: 90, reach: 50 }];
-    const at = labelSeat(region, islands, 120, 30);
-    expect(at.x - 60).toBeGreaterThanOrEqual(0);
-    expect(at.x + 60).toBeLessThanOrEqual(360);
-    expect(at.y + 15).toBeLessThanOrEqual(300);
-    expect(at.y).toBeGreaterThan(180); // the open water is below both islands
-    expect(at.clearance).toBeGreaterThan(40);
-  });
-
-  it('reports a negative clearance when the box must overlap an island, and centres a box wider than the region', () => {
-    const at = labelSeat(region, [{ x: 180, y: 150, reach: 400 }], 120, 30);
-    expect(at.clearance).toBeLessThan(0);
-    const wide = labelSeat(region, [], 900, 900);
-    expect([wide.x, wide.y]).toEqual([180, 150]);
-    expect(wide.clearance).toBe(Infinity);
   });
 });
 

@@ -280,12 +280,12 @@ describe('the archipelago\'s edges', () => {
   it('an island\'s height is its importance × the island-height dial, and a filtered island keeps three sea levels', () => {
     const field = computeField(indexer, NEUTRAL, 1, OPTS);
     const at = (/** @type {Field} */ f, /** @type {string} */ id) => /** @type {number} */ (f.peaks.find((p) => p.id === id)?.amplitude);
-    expect(at(field, 'atmarcus-net')).toBeCloseTo(10 * LANDED_TUNERS.islandHeight, 9);
-    expect(at(field, 'blueprint-for-creativity')).toBeCloseTo(9 * LANDED_TUNERS.islandHeight, 9);
+    expect(at(field, 'atmarcus-net')).toBeCloseTo(6 * LANDED_TUNERS.islandHeight, 9);
+    expect(at(field, 'blueprint-for-creativity')).toBeCloseTo(5 * LANDED_TUNERS.islandHeight, 9);
     const sunk = computeField(indexer, FILTERED, 1, OPTS);
     const sea = LANDED_TUNERS.waveThreshold * 10; // the tallest main-land work is a 10
-    expect(at(sunk, 'atmarcus-net')).toBeCloseTo(10 * LANDED_TUNERS.islandHeight * LANDED_TUNERS.relevanceFloor, 9);
-    expect(at(sunk, 'maitri-massage')).toBeCloseTo(3 * sea, 9); // 3 × 0.75 × 0.45 is under the floor
+    expect(at(sunk, 'atmarcus-net')).toBeCloseTo(6 * LANDED_TUNERS.islandHeight * LANDED_TUNERS.relevanceFloor, 9);
+    expect(at(sunk, 'maitri-massage')).toBeCloseTo(3 * sea, 9); // 3 × 1 × 0.45 is under the floor
   });
 
   it('a catalog of nothing but Endeavors still stands them as islands (the plain scatter\'s branch)', () => {

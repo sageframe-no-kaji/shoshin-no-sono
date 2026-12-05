@@ -200,11 +200,11 @@ export const LANDED_TUNERS = Object.freeze({
   // ho-08.3 — the Endeavor Archipelago. PROVISIONAL until the by-feel landing;
   // the same numbers as ARCHIPELAGO_DEFAULTS in src/archipelago.js — the two move together.
   // Opened on the practitioner's first look (2026-12-05): small islands, 75% height, near each other.
-  islandScale: 0.13, // an island's footprint: the ordinary radius × this
-  islandHeight: 0.75, // an island's summit height: its importance × this
+  islandScale: 0.2, // an island's footprint: the ordinary radius × this
+  islandHeight: 1, // an island's summit height: its importance × this (full height — the works carry modest importances instead)
   islandChannel: 14, // px of open water between neighbouring islands
   islandCrater: 0.35, // the crater in the largest island's summit × its height (0 = none)
-  islandLabel: 0.5, // an island work's label size × what its importance would give it on the main land
+  islandLabel: 0.7, // an island work's label size × what its importance would give it on the main land
 });
 
 /** @typedef {Record<string, number>} Tuners */

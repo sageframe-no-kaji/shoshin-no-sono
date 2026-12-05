@@ -90,6 +90,8 @@ const indexer = createIndexer(
     : (await import('../tests/fixtures/modelled-catalog.js')).modelled(catalogData, { members: Number(modelChoice) }),
 );
 const gate = createGate(window);
+/** The works that stand as islands when there is a sea (ho-08.3) — their names are set small. */
+const ISLAND_WORKS = new Set(indexer.familyMembers(ARCHIPELAGO).map((w) => w.id));
 const carto = createCartographer(indexer, gate);
 window.indexer = indexer;
 
@@ -819,10 +821,13 @@ const stepTerrain = (step) => {
 const nameEl = (p) => {
   const w = indexer.getWork(p.id);
   if (!w) return '';
-  const scale = peakNameScale(p.importance, {
-    peakLabelScale: tuners.peakLabelScale,
-    importanceScale: tuners.importanceScale,
-  });
+  // An island work's name is set small here too — the emergence writes names
+  // through this, not through the collision layer (ho-08.3).
+  const scale =
+    peakNameScale(p.importance, {
+      peakLabelScale: tuners.peakLabelScale,
+      importanceScale: tuners.importanceScale,
+    }) * (ISLAND_WORKS.has(p.id) ? tuners.islandLabel : 1);
   const label = peakLabel(p.x, p.y - 12, w.name, w.native_script, scale, labelOpts());
   // ease-in-out for a smooth swell rather than a quick pop (ho-07.6).
   return `<g style="opacity:0;animation:emgIn ${tuners.nameFadeMs}ms ease-in-out ${tuners.nameDelayMs}ms forwards;">${label}</g>`;

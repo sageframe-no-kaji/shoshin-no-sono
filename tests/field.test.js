@@ -247,23 +247,3 @@ describe('heightAt — peak composition (blendExp, the range-pass re-land)', () 
     expect(max).toBeLessThan(9 * 1.35); // sum would have neared 20+
   });
 });
-
-describe('applySeaDatum — sinking the raw ground (ho-08.3)', () => {
-  const mk = () => buildHeightfield([{ id: 'a', importance: 10, amplitude: 10, x: 500, y: 310 }], 3, { noiseWeight: 0 });
-
-  it('a sink of 1 everywhere changes nothing; a sink of 0 leaves only sea', () => {
-    const plain = applySeaDatum(mk(), 0.1);
-    expect(applySeaDatum(mk(), 0.1, { sink: () => 1 }).field).toEqual(plain.field);
-    const sunk = applySeaDatum(mk(), 0.1, { sink: () => 0 });
-    expect(sunk.max).toBe(0);
-    expect(sunk.field.every((v) => v === 0)).toBe(true);
-  });
-
-  it('sinks the ground before the datum is taken: halved ground stands at half its height less the sea level', () => {
-    const plain = mk();
-    const k = Math.round(310 / plain.cell) * plain.cols + Math.round(500 / plain.cell);
-    const raw = plain.field[k];
-    const half = applySeaDatum(mk(), 0.1, { sink: (x) => (x < 600 ? 0.5 : 1), refMax: 10 });
-    expect(half.field[k]).toBeCloseTo(raw * 0.5 - 1, 9);
-  });
-});

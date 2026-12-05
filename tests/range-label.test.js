@@ -100,40 +100,46 @@ describe('rangeNameLayer — eponymous suppression', () => {
   });
 });
 
-describe('archipelagoNameSvg — the archipelago named among its islands (ho-08.3)', () => {
+describe('archipelagoNameSvg — the archipelago named on an arc beside its chain (ho-08.3)', () => {
   const nameOpts = { ...opts, rangeNameScale: 1, rangeNameInk: 0.8 };
-  const region = { x: 0, y: 0, w: 360, h: 300 };
+  const chain = [{ x: 400, y: 580, reach: 24 }, { x: 460, y: 584, reach: 18 }, { x: 510, y: 588, reach: 12 }];
+  const bottom = { name: 'the Endeavor Archipelago', region: { x: 300, y: 524, w: 300, h: 96 }, islands: chain };
+  /** The arc's start, control and end. @param {string} svg */
+  const arc = (svg) => (/d="M([\d.]+) ([\d.]+) Q([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+)"/.exec(svg) ?? []).slice(1).map(Number);
 
-  it('draws nothing without an archipelago, or with the range names off', () => {
-    const a = { name: 'the Endeavor Archipelago', region, islands: [] };
+  it('draws nothing without an archipelago, without islands, or with the range names off', () => {
     expect(archipelagoNameSvg(null, nameOpts)).toBe('');
-    expect(archipelagoNameSvg(a, { ...nameOpts, rangeNameScale: 0 })).toBe('');
-    expect(archipelagoNameSvg(a, { ...nameOpts, rangeNameInk: 0 })).toBe('');
+    expect(archipelagoNameSvg({ ...bottom, islands: [] }, nameOpts)).toBe('');
+    expect(archipelagoNameSvg(bottom, { ...nameOpts, rangeNameScale: 0 })).toBe('');
+    expect(archipelagoNameSvg(bottom, { ...nameOpts, rangeNameInk: 0 })).toBe('');
   });
 
-  it('sets the name straight, in capitals, in the range register, on one line where one line clears the islands', () => {
-    const svg = archipelagoNameSvg({ name: 'the Endeavor Archipelago', region, islands: [{ x: 60, y: 60, reach: 30 }] }, nameOpts);
-    expect(svg.match(/<text/g)).toHaveLength(1);
-    expect(svg).toContain('>THE ENDEAVOR ARCHIPELAGO</text>');
+  it('sets the name in capitals, in the range register, on an arc landward of a chain at the bottom edge, bowing away from it', () => {
+    const svg = archipelagoNameSvg(bottom, nameOpts);
+    expect(svg).toContain('>THE ENDEAVOR ARCHIPELAGO</textPath>');
     expect(svg).toContain('letter-spacing:0.32em');
-    expect(svg).toContain('text-anchor="middle"');
-    expect(svg).not.toContain('textPath'); // straight, not arced
     expect(svg).toContain('opacity="0.80"');
+    const [x0, y0, cx, cy, x3, y3] = arc(svg);
+    expect(y0).toBe(y3);
+    expect(y0).toBeLessThan(580 - 24); // above every island's disc: landward of a bottom chain
+    expect(cy).toBeLessThan(y0); // the middle bows farther from the islands
+    expect(cx).toBeCloseTo((x0 + x3) / 2, 5);
+    expect(x3 - x0).toBeGreaterThan(200); // wide enough for the name
   });
 
-  it('breaks the name in two at its last space where one line cannot clear the islands and two sit freer', () => {
-    // Two islands side by side leave a gap too narrow for the whole name.
-    const islands = [{ x: 70, y: 150, reach: 68 }, { x: 290, y: 150, reach: 68 }];
-    const svg = archipelagoNameSvg({ name: 'the Endeavor Archipelago', region: { x: 0, y: 80, w: 360, h: 140 }, islands }, nameOpts);
-    expect(svg.match(/<text/g)).toHaveLength(2);
-    expect(svg).toContain('>THE ENDEAVOR</text>');
-    expect(svg).toContain('>ARCHIPELAGO</text>');
-    const ys = [...svg.matchAll(/ y="([\d.]+)"/g)].map((m) => Number(m[1]));
-    expect(ys[1]).toBeGreaterThan(ys[0]);
+  it('beside a chain at the top edge the arc lies below the islands and bows downward', () => {
+    const top = { name: 'the Endeavor Archipelago', region: { x: 100, y: 0, w: 300, h: 96 }, islands: chain.map((i) => ({ ...i, y: 620 - i.y })) };
+    const [, y0, , cy] = arc(archipelagoNameSvg(top, nameOpts));
+    expect(y0).toBeGreaterThan(40 + 24);
+    expect(cy).toBeGreaterThan(y0);
   });
 
-  it('a name of one word stays on one line whatever the room', () => {
-    const svg = archipelagoNameSvg({ name: 'Archipelago', region, islands: [{ x: 180, y: 150, reach: 400 }] }, nameOpts);
-    expect(svg.match(/<text/g)).toHaveLength(1);
+  it('keeps the arc on the plate when the chain stands near its side', () => {
+    const edge = { ...bottom, islands: chain.map((i) => ({ ...i, x: i.x - 380 })) };
+    const [x0] = arc(archipelagoNameSvg(edge, nameOpts));
+    expect(x0).toBeGreaterThanOrEqual(8);
+    const right = { ...bottom, islands: chain.map((i) => ({ ...i, x: i.x + 470 })) };
+    const [, , , , x3] = arc(archipelagoNameSvg(right, nameOpts));
+    expect(x3).toBeLessThanOrEqual(992);
   });
 });
