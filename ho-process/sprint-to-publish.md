@@ -199,7 +199,17 @@ trail the launch. Required path, in order: close ho-08 (§1) → the verso (§2)
       (practitioner): a later ho of its own (ho-08.3), after ho-08.2. It
       changes the range layout; the Endeavors works are not in the catalog
       until the cutover, so it is built and proven against the modelled
-      catalog.
+      catalog. AUTHORED 2026-12-04
+      (`ho-process/hos/ho-08.3-the-endeavor-archipelago.md`); its eight Think
+      questions RULED the same day, every recommendation taken: a seeded sea
+      region the main land is rolled down across; compact islands on an
+      `island scale` dial; channels made by the field; Endeavors out of the
+      main scatter, by name (`ARCHIPELAGO`); the name in the range register,
+      set straight; islands stay islands under a filter; an essay's town
+      stands on its island; antagonist review yes. Measured: the projection
+      lists three members today (Blueprint at launch), and the ventures carry
+      no importance, which this repo's validator requires (upstream, before
+      the cutover). Next: build it.
 - [x] **Build ho-08.2 — the capital and the towns.** BUILT 2026-12-04
       (`445791d`, `d982b01`, `7f2e11c`): the venue query, the capital on the
       lake shore, Medium and the hamlet beside it, river towns, boroughs,
