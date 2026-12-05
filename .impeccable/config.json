@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "cartography.html"
+        ],
+        "createdAt": "2026-12-05T05:12:48.263Z",
+        "reason": "user confirmed: the tester page's panel styling is to be ignored (2026-12-05)"
+      },
+      {
+        "rule": "tiny-text",
+        "value": "*",
+        "files": [
+          "cartography.html"
+        ],
+        "createdAt": "2026-12-05T05:12:48.335Z",
+        "reason": "user confirmed: the tester page's panel styling is to be ignored (2026-12-05)"
+      }
+    ]
+  }
+}
