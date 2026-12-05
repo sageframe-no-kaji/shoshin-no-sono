@@ -256,6 +256,7 @@ export function rangeMeta(indexer) {
  * @property {{ x: number, y: number, w: number, h: number }} region the stretch of sea the main land gives up
  * @property {import('./archipelago.js').Island[]} islands every work's island as seated — filter-independent
  * @property {number} shrink below 1 when the islands were shrunk to fit the region
+ * @property {boolean} overflow the islands are more than the strip holds, even at their least size and in rows
  */
 
 /**
@@ -337,32 +338,15 @@ export function computeField(indexer, state, seed, opts = {}) {
     // range cannot be seated around a strip just anywhere — on seed 5150
     // Kekkai once had no legal seat and Voice DNA was drowned). Should none
     // allow even that, the seed's first choice stands.
-    let layout = layoutRanges(units, singles, seed, opts);
+    const natural = layoutRanges(units, singles, seed, opts);
+    let layout = natural;
     if (offshore) {
       const pad = feather + KEEP_OUT_STANDOFF;
-      /** How far the nearest summit stands from a strip. @param {{ x: number, y: number, w: number, h: number }} r */
-      const room = (r) => {
-        let near = Infinity;
-        for (const p of layout.pos.values()) {
-          near = Math.min(near, Math.hypot(Math.max(r.x - p.x, 0, p.x - (r.x + r.w)), Math.max(r.y - p.y, 0, p.y - (r.y + r.h))));
-        }
-        return near;
-      };
-      let emptiest = regions[0];
-      for (const r of regions) if (room(r) > room(emptiest)) emptiest = r;
-      if (room(emptiest) >= pad) {
-        region = emptiest;
-      } else {
-        for (let r = 0; r < regions.length; r++) {
-          const tried = layoutRanges(units, singles, seed, { ...opts, keepOut: [regions[r]], keepOutPad: pad });
-          if (r === 0) layout = tried;
-          if (tried.clear) {
-            layout = tried;
-            region = regions[r];
-            break;
-          }
-        }
-      }
+      const chosen = chooseStrip(regions, natural, pad, (r) =>
+        layoutRanges(units, singles, seed, { ...opts, keepOut: [r], keepOutPad: pad }),
+      );
+      region = chosen.region;
+      layout = chosen.layout;
     }
     connectors = layout.connectors;
     positioned = works.map((w) => {
@@ -465,8 +449,49 @@ export function computeField(indexer, state, seed, opts = {}) {
   const water = fieldWater(indexer, state, seed, opts, allWorks, peaks, heightfield, refMax);
   /** @type {CartographyArchipelago | null} */
   const archipelago =
-    region && seating ? { name: ARCHIPELAGO_NAME, region, islands: seating.islands, shrink: seating.shrink } : null;
+    region && seating
+      ? { name: ARCHIPELAGO_NAME, region, islands: seating.islands, shrink: seating.shrink, overflow: seating.overflow }
+      : null;
   return { peaks, heightfield, seed, ranges: rangeMeta(indexer), crests, water, archipelago };
+}
+
+/**
+ * Choose the strip the chain stands in, and the main land's layout with it.
+ *
+ *   1. Where the main land already leaves room: of the candidate strips no
+ *      summit of the natural layout comes within `pad` of, the emptiest. The
+ *      main land keeps its natural layout.
+ *   2. Else room is made: the first candidate, in the seed's order, the
+ *      scatter can keep every summit out of (`withKeepOut`).
+ *   3. Else — no candidate can be cleared — the emptiest strip and the
+ *      natural layout. Nothing is forced to a seat it has no room for (the
+ *      keep-out's own fallback would stand an unseated range at the plate's
+ *      corner — review F5); a summit may then stand nearer the islands'
+ *      water than `pad`, and the sinking around the chain takes what it takes.
+ * @template {{ pos: Map<string, { x: number, y: number }>, clear: boolean }} L
+ * @param {{ x: number, y: number, w: number, h: number }[]} regions candidates, at least one
+ * @param {L} natural the layout with no keep-out
+ * @param {number} pad how far a summit must stand from the strip
+ * @param {(r: { x: number, y: number, w: number, h: number }) => L} withKeepOut the layout kept out of a strip
+ * @returns {{ region: { x: number, y: number, w: number, h: number }, layout: L, how: 'room' | 'made' | 'last' }}
+ */
+export function chooseStrip(regions, natural, pad, withKeepOut) {
+  /** How far the nearest summit stands from a strip. @param {{ x: number, y: number, w: number, h: number }} r */
+  const room = (r) => {
+    let near = Infinity;
+    for (const p of natural.pos.values()) {
+      near = Math.min(near, Math.hypot(Math.max(r.x - p.x, 0, p.x - (r.x + r.w)), Math.max(r.y - p.y, 0, p.y - (r.y + r.h))));
+    }
+    return near;
+  };
+  let emptiest = regions[0];
+  for (const r of regions) if (room(r) > room(emptiest)) emptiest = r;
+  if (room(emptiest) >= pad) return { region: emptiest, layout: natural, how: 'room' };
+  for (const r of regions) {
+    const tried = withKeepOut(r);
+    if (tried.clear) return { region: r, layout: tried, how: 'made' };
+  }
+  return { region: emptiest, layout: natural, how: 'last' };
 }
 
 /**
@@ -525,6 +550,10 @@ export function archipelagoReport(field) {
     else owner.set(at, isl.id);
   }
   const shrunk = a.shrink < 1 ? `, shrunk to ${Math.round(a.shrink * 100)}% to fit` : '';
+  // Islands outside the strip, whatever the reason, are a fault the readout names (review F2).
+  const r = a.region;
+  const outside = a.islands.filter((i) => i.x - i.reach < r.x || i.x + i.reach > r.x + r.w || i.y - i.reach < r.y || i.y + i.reach > r.y + r.h);
+  if (a.overflow || outside.length > 0) faults.push(`${a.islands.length} islands are more than the strip holds`);
   return faults.length === 0
     ? `the archipelago: ${a.islands.length} islands, every one offshore${shrunk}`
     : `THE ARCHIPELAGO IS BROKEN: ${faults.join('; ')}${shrunk}`;

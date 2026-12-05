@@ -483,6 +483,8 @@ function proveBounds(field, dry, seed, dials = /** @type {any} — PROOF_DIALS i
   // under and beside that water (seed 314, the tarn two rivers share).
   const under = bodies.filter((b) => b.kind === 'tarn').flatMap((b) => Array.from(b.mask.keys()).filter((k) => b.mask[k] === 1));
   const nearRiver = near([...rivers.flatMap((r) => r.cells), ...under]);
+  const onRoute = new Uint8Array(F.length);
+  for (const r of rivers) for (const c of r.cells) onRoute[c] = 1;
   const sigma = field.water.basinRadius ?? 0;
   const window = 3 * sigma + cell;
 
@@ -497,8 +499,10 @@ function proveBounds(field, dry, seed, dials = /** @type {any} — PROOF_DIALS i
     if (site && sigma > 0 && Math.abs(x - site.x) <= window && Math.abs(y - site.y) <= window) {
       allowed += dials.basinDepth * tallest * Math.exp(-((x - site.x) ** 2 + (y - site.y) ** 2) / (2 * sigma * sigma));
     }
-    // A river bed's corner may run BED_STRETCH past the notch budget (practitioner, 2026-12-05).
-    if (nearRiver[k]) allowed += dials.notchBudget * tallest * BED_STRETCH;
+    // The notch keeps its budget on the route itself; a river bed's CORNER — a sample beside
+    // the route, not on it — may run BED_STRETCH past it (practitioner, 2026-12-05; review F3:
+    // the stretch was first allowed on every sample near a river).
+    if (nearRiver[k]) allowed += dials.notchBudget * tallest * (onRoute[k] ? 1 : BED_STRETCH);
     if (nearRim[k]) allowed += outletCut;
     if (D[k] - F[k] > allowed) {
       expect.fail(

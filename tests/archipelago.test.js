@@ -159,6 +159,42 @@ describe('seatIslands — an island chain along the strip', () => {
   });
 });
 
+describe('seatIslands — more islands than one line holds (review F2)', () => {
+  const top = { x: 100, y: 0, w: STRIP.length, h: STRIP.depth };
+  const many = (/** @type {number} */ n) => Array.from({ length: n }, (_, k) => ({ id: `w${k}`, importance: [6, 5, 5, 3, 4, 2][k % 6] }));
+  /** @param {import('../src/archipelago.js').Island} i */
+  const inside = (i) => i.x - i.reach >= top.x - 1e-6 && i.x + i.reach <= top.x + top.w + 1e-6 && i.y - i.reach >= top.y - 1e-6 && i.y + i.reach <= top.y + top.h + 1e-6;
+
+  it.each([5, 7, 8, 10])('%i islands: every one inside the strip, none closer to another than the least channel', (n) => {
+    for (const seed of [12345, 7, 2026, 1]) {
+      const { islands, overflow } = seatIslands(many(n), top, seed, SEA, { islandChannel: 60 });
+      expect(overflow).toBe(false);
+      for (const i of islands) {
+        expect(inside(i), `${i.id} is outside the strip (seed ${seed})`).toBe(true);
+        for (const j of islands) {
+          if (i !== j) expect(Math.hypot(i.x - j.x, i.y - j.y)).toBeGreaterThanOrEqual(i.reach + j.reach + 12 - 1e-6);
+        }
+      }
+    }
+  });
+
+  it('a wide channel is closed before anything leaves the strip; four still stand in one line', () => {
+    const { islands, overflow } = seatIslands(CHAIN, top, 12345, SEA, { islandChannel: 60, islandScale: 0.4, islandHeight: 1 });
+    expect(overflow).toBe(false);
+    for (const i of islands) expect(inside(i)).toBe(true);
+    const ys = islands.map((i) => i.y);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(40); // one line, not two rows
+  });
+
+  it('breaks into rows when one line cannot hold them, and says so when even rows cannot', () => {
+    const twelve = seatIslands(many(12), top, 7, SEA).islands;
+    const depths = new Set(twelve.map((i) => Math.round(i.y / 10)));
+    expect(depths.size).toBeGreaterThan(1);
+    expect(seatIslands(many(40), top, 7, SEA).overflow).toBe(true);
+    expect(seatIslands(CHAIN, top, 7, SEA).overflow).toBe(false);
+  });
+});
+
 describe('regionSink — the main land yields the islands their water', () => {
   const top = { x: 100, y: 0, w: STRIP.length, h: STRIP.depth };
   const bottom = { x: 300, y: 620 - STRIP.depth, w: STRIP.length, h: STRIP.depth };

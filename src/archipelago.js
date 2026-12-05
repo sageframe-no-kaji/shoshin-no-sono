@@ -226,6 +226,7 @@ export function sinkReach() {
  * @typedef {Object} Seating
  * @property {Island[]} islands in the order given
  * @property {number} shrink 1 when the islands fit at the landed scale; below 1 when all were shrunk to fit
+ * @property {boolean} overflow true when even at their least size, in rows, the islands are more than the strip holds
  */
 
 /**
@@ -290,46 +291,95 @@ export function seatIslands(works, region, seed, sea, opts) {
       reach: Math.max(MIN_REACH, landReach(p, p.amplitude, sea, o.summitExp)),
     }));
   };
-  /** The chain's length along the strip. @param {Island[]} islands */
-  const lengthOf = (islands) => islands.reduce((sum, i) => sum + 2 * i.reach, 0) + ch * Math.max(0, islands.length - 1);
   const room = { along: region.w - 2 * END_INSET, deep: region.h - EDGE_INSET - OFFSHORE - NAME_BAND };
 
+  // Fit the chain to the strip. One line is wanted: every island is shrunk
+  // together, down to half the landed size, and then the channel closed to
+  // its least, to get one. A count no line can hold at that size is broken
+  // into rows instead, at the largest size whose rows the strip's depth
+  // holds. The strip never grows and no island is seated outside it while
+  // it can hold them at their least size (review F2: at eight members the
+  // chain once ran out of the strip's end, and at sixteen off the plate).
+  const sorted = (/** @type {Island[]} */ list) => [...list].sort((a, b) => b.reach - a.reach || (a.id < b.id ? -1 : 1));
+  /**
+   * The islands in rows: as many to a row as the strip's length holds, largest first.
+   * @param {Island[]} list @param {number} g the channel
+   * @returns {{ rows: Island[][], deep: number }} `deep` = the rows' depth, edge inset to the last row's far side
+   */
+  const inRows = (list, g) => {
+    /** @type {Island[][]} */
+    const rows = [];
+    let used = Infinity;
+    for (const isl of sorted(list)) {
+      if (used + g + 2 * isl.reach > room.along + 1e-9) {
+        rows.push([]);
+        used = -g;
+      }
+      rows[rows.length - 1].push(isl);
+      used += g + 2 * isl.reach;
+    }
+    const deep = rows.reduce((sum, row) => sum + 2 * row[0].reach, 0) + g * Math.max(0, rows.length - 1);
+    return { rows, deep };
+  };
+  /** Does the layout fit the strip's depth (and each row its length)? @param {ReturnType<typeof inRows>} lay */
+  const holds = (lay) => lay.deep <= room.deep + 1e-9 && lay.rows.every((row) => 2 * row[0].reach <= room.along + 1e-9);
+
   let f = 1;
+  let gap = ch;
   let islands = sized(f);
-  for (let n = 0; n < SHRINK_TRIES; n++) {
-    const deepest = islands.reduce((m, i) => Math.max(m, 2 * i.reach), 0);
-    if (lengthOf(islands) <= room.along && deepest <= room.deep) break;
+  let lay = inRows(islands, gap);
+  const oneLine = () => lay.rows.length <= 1 && holds(lay);
+  while (!oneLine() && f * SHRINK >= 0.5) {
     f *= SHRINK;
     islands = sized(f);
+    lay = inRows(islands, gap);
   }
+  while (!oneLine() && gap > MIN_CHANNEL) {
+    gap = Math.max(MIN_CHANNEL, gap - 2);
+    lay = inRows(islands, gap);
+  }
+  // Rows, where one line cannot be had: shrink on until the rows fit.
+  for (let n = 0; n < SHRINK_TRIES && !holds(lay); n++) {
+    f *= SHRINK;
+    islands = sized(f);
+    lay = inRows(islands, gap);
+  }
+  const overflow = !holds(lay);
 
   const rng = mulberry32(hashSeed('islands', seed));
-  const order = [...islands].sort((a, b) => b.reach - a.reach || (a.id < b.id ? -1 : 1));
-  const total = lengthOf(order);
-  const start = region.x + END_INSET + Math.max(0, room.along - total) * rng();
+  const rowsOf = lay.rows;
   const leftward = rng() < 0.5; // the largest stands at the strip's right end, the chain trailing left
-  // The depth of the line: the largest island, a curve's depth in from the edge inset — room to bow either way.
-  const line = EDGE_INSET + (order[0]?.reach ?? 0) + Math.max(0, o.islandCurve);
   const wobble = [0, 1, 2, 3].map(() => (rng() - 0.5) * 3);
   const bow = rng() < 0.5 ? 1 : -1; // the curve bows toward the main land, or toward the plate's edge
-  let u = 0;
-  order.forEach((isl, n) => {
-    u += isl.reach;
-    const along = leftward ? total - u : u;
-    // A slight curve (practitioner, 2026-12-05: not a volcanic arc, which
-    // makes no geological sense beside the main land, and not a ruled line
-    // either): the summits follow a shallow bow off the depth the largest
-    // island stands at, by the curve dial, a px or two of wobble on top.
-    const lo = EDGE_INSET + isl.reach;
-    const hi = Math.max(lo, region.h - OFFSHORE - NAME_BAND - isl.reach);
-    const t = order.length > 1 ? n / (order.length - 1) : 0;
-    const bowed = line + bow * Math.max(0, o.islandCurve) * Math.sin(Math.PI * t) + (n === 0 ? 0 : wobble[n % wobble.length]);
-    const v = Math.max(lo, Math.min(hi, bowed));
-    isl.x = start + along;
-    isl.y = atBottom ? region.y + region.h - v : region.y + v;
-    u += isl.reach + ch;
-  });
-  return { islands, shrink: f };
+  const slide = rng();
+  const single = rowsOf.length === 1;
+  const curve = single ? Math.max(0, o.islandCurve) : 0; // rows stand straight
+  let depth = EDGE_INSET; // the plate-edge side of the current row
+  for (const row of rowsOf) {
+    const total = row.reduce((sum, i) => sum + 2 * i.reach, 0) + gap * (row.length - 1);
+    const start = region.x + END_INSET + Math.max(0, room.along - total) * slide;
+    // The depth of the line: the row's largest island, a curve's depth in from the row's edge side.
+    const line = depth + row[0].reach + curve;
+    let u = 0;
+    row.forEach((isl, n) => {
+      u += isl.reach;
+      const along = leftward ? total - u : u;
+      // A slight curve (practitioner, 2026-12-05: not a volcanic arc, which
+      // makes no geological sense beside the main land, and not a ruled line
+      // either): the summits follow a shallow bow off the depth the largest
+      // island stands at, by the curve dial, a px or two of wobble on top.
+      const lo = depth + isl.reach;
+      const hi = Math.max(lo, region.h - OFFSHORE - NAME_BAND - isl.reach);
+      const t = row.length > 1 ? n / (row.length - 1) : 0;
+      const bowed = line + bow * curve * Math.sin(Math.PI * t) + (single && n > 0 ? wobble[n % wobble.length] : 0);
+      const v = Math.max(lo, Math.min(hi, bowed));
+      isl.x = start + along;
+      isl.y = atBottom ? region.y + region.h - v : region.y + v;
+      u += isl.reach + gap;
+    });
+    depth += 2 * row[0].reach + gap;
+  }
+  return { islands, shrink: f, overflow };
 }
 
 /**

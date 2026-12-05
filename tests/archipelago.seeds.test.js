@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { createIndexer } from '../src/indexer.js';
-import { computeField, computeTowns, archipelagoReport, ARCHIPELAGO, ARCHIPELAGO_NAME } from '../src/cartographer.js';
+import { computeField, computeTowns, archipelagoReport, chooseStrip, ARCHIPELAGO, ARCHIPELAGO_NAME } from '../src/cartographer.js';
 import { sinkReach, STRIP } from '../src/archipelago.js';
 import { LANDED_TUNERS, townOptsFor, furnitureReserves } from '../src/landed.js';
 import { modelled, modelInterference, modelEndeavors, ENDEAVORS, ENDEAVORS_ESSAY } from './fixtures/modelled-catalog.js';
@@ -379,5 +379,50 @@ describe('archipelagoReport — the tester\'s readout', () => {
     expect(archipelagoReport(g)).toMatch(/maitri-massage is under water/);
     const rising = computeField(MODELS[1].indexer, NEUTRAL, 12345, { ...OPTS, emergenceScale: (id) => (id === 'maitri-massage' ? 0 : 1) });
     expect(archipelagoReport(rising)).toMatch(/every one offshore/);
+  });
+});
+
+describe('chooseStrip — where the chain stands (review F5)', () => {
+  const upper = { x: 100, y: 0, w: 300, h: 112 };
+  const lower = { x: 400, y: 508, w: 300, h: 112 };
+  /** @param {[number, number][]} pts @param {boolean} [clear] */
+  const layout = (pts, clear = true) => ({ pos: new Map(pts.map(([x, y], n) => [`p${n}`, { x, y }])), clear });
+
+  it('takes the emptiest strip the natural layout already clears, and keeps that layout', () => {
+    const natural = layout([[250, 400], [600, 300]]);
+    const chosen = chooseStrip([lower, upper], natural, 40, () => expect.fail('no room should be made'));
+    expect(chosen).toEqual({ region: upper, layout: natural, how: 'room' });
+  });
+
+  it('makes room when no strip is clear: the first candidate, in order, the scatter can keep out of', () => {
+    const natural = layout([[250, 60], [550, 560]]);
+    const kept = layout([[250, 300]]);
+    /** @type {object[]} */
+    const tried = [];
+    const chosen = chooseStrip([lower, upper], natural, 40, (r) => {
+      tried.push(r);
+      return r === upper ? kept : layout([[0, 0]], false);
+    });
+    expect(tried).toEqual([lower, upper]);
+    expect(chosen).toEqual({ region: upper, layout: kept, how: 'made' });
+  });
+
+  it('when no candidate can be cleared, stands the chain in the emptiest strip and leaves the main land as it lay', () => {
+    const natural = layout([[250, 100], [550, 560]]);
+    const chosen = chooseStrip([lower, upper], natural, 40, () => layout([[0, 0]], false));
+    expect(chosen.how).toBe('last');
+    expect(chosen.layout).toBe(natural);
+    expect(chosen.region).toBe(lower); // the summit at (550, 560) is inside the lower strip; (250, 100) is inside the upper: a tie at 0, the first stands
+  });
+});
+
+describe('archipelagoReport — islands the strip cannot hold (review F2)', () => {
+  it('says so, instead of "every one offshore", when the islands are more than the strip holds', () => {
+    const f = computeField(MODELS[1].indexer, NEUTRAL, 12345, { ...OPTS, rivers: 0 });
+    const a = /** @type {NonNullable<Field['archipelago']>} */ (f.archipelago);
+    expect(a.overflow).toBe(false);
+    expect(archipelagoReport({ ...f, archipelago: { ...a, overflow: true } })).toMatch(/^THE ARCHIPELAGO IS BROKEN: 4 islands are more than the strip holds/);
+    const moved = { ...a, islands: a.islands.map((i, n) => (n === 0 ? { ...i, x: a.region.x - 50 } : i)) };
+    expect(archipelagoReport({ ...f, archipelago: moved })).toMatch(/more than the strip holds/);
   });
 });
