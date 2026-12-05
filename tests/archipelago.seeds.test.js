@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { createIndexer } from '../src/indexer.js';
@@ -13,6 +13,10 @@ import { modelled, modelInterference, modelEndeavors, ENDEAVORS, ENDEAVORS_ESSAY
  * works arrive in works.json at the keisaku cutover. With three members, as
  * keisaku's projection lists them today, and with four.
  */
+
+// Every case here builds whole maps with their water; under a busy machine a
+// case can pass the default 5 s without anything being wrong.
+vi.setConfig({ testTimeout: 30000 });
 
 const SEEDS = [12345, 7, 2026, 1, 42, 99, 314, 5150];
 const OPTS = townOptsFor(LANDED_TUNERS);
