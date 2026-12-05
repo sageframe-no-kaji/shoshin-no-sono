@@ -174,8 +174,24 @@ trail the launch. Required path, in order: close ho-08 (§1) → the verso (§2)
       - **The lake's name:** it should have one. It has none today — nothing
         is drawn, and the code calls it "the lake". The name is the
         practitioner's to give.
-      - **The lake under a filter:** not answered; the question was unclear
-        and has been asked again in plain words.
+      - **The lake under a filter:** RULED the same day, once asked in plain
+        words — the lake is always there, whatever filter is on.
+      - **Endeavors, ruled the same day:** three islands, labelled "the
+        Endeavor Archipelago". (The range has four works — atmarcus-net and
+        three ventures; which three islands hold them was asked back.)
+      - **Monastery mark, ruled the same day:** "a small town ON the mountain
+        there. 100%." So the mark is a settlement seated on Pink Teaming's
+        own slope or summit, not a symbol.
+      - **The lake's name:** candidates were offered; the practitioner has
+        not chosen.
+      - **IDEA (not ruled, "we will visit that later"): the theme chips may
+        stop changing the topography and only change what is LABELLED.**
+        Today a chip sinks the works that do not match. If chips only chose
+        labels, the terrain would be one terrain under every filter — which
+        would also retire the whole class of filtered-terrain cases the
+        ho-08.1 / ho-08.2 review spent most of its findings on (the lake
+        under a filter, filtered outlets, drowned works). It belongs with the
+        ho-09 Think, beside the quiet-map and zoom ideas.
 - [ ] **The Endeavors range as ONE ISLAND in the sea** ← NEXT STEP — RULED 2026-12-03
       (practitioner): a later ho of its own (ho-08.3), after ho-08.2. It
       changes the range layout; the Endeavors works are not in the catalog
