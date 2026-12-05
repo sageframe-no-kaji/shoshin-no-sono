@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { rangeNameLayer, splitRangeName, archipelagoNameSvg } from '../src/label-map.js';
+import { rangeNameLayer, splitRangeName, archipelagoNameSvg, archipelagoNameBox } from '../src/label-map.js';
 import { beaconSvg, BEACON_AMBER } from '../src/beacon-map.js';
 
 /** @type {import('../src/label-map.js').RangeNameOpts} */
@@ -141,5 +141,15 @@ describe('archipelagoNameSvg — the archipelago named on an arc beside its chai
     const right = { ...bottom, islands: chain.map((i) => ({ ...i, x: i.x + 470 })) };
     const [, , , , x3] = arc(archipelagoNameSvg(right, nameOpts));
     expect(x3).toBeLessThanOrEqual(992);
+  });
+
+  it('reports the box the name occupies, for the place-name layer to keep clear of; none where it is not drawn', () => {
+    const box = archipelagoNameBox(bottom, nameOpts);
+    const [x0, y0, , cy, x3] = arc(archipelagoNameSvg(bottom, nameOpts));
+    expect(box?.x1).toBeCloseTo(x0, 0);
+    expect(box?.x2).toBeCloseTo(x3, 0);
+    expect(box?.y1).toBeLessThan(cy);
+    expect(box?.y2).toBeGreaterThan(y0);
+    expect(archipelagoNameBox(null, nameOpts)).toBeNull();
   });
 });

@@ -53,6 +53,7 @@ import {
   elevationLabelsSvg,
   rangeNameLayer,
   archipelagoNameSvg,
+  archipelagoNameBox,
 } from './label-map.js';
 import { beaconSvg, corpusFloorSvg, BEACON_AMBER } from './beacon-map.js';
 import { rangeCrestSvg, familyBeaconColors } from './range-map.js';
@@ -732,6 +733,13 @@ const placeNamesSvg = (field, towns) => {
     x2: r.x + r.w,
     y2: r.y + r.h,
   }));
+  // So is the archipelago's name: no place name is set across it (ho-08.3).
+  const nameBox = archipelagoNameBox(field.archipelago, {
+    ...labelOpts(),
+    rangeNameScale: tuners.rangeNameScale,
+    rangeNameInk: tuners.rangeNameInk,
+  });
+  if (nameBox) obstacles.push(nameBox);
   return placeNameLayer(peakInputs, townInputs, { ...nameLayerOpts(), obstacles });
 };
 

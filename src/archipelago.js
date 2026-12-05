@@ -71,13 +71,20 @@ const MIN_RADIUS = 7;
 const MIN_REACH = 9;
 
 /** The strip the chain stands in: its length along the plate's edge and its depth in from it, px. */
-export const STRIP = Object.freeze({ length: 300, depth: 96 });
+export const STRIP = Object.freeze({ length: 300, depth: 112 });
 /** The width, in px, of the main land's roll down to the sea facing the islands. */
 export const SHORE_FEATHER = 14;
 /** Water kept between an island's disc and the plate's edge, the strip's ends, and its inner (main-land) side, px. */
 const EDGE_INSET = 8;
 const END_INSET = 10;
 const OFFSHORE = 12;
+/**
+ * More water on the chain's landward side, for its name: the name is set on
+ * an arc there, and with only the offshore distance the main land's shore
+ * and hachures ran through it (practitioner, 2026-12-05: "can't read
+ * Endeavor").
+ */
+export const NAME_BAND = 24;
 /** The least channel between islands: three samples of the field, so two shores never touch. */
 const MIN_CHANNEL = 12;
 /** The step, in px, between the candidate positions a strip is tried at along an edge. */
@@ -181,7 +188,8 @@ export function regionSink(region, islands, seed, opts) {
     for (const m of moats) {
       const dx = Math.abs(x - m.x);
       // Seaward of the island the water runs straight out to the plate's edge.
-      const d = v <= m.v ? dx - m.r : Math.hypot(dx, v - m.v) - m.r;
+      // Landward, the water is wider by the band the name is set in.
+      const d = v <= m.v ? dx - m.r : Math.hypot(dx, v - m.v) - m.r - NAME_BAND;
       if (d < outside) outside = d;
     }
     if (outside <= 0) return 0;
@@ -284,7 +292,7 @@ export function seatIslands(works, region, seed, sea, opts) {
   };
   /** The chain's length along the strip. @param {Island[]} islands */
   const lengthOf = (islands) => islands.reduce((sum, i) => sum + 2 * i.reach, 0) + ch * Math.max(0, islands.length - 1);
-  const room = { along: region.w - 2 * END_INSET, deep: region.h - EDGE_INSET - OFFSHORE };
+  const room = { along: region.w - 2 * END_INSET, deep: region.h - EDGE_INSET - OFFSHORE - NAME_BAND };
 
   let f = 1;
   let islands = sized(f);
@@ -313,7 +321,7 @@ export function seatIslands(works, region, seed, sea, opts) {
     // either): the summits follow a shallow bow off the depth the largest
     // island stands at, by the curve dial, a px or two of wobble on top.
     const lo = EDGE_INSET + isl.reach;
-    const hi = Math.max(lo, region.h - OFFSHORE - isl.reach);
+    const hi = Math.max(lo, region.h - OFFSHORE - NAME_BAND - isl.reach);
     const t = order.length > 1 ? n / (order.length - 1) : 0;
     const bowed = line + bow * Math.max(0, o.islandCurve) * Math.sin(Math.PI * t) + (n === 0 ? 0 : wobble[n % wobble.length]);
     const v = Math.max(lo, Math.min(hi, bowed));

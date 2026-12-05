@@ -167,6 +167,8 @@ describe.each(MODELS)('the Endeavor Archipelago across seeds — $members member
       for (const t of towns) {
         if (t.id === ENDEAVORS_ESSAY) continue;
         expect(islandPieces.has(pieceAt(field.heightfield, lab, t.seat)), `${t.id} is seated on an island (seed ${seed})`).toBe(false);
+        // Nor is any left adrift in the water the islands were given.
+        expect(pieceAt(field.heightfield, lab, t.seat), `${t.id} is seated in the sea (seed ${seed})`).toBeGreaterThanOrEqual(0);
       }
     });
   });
@@ -216,6 +218,23 @@ describe('the islands\' dials change the islands and nothing else', () => {
 
   it.each([3, 17, 1234567, 987654321, 2000000011])('an arbitrary seed (%i), four members: every island offshore', (seed) => {
     proveArchipelago(computeField(MODELS[1].indexer, NEUTRAL, seed, OPTS), 4, seed);
+  });
+});
+
+describe('the chain stands where the main land leaves room', () => {
+  it('on most seeds the main land is exactly what it is without the archipelago', () => {
+    const base = createIndexer(modelInterference(real));
+    let untouched = 0;
+    for (const seed of SEEDS) {
+      const withIslands = computeField(MODELS[1].indexer, NEUTRAL, seed, { ...OPTS, rivers: 0 });
+      const without = computeField(base, NEUTRAL, seed, { ...OPTS, rivers: 0 });
+      const same = without.peaks.every((p) => {
+        const q = withIslands.peaks.find((x) => x.id === p.id);
+        return q != null && q.x === p.x && q.y === p.y;
+      });
+      if (same) untouched++;
+    }
+    expect(untouched).toBeGreaterThanOrEqual(6);
   });
 });
 

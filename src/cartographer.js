@@ -326,23 +326,42 @@ export function computeField(indexer, state, seed, opts = {}) {
     const singles = works
       .filter((w) => !memberIds.has(w.id))
       .map((w) => ({ id: w.id, importance: w.importance }));
-    // The region is the first of the seed's candidates the scatter can keep
-    // every summit out of: a big range cannot be seated around a stretch of
-    // sea just anywhere (measured: on seed 5150 Kekkai had no legal seat
-    // around a region at the bottom's middle, and Voice DNA was drowned).
-    // Should none allow it, the seed's first choice stands.
+    // Where the chain stands. First choice: where the main land already
+    // leaves room — the scatter is run as if there were no archipelago, and
+    // of the candidate strips none of its summits comes near, the emptiest
+    // is taken; the main land is then exactly what it would have been, and
+    // the islands fill water that stood empty (practitioner, 2026-12-05: a
+    // plate with the chain squeezed in at the bottom and the upper left
+    // bare). Only when no candidate is clear is room made: the first of the
+    // seed's candidates the scatter can keep every summit out of (a big
+    // range cannot be seated around a strip just anywhere — on seed 5150
+    // Kekkai once had no legal seat and Voice DNA was drowned). Should none
+    // allow even that, the seed's first choice stands.
     let layout = layoutRanges(units, singles, seed, opts);
-    for (let r = 0; r < regions.length; r++) {
-      const tried = layoutRanges(units, singles, seed, {
-        ...opts,
-        keepOut: [regions[r]],
-        keepOutPad: feather + KEEP_OUT_STANDOFF,
-      });
-      if (r === 0) layout = tried;
-      if (tried.clear) {
-        layout = tried;
-        region = regions[r];
-        break;
+    if (offshore) {
+      const pad = feather + KEEP_OUT_STANDOFF;
+      /** How far the nearest summit stands from a strip. @param {{ x: number, y: number, w: number, h: number }} r */
+      const room = (r) => {
+        let near = Infinity;
+        for (const p of layout.pos.values()) {
+          near = Math.min(near, Math.hypot(Math.max(r.x - p.x, 0, p.x - (r.x + r.w)), Math.max(r.y - p.y, 0, p.y - (r.y + r.h))));
+        }
+        return near;
+      };
+      let emptiest = regions[0];
+      for (const r of regions) if (room(r) > room(emptiest)) emptiest = r;
+      if (room(emptiest) >= pad) {
+        region = emptiest;
+      } else {
+        for (let r = 0; r < regions.length; r++) {
+          const tried = layoutRanges(units, singles, seed, { ...opts, keepOut: [regions[r]], keepOutPad: pad });
+          if (r === 0) layout = tried;
+          if (tried.clear) {
+            layout = tried;
+            region = regions[r];
+            break;
+          }
+        }
       }
     }
     connectors = layout.connectors;
@@ -1020,8 +1039,12 @@ export function computeTowns(indexer, state, field, opts = {}) {
    */
   const settle = (p) => {
     const out = nudgeDry(nudgeOutOfReserves(p, reserves, 24), water, hf, Number.isFinite(floor) ? floor : 0);
-    if (!inRiver(out) && !offshore(out)) return out;
-    for (let r = 1; r <= (offshore(out) ? 160 : 60); r += 1) {
+    // With an archipelago on the plate the main land has been sunk around
+    // it, and a seat that was dry ground may now be open water farther out
+    // than nudgeDry looks: such a seat walks back to the main land's shore.
+    const adrift = islands.length > 0 && (offshore(out) || !dry(out));
+    if (!inRiver(out) && !adrift) return out;
+    for (let r = 1; r <= (adrift ? 220 : 60); r += 1) {
       const steps = Math.max(8, Math.round(Math.PI * r));
       for (let q = 0; q < steps; q++) {
         const a = (q / steps) * 2 * Math.PI;

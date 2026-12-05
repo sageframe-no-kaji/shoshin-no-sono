@@ -9,6 +9,7 @@ import {
   sinkReach,
   STRIP,
   SHORE_FEATHER,
+  NAME_BAND,
   raiseIslands,
 } from '../src/archipelago.js';
 import { buildHeightfield, applySeaDatum } from '../src/field.js';
@@ -25,6 +26,13 @@ const WORKS = [
   { id: 'd', importance: 3 },
 ];
 const SEA = 0.8;
+/** The Endeavors as ruled: modest importances that fit the strip at the landed scale. */
+const CHAIN = [
+  { id: 'a', importance: 6 },
+  { id: 'b', importance: 5 },
+  { id: 'c', importance: 5 },
+  { id: 'd', importance: 3 },
+];
 
 /** @param {{x:number,y:number,w:number,h:number}} a @param {{x:number,y:number,w:number,h:number}} b */
 const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -92,7 +100,7 @@ describe('seatIslands — an island chain along the strip', () => {
           const edgeward = region === top ? i.y - i.reach : 620 - (i.y + i.reach);
           const inward = region === top ? region.h - (i.y + i.reach) : i.y - i.reach - region.y;
           expect(edgeward).toBeGreaterThanOrEqual(8 - 1e-9);
-          expect(inward).toBeGreaterThanOrEqual(12 - 1e-9);
+          expect(inward).toBeGreaterThanOrEqual(12 + NAME_BAND - 1e-9); // and the name's band
         }
       }
     }
@@ -102,14 +110,14 @@ describe('seatIslands — an island chain along the strip', () => {
     const ends = new Set();
     const bows = new Set();
     for (let seed = 1; seed <= 24; seed++) {
-      const { islands } = seatIslands(WORKS, top, seed, SEA);
+      const { islands } = seatIslands(CHAIN, top, seed, SEA);
       ends.add(islands[0].x < islands[3].x);
       const chain = [...islands].sort((p, q) => p.x - q.x);
       const off = (chain[1].y + chain[2].y) / 2 - (chain[0].y + chain[3].y) / 2;
       bows.add(Math.sign(off));
       expect(Math.abs(off)).toBeGreaterThan(2);
       expect(Math.abs(off)).toBeLessThanOrEqual(ARCHIPELAGO_DEFAULTS.islandCurve + 3);
-      const flat = seatIslands(WORKS, top, seed, SEA, { islandCurve: 0 }).islands.map((i) => i.y);
+      const flat = seatIslands(CHAIN, top, seed, SEA, { islandCurve: 0 }).islands.map((i) => i.y);
       expect(Math.max(...flat) - Math.min(...flat)).toBeLessThanOrEqual(3);
     }
     expect(ends.size).toBe(2);
@@ -132,7 +140,7 @@ describe('seatIslands — an island chain along the strip', () => {
     expect(a.shrink).toBeLessThan(1);
     expect(a.islands[0].radius).toBeCloseTo((12 + 10 * 8) * 0.4 * a.shrink, 9);
     expect(a.islands[3].radius).toBeCloseTo(Math.max(7, (12 + 3 * 8) * 0.4 * a.shrink), 9);
-    for (const i of a.islands) expect(2 * i.reach).toBeLessThanOrEqual(STRIP.depth - 20 + 1e-9);
+    for (const i of a.islands) expect(2 * i.reach).toBeLessThanOrEqual(STRIP.depth - 20 - NAME_BAND + 1e-9);
     expect(seatIslands(WORKS, top, 99, SEA, { islandScale: 0.4 })).toEqual(a);
     // A channel dialed under the least is held to it: two shores never touch.
     const tight = seatIslands(WORKS, top, 3, SEA, { islandChannel: 0 }).islands.sort((p, q) => p.x - q.x);
@@ -163,7 +171,9 @@ describe('regionSink — the main land yields the islands their water', () => {
         expect(sink(i.x, i.y)).toBe(0);
         expect(sink(i.x + i.reach + 11, i.y)).toBe(0);
         expect(sink(i.x, region === top ? 0 : 620)).toBe(0); // seaward, to the edge
-        const inland = region === top ? i.y + i.reach + 12 + sinkReach() + 1 : i.y - i.reach - 12 - sinkReach() - 1;
+        const inland = region === top ? i.y + i.reach + 12 + NAME_BAND + sinkReach() + 1 : i.y - i.reach - 12 - NAME_BAND - sinkReach() - 1;
+        // Landward the water is wider by the name's band.
+        expect(sink(i.x, region === top ? i.y + i.reach + 12 + NAME_BAND - 1 : i.y - i.reach - 12 - NAME_BAND + 1)).toBe(0);
         expect(sink(i.x, inland)).toBe(1);
       }
       expect(sink(region.x - 200, 310)).toBe(1);
@@ -180,7 +190,7 @@ describe('regionSink — the main land yields the islands their water', () => {
     for (let a = 0.2; a < Math.PI - 0.2; a += 0.3) {
       let first = -1;
       for (let d = 0; d <= sinkReach(); d += 1) {
-        const r = big.reach + 12 + d;
+        const r = big.reach + 12 + NAME_BAND + d;
         const v = sink(big.x + Math.cos(a) * r, big.y + Math.sin(a) * r);
         expect(v).toBeGreaterThanOrEqual(0);
         expect(v).toBeLessThanOrEqual(1);

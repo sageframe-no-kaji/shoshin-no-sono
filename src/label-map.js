@@ -519,7 +519,28 @@ const NAME_GAP = 4;
  * @param {RangeNameOpts & { width?: number, height?: number }} opts the plate's size defaults to 1000 × 620
  * @returns {string}
  */
-export const archipelagoNameSvg = (archipelago, opts) => {
+export const archipelagoNameSvg = (archipelago, opts) => /** @type {string} */ (archipelagoName(archipelago, opts, false));
+
+/**
+ * The box the archipelago's name occupies — an obstacle for the place-name
+ * layer, so no town's or peak's label is set across it. Null where the name
+ * is not drawn.
+ * @param {Parameters<typeof archipelagoNameSvg>[0]} archipelago
+ * @param {Parameters<typeof archipelagoNameSvg>[1]} opts
+ * @returns {{ x1: number, y1: number, x2: number, y2: number } | null}
+ */
+export const archipelagoNameBox = (archipelago, opts) => {
+  const box = archipelagoName(archipelago, opts, true);
+  return typeof box === 'string' ? null : box;
+};
+
+/**
+ * @param {Parameters<typeof archipelagoNameSvg>[0]} archipelago
+ * @param {Parameters<typeof archipelagoNameSvg>[1]} opts
+ * @param {boolean} box return the name's box instead of its SVG
+ * @returns {string | { x1: number, y1: number, x2: number, y2: number }}
+ */
+const archipelagoName = (archipelago, opts, box) => {
   const sc = opts.rangeNameScale;
   const ink = opts.rangeNameInk;
   if (!archipelago || archipelago.islands.length === 0 || sc <= 0 || ink <= 0) return '';
@@ -536,11 +557,12 @@ export const archipelagoNameSvg = (archipelago, opts) => {
   // Wide enough for the name (Spectral capitals run about 0.66 em, plus the tracking), kept on the plate.
   const half = Math.max((x2 - x1) / 2 + 6, (label.length * fs * (0.66 + ARCHIPELAGO_TRACK)) / 2 + 4);
   const cx = Math.max(half + 8, Math.min(W - half - 8, (x1 + x2) / 2));
-  const sag = Math.min(16, Math.max(8, half * 0.08));
+  const sag = Math.min(8, Math.max(4, half * 0.04));
   // Baseline ends just landward of the islands; the middle bows farther from them.
   const y = atBottom ? inner - NAME_GAP : inner + NAME_GAP + fs * 0.7;
   const mid = atBottom ? y - sag : y + sag;
   const id = 'rgn-archipelago';
+  if (box) return { x1: cx - half, y1: Math.min(y, mid) - fs, x2: cx + half, y2: Math.max(y, mid) + 3 };
   return (
     `<defs><path id="${id}" d="M${(cx - half).toFixed(1)} ${y.toFixed(1)} Q${cx.toFixed(1)} ${mid.toFixed(1)} ${(cx + half).toFixed(1)} ${y.toFixed(1)}"/></defs>` +
     `<text font-family="Spectral, Georgia, serif" font-size="${fs.toFixed(1)}" fill="${RANGE_FAINT}" ` +
