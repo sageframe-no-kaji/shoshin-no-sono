@@ -140,6 +140,42 @@ trail the launch. Required path, in order: close ho-08 (§1) → the verso (§2)
 - [ ] **ASIDE (practitioner, 2026-12-03): the rune medallion in the wind
       rose's hub is cut off** — only its top half shows. Not looked into yet
       (`src/rose-map.js`, the hub chop).
+- [x] **Answers taken ahead of the remaining ho-08 work — practitioner,
+      2026-12-04** (each removes a Think question from a later session):
+      - **Endeavors — where:** wherever there is room in the sea, or seeded
+        at random with room made sure of. Not a fixed side.
+      - **Endeavors — one island or several:** OPEN. The practitioner asked
+        for thoughts: an archipelago, or a single island with three peaks.
+        The agent recommends an archipelago (a main island for atmarcus-net
+        with three islets close by, under one range name): the range is
+        `kindred`, the grade that never joins, and the sea makes that literal.
+        This reopens the 2026-12-03 "ONE ISLAND" wording; not yet ruled.
+      - **Endeavors — essays:** there are none today; when there are, they
+        become towns there.
+      - **Twin peaks (`paired_with`):** wanted, and natural saddles are
+        enough — "peaks near one another form natural saddles". Nothing was
+        abandoned: the ranges already raise saddle ground between members,
+        which covers Sutra ↔ Shodō (Kekkai) and Forteller ↔ Pālana (Shōjiki).
+        The third pair, Satori ↔ Glassroom, is in no range, so nothing places
+        them together; the build item is to seat a rangeless pair side by
+        side so the saddle forms on its own. No new mark.
+      - **Beacon colours:** each range its own colour, muted as they are now,
+        "super subtle". The fallback palette is the direction; what remains
+        is to write the colours into `families[].color` (upstream, keisaku).
+      - **Monastery mark:** yes, for v1. What it was: Pink Teaming is a peak
+        that is also a place writing is published, so it needs no town — it
+        carries a monastery on the mountain instead. No design exists yet.
+        The practitioner asked whether it is the Sageframe rune; the rune is
+        the cartouche's chop and the rose's hub, not this. Needs a small
+        design decision.
+      - **Roads and trails over water:** simple bridges — two thin lines, one
+        on each side of the route where it crosses. Two dials: line weight
+        and offset distance.
+      - **The lake's name:** it should have one. It has none today — nothing
+        is drawn, and the code calls it "the lake". The name is the
+        practitioner's to give.
+      - **The lake under a filter:** not answered; the question was unclear
+        and has been asked again in plain words.
 - [ ] **The Endeavors range as ONE ISLAND in the sea** ← NEXT STEP — RULED 2026-12-03
       (practitioner): a later ho of its own (ho-08.3), after ho-08.2. It
       changes the range layout; the Endeavors works are not in the catalog
