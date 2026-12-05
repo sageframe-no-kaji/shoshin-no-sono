@@ -3,21 +3,27 @@
  * one island per work (ho-08.3, the Endeavor Archipelago). Pure geometry and
  * field math, seed-deterministic:
  *
- *   archipelagoRegions the stretches of the plate's edge, clear of the
- *                      furniture, the islands could stand in — in the seed's
- *                      order of preference
- *   seatIslands        packs one island per work inside it, each kept its own
- *                      land reach plus a channel from the others and from the
- *                      region's edge
+ *   archipelagoRegions the strips of sea the chain could stand in — against
+ *                      the top edge in the upper left, or the bottom edge in
+ *                      the lower middle — in the seed's order of preference
+ *   seatIslands        stands one island per work in a line along the strip,
+ *                      the largest at one end, on a gentle arc
  *   regionSink         the factor that sinks the main land's raw ground to
- *                      the sea floor across the region (applySeaDatum's `sink`)
- *   raiseIslands       raises the islands' own profiles into that field
+ *                      the sea floor across the strip (applySeaDatum's `sink`)
+ *   raiseIslands       raises the islands' own profiles into that field, the
+ *                      largest with a crater
  *   labelSeat          the widest water among the islands for the name
+ *
+ * The strip is a FIXED size (the practitioner's first look, 2026-12-05: with
+ * its size on dials a small change re-arranged the whole map and could leave
+ * the main land tiny). The islands' dials — scale, height, channel, crater —
+ * change the islands and nothing else; islands too large for the strip are
+ * all shrunk together.
  *
  * Why the sea between islands comes from the field and not from placement
  * (measured at the ho's authoring): the main land's slopes, the open-country
  * noise and the coast noise raise the ground between closely seated peaks
- * above the sea level on every seed. So inside the region the field is the
+ * above the sea level on every seed. So inside the strip the field is the
  * islands' own profiles and nothing else, and each island's land is confined
  * to the disc it was seated with.
  *
@@ -34,13 +40,11 @@ import { mulberry32, hashSeed, preparePeaks, buildHeightfield, applySeaDatum, ma
  * @property {number} [islandScale] An island's footprint: the ordinary massif radius × this.
  * @property {number} [islandHeight] An island's height: its importance × this (a 9 in the
  *   archipelago is not a 9 on the main land — practitioner, 2026-12-04).
- * @property {number} [islandChannel] Open water kept between islands, and between an island
- *   and the region's edge, in px.
- * @property {number} [islandRegionW] The region's width in px.
- * @property {number} [islandRegionH] The region's height in px.
- * @property {number} [islandFeather] The width, in px, of the main land's roll down to the
- *   sea facing the islands. The sunk ground's edge wanders up to this far outside the
- *   region and the land rises over as much again; the main scatter keeps its summits beyond both.
+ * @property {number} [islandChannel] Open water kept between neighbouring islands, in px.
+ * @property {number} [islandCrater] The crater in the largest island's summit, as a fraction
+ *   of its height (0 = no crater).
+ * @property {number} [islandLabel] An island work's label size, as a fraction of the size its
+ *   importance would give it on the main land. Read by the page, not here.
  */
 
 /**
@@ -49,30 +53,40 @@ import { mulberry32, hashSeed, preparePeaks, buildHeightfield, applySeaDatum, ma
  * move together.
  */
 export const ARCHIPELAGO_DEFAULTS = Object.freeze({
-  islandScale: 0.3,
-  islandHeight: 0.7,
-  islandChannel: 28,
-  islandRegionW: 360,
-  islandRegionH: 300,
-  islandFeather: 32,
+  islandScale: 0.13,
+  islandHeight: 0.75,
+  islandChannel: 14,
+  islandCrater: 0.35,
+  islandLabel: 0.5,
 });
 
 /** The dials that decide the archipelago — for callers that key a memo on them. */
 export const ARCHIPELAGO_KEYS = Object.freeze(Object.keys(ARCHIPELAGO_DEFAULTS));
 
-/** An island's summit never stands lower than this many sea levels, so it keeps dry land under any filter. */
-export const ISLAND_FLOOR = 2;
+/** An island's summit never stands lower than this many sea levels, so it keeps dry land under any filter and wherever it falls between the field's samples. */
+export const ISLAND_FLOOR = 3;
+/** The least an island may be: a massif radius and a disc that always hold a sample of the field, px. */
+const MIN_RADIUS = 7;
+const MIN_REACH = 9;
 
-/** The step, in px, between the candidate positions a region is tried at along an edge. */
+/** The strip the chain stands in: its length along the plate's edge and its depth in from it, px. */
+export const STRIP = Object.freeze({ length: 300, depth: 96 });
+/** The width, in px, of the main land's roll down to the sea facing the islands. */
+export const SHORE_FEATHER = 14;
+/** Water kept between an island's disc and the plate's edge, the strip's ends, and its inner (main-land) side, px. */
+const EDGE_INSET = 8;
+const END_INSET = 10;
+const OFFSHORE = 12;
+/** The least channel between islands: three samples of the field, so two shores never touch. */
+const MIN_CHANNEL = 12;
+/** The step, in px, between the candidate positions a strip is tried at along an edge. */
 const REGION_STEP = 20;
-/** Darts thrown per island when seating. */
-const SEAT_DARTS = 240;
-/** Each failed packing shrinks every island by this factor and tries again. */
+/** Each failed fit shrinks every island by this factor and tries again. */
 const SHRINK = 0.92;
-/** Packing attempts before the islands are stood at the region's middle as they are. */
+/** Fits tried before the islands are stood as they are. */
 const SHRINK_TRIES = 60;
 /** The width, in px, of the band at the edge of an island's disc over which its land is rolled off. */
-const DISC_EDGE = 10;
+const DISC_EDGE = 6;
 
 /**
  * @typedef {import('./field.js').FieldOpts & ArchipelagoOpts & { coastRuggedness?: number }} IslandOpts
@@ -91,13 +105,14 @@ const withDefaults = (opts) => ({
 });
 
 /**
- * Where the archipelago may stand: every rectangle against one of the
- * plate's four edges (in steps along each edge) that clears the furniture by
- * the feather, shuffled by the seed. The caller takes the first the main
- * land can make room for (the Cartographer: the first its scatter can keep
- * every summit out of). The seed and the main land decide it — never the
- * number of islands — so a work joining the range moves nothing else. Empty
- * when no position clears the furniture.
+ * Where the archipelago may stand (practitioner, 2026-12-05: the upper left
+ * or the lower middle — the only places for it): every position of the strip
+ * against the top edge in the plate's left half, and against the bottom edge
+ * about the plate's middle, that clears the furniture by the sinking's
+ * reach, shuffled by the seed. The caller takes the first the main land can
+ * make room for (the Cartographer: the first its scatter can keep every
+ * summit out of). The seed and the main land decide it — never the number of
+ * islands, nor any of their dials. Empty when no position clears the furniture.
  * @param {number} seed
  * @param {Rect[]} reserves the furniture footprints
  * @param {IslandOpts} [opts]
@@ -105,9 +120,9 @@ const withDefaults = (opts) => ({
  */
 export function archipelagoRegions(seed, reserves, opts) {
   const o = withDefaults(opts);
-  const w = Math.min(o.islandRegionW, o.width);
-  const h = Math.min(o.islandRegionH, o.height);
-  const pad = o.islandFeather;
+  const w = Math.min(STRIP.length, o.width);
+  const h = Math.min(STRIP.depth, o.height);
+  const pad = sinkReach();
   /** @param {number} x @param {number} y */
   const clear = (x, y) =>
     reserves.every((f) => x + w + pad <= f.x || f.x + f.w + pad <= x || y + h + pad <= f.y || f.y + f.h + pad <= y);
@@ -115,15 +130,14 @@ export function archipelagoRegions(seed, reserves, opts) {
   const found = [];
   /** @param {number} x @param {number} y */
   const tryAt = (x, y) => {
-    if (clear(x, y)) found.push({ x, y, w, h });
+    if (x >= 0 && x + w <= o.width && clear(x, y)) found.push({ x, y, w, h });
   };
-  for (let x = 0; x <= o.width - w; x += REGION_STEP) {
-    tryAt(x, 0); // the top edge
-    tryAt(x, o.height - h); // the bottom edge
-  }
-  for (let y = REGION_STEP; y < o.height - h; y += REGION_STEP) {
-    tryAt(0, y); // the left edge
-    tryAt(o.width - w, y); // the right edge
+  // The upper left: against the top edge, wholly in the plate's left half.
+  for (let x = REGION_STEP; x + w <= o.width / 2 + REGION_STEP; x += REGION_STEP) tryAt(x, 0);
+  // The lower middle: against the bottom edge, its centre within a fifth of the plate's width of the middle.
+  const mid = o.width / 2 - w / 2;
+  for (let x = Math.ceil((mid - o.width / 5) / REGION_STEP) * REGION_STEP; x <= mid + o.width / 5; x += REGION_STEP) {
+    tryAt(x, o.height - h);
   }
   const rng = mulberry32(hashSeed('archipelago', seed));
   for (let i = found.length - 1; i > 0; i--) {
@@ -138,26 +152,37 @@ const NOISE_MAX = 1.3;
 
 /**
  * The factor the main land's raw ground is multiplied by so that it yields
- * the region to the sea: 0 across the region and out to a seeded, wandering
- * edge beyond it, then rising smoothly to 1 over one feather. The edge
- * wanders between the rectangle itself and one feather outside it — never
- * inward, so the islands keep their channel — which gives the main land's
- * facing shore a bay's outline instead of a ruled one (the first build sank
- * the ground from the rectangle's own edge, and the shore stood on it).
- * Beyond `sinkReach` from the rectangle the ground is untouched.
- * @param {Rect} region
+ * the islands their water: 0 within the offshore distance of every island's
+ * disc, and all the way from each island out to the plate's edge; rising
+ * smoothly to 1 over one feather beyond a seeded, wandering margin. So the
+ * main land's facing shore follows the chain — a bay scalloped around the
+ * islands — instead of a rectangle cut out of it (the first look's strip
+ * showed as one where the land was thick). The margin wanders outward only,
+ * so the islands always keep the offshore distance. Beyond `sinkReach` of an
+ * island's water the ground is untouched.
+ * @param {Rect} region the strip — which edge of the plate the chain stands against
+ * @param {{ x: number, y: number, reach: number }[]} islands as seated
  * @param {number} seed
  * @param {IslandOpts} [opts]
  * @returns {(x: number, y: number) => number}
  */
-export function regionSink(region, seed, opts) {
+export function regionSink(region, islands, seed, opts) {
   const o = withDefaults(opts);
-  const feather = Math.max(1, o.islandFeather);
+  const feather = SHORE_FEATHER;
+  const atBottom = region.y + region.h >= o.height - 0.5;
   const noise = makeNoise(hashSeed('archipelago-shore', seed));
+  /** Depth in from the plate's edge the chain stands against. @param {number} y */
+  const depth = (y) => (atBottom ? o.height - y : y);
+  const moats = islands.map((i) => ({ x: i.x, v: depth(i.y), r: i.reach + OFFSHORE }));
   return (x, y) => {
-    const dx = Math.max(region.x - x, 0, x - (region.x + region.w));
-    const dy = Math.max(region.y - y, 0, y - (region.y + region.h));
-    const outside = Math.hypot(dx, dy);
+    const v = depth(y);
+    let outside = Infinity;
+    for (const m of moats) {
+      const dx = Math.abs(x - m.x);
+      // Seaward of the island the water runs straight out to the plate's edge.
+      const d = v <= m.v ? dx - m.r : Math.hypot(dx, v - m.v) - m.r;
+      if (d < outside) outside = d;
+    }
     if (outside <= 0) return 0;
     if (outside >= 2 * feather) return 1;
     const wander = feather * Math.max(0, Math.min(1, 0.5 + (0.5 * noise(x / o.width, y / o.height)) / NOISE_MAX));
@@ -167,13 +192,14 @@ export function regionSink(region, seed, opts) {
 }
 
 /**
- * How far outside the region the sinking reaches: the wandering edge's
- * farthest, plus the feather it rises over. A summit this far out is untouched.
- * @param {IslandOpts} [opts]
+ * How far beyond an island's own water the sinking reaches: the wandering
+ * margin's farthest, plus the feather it rises over. The islands' water lies
+ * within the strip but for a few px at its ends, so a summit this far from
+ * the strip, and a little more, is untouched.
  * @returns {number}
  */
-export function sinkReach(opts) {
-  return 2 * Math.max(1, withDefaults(opts).islandFeather);
+export function sinkReach() {
+  return 2 * SHORE_FEATHER;
 }
 
 /**
@@ -203,7 +229,6 @@ export function sinkReach(opts) {
  * @returns {number}
  */
 function landReach(p, height, sea, summitExp) {
-  const shore = sea;
   let bulge = 0;
   for (let a = 0; a < 72; a++) {
     const ang = (a / 72) * 2 * Math.PI;
@@ -211,18 +236,22 @@ function landReach(p, height, sea, summitExp) {
     for (const term of p.harm) wob += term.a * Math.sin(term.k * ang + term.phi);
     if (wob > bulge) bulge = wob;
   }
-  return p.radius * bulge * Math.max(1, p.ell) * Math.pow(Math.log(Math.max(height, shore * 1.01) / shore), 1 / summitExp);
+  return p.radius * bulge * Math.max(1, p.ell) * Math.pow(Math.log(Math.max(height, sea * 1.01) / sea), 1 / summitExp);
 }
 
 /**
- * Seat one island per work inside the region. Largest first, each the
- * roomiest of a set of seeded darts; an island keeps its own reach plus the
- * channel from every other island and from the region's edge. When the
- * islands do not all fit, every one is shrunk by the same factor and the
- * packing is run again — so any count is seated, and the region never grows.
- * Deterministic from the seed; nothing here depends on the filter.
+ * Stand one island per work in a line along the strip — an island chain, the
+ * largest at one end and the rest trailing off it by size, on a gentle arc.
+ * Neighbours keep their two reaches plus the channel between their summits;
+ * every disc keeps clear of the plate's edge, of the strip's ends and of its
+ * inner side, where the main land's shore begins. The seed chooses which end
+ * the largest stands at, where along the strip the chain lies, and which way
+ * the arc bows. When the chain is too long or too deep for the strip, every
+ * island is shrunk by the same factor until it fits — so any count is
+ * seated, and the strip never grows. Deterministic from the seed; nothing
+ * here depends on the filter.
  * @param {{ id: string, importance: number }[]} works
- * @param {Rect} region
+ * @param {Rect} region the strip, against the top or the bottom edge of the plate
  * @param {number} seed
  * @param {number} sea the sea level the islands stand in, in field units
  * @param {IslandOpts} [opts]
@@ -230,8 +259,8 @@ function landReach(p, height, sea, summitExp) {
  */
 export function seatIslands(works, region, seed, sea, opts) {
   const o = withDefaults(opts);
-  const ch = o.islandChannel;
-  const inner = { x: region.x + ch, y: region.y + ch, w: region.w - 2 * ch, h: region.h - 2 * ch };
+  const ch = Math.max(MIN_CHANNEL, o.islandChannel);
+  const atBottom = region.y + region.h >= o.height - 0.5;
 
   /** @param {number} f the shrink factor @returns {Island[]} */
   const sized = (f) => {
@@ -241,7 +270,7 @@ export function seatIslands(works, region, seed, sea, opts) {
       amplitude: Math.max(w.importance * o.islandHeight, ISLAND_FLOOR * sea),
       x: 0,
       y: 0,
-      radius: (o.radiusBase + w.importance * o.radiusScale) * o.islandScale * f,
+      radius: Math.max(MIN_RADIUS, (o.radiusBase + w.importance * o.radiusScale) * o.islandScale * f),
     }));
     return preparePeaks(raw, seed, o).map((p) => ({
       id: p.id,
@@ -250,61 +279,56 @@ export function seatIslands(works, region, seed, sea, opts) {
       y: 0,
       radius: p.radius,
       height: p.amplitude,
-      reach: landReach(p, p.amplitude, sea, o.summitExp),
+      reach: Math.max(MIN_REACH, landReach(p, p.amplitude, sea, o.summitExp)),
     }));
   };
-
-  /** @param {Island[]} islands @param {number} attempt @returns {boolean} whether every island found a seat */
-  const pack = (islands, attempt) => {
-    const rng = mulberry32(hashSeed(`islands:${attempt}`, seed));
-    const order = [...islands].sort((a, b) => b.reach - a.reach || (a.id < b.id ? -1 : 1));
-    /** @type {Island[]} */
-    const placed = [];
-    for (const isl of order) {
-      const spanX = inner.w - 2 * isl.reach;
-      const spanY = inner.h - 2 * isl.reach;
-      if (spanX < 0 || spanY < 0) return false;
-      let best = -Infinity;
-      for (let d = 0; d < SEAT_DARTS; d++) {
-        const px = inner.x + isl.reach + rng() * spanX;
-        const py = inner.y + isl.reach + rng() * spanY;
-        let room = Infinity;
-        for (const q of placed) {
-          room = Math.min(room, Math.hypot(px - q.x, py - q.y) - (isl.reach + q.reach + ch));
-        }
-        if (room >= 0 && room > best) {
-          best = room;
-          isl.x = px;
-          isl.y = py;
-        }
-      }
-      if (best === -Infinity) return false;
-      placed.push(isl);
-    }
-    return true;
-  };
+  /** The chain's length along the strip. @param {Island[]} islands */
+  const lengthOf = (islands) => islands.reduce((sum, i) => sum + 2 * i.reach, 0) + ch * Math.max(0, islands.length - 1);
+  const room = { along: region.w - 2 * END_INSET, deep: region.h - EDGE_INSET - OFFSHORE };
 
   let f = 1;
-  for (let attempt = 0; attempt < SHRINK_TRIES; attempt++) {
-    const islands = sized(f);
-    if (pack(islands, attempt)) return { islands, shrink: f };
+  let islands = sized(f);
+  for (let n = 0; n < SHRINK_TRIES; n++) {
+    const deepest = islands.reduce((m, i) => Math.max(m, 2 * i.reach), 0);
+    if (lengthOf(islands) <= room.along && deepest <= room.deep) break;
     f *= SHRINK;
+    islands = sized(f);
   }
-  // A region with no room at any size (narrower than two channels): the
-  // islands stand at its middle as specks, rather than not at all.
-  const islands = sized(f).map((isl) => ({ ...isl, x: region.x + region.w / 2, y: region.y + region.h / 2 }));
+
+  const rng = mulberry32(hashSeed('islands', seed));
+  const order = [...islands].sort((a, b) => b.reach - a.reach || (a.id < b.id ? -1 : 1));
+  const total = lengthOf(order);
+  const start = region.x + END_INSET + Math.max(0, room.along - total) * rng();
+  const leftward = rng() < 0.5; // the largest stands at the strip's right end, the chain trailing left
+  const bow = rng() < 0.5; // the arc bows toward the main land (else toward the plate's edge)
+  let u = 0;
+  order.forEach((isl, n) => {
+    u += isl.reach;
+    const along = leftward ? total - u : u;
+    // Depth in from the plate's edge: between the disc touching the edge inset
+    // and touching the offshore line, by where the island sits on the arc.
+    const lo = EDGE_INSET + isl.reach;
+    const hi = Math.max(lo, region.h - OFFSHORE - isl.reach);
+    const t = order.length > 1 ? n / (order.length - 1) : 0.5;
+    const arc = Math.sin(Math.PI * (0.15 + 0.7 * t)); // 0.45 at the ends, 1 at the middle
+    const v = lo + (hi - lo) * (bow ? arc : 1 - arc);
+    isl.x = start + along;
+    isl.y = atBottom ? region.y + region.h - v : region.y + v;
+    u += isl.reach + ch;
+  });
   return { islands, shrink: f };
 }
 
 /**
  * Raise the islands into a heightfield whose sea datum is already applied
- * (and whose main land is already sunk across the region). Each
- * island's field is its own profile alone — no main land, no open-country
- * noise — with the same datum and the same coast noise, so its shore is
- * roughened like any other; its land is then confined to the disc it was
- * seated with, rolled off over the disc's last few px, which is what keeps
- * the channels open under every filter and every seed. Mutates and returns
- * `hf`.
+ * (and whose main land is already sunk across the strip). Each island's
+ * field is its own profile alone — no main land, no open-country noise —
+ * with the same datum and the same coast noise, so its shore is roughened
+ * like any other; its land is then confined to the disc it was seated with,
+ * rolled off over the disc's last few px, which is what keeps the channels
+ * open under every filter and every seed. The tallest island is a volcano:
+ * a crater is cut into its summit, never to below half its height. Mutates
+ * and returns `hf`.
  * @param {import('./field.js').Heightfield} hf
  * @param {(Island & { amplitude: number })[]} islands seated islands with the height each stands at now
  *   (filter and emergence applied); one at zero is absent
@@ -326,6 +350,11 @@ export function raiseIslands(hf, islands, seed, sea, opts) {
     1,
     { refMax: sea, ruggedness: o.coastRuggedness, seed },
   );
+  // The volcano is the island that is tallest as seated — by its full height,
+  // so a filter or the emergence never moves the crater to another island.
+  const volcano = islands.reduce((best, i) => (i.height > best.height ? i : best), islands[0]);
+  const craterDepth = Math.max(0, Math.min(0.5, o.islandCrater));
+  const craterR = Math.max(hf.cell, 0.3 * volcano.radius);
   const { cols, rows, cell } = hf;
   let max = hf.max;
   for (const isl of standing) {
@@ -335,10 +364,12 @@ export function raiseIslands(hf, islands, seed, sea, opts) {
     const j1 = Math.min(rows - 1, Math.ceil((isl.y + isl.reach) / cell));
     for (let j = j0; j <= j1; j++) {
       for (let i = i0; i <= i1; i++) {
-        const inside = isl.reach - Math.hypot(i * cell - isl.x, j * cell - isl.y);
+        const d = Math.hypot(i * cell - isl.x, j * cell - isl.y);
+        const inside = isl.reach - d;
         if (inside <= 0) continue;
-        const t = Math.min(1, inside / DISC_EDGE);
-        const v = own.field[j * cols + i] * t * t * (3 - 2 * t);
+        const t = Math.min(1, inside / Math.min(DISC_EDGE, isl.reach * 0.4));
+        let v = own.field[j * cols + i] * t * t * (3 - 2 * t);
+        if (isl.id === volcano.id && craterDepth > 0) v *= 1 - craterDepth * Math.exp(-(d * d) / (craterR * craterR));
         if (v > hf.field[j * cols + i]) hf.field[j * cols + i] = v;
         if (v > max) max = v;
       }

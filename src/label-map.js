@@ -283,7 +283,8 @@ export const placeLabels = (items, obstacles = []) => {
  * A peak as the place-name layer consumes it — position, name, native script,
  * and importance. The page resolves the work via the Indexer (skipping peaks
  * with no catalog entry) before calling in.
- * @typedef {{ x: number, y: number, name: string, native: string | null, importance: number }} PeakLabelInput
+ * @typedef {{ x: number, y: number, name: string, native: string | null, importance: number, scale?: number }} PeakLabelInput
+ * `scale` multiplies the size the importance gives (ho-08.3: an island work's name is set small).
  */
 
 /**
@@ -300,7 +301,7 @@ export const placeNameLayer = (peaks, towns, opts) => {
   const peakCardPad = opts.hachure ? 3 * opts.labelGlow : 0;
   const townCardPad = opts.hachure ? 3 * opts.labelGlow : 0;
   for (const p of peaks) {
-    const sc = peakNameScale(p.importance, opts);
+    const sc = peakNameScale(p.importance, opts) * (p.scale ?? 1);
     const fs = 16.5 * sc;
     const chars = (p.name || '').length;
     const wide = chars * fs * 0.78 + (p.native ? fs * 2.6 : 0); // caps + tracking + native

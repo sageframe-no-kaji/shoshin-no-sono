@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { createIndexer } from '../src/indexer.js';
-import { computeField, computeTowns, ARCHIPELAGO, ARCHIPELAGO_NAME } from '../src/cartographer.js';
-import { sinkReach } from '../src/archipelago.js';
+import { computeField, computeTowns, archipelagoReport, ARCHIPELAGO, ARCHIPELAGO_NAME } from '../src/cartographer.js';
+import { sinkReach, STRIP } from '../src/archipelago.js';
 import { LANDED_TUNERS, townOptsFor, furnitureReserves } from '../src/landed.js';
 import { modelled, modelInterference, modelEndeavors, ENDEAVORS, ENDEAVORS_ESSAY } from './fixtures/modelled-catalog.js';
 
@@ -100,11 +100,13 @@ function proveArchipelago(field, members, seed) {
   }
 
   // The main land's summits: dry, on the main land, beyond the sinking's reach.
-  const reach = sinkReach(OPTS);
+  const reach = sinkReach();
   const r = a.region;
   for (const p of field.peaks) {
     if (islandIds.has(p.id)) continue;
-    expect(pieceAt(hf, lab, p), `${p.id}: a main-land summit off the main land (seed ${seed})`).toBe(main);
+    // (The main land may itself be more than one piece on a seed; an island's piece is never one of them.)
+    expect(pieceAt(hf, lab, p), `${p.id}: a main-land summit under water (seed ${seed})`).toBeGreaterThanOrEqual(0);
+    expect(pieces.includes(pieceAt(hf, lab, p)), `${p.id}: a main-land summit on an island (seed ${seed})`).toBe(false);
     const dx = Math.max(r.x - p.x, 0, p.x - (r.x + r.w));
     const dy = Math.max(r.y - p.y, 0, p.y - (r.y + r.h));
     expect(Math.hypot(dx, dy), `${p.id}: inside the sinking's reach (seed ${seed})`).toBeGreaterThanOrEqual(reach);
@@ -118,17 +120,23 @@ function proveArchipelago(field, members, seed) {
   for (const i of a.islands) {
     expect(i.x - i.reach >= r.x && i.x + i.reach <= r.x + r.w && i.y - i.reach >= r.y && i.y + i.reach <= r.y + r.h, `${i.id}: its disc leaves the region (seed ${seed})`).toBe(true);
   }
-  // No main land inside the region: every piece of land there is an island's disc.
+  // The strip is the fixed strip, in the upper left or the lower middle.
+  expect([r.w, r.h]).toEqual([STRIP.length, STRIP.depth]);
+  expect(r.y === 0 ? r.x + r.w <= 520 : Math.abs(r.x + r.w / 2 - 500) <= 200, `the strip is neither upper left nor lower middle (seed ${seed})`).toBe(true);
+  // Always offshore: no land but an island's own comes within 8 px of its disc.
   const { cols, cell } = hf;
   for (let k = 0; k < hf.field.length; k++) {
     if (hf.field[k] <= 0) continue;
     const x = (k % cols) * cell;
     const y = Math.floor(k / cols) * cell;
-    if (x < r.x || x > r.x + r.w || y < r.y || y > r.y + r.h) continue;
-    if (!a.islands.some((i) => Math.hypot(x - i.x, y - i.y) < i.reach)) {
-      expect.fail(`land at (${x}, ${y}) inside the region and outside every island's disc (seed ${seed})`);
+    if (a.islands.some((i) => Math.hypot(x - i.x, y - i.y) < i.reach)) continue;
+    for (const i of a.islands) {
+      if (Math.hypot(x - i.x, y - i.y) < i.reach + 8) expect.fail(`land at (${x}, ${y}) within 8 px of ${i.id}'s disc (seed ${seed})`);
     }
   }
+  // The islands stand in a line: ordered by size along the strip.
+  const chain = [...a.islands].sort((p, q) => p.x - q.x).map((i) => i.reach);
+  expect(chain.every((v, n) => n === 0 || v <= chain[n - 1]) || chain.every((v, n) => n === 0 || v >= chain[n - 1]), `the chain is not ordered by size (seed ${seed})`).toBe(true);
 }
 
 describe.each(MODELS)('the Endeavor Archipelago across seeds — $members members', ({ members, indexer }) => {
@@ -177,7 +185,7 @@ describe('a work joining or leaving the archipelago moves nothing on the main is
     expect(main(fields[0]).length).toBeGreaterThan(30);
   });
 
-  it('seed 12345: nor does the essay, and the main land\'s ground outside the islands\' discs is the same sample for sample', () => {
+  it('seed 12345: nor does the essay, and the main land\'s ground away from the strip is the same sample for sample', () => {
     const bare = createIndexer(modelled(real, { members: 3, essay: false }));
     const three = computeField(MODELS[0].indexer, NEUTRAL, 12345, { ...OPTS, rivers: 0 });
     const four = computeField(MODELS[1].indexer, NEUTRAL, 12345, { ...OPTS, rivers: 0 });
@@ -187,9 +195,27 @@ describe('a work joining or leaving the archipelago moves nothing on the main is
     for (let k = 0; k < three.heightfield.field.length; k++) {
       const x = (k % cols) * cell;
       const y = Math.floor(k / cols) * cell;
-      if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) continue;
+      const pad = sinkReach() + 16;
+      if (x >= r.x - pad && x <= r.x + r.w + pad && y >= r.y - pad && y <= r.y + r.h + pad) continue;
       if (three.heightfield.field[k] !== four.heightfield.field[k]) expect.fail(`the main land differs at (${x}, ${y})`);
     }
+  });
+});
+
+describe('the islands\' dials change the islands and nothing else', () => {
+  it.each([12345, 99])('seed %i: scale, height, channel and crater leave the strip and every main-land peak where they were', (seed) => {
+    const ix = MODELS[1].indexer;
+    const ids = new Set(ENDEAVORS.map((e) => e.id));
+    const base = computeField(ix, NEUTRAL, seed, { ...OPTS, rivers: 0 });
+    const turned = computeField(ix, NEUTRAL, seed, { ...OPTS, rivers: 0, islandScale: 0.4, islandHeight: 1, islandChannel: 40, islandCrater: 0 });
+    expect(turned.archipelago?.region).toEqual(base.archipelago?.region);
+    expect(turned.peaks.filter((p) => !ids.has(p.id))).toEqual(base.peaks.filter((p) => !ids.has(p.id)));
+    expect(turned.archipelago?.shrink).toBeLessThan(1); // too large for the strip: shrunk, never grown past it
+    proveArchipelago(turned, 4, seed);
+  });
+
+  it.each([3, 17, 1234567, 987654321, 2000000011])('an arbitrary seed (%i), four members: every island offshore', (seed) => {
+    proveArchipelago(computeField(MODELS[1].indexer, NEUTRAL, seed, OPTS), 4, seed);
   });
 });
 
@@ -234,19 +260,15 @@ describe('the archipelago\'s edges', () => {
     expect(field.archipelago).toBeNull();
   });
 
-  it('during the emergence the region is sea from the first frame, an island is absent until its work rises, and seats never move', () => {
+  it('during the emergence the islands\' water is sea from the first frame, an island is absent until its work rises, and seats never move', () => {
     const full = computeField(indexer, NEUTRAL, 7, OPTS);
     const a = /** @type {NonNullable<Field['archipelago']>} */ (full.archipelago);
     const none = computeField(indexer, NEUTRAL, 7, { ...OPTS, emergenceScale: (id) => (ENDEAVORS.some((e) => e.id === id) ? 0 : 1) });
     expect(none.archipelago).toEqual(a);
     expect(none.peaks.some((p) => ENDEAVORS.some((e) => e.id === p.id))).toBe(false);
-    const { cols, cell } = none.heightfield;
-    for (let k = 0; k < none.heightfield.field.length; k++) {
-      const x = (k % cols) * cell;
-      const y = Math.floor(k / cols) * cell;
-      if (x >= a.region.x && x <= a.region.x + a.region.w && y >= a.region.y && y <= a.region.y + a.region.h) {
-        expect(none.heightfield.field[k]).toBe(0);
-      }
+    // Every island's seat is sea before its work rises.
+    for (const i of a.islands) {
+      expect(none.heightfield.field[Math.round(i.y / none.heightfield.cell) * none.heightfield.cols + Math.round(i.x / none.heightfield.cell)]).toBe(0);
     }
     const half = computeField(indexer, NEUTRAL, 7, { ...OPTS, emergenceScale: () => 0.5 });
     expect(half.archipelago).toEqual(a);
@@ -255,7 +277,7 @@ describe('the archipelago\'s edges', () => {
     expect(risen?.amplitude).toBeCloseTo(/** @type {number} */ (whole?.amplitude) / 2, 9);
   });
 
-  it('an island\'s height is its importance × the island-height dial, and a filtered island keeps two sea levels', () => {
+  it('an island\'s height is its importance × the island-height dial, and a filtered island keeps three sea levels', () => {
     const field = computeField(indexer, NEUTRAL, 1, OPTS);
     const at = (/** @type {Field} */ f, /** @type {string} */ id) => /** @type {number} */ (f.peaks.find((p) => p.id === id)?.amplitude);
     expect(at(field, 'atmarcus-net')).toBeCloseTo(10 * LANDED_TUNERS.islandHeight, 9);
@@ -263,7 +285,7 @@ describe('the archipelago\'s edges', () => {
     const sunk = computeField(indexer, FILTERED, 1, OPTS);
     const sea = LANDED_TUNERS.waveThreshold * 10; // the tallest main-land work is a 10
     expect(at(sunk, 'atmarcus-net')).toBeCloseTo(10 * LANDED_TUNERS.islandHeight * LANDED_TUNERS.relevanceFloor, 9);
-    expect(at(sunk, 'maitri-massage')).toBeCloseTo(2 * sea, 9); // 3 × 0.7 × 0.45 is under the floor
+    expect(at(sunk, 'maitri-massage')).toBeCloseTo(3 * sea, 9); // 3 × 0.75 × 0.45 is under the floor
   });
 
   it('a catalog of nothing but Endeavors still stands them as islands (the plain scatter\'s branch)', () => {
@@ -274,7 +296,7 @@ describe('the archipelago\'s edges', () => {
     const sage = /** @type {{ x: number, y: number }} */ (field.peaks.find((p) => p.id === 'sageframe'));
     const dx = Math.max(a.region.x - sage.x, 0, sage.x - (a.region.x + a.region.w));
     const dy = Math.max(a.region.y - sage.y, 0, sage.y - (a.region.y + a.region.h));
-    expect(Math.hypot(dx, dy)).toBeGreaterThanOrEqual(sinkReach(OPTS));
+    expect(Math.hypot(dx, dy)).toBeGreaterThanOrEqual(sinkReach());
     // With no main land at all the sea is taken from the islands themselves.
     const alone = modelEndeavors({ ...real, families: [], works: [real.works.find((/** @type {any} */ w) => w.id === 'sageframe')].map((/** @type {any} */ w) => ({ ...w, family: null, peak: null, peak_of: null, relationships: [] })) }, { members: 2, essay: false });
     alone.works = alone.works.filter((/** @type {any} */ w) => w.id !== 'sageframe');
@@ -302,5 +324,40 @@ describe('the archipelago\'s edges', () => {
 
   it('the Interference-only model has no archipelago', () => {
     expect(computeField(createIndexer(modelInterference(real)), NEUTRAL, 12345, OPTS).archipelago).toBeNull();
+  });
+});
+
+describe('archipelagoReport — the tester\'s readout', () => {
+  const field = () => computeField(MODELS[1].indexer, NEUTRAL, 12345, { ...OPTS, rivers: 0 });
+
+  it('says every island is offshore when it is, and nothing where there is no archipelago', () => {
+    expect(archipelagoReport(field())).toMatch(/^the archipelago: 4 islands, every one offshore/);
+    expect(archipelagoReport(computeField(realIndexer, NEUTRAL, 12345, OPTS))).toBeNull();
+    const shrunk = computeField(MODELS[1].indexer, NEUTRAL, 12345, { ...OPTS, rivers: 0, islandScale: 0.4 });
+    expect(archipelagoReport(shrunk)).toMatch(/shrunk to \d+% to fit$/);
+  });
+
+  it('names an island joined to another, joined to the main land, or under water; and skips one not yet risen', () => {
+    const f = field();
+    const a = /** @type {NonNullable<Field['archipelago']>} */ (f.archipelago);
+    const hf = f.heightfield;
+    /** Raise a causeway of land between two points. @param {{x:number,y:number}} p @param {{x:number,y:number}} q */
+    const causeway = (p, q) => {
+      for (let t = 0; t <= 1; t += 0.002) {
+        const k = Math.round((p.y + (q.y - p.y) * t) / hf.cell) * hf.cols + Math.round((p.x + (q.x - p.x) * t) / hf.cell);
+        hf.field[k] = Math.max(hf.field[k], 1);
+      }
+    };
+    causeway(a.islands[0], a.islands[1]);
+    expect(archipelagoReport(f)).toMatch(/^THE ARCHIPELAGO IS BROKEN: .* is joined to (atmarcus-net|alone-together)/);
+    const main = f.peaks.find((p) => p.id === 'sageframe');
+    causeway(a.islands[0], /** @type {{x:number,y:number}} */ (main));
+    expect(archipelagoReport(f)).toMatch(/is joined to the main land/);
+    const g = field();
+    const isl = /** @type {NonNullable<Field['archipelago']>} */ (g.archipelago).islands[2];
+    g.heightfield.field[Math.round(isl.y / g.heightfield.cell) * g.heightfield.cols + Math.round(isl.x / g.heightfield.cell)] = 0;
+    expect(archipelagoReport(g)).toMatch(/maitri-massage is under water/);
+    const rising = computeField(MODELS[1].indexer, NEUTRAL, 12345, { ...OPTS, emergenceScale: (id) => (id === 'maitri-massage' ? 0 : 1) });
+    expect(archipelagoReport(rising)).toMatch(/every one offshore/);
   });
 });

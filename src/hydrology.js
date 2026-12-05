@@ -1225,6 +1225,16 @@ export function holdLine(hf, pts, tol) {
 }
 
 /**
+ * How far past the notch budget a river bed's corner cut may run, as a
+ * factor of the budget (practitioner, 2026-12-05, ruled in ho-08.3). The bed
+ * makes a river's drawn line fall across a diagonal step by cutting the two
+ * corners beside it; held to the budget exactly, one step on the grown
+ * modelled catalog (seed 7) was 0.039 of a unit short and its line was left
+ * climbing 0.08. The route's own notch keeps the budget as it was.
+ */
+export const BED_STRETCH = 1.25;
+
+/**
  * @typedef {Object} Bed What bedRivers may and may not do to the ground.
  * @property {Uint8Array} fixed non-zero = a sample that is never lowered — water or a summit —
  *   and the same number on every sample of one water
@@ -1589,6 +1599,7 @@ function buildWater(hf, input, opts, cornerOutlet) {
     }
     return pts;
   };
+  // (A bed's corner may run a little past the notch budget — BED_STRETCH.)
   // What a river's bed may cut: measured from the ground as the basin left
   // it, the notch budget beside the route (a corner is one sample from it,
   // inside the notch's width or not at all) and the rim's allowance within a
@@ -1623,7 +1634,7 @@ function buildWater(hf, input, opts, cornerOutlet) {
   const climbs = bedRivers(hf, rivers, {
     fixed,
     water: standing,
-    floor: (k) => uncut[k] - beside - (nearRim[k] ? staged.outletCut : 0),
+    floor: (k) => uncut[k] - beside * BED_STRETCH - (nearRim[k] ? staged.outletCut : 0),
     points,
     tol: 0.5 * FALL_TOLERANCE * input.refMax,
   });

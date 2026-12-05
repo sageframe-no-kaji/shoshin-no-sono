@@ -31,6 +31,7 @@ import {
   computeTowns,
   computeRoadEdges,
   computeTrailEdges,
+  archipelagoReport,
   ARCHIPELAGO,
 } from './cartographer.js';
 import { contourMapSvg } from './contour-map.js';
@@ -102,6 +103,8 @@ const tunersEl = /** @type {HTMLElement} */ (document.getElementById('tuners'));
  * seed proofs run at too. */
 /** @type {Record<string, number>} */
 const tuners = { ...LANDED_TUNERS };
+// For the console: the live dials, beside window.indexer — to reproduce what the plate shows.
+/** @type {any} — a debugging handle on the window, not part of any interface */ (window).tuners = tuners;
 
 /** The session-8 cartouche dropped into the top-right sea corner (the
  * artifact's placement check). Corner selection is parked in-session. */
@@ -281,6 +284,20 @@ const renderRiversOut = (field) => {
         (outlet ? `; the lake drains to ${word[outlet.mouth]}` : '');
 };
 
+/**
+ * The archipelago's readout (ho-08.3): whether every island stands apart from
+ * the main land and from the others on the field as drawn — checked here, in
+ * the page, on the very field the plate shows — with the seed, so a failure
+ * seen on the plate can be reported exactly.
+ * @param {import('./cartographer.js').CartographyField} field
+ */
+const renderIslandsOut = (field) => {
+  const el = document.getElementById('islands-out');
+  if (!el) return;
+  const report = archipelagoReport(field);
+  el.textContent = report ? `${report} — seed ${field.seed}` : '';
+};
+
 /** The drawn ridge crests, in the crest dials' grammar. @param {import('./cartographer.js').CartographyField} field */
 const crestsSvg = (field) =>
   rangeCrestSvg(field.crests, {
@@ -450,12 +467,11 @@ const ROUTE_TUNER_SPECS = [
 
 /** The archipelago (ho-08.3) — only a catalog with Endeavors works has one (the `catalog` switch). @type {TunerSpec[]} */
 const ARCHIPELAGO_TUNER_SPECS = [
-  { key: 'islandScale', label: 'island scale', min: 0.1, max: 1, step: 0.01, tip: 'An island\'s footprint: the ordinary mountain radius × this. When the islands do not all fit the region at this size, all are shrunk together until they do.' },
-  { key: 'islandHeight', label: 'island height', min: 0.2, max: 1, step: 0.02, tip: 'An island\'s summit height: its importance × this. A 9 in the archipelago is not a 9 on the main land. Labels and beacons keep their rank from importance.' },
-  { key: 'islandChannel', label: 'channel', min: 4, max: 80, step: 1, tip: 'Open water kept between islands, and between an island and the edge of the region, in px.' },
-  { key: 'islandRegionW', label: 'region width', min: 160, max: 600, step: 10, tip: 'Width of the stretch of sea the main island gives up to the archipelago. The seed chooses where along the plate\'s edge it lies, clear of the furniture.' },
-  { key: 'islandRegionH', label: 'region height', min: 140, max: 420, step: 10, tip: 'Height of the archipelago\'s stretch of sea.' },
-  { key: 'islandFeather', label: 'facing shore', min: 6, max: 90, step: 1, tip: 'The main land\'s roll down to the sea facing the islands. The sunk ground\'s edge wanders up to this far outside the region, and the land rises over as much again. Wider = a deeper, gentler bay, and summits kept farther back.' },
+  { key: 'islandScale', label: 'island scale', min: 0.05, max: 0.4, step: 0.01, tip: 'An island\'s footprint: the ordinary mountain radius × this. The chain stands in a strip of fixed size, so past what fits, all the islands are shrunk together and this dial stops growing them.' },
+  { key: 'islandHeight', label: 'island height', min: 0.2, max: 1, step: 0.01, tip: 'An island\'s summit height: its importance × this. A 9 in the archipelago is not a 9 on the main land.' },
+  { key: 'islandChannel', label: 'channel', min: 12, max: 60, step: 1, tip: 'Open water kept between neighbouring islands in the chain, in px. Never under 12, so two shores cannot touch.' },
+  { key: 'islandCrater', label: 'volcano crater', min: 0, max: 0.5, step: 0.01, tip: 'The largest island is a volcano: the depth of the crater in its summit, as a fraction of its height. 0 = no crater.' },
+  { key: 'islandLabel', label: 'island label size', min: 0.3, max: 1, step: 0.05, tip: 'The size of an island work\'s name, as a fraction of what its importance would give it on the main land.' },
 ];
 
 /** The inland water — lake, rivers, mountain lakes (ho-08.1, session 11). @type {TunerSpec[]} */
@@ -682,10 +698,19 @@ const townsSvg = (towns) => {
 const placeNamesSvg = (field, towns) => {
   /** @type {import('./label-map.js').PeakLabelInput[]} */
   const peakInputs = [];
+  const islandIds = new Set((field.archipelago?.islands ?? []).map((i) => i.id));
   for (const p of field.peaks) {
     const w = indexer.getWork(p.id);
     if (!w) continue;
-    peakInputs.push({ x: p.x, y: p.y, name: w.name, native: w.native_script, importance: p.importance });
+    peakInputs.push({
+      x: p.x,
+      y: p.y,
+      name: w.name,
+      native: w.native_script,
+      importance: p.importance,
+      // An island work's name is set small — the islands are small (ho-08.3).
+      ...(islandIds.has(p.id) ? { scale: tuners.islandLabel } : {}),
+    });
   }
   /** @type {import('./label-map.js').TownLabelInput[]} */
   const townInputs = towns.map((t) => ({
@@ -896,6 +921,7 @@ const render = () => {
   map.innerHTML = svg;
   renderRelief(field, towns); // the sketch DEM follows the same field + towns
   renderRiversOut(field);
+  renderIslandsOut(field);
   seedOut.textContent = String(seed);
   pinned.textContent = gate.currentSeed() == null ? '(ephemeral — reload reseeds)' : '(pinned by ?seed)';
   renderChips();

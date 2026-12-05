@@ -284,7 +284,7 @@ export function computeField(indexer, state, seed, opts = {}) {
   const offshore = regions.length > 0;
   const works = offshore ? allWorks.filter((w) => !islandIds.has(w.id)) : allWorks;
   const units = rangeUnits(indexer).filter((u) => !(offshore && u.id === ARCHIPELAGO));
-  const feather = sinkReach(opts);
+  const feather = sinkReach();
   /** @type {{ x: number, y: number, w: number, h: number } | null} */
   let region = offshore ? regions[0] : null;
 
@@ -413,10 +413,10 @@ export function computeField(indexer, state, seed, opts = {}) {
     ruggedness: opts.coastRuggedness ?? 0,
     seed,
     refMax,
-    // The main land yields the region: its raw ground is sunk to the sea
-    // floor across it, feathered outside it, so the shore facing the islands
-    // falls along the terrain's own contours.
-    ...(region ? { sink: regionSink(region, seed, opts) } : {}),
+    // The main land yields the islands their water: its raw ground is sunk
+    // to the sea floor around the chain and out to the plate's edge, so the
+    // shore facing the islands follows them.
+    ...(region && seating ? { sink: regionSink(region, seating.islands, seed, opts) } : {}),
   });
   if (region) raiseIslands(heightfield, islandsNow, seed, islandSea, opts);
 
@@ -441,6 +441,67 @@ export function computeField(indexer, state, seed, opts = {}) {
   const archipelago =
     region && seating ? { name: ARCHIPELAGO_NAME, region, islands: seating.islands, shrink: seating.shrink } : null;
   return { peaks, heightfield, seed, ranges: rangeMeta(indexer), crests, water, archipelago };
+}
+
+/**
+ * Does every island stand apart — from the main land and from the others —
+ * on this field? A plain-words report for the tester's readout: null when
+ * the field has no archipelago. Land is followed sample to sample (eight
+ * ways); the main land is the largest piece.
+ * @param {CartographyField} field
+ * @returns {string | null}
+ */
+export function archipelagoReport(field) {
+  const a = field.archipelago;
+  if (!a) return null;
+  const { cols, rows, cell, field: F } = field.heightfield;
+  const piece = new Int32Array(cols * rows).fill(-1);
+  /** @type {number[]} */
+  const sizes = [];
+  for (let k = 0; k < F.length; k++) {
+    if (F[k] <= 0 || piece[k] >= 0) continue;
+    const n = sizes.length;
+    const stack = [k];
+    piece[k] = n;
+    let count = 0;
+    while (stack.length > 0) {
+      const q = /** @type {number} */ (stack.pop());
+      count++;
+      const i = q % cols;
+      const j = (q - i) / cols;
+      for (let dj = -1; dj <= 1; dj++) {
+        for (let di = -1; di <= 1; di++) {
+          const ii = i + di;
+          const jj = j + dj;
+          if (ii < 0 || jj < 0 || ii >= cols || jj >= rows) continue;
+          const m = jj * cols + ii;
+          if (F[m] > 0 && piece[m] < 0) {
+            piece[m] = n;
+            stack.push(m);
+          }
+        }
+      }
+    }
+    sizes.push(count);
+  }
+  const main = sizes.indexOf(Math.max(...sizes));
+  const standing = new Set(field.peaks.map((p) => p.id));
+  /** @type {Map<number, string>} */
+  const owner = new Map();
+  /** @type {string[]} */
+  const faults = [];
+  for (const isl of a.islands) {
+    if (!standing.has(isl.id)) continue; // not yet risen
+    const at = piece[Math.round(isl.y / cell) * cols + Math.round(isl.x / cell)];
+    if (at < 0) faults.push(`${isl.id} is under water`);
+    else if (at === main) faults.push(`${isl.id} is joined to the main land`);
+    else if (owner.has(at)) faults.push(`${isl.id} is joined to ${owner.get(at)}`);
+    else owner.set(at, isl.id);
+  }
+  const shrunk = a.shrink < 1 ? `, shrunk to ${Math.round(a.shrink * 100)}% to fit` : '';
+  return faults.length === 0
+    ? `the archipelago: ${a.islands.length} islands, every one offshore${shrunk}`
+    : `THE ARCHIPELAGO IS BROKEN: ${faults.join('; ')}${shrunk}`;
 }
 
 /** How far beyond the feather, in px, the main scatter keeps its summits from the archipelago's region. */
@@ -917,6 +978,28 @@ export function computeTowns(indexer, state, field, opts = {}) {
     }
     return false;
   };
+  // The islands are not the main land's to build on (ho-08.3): a main-land
+  // town whose seat falls in the water the islands were given must find dry
+  // ground on its own shore, never across the channel on an island.
+  const islands = field.archipelago?.islands ?? [];
+  /** Is a point on an island, or in the water close about it? @param {Pt} p */
+  const offshore = (p) => islands.some((i) => Math.hypot(p.x - i.x, p.y - i.y) < i.reach + 8);
+  /**
+   * A seat on one island: the nearest ground to its summit that stands above
+   * the drawn coast, searched outward and never past the island's own disc.
+   * @param {import('./archipelago.js').Island} isl @returns {Pt}
+   */
+  const islandSeat = (isl) => {
+    for (let r = 0; r < isl.reach; r += 2) {
+      const steps = Math.max(1, Math.round(Math.PI * r));
+      for (let q = 0; q < steps; q++) {
+        const a = (q / steps) * 2 * Math.PI + (hashSeed(isl.id, seed) % 360) * (Math.PI / 180);
+        const pt = { x: isl.x + Math.cos(a) * r, y: isl.y + Math.sin(a) * r };
+        if (r >= Math.min(6, isl.reach / 3) && isAbove(hf, pt.x, pt.y, floor)) return pt;
+      }
+    }
+    return { x: isl.x, y: isl.y };
+  };
   /** Buildable ground: on the sheet, above the drawn coast, out of every lake and every river. @param {Pt} p */
   const dry = (p) =>
     p.x >= 0 && p.y >= 0 && p.x <= hf.width && p.y <= hf.height &&
@@ -930,13 +1013,13 @@ export function computeTowns(indexer, state, field, opts = {}) {
    */
   const settle = (p) => {
     const out = nudgeDry(nudgeOutOfReserves(p, reserves, 24), water, hf, Number.isFinite(floor) ? floor : 0);
-    if (!inRiver(out)) return out;
-    for (let r = 1; r <= 60; r += 1) {
+    if (!inRiver(out) && !offshore(out)) return out;
+    for (let r = 1; r <= (offshore(out) ? 160 : 60); r += 1) {
       const steps = Math.max(8, Math.round(Math.PI * r));
       for (let q = 0; q < steps; q++) {
         const a = (q / steps) * 2 * Math.PI;
         const pt = { x: out.x + Math.cos(a) * r, y: out.y + Math.sin(a) * r };
-        if (dry(pt) && nudgeOutOfReserves(pt, reserves, 24) === pt) return pt;
+        if (dry(pt) && !offshore(pt) && nudgeOutOfReserves(pt, reserves, 24) === pt) return pt;
       }
     }
     return out;
@@ -953,10 +1036,12 @@ export function computeTowns(indexer, state, field, opts = {}) {
   // ---- seats ----
   /** @type {Map<string, Pt>} */
   const seats = new Map();
+  /** The towns seated on an island (ho-08.3): town spacing never moves one off it. @type {Set<string>} */
+  const islandTowns = new Set();
   /** The towns seated by the river rule, and the drawn line each stands beside. @type {Map<string, Pt[]>} */
   const riverOf = new Map();
   /** Buildable, and clear of the furniture. @param {Pt} p */
-  const buildable = (p) => dry(p) && nudgeOutOfReserves(p, reserves, 24) === p;
+  const buildable = (p) => dry(p) && !offshore(p) && nudgeOutOfReserves(p, reserves, 24) === p;
   /** @type {Work[]} */
   const beside = [];
   /** @type {Work[]} */
@@ -1027,11 +1112,17 @@ export function computeTowns(indexer, state, field, opts = {}) {
           .map((e) => ({ pos: /** @type {Pt} */ (posOf(e.target)), strength: e.strength ?? 0 }));
         // A town on an island (ho-08.3): an essay that documents only works of
         // the archipelago seats on ONE island — the work it documents most
-        // strongly — never at a barycenter out in a channel, from where the
-        // nearest dry ground could be the main land.
+        // strongly — close by its summit, on that island's own ground. The
+        // islands are small: the ordinary walk downhill would leave one.
         const documented = indexer.getOutgoing(w.id, 'documents').filter((e) => posOf(e.target));
-        if (anchors.length > 1 && documented.every((e) => islandIds.has(e.target))) {
-          anchors = [anchors.reduce((best, a) => (a.strength > best.strength ? a : best))];
+        if (documented.length > 0 && documented.every((e) => islandIds.has(e.target))) {
+          const strongest = documented.reduce((best, e) => ((e.strength ?? 0) > (best.strength ?? 0) ? e : best));
+          const isl = islands.find((i) => i.id === strongest.target);
+          if (isl) {
+            seats.set(w.id, islandSeat(isl));
+            islandTowns.add(w.id);
+            continue;
+          }
         }
         // Fallback: a town that documents nothing leans on any edge to a peak.
         if (anchors.length === 0) {
@@ -1215,7 +1306,8 @@ export function computeTowns(indexer, state, field, opts = {}) {
           homes,
           (i, j) => Math.max(o.boroughGap, (radii[i] + radii[j]) * o.townSpacing),
           plans.map((p) => 1 + p.weight),
-          plans.map((p) => p.hasCapital),
+          // The capital stays on its shore, and an island's town on its island.
+          plans.map((p) => p.hasCapital || islandTowns.has(works[p.lead].id)),
           o.townShift,
           (p, i) => seatWithin(p, homes[i], o.townShift),
           plans.map((_, g) => {

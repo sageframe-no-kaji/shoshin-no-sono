@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createIndexer } from '../src/indexer.js';
 import { computeField, computeTowns, LAKE_ANCHOR, CAPITAL } from '../src/cartographer.js';
-import { isWet, seaCells, drainage, COAST_FRACTION, FALL_TOLERANCE } from '../src/hydrology.js';
+import { isWet, seaCells, drainage, COAST_FRACTION, FALL_TOLERANCE, BED_STRETCH } from '../src/hydrology.js';
 import { smoothRiver } from '../src/river-map.js';
 import { seaMask } from '../src/water-map.js';
 import { sampleField, TOWN_DEFAULTS } from '../src/settlements.js';
@@ -96,35 +96,6 @@ const CATALOGS = [
   // ho-08.3 the Endeavors works — three, as keisaku's projection lists them — with one essay on them.
   { name: 'the catalog with the Interference range and the Endeavors modelled', indexer: createIndexer(modelled(real)) },
 ];
-
-/**
- * The one step the water leaves climbing on the proof terrains, and reports
- * (`water.climbs`). ho-08.3 grew the modelled catalog, which re-arranged its
- * main land on every seed; on seed 7 three rivers share a diagonal step, from
- * (316, 388) to (312, 392) on a flat at 6.4061, whose two corners stand 0.150
- * and 0.171 above it and may be cut only 0.133 and 0.133 more inside the
- * notch budget — 0.017 and 0.039 short. bedRivers' rule for that is to leave
- * the step and return it. It is 146 px from the archipelago's region, on
- * ground the region does not touch: a limit of ho-08.1's bed-cutting that the
- * sixteen terrains it was proven on did not meet. Pinned here, exactly, so
- * that no other climb passes; whether the budget should stretch for a bed is
- * the practitioner's (ho-08.3 Surfacings).
- */
-const LEFT_CLIMBING = Object.freeze({
-  seed: 7,
-  steps: ['prompting-not-programming', 'bad-vibes', 'everybody-is-shipping-work-nobody-asked-for'].map((id) => ({ id, a: 24426, b: 24676 })),
-  rise: 0.085, // measured 0.080228 along the drawn line
-});
-
-/**
- * The steps the water is expected to report as left climbing on this terrain.
- * @param {ReturnType<typeof createIndexer>} indexer @param {import('../src/gate.js').FilterState} state @param {number} seed
- * @returns {{ id: string, a: number, b: number }[]}
- */
-function leftClimbing(indexer, state, seed) {
-  const unfiltered = state.themes.length + state.media.length + state.status.length === 0;
-  return indexer === CATALOGS[1].indexer && seed === LEFT_CLIMBING.seed && unfiltered ? LEFT_CLIMBING.steps : [];
-}
 
 /**
  * How far the ground climbs along a drawn line — the whole line, between its
@@ -322,10 +293,6 @@ function prove(indexer, state, seed) {
   const edges = indexer.works().flatMap((w) => indexer.getOutgoing(w.id, 'argues_for'));
   expect(rivers.filter((r) => r.kind === 'river').map((r) => r.id).sort()).toEqual(edges.map((e) => e.source).sort());
 
-  // The steps the water reports it could not make fall: none, but for the one pinned above.
-  const left = leftClimbing(indexer, state, seed);
-  /** The rise a river's drawn line is held to. @param {string} id */
-  const riseTol = (id) => (left.some((c) => c.id === id) ? LEFT_CLIMBING.rise : tol);
   for (const r of rivers) {
     // The ground never rises from spring to mouth.
     for (let i = 1; i < r.cells.length; i++) {
@@ -342,7 +309,7 @@ function prove(indexer, state, seed) {
       let low = Infinity;
       smoothRiver(r.pts).forEach((p, i) => {
         const v = sampleField(hf, p.x, p.y);
-        if (v > low + riseTol(r.id)) expect.fail(`${r.id}: the drawn line climbs ${(v - low).toFixed(6)} by vertex ${i} at (${p.x}, ${p.y}) (seed ${seed})`);
+        if (v > low + tol) expect.fail(`${r.id}: the drawn line climbs ${(v - low).toFixed(6)} by vertex ${i} at (${p.x}, ${p.y}) (seed ${seed})`);
         low = Math.min(low, v);
       });
       // And between the vertices (review F4, round 2). A straight segment
@@ -355,7 +322,7 @@ function prove(indexer, state, seed) {
       // the vertices river-map.js writes — over the plate's bilinear ground;
       // it does not reach the stroke's width, the casing or the delta's fan.
       const climb = drawnClimb(hf, smoothRiver(r.pts));
-      if (climb.rise > riseTol(r.id)) {
+      if (climb.rise > tol) {
         expect.fail(`${r.id}: the drawn line climbs ${climb.rise.toFixed(6)} to (${climb.x.toFixed(2)}, ${climb.y.toFixed(2)}), over the tolerance ${tol.toFixed(6)} (seed ${seed})`);
       }
     }
@@ -380,7 +347,7 @@ function prove(indexer, state, seed) {
     expect(r.pts).toHaveLength(r.cells.length);
   }
   // No step was left climbing for want of budget.
-  expect(field.water.climbs, `a river's line was left climbing (seed ${seed})`).toEqual(left);
+  expect(field.water.climbs, `a river's line was left climbing (seed ${seed})`).toEqual([]);
 
   // A lake that stands, with the outlet dial on, drains: its outlet runs from
   // the lake all the way to the sea (review F6 — this used to accept a
@@ -530,7 +497,8 @@ function proveBounds(field, dry, seed, dials = /** @type {any} — PROOF_DIALS i
     if (site && sigma > 0 && Math.abs(x - site.x) <= window && Math.abs(y - site.y) <= window) {
       allowed += dials.basinDepth * tallest * Math.exp(-((x - site.x) ** 2 + (y - site.y) ** 2) / (2 * sigma * sigma));
     }
-    if (nearRiver[k]) allowed += dials.notchBudget * tallest;
+    // A river bed's corner may run BED_STRETCH past the notch budget (practitioner, 2026-12-05).
+    if (nearRiver[k]) allowed += dials.notchBudget * tallest * BED_STRETCH;
     if (nearRim[k]) allowed += outletCut;
     if (D[k] - F[k] > allowed) {
       expect.fail(
