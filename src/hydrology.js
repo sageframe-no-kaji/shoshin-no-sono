@@ -1230,7 +1230,8 @@ export function holdLine(hf, pts, tol) {
  * makes a river's drawn line fall across a diagonal step by cutting the two
  * corners beside it; held to the budget exactly, one step on the grown
  * modelled catalog (seed 7) was 0.039 of a unit short and its line was left
- * climbing 0.08. The route's own notch keeps the budget as it was.
+ * climbing 0.08. The route's own notch keeps the budget as it was, and the
+ * stretch is used only for a step the budget cannot mend (bedRivers' mendStep).
  */
 export const BED_STRETCH = 1.25;
 
@@ -1241,6 +1242,8 @@ export const BED_STRETCH = 1.25;
  * @property {Float64Array} water per sample, the level of the water standing there (NaN = none)
  * @property {(k: number) => number} floor the lowest a sample may be cut to — its ground before
  *   any river cut, less the cut the river's budgets allow there
+ * @property {(k: number) => number} [stretch] the lowest a sample may be cut to as a last resort,
+ *   for a step the budgets cannot mend (BED_STRETCH); absent = no last resort
  * @property {(r: River) => RoutePoint[]} points a river's route as field points, from its cells
  * @property {number} tol the rise the drawn line is held to, absolute elevation
  */
@@ -1292,9 +1295,11 @@ export function bedRivers(hf, rivers, bed) {
   const { field: F, cols, rows } = hf;
   const onRiver = new Uint8Array(cols * rows);
   for (const r of rivers) for (const c of r.cells) onRiver[c] = 1;
+  /** Whether the cut in hand may run to the stretched floor (`mendStep`). */
+  let stretched = false;
   /** Is sample `k` free to be cut to `to` — whoever's it is? */
   const free = (/** @type {number} */ k, /** @type {number} */ to) => {
-    if (bed.fixed[k] || to < bed.floor(k)) return false;
+    if (bed.fixed[k] || to < (stretched && bed.stretch ? bed.stretch(k) : bed.floor(k))) return false;
     const i = k % cols;
     const j = (k - i) / cols;
     for (let dj = -1; dj <= 1; dj++) {
@@ -1386,6 +1391,23 @@ export function bedRivers(hf, rivers, bed) {
     // The deepening, where both corners lie under the cell below.
     return over < 0 && cut(lower(B, (F[C] + F[D]) / 2));
   };
+  /**
+   * Mend one step inside the budgets; and only where that cannot be done,
+   * with the bed's stretched allowance (BED_STRETCH). The stretch is a last
+   * resort: a step the budgets can mend is mended exactly as it always was,
+   * so the stretch changes no ground but under a step that would otherwise
+   * be left climbing (ho-08.3 review, finding F1: applied to every cut, it
+   * deepened beds on the real catalog that had fallen well enough before).
+   * @param {River} r @param {number} s @returns {boolean}
+   */
+  const mendStep = (r, s) => {
+    if (mend(r, s)) return true;
+    if (!bed.stretch) return false;
+    stretched = true;
+    const done = mend(r, s);
+    stretched = false;
+    return done;
+  };
   /** @type {{ id: string, a: number, b: number }[]} */
   let left = [];
   for (let round = 0; round < 64; round++) {
@@ -1401,7 +1423,7 @@ export function bedRivers(hf, rivers, bed) {
         const stuck = holdLine(hf, r.pts, bed.tol);
         let mended = false;
         // From the mouth up, so a corner joining the route moves no step still to mend.
-        for (let n = stuck.length - 1; n >= 0; n--) if (mend(r, stuck[n])) mended = true;
+        for (let n = stuck.length - 1; n >= 0; n--) if (mendStep(r, stuck[n])) mended = true;
         if (!mended) {
           for (const at of stuck) left.push({ id: r.id, a: r.cells[at], b: r.cells[at + 1] });
           break;
@@ -1599,7 +1621,7 @@ function buildWater(hf, input, opts, cornerOutlet) {
     }
     return pts;
   };
-  // (A bed's corner may run a little past the notch budget — BED_STRETCH.)
+  // (As a last resort a bed's corner may run a little past the notch budget — BED_STRETCH.)
   // What a river's bed may cut: measured from the ground as the basin left
   // it, the notch budget beside the route (a corner is one sample from it,
   // inside the notch's width or not at all) and the rim's allowance within a
@@ -1634,7 +1656,8 @@ function buildWater(hf, input, opts, cornerOutlet) {
   const climbs = bedRivers(hf, rivers, {
     fixed,
     water: standing,
-    floor: (k) => uncut[k] - beside * BED_STRETCH - (nearRim[k] ? staged.outletCut : 0),
+    floor: (k) => uncut[k] - beside - (nearRim[k] ? staged.outletCut : 0),
+    stretch: (k) => uncut[k] - beside * BED_STRETCH - (nearRim[k] ? staged.outletCut : 0),
     points,
     tol: 0.5 * FALL_TOLERANCE * input.refMax,
   });

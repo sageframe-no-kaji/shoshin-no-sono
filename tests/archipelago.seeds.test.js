@@ -185,7 +185,8 @@ describe('a work joining or leaving the archipelago moves nothing on the main is
     expect(main(fields[1])).toEqual(main(fields[0]));
     expect(main(fields[2])).toEqual(main(fields[0]));
     expect(main(fields[0]).length).toBeGreaterThan(30);
-  });
+    // Three whole maps with their water: past the default 5 s when the full suite runs beside it.
+  }, 30000);
 
   it('seed 12345: nor does the essay, and the main land\'s ground away from the strip is the same sample for sample', () => {
     const bare = createIndexer(modelled(real, { members: 3, essay: false }));
@@ -241,12 +242,21 @@ describe('the chain stands where the main land leaves room', () => {
 describe('the real catalog, which has no Endeavors, is the map it was before ho-08.3', () => {
   // Hashes taken from the code at 8282b50 (the commit before this ho's build),
   // at the landed dials: the heightfield, the peaks, the rivers' cells and the
-  // town seats.
+  // town seats. All eight standing seeds, and two under a filter (review F1: three
+  // seeds were pinned at first, and missed that the river-bed stretch, then
+  // applied to every cut, had changed seed 99).
   it.each([
     [12345, NEUTRAL, '43f6eeb3efe0262b'],
     [7, NEUTRAL, 'fe9360a58140eb31'],
+    [2026, NEUTRAL, '2c90899b5c12fd69'],
+    [1, NEUTRAL, 'ba195100f2b05240'],
+    [42, NEUTRAL, '02d5ac2e6491cf42'],
+    [99, NEUTRAL, 'cae47210d5dc83e0'],
+    [314, NEUTRAL, 'b4962b23de71985e'],
+    [5150, NEUTRAL, '280c8ad085351d34'],
     [2026, AGENCY, '397e3a58ff79ee8b'],
-  ])('seed %i', (seed, state, hash) => {
+    [99, FILTERED, '9b629595f9083a63'],
+  ])('seed %i, case %#', (seed, state, hash) => {
     // The archipelago's dials are new; the old code was called without them.
     const dials = Object.fromEntries(Object.entries(LANDED_TUNERS).filter(([k]) => !k.startsWith('island')));
     const opts = townOptsFor(dials);
