@@ -84,9 +84,10 @@ const real = JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 
 /**
  * The catalog the review's witnesses were found on: the Interference range
  * modelled and nothing else. Each of those cases names a seed, a filter and
- * often the very cells of one terrain, and the archipelago's region moves
- * the main land on every seed (ho-08.3) — so they stay on the terrain they
- * were pinned to, while the general proofs run on the grown model.
+ * often the very cells of one terrain; on about one seed in four the main
+ * land makes room for the archipelago's chain (ho-08.3) and is a different
+ * terrain — so they stay on the terrain they were pinned to, while the
+ * general proofs run on the grown model.
  */
 const PINNED = createIndexer(modelInterference(real));
 
@@ -1036,5 +1037,18 @@ describe('the water under a filter and during the emergence', () => {
     expect(rising.water.bodies).toEqual([]);
     const risen = computeField(indexer, NEUTRAL, 7, { ...opts, emergenceScale: () => 1 });
     expect(risen.water.rivers.filter((r) => r.kind === 'river')).toHaveLength(6);
+  }, 30000);
+});
+
+describe('the river bed\'s last resort (BED_STRETCH — ho-08.3, review pass 2, N3)', () => {
+  // On these seeds of the real catalog a diagonal step cannot be made to fall
+  // inside the notch budget: the code before the stretch left it climbing and
+  // reported it (one step on the first two, two on the third). With the
+  // stretch as a last resort every drawn line falls. None of the eight
+  // standing seeds needs the stretch, so without these nothing would notice
+  // it being removed.
+  it.each([1406016, 2226560, 5064704])('seed %i, the catalog as it stands: no step is left climbing, and the whole proof holds', (seed) => {
+    const { field } = prove(CATALOGS[0].indexer, NEUTRAL, seed);
+    expect(field.water.climbs).toEqual([]);
   }, 30000);
 });

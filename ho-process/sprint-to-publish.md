@@ -195,7 +195,7 @@ trail the launch. Required path, in order: close ho-08 (§1) → the verso (§2)
         ho-08.1 / ho-08.2 review spent most of its findings on (the lake
         under a filter, filtered outlets, drowned works). It belongs with the
         ho-09 Think, beside the quiet-map and zoom ideas.
-- [ ] **The Endeavor Archipelago (ho-08.3)** ← NEXT STEP — RULED 2026-12-03
+- [x] **The Endeavor Archipelago (ho-08.3)** — DONE 2026-12-05: built, landed by feel, reviewed (two passes, Pass) and closed; a chain of small islands in a fixed strip, upper left or lower middle. UPSTREAM before the cutover: keisaku writes the importances as 6 / 5 / 5 / 3. Original entry — RULED 2026-12-03
       (practitioner): a later ho of its own (ho-08.3), after ho-08.2. It
       changes the range layout; the Endeavors works are not in the catalog
       until the cutover, so it is built and proven against the modelled

@@ -337,7 +337,8 @@ export function computeField(indexer, state, seed, opts = {}) {
     // seed's candidates the scatter can keep every summit out of (a big
     // range cannot be seated around a strip just anywhere — on seed 5150
     // Kekkai once had no legal seat and Voice DNA was drowned). Should none
-    // allow even that, the seed's first choice stands.
+    // allow even that, the emptiest strip stands and the main land keeps its
+    // natural layout (chooseStrip).
     const natural = layoutRanges(units, singles, seed, opts);
     let layout = natural;
     if (offshore) {

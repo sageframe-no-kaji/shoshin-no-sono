@@ -348,10 +348,12 @@ export function seatIslands(works, region, seed, sea, opts) {
 
   const rng = mulberry32(hashSeed('islands', seed));
   const rowsOf = lay.rows;
+  // The draws in this order — the place along the strip first — so the chain
+  // stands where it stood when the dials were landed (review pass 2, N1).
+  const slide = rng();
   const leftward = rng() < 0.5; // the largest stands at the strip's right end, the chain trailing left
   const wobble = [0, 1, 2, 3].map(() => (rng() - 0.5) * 3);
   const bow = rng() < 0.5 ? 1 : -1; // the curve bows toward the main land, or toward the plate's edge
-  const slide = rng();
   const single = rowsOf.length === 1;
   const curve = single ? Math.max(0, o.islandCurve) : 0; // rows stand straight
   let depth = EDGE_INSET; // the plate-edge side of the current row
