@@ -56,3 +56,7 @@ Prepared by the coordinator (the builder's session), 2026-12-07.
 - **Owner budget exception (2026-12-07, in the builder's session, the owner's words): "Allow a third."** Scope: this cycle only. The third pass is the new ceiling; after its report the cycle stops.
 - **Owner ruling on F2 (same message):** "The monastery doesn't need its own name. Isn't it the summit name anyway? … if there's just one in your fix is fine. We really are gonna have to handle the labels later on in any case and the cramping … should be handled in the next ho." Read by the builder as: one name, the summit's; move the monastery out from under it (the builder's proposed fix); wider label work and town crowding are later hos.
 - Builder responses: `pass-1-builder-response.md`, `pass-2-builder-response.md`. The pass-3 endpoint is the commit that adds this ledger.
+| 3 | `9f42eaa` | ho-system `a683e7f` | `pass-3-report.md` | Incomplete (N2 decision; N3 record) |
+
+- **Owner instruction (2026-12-07, after pass 3 was dispatched):** "you should be running antagonists in a worktree controlled by hc, not in some hidden ass way." Passes 1–3 were same-family subagents in the main checkout; they stand as recorded. A further review, by an independent reviewer in a worktree under hc, is run on the owner's instruction. Its endpoint is the commit that adds this entry.
+- Builder repairs after pass 3 (unreviewed): N2 — the name box is asked for without the halo; N3 — the monastery proofs use the tester's options.

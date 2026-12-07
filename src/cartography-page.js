@@ -381,7 +381,14 @@ const settlementOpts = (field) => {
   for (const id of MONASTERIES) {
     const p = field.peaks.find((q) => q.id === id);
     const w = indexer.getWork(id);
-    if (p && w) keepClear.push(peakLabelBox({ x: p.x, y: p.y, name: w.name, native: w.native_script, importance: p.importance }, nameLayerOpts()));
+    // The box of the lettering alone — no halo, whatever layers are on — so that neither the
+    // hachure switch nor the label-glow dial moves the monastery (review N2). The two label SIZE
+    // dials do move it: it keeps out from under the name, and the name is that size.
+    if (p && w) {
+      keepClear.push(
+        peakLabelBox({ x: p.x, y: p.y, name: w.name, native: w.native_script, importance: p.importance }, { ...nameLayerOpts(), hachure: false }),
+      );
+    }
   }
   return { ...townOptsFor(tuners), keepClear };
 };

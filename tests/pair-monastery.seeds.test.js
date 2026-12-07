@@ -42,6 +42,29 @@ const CATALOGS = [
 ];
 const realIndexer = CATALOGS[0].indexer;
 
+/** The label dials the tester hands the name layer, with no halo: the box of the lettering alone (review N2). */
+const LABEL_OPTS = {
+  labelRed: LANDED_TUNERS.labelRed,
+  labelGlow: LANDED_TUNERS.labelGlow,
+  hachure: false,
+  peakLabelScale: LANDED_TUNERS.peakLabelScale,
+  importanceScale: LANDED_TUNERS.importanceScale,
+  townLabelScale: LANDED_TUNERS.townLabelScale,
+  townLabelGap: LANDED_TUNERS.townLabelGap,
+};
+/**
+ * The options the TESTER computes the settlements with (its `settlementOpts`): the landed town
+ * options and the box Pink Teaming's name is set in. The monastery proofs use these, so they
+ * certify the monastery the plate draws (review N3).
+ * @param {import('../src/cartographer.js').CartographyField} field @param {ReturnType<typeof createIndexer>} indexer
+ */
+const drawnOpts = (field, indexer) => {
+  const p = field.peaks.find((q) => q.id === 'pink-teaming');
+  const w = indexer.getWork('pink-teaming');
+  const keepClear = p && w ? [peakLabelBox({ x: p.x, y: p.y, name: w.name, native: w.native_script, importance: p.importance }, LABEL_OPTS)] : [];
+  return { ...OPTS, keepClear };
+};
+
 /** The field's radius convention. @param {number} importance */
 const radiusOf = (importance) => LANDED_TUNERS.radiusBase + importance * LANDED_TUNERS.radiusScale;
 /** @param {{ x: number, y: number }} a @param {{ x: number, y: number }} b */
@@ -283,7 +306,7 @@ describe.each(CATALOGS)('the monastery, proven across seeds — $name', ({ index
   it.each(SEEDS)('seed %i: a small town high on Pink Teaming, dry, clear of every town, moving none — and the same under a filter', (seed) => {
     for (const state of [NEUTRAL, CRAFT]) {
       const field = computeField(indexer, state, seed, OPTS);
-      const { towns, monasteries } = computeSettlements(indexer, state, field, OPTS);
+      const { towns, monasteries } = computeSettlements(indexer, state, field, drawnOpts(field, indexer));
       const hf = field.heightfield;
       const pt = peakOf(field, 'pink-teaming');
       const tag = `seed ${seed}, ${state.themes.join() || 'no filter'}`;
@@ -349,7 +372,7 @@ describe.each(CATALOGS)('the monastery, proven across seeds — $name', ({ index
         }
       }
       // It moves no town: the towns are what they are without it.
-      expect(computeSettlements(indexer, state, field, { ...OPTS, monasterySize: 0 })).toEqual({ towns, monasteries: [] });
+      expect(computeSettlements(indexer, state, field, { ...drawnOpts(field, indexer), monasterySize: 0 })).toEqual({ towns, monasteries: [] });
       expect(computeTowns(indexer, state, field, OPTS)).toEqual(towns);
     }
   });
@@ -358,19 +381,10 @@ describe.each(CATALOGS)('the monastery, proven across seeds — $name', ({ index
 describe.each(CATALOGS)('the monastery keeps out from under its mountain\'s name — $name', ({ indexer }) => {
   // The page passes the box Pink Teaming's name is set in (`keepClear`); the name is placed as it
   // always was, and the monastery's buildings stay out of the box (practitioner, 2026-12-07).
-  const labelOpts = {
-    labelRed: LANDED_TUNERS.labelRed,
-    labelGlow: LANDED_TUNERS.labelGlow,
-    hachure: true,
-    peakLabelScale: LANDED_TUNERS.peakLabelScale,
-    importanceScale: LANDED_TUNERS.importanceScale,
-    townLabelScale: LANDED_TUNERS.townLabelScale,
-    townLabelGap: LANDED_TUNERS.townLabelGap,
-  };
   it.each(SEEDS)('seed %i: no building of it stands in the name\'s box, it is still high and clear, and no town has moved', (seed) => {
     const field = computeField(indexer, NEUTRAL, seed, OPTS);
     const pt = peakOf(field, 'pink-teaming');
-    const box = peakLabelBox({ x: pt.x, y: pt.y, name: 'Pink Teaming', native: null, importance: pt.importance }, labelOpts);
+    const box = /** @type {{ x1: number, y1: number, x2: number, y2: number }} */ (drawnOpts(field, indexer).keepClear[0]);
     expect(box.x2 - box.x1).toBeGreaterThan(60); // a real box, over the summit
     expect(box.y2).toBeLessThan(pt.y);
     const { towns, monasteries } = computeSettlements(indexer, NEUTRAL, field, { ...OPTS, keepClear: [box] });
@@ -385,6 +399,14 @@ describe.each(CATALOGS)('the monastery keeps out from under its mountain\'s name
     const top = sampleField(field.heightfield, pt.x, pt.y);
     expect(sampleField(field.heightfield, m.seat.x, m.seat.y) / top).toBeGreaterThanOrEqual(LANDED_TUNERS.monasteryHeight - 0.4 - 0.03);
     expect(towns).toEqual(computeTowns(indexer, NEUTRAL, field, OPTS));
+  });
+
+  it('the box is the lettering\'s alone: the halo and the hachure layer do not enter it (review N2)', () => {
+    const p = { x: 500, y: 300, name: 'Pink Teaming', native: null, importance: 8 };
+    const plain = peakLabelBox(p, LABEL_OPTS);
+    expect(peakLabelBox(p, { ...LABEL_OPTS, labelGlow: 1 })).toEqual(plain);
+    const haloed = peakLabelBox(p, { ...LABEL_OPTS, hachure: true });
+    expect(haloed.x2 - haloed.x1).toBeGreaterThan(plain.x2 - plain.x1); // which is why the tester asks for it without
   });
 });
 
