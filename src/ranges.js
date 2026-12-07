@@ -71,6 +71,8 @@ import { mulberry32, hashSeed } from './field.js';
  *   be drowned when the land is rolled down. Absent, the scatter is exactly
  *   what it was.
  * @property {number} [keepOutPad] Clearance around each keep-out, in px.
+ * @property {number} [pairGap] ho-08.4: a rangeless twin's distance from its partner, summit to summit, as a
+ *   fraction of the two radii added together. 0 (the default) = the twin stays where the scatter put it.
  */
 
 /** Layout defaults — the session-10 tuner openings, dialed by feel on the tester. */
@@ -425,4 +427,58 @@ export function saddlePeaks(connectors, standing, opts) {
     });
   }
   return out;
+}
+
+/** How many bearings around the senior summit are tried for the seat beside it. */
+const BESIDE_BEARINGS = 72;
+
+/**
+ * A seat beside a summit (ho-08.4): where a rangeless twin stands so that it
+ * and its partner are neighbours and the ground between them holds a col of
+ * its own. The seat is on the circle `pairGap × (rSenior + rMover)` around
+ * the senior summit, at the bearing that leaves the most room to every other
+ * summit — room measured as the scatter measures it, distance less both
+ * footprints. It keeps inside the scatter's margin, out of the furniture and
+ * out of any keep-out. Nothing else is moved, and nothing is consulted but
+ * positions: the seat is a property of the seed.
+ *
+ * Null when the dial is zero or no bearing is legal — the mover then stays
+ * where the scatter put it.
+ * @param {{ x: number, y: number, importance: number }} senior
+ * @param {{ importance: number }} mover
+ * @param {{ x: number, y: number, importance: number }[]} others every other summit on the main land
+ * @param {RangeLayoutOpts} [opts]
+ * @returns {{ x: number, y: number } | null}
+ */
+export function seatBeside(senior, mover, others, opts) {
+  const o = withDefaults(opts);
+  const gap = o.pairGap ?? 0;
+  if (!(gap > 0)) return null;
+  const rMover = radiusOf(mover.importance, o);
+  const dist = gap * (radiusOf(senior.importance, o) + rMover);
+  const standoff = 30 + rMover * 0.3; // the scatter's own furniture standoff
+  const pad = o.keepOutPad ?? 0;
+  /** @param {{ x: number, y: number, w: number, h: number }} r @param {number} by @param {number} x @param {number} y */
+  const inside = (r, by, x, y) => x >= r.x - by && x <= r.x + r.w + by && y >= r.y - by && y <= r.y + r.h + by;
+  /** @type {{ x: number, y: number } | null} */
+  let best = null;
+  let bestRoom = -Infinity;
+  for (let k = 0; k < BESIDE_BEARINGS; k++) {
+    const a = (k / BESIDE_BEARINGS) * 2 * Math.PI;
+    const x = senior.x + Math.cos(a) * dist;
+    const y = senior.y + Math.sin(a) * dist;
+    if (x < o.margin || y < o.margin || x > o.width - o.margin || y > o.height - o.margin) continue;
+    if ((o.reserves ?? []).some((r) => inside(r, standoff, x, y))) continue;
+    if ((o.keepOut ?? []).some((r) => inside(r, pad, x, y))) continue;
+    let room = Infinity;
+    for (const q of others) {
+      const d = Math.hypot(x - q.x, y - q.y) - (rMover + radiusOf(q.importance, o));
+      if (d < room) room = d;
+    }
+    if (room > bestRoom) {
+      bestRoom = room;
+      best = { x, y };
+    }
+  }
+  return best;
 }

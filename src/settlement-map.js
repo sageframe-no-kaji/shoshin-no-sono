@@ -67,6 +67,24 @@ export function townInkColor(t) {
 }
 
 /**
+ * The monastery's pink (ho-08.4; practitioner, 2026-12-07: "can we make it
+ * pink?"). A muted rose in the beacon hues' quiet register — not the
+ * terracotta, which the register reserves for the city's landmark.
+ */
+export const MONASTERY_PINK = '#C9788E';
+
+/**
+ * A monastery's building color: the towns' own ink tinted toward
+ * MONASTERY_PINK by the page's `monasteryPink` dial. 0 is the towns' ink exactly.
+ * @param {number} townInk the `townInk` dial @param {number} tint 0 (town ink) → 1 (the pink)
+ * @returns {string} an `rgb(r,g,b)` fill value
+ */
+export function monasteryInkColor(townInk, tint) {
+  const ink = townInkColor(townInk);
+  return tint > 0 ? mixColor(ink, MONASTERY_PINK, tint) : ink;
+}
+
+/**
  * @typedef {{ ink?: string, paper?: string, terra?: string, sep?: number, open?: number, openShade?: number, scale?: number }} SettlementMapOpts
  * `openShade` is how dark an outlined block's inside is: 0 = paper, 1 = the same as its line.
  * `scale` is the building-size dial: each block scales about its own center,

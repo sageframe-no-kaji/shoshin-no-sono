@@ -262,8 +262,10 @@ describe('the real catalog, which has no Endeavors, is the map it was before ho-
     [99, FILTERED, '9b629595f9083a63'],
   ])('seed %i, case %#', (seed, state, hash) => {
     // The archipelago's dials are new; the old code was called without them.
+    // And with the pair left unseated (ho-08.4): `pair gap` at 0 is the map as
+    // it was, which makes these hashes the proof of that dial's zero as well.
     const dials = Object.fromEntries(Object.entries(LANDED_TUNERS).filter(([k]) => !k.startsWith('island')));
-    const opts = townOptsFor(dials);
+    const opts = { ...townOptsFor(dials), pairGap: 0 };
     const field = computeField(realIndexer, state, seed, opts);
     expect(field.archipelago).toBeNull();
     const towns = computeTowns(realIndexer, state, field, opts);
@@ -274,7 +276,7 @@ describe('the real catalog, which has no Endeavors, is the map it was before ho-
     h.update(JSON.stringify(towns.map((t) => [t.id, t.seat])));
     expect(h.digest('hex').slice(0, 16)).toBe(hash);
     // And the dials themselves change nothing where there is no archipelago.
-    expect(computeField(realIndexer, state, seed, OPTS).heightfield.field).toEqual(field.heightfield.field);
+    expect(computeField(realIndexer, state, seed, { ...OPTS, pairGap: 0 }).heightfield.field).toEqual(field.heightfield.field);
   });
 });
 

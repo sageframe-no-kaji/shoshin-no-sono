@@ -51,7 +51,16 @@ function builtField(indexer, state, seed, which) {
   const key = `${which}|${CATALOGS.findIndex((c) => c.indexer === indexer)}|${seed}|${JSON.stringify(state)}`;
   let field = built.get(key);
   if (!field) {
-    field = computeField(indexer, state, seed, { ...LANDED, ...PROOF_DIALS, ...(which === 'dry' ? { rivers: 0 } : {}) });
+    field = computeField(indexer, state, seed, {
+      ...LANDED,
+      ...PROOF_DIALS,
+      ...(which === 'dry' ? { rivers: 0 } : {}),
+      // The pinned review witnesses are particular plates — a seed, a filter, a lake with one
+      // way out. They stay on the ground they were found on: ho-08.4 seats Glassroom beside
+      // Satori, which moves that ground, so for them the pair is left unseated. The proofs over
+      // the seed list (CATALOGS) run with the pair seated, as the tester draws it.
+      ...(indexer === PINNED ? { pairGap: 0 } : {}),
+    });
     built.set(key, field);
   }
   return field;
@@ -486,6 +495,27 @@ function proveBounds(field, dry, seed, dials = /** @type {any} — PROOF_DIALS i
   const nearRiver = near([...rivers.flatMap((r) => r.cells), ...under]);
   const onRoute = new Uint8Array(F.length);
   for (const r of rivers) for (const c of r.cells) onRoute[c] = 1;
+  // A sample on one river's route can be the corner of ANOTHER river's bed: one sample from
+  // that river's route, and not on it. Where two rivers run side by side the second river's
+  // bed may stretch it (ho-08.4, seed 2026 with Glassroom moved: bad-vibes and
+  // thinking-outside-the-skull one sample apart, the shared sample cut 0.367 against 0.35).
+  const cornerOfAnother = new Uint8Array(F.length);
+  for (const r of rivers) {
+    const own = new Set(r.cells);
+    for (const c of r.cells) {
+      const i = c % cols;
+      const j = (c - i) / cols;
+      for (let dj = -1; dj <= 1; dj++) {
+        for (let di = -1; di <= 1; di++) {
+          const ii = i + di;
+          const jj = j + dj;
+          if (ii < 0 || jj < 0 || ii >= cols || jj >= rows) continue;
+          const m = jj * cols + ii;
+          if (!own.has(m)) cornerOfAnother[m] = 1;
+        }
+      }
+    }
+  }
   const sigma = field.water.basinRadius ?? 0;
   const window = 3 * sigma + cell;
 
@@ -502,8 +532,9 @@ function proveBounds(field, dry, seed, dials = /** @type {any} — PROOF_DIALS i
     }
     // The notch keeps its budget on the route itself; a river bed's CORNER — a sample beside
     // the route, not on it — may run BED_STRETCH past it (practitioner, 2026-12-05; review F3:
-    // the stretch was first allowed on every sample near a river).
-    if (nearRiver[k]) allowed += dials.notchBudget * tallest * (onRoute[k] ? 1 : BED_STRETCH);
+    // the stretch was first allowed on every sample near a river). A sample on one river's
+    // route that is a corner of another's is a corner (`cornerOfAnother`, above).
+    if (nearRiver[k]) allowed += dials.notchBudget * tallest * (onRoute[k] && !cornerOfAnother[k] ? 1 : BED_STRETCH);
     if (nearRim[k]) allowed += outletCut;
     if (D[k] - F[k] > allowed) {
       expect.fail(

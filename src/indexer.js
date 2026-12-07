@@ -396,6 +396,25 @@ export function createIndexer(data) {
       return [...(publishedBy.get(venueId) ?? [])];
     },
 
+    /**
+     * Every `paired_with` edge, once: the twin pairs as `[a, b]` id pairs,
+     * each sorted, the list in id order (ho-08.4). The edge is symmetric and
+     * declared on either endpoint; a pair declared on both is still one pair.
+     * @returns {[string, string][]}
+     */
+    twins() {
+      /** @type {Map<string, [string, string]>} */
+      const pairs = new Map();
+      for (const w of allWorks) {
+        for (const r of w.relationships) {
+          if (r.type !== 'paired_with') continue;
+          const pair = /** @type {[string, string]} */ ([w.id, r.target].sort());
+          pairs.set(pair.join('|'), pair);
+        }
+      }
+      return [...pairs.keys()].sort().map((k) => /** @type {[string, string]} */ (pairs.get(k)));
+    },
+
     /** All families (ranges), catalog order. @returns {Family[]} */
     families() {
       return [...allFamilies];

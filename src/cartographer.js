@@ -14,7 +14,7 @@
 
 import { matchesFilter } from './filter.js';
 import { computePositions, buildHeightfield, hashSeed, applySeaDatum } from './field.js';
-import { layoutRanges, saddlePeaks } from './ranges.js';
+import { layoutRanges, saddlePeaks, seatBeside } from './ranges.js';
 import { archipelagoRegions, seatIslands, raiseIslands, regionSink, sinkReach, ARCHIPELAGO_DEFAULTS, ARCHIPELAGO_KEYS, ISLAND_FLOOR } from './archipelago.js';
 import { computeWater, noWater, nudgeDry, isWet, isAbove, standsAbove, nearStandingWater, WATER_DEFAULTS, COAST_FRACTION } from './hydrology.js';
 import { smoothRiver } from './river-map.js';
@@ -23,6 +23,7 @@ import {
   seatDownhill,
   sizeBand,
   growSettlement,
+  sampleField,
   deform,
   blocksExtent,
   clusterSeats,
@@ -72,6 +73,23 @@ export const ARCHIPELAGO = 'endeavors';
 
 /** The archipelago's name on the recto. The verso keeps the range's catalog name. */
 export const ARCHIPELAGO_NAME = 'the Endeavor Archipelago';
+
+/**
+ * The mountains that carry a monastery (ho-08.4): a small town on the
+ * mountain's own slope, high up. Pink Teaming is a peak that is also a place
+ * writing is published, so it needs no town at its foot — it has one on it.
+ * A monastery is not a work: it has no catalog entry, no name on the map and
+ * no door of its own. Like LAKE_ANCHOR, a cartographic convention owned here;
+ * a list, since there may come to be more (practitioner, 2026-12-07).
+ * @type {readonly string[]}
+ */
+export const MONASTERIES = Object.freeze(['pink-teaming']);
+
+/** The heights a monastery's seat is looked for at, as offsets from the `monasteryHeight` dial, in order. */
+const MONASTERY_HEIGHTS = [0, -0.05, 0.05, -0.1, 0.1, -0.15, -0.2];
+
+/** How many bearings round the summit a monastery's seat is looked for on. */
+const MONASTERY_BEARINGS = 36;
 
 /**
  * Default sink depth for works that don't match the active filter (Decision 2/8).
@@ -248,6 +266,7 @@ export function rangeMeta(indexer) {
  * @property {import('./hydrology.js').Water} water the lake, mountain lakes and rivers (ho-08.1; empty when the rivers dial is 0)
  * @property {CartographyArchipelago | null} archipelago the islands' region and seats (ho-08.3); null when the
  *   catalog has no ARCHIPELAGO works, or there is no sea for them to stand in
+ * @property {CartographyPair[]} pairs every `paired_with` edge between main-land peaks, and how it was seated (ho-08.4)
  */
 
 /**
@@ -301,6 +320,8 @@ export function computeField(indexer, state, seed, opts = {}) {
   let positioned;
   /** @type {import('./ranges.js').RangeConnector[]} */
   let connectors = [];
+  /** Every work that stands in a range. @type {Set<string>} */
+  const memberIds = new Set();
   if (units.length === 0) {
     positioned = computePositions(
       works.map((w) => ({ id: w.id, importance: w.importance, amplitude: w.importance })),
@@ -316,8 +337,6 @@ export function computeField(indexer, state, seed, opts = {}) {
         : opts,
     );
   } else {
-    /** @type {Set<string>} */
-    const memberIds = new Set();
     /** @param {import('./ranges.js').RangeUnit} u */
     const collect = (u) => {
       for (const m of u.members) memberIds.add(m.id);
@@ -356,6 +375,12 @@ export function computeField(indexer, state, seed, opts = {}) {
       return { id: w.id, importance: w.importance, amplitude: w.importance, x: p.x, y: p.y };
     });
   }
+
+  // The rangeless twins (ho-08.4): after the scatter, and moving nothing else,
+  // the lesser of a `paired_with` pair that stands in no range is set down
+  // beside its partner. No mark and no injected saddle: two near summits hold
+  // a col between them on their own. Like every seat, a property of the seed.
+  const pairs = seatPairs(indexer, positioned, memberIds, region, feather + KEEP_OUT_STANDOFF, opts);
 
   const weighted = positioned.map((p, i) => ({
     ...p,
@@ -453,7 +478,68 @@ export function computeField(indexer, state, seed, opts = {}) {
     region && seating
       ? { name: ARCHIPELAGO_NAME, region, islands: seating.islands, shrink: seating.shrink, overflow: seating.overflow }
       : null;
-  return { peaks, heightfield, seed, ranges: rangeMeta(indexer), crests, water, archipelago };
+  return { peaks, heightfield, seed, ranges: rangeMeta(indexer), crests, water, archipelago, pairs };
+}
+
+/**
+ * @typedef {Object} CartographyPair One `paired_with` edge between peaks, and what the layout did about it.
+ * @property {string} senior the partner that keeps its seat (the higher importance; a tie goes to the earlier id)
+ * @property {string} junior the partner that is moved
+ * @property {'range' | 'seated' | 'mixed' | 'no-room' | 'off'} how `range` — both stand in a range, which seats them;
+ *   `seated` — both rangeless, the junior set beside the senior; `mixed` — one in a range and one outside, left as the
+ *   scatter put them; `no-room` — rangeless, and no legal seat beside the senior; `off` — the `pairGap` dial is zero
+ */
+
+/**
+ * Seat the rangeless twins (ho-08.4), in place: for each `paired_with` edge
+ * whose two ends are both peaks outside every range, the junior partner is
+ * moved to the clearest seat beside the senior (src/ranges.js `seatBeside`).
+ * Every other peak keeps the seat the scatter gave it. The Indexer answers
+ * the pairs (`twins`), in id order; a peak takes part in one seating at most.
+ * @param {Indexer} indexer
+ * @param {import('./field.js').PositionedPeak[]} positioned the main land's peaks — the junior's entry is replaced
+ * @param {Set<string>} memberIds the works that stand in a range
+ * @param {{ x: number, y: number, w: number, h: number } | null} region the archipelago's strip, if there is one
+ * @param {number} pad how far a summit keeps from the strip
+ * @param {CartographyOpts} opts
+ * @returns {CartographyPair[]}
+ */
+function seatPairs(indexer, positioned, memberIds, region, pad, opts) {
+  const at = new Map(positioned.map((p, i) => [p.id, i]));
+  /** @type {CartographyPair[]} */
+  const pairs = [];
+  const settled = new Set();
+  for (const [aId, bId] of indexer.twins()) {
+    const ai = at.get(aId);
+    const bi = at.get(bId);
+    if (ai === undefined || bi === undefined) continue; // an archived or island partner is not on the main land
+    const p = positioned[ai];
+    const q = positioned[bi];
+    // The higher importance keeps its seat; a tie goes to the earlier id (aId < bId).
+    const [senior, junior] = q.importance > p.importance ? [q, p] : [p, q];
+    const inRange = Number(memberIds.has(aId)) + Number(memberIds.has(bId));
+    /** @type {CartographyPair['how']} */
+    let how = inRange === 2 ? 'range' : inRange === 1 ? 'mixed' : 'off';
+    // A peak is moved at most once, and one that was moved is not then an anchor: a third twin stays put.
+    if (inRange === 0 && (opts.pairGap ?? 0) > 0 && !settled.has(junior.id) && !settled.has(senior.id)) {
+      const seat = seatBeside(
+        senior,
+        junior,
+        positioned.filter((o) => o.id !== senior.id && o.id !== junior.id),
+        { ...opts, ...(region ? { keepOut: [region], keepOutPad: pad } : {}) },
+      );
+      how = seat ? 'seated' : 'no-room';
+      if (seat) {
+        positioned[/** @type {number} */ (at.get(junior.id))] = { ...junior, x: seat.x, y: seat.y };
+        settled.add(junior.id);
+        settled.add(senior.id);
+      }
+    } else if (inRange === 0 && (opts.pairGap ?? 0) > 0) {
+      how = 'no-room';
+    }
+    pairs.push({ senior: senior.id, junior: junior.id, how });
+  }
+  return pairs;
 }
 
 /**
@@ -615,7 +701,7 @@ export const REFERENCE_SITES_KEPT = 8;
  */
 const SITE_KEYS = [
   'width', 'height', 'margin', 'cell', 'summitExp', 'blendExp', 'noiseWeight', 'radiusBase', 'radiusScale',
-  'candidates', 'reserves', 'rangePeerGap', 'rangeSubNest', 'rangeChildGap',
+  'candidates', 'reserves', 'rangePeerGap', 'rangeSubNest', 'rangeChildGap', 'pairGap',
   'saddleSub', 'saddleBonded', 'saddleShared', 'saddleSuite', 'saddleWidth',
   'seaFraction', 'coastRuggedness',
   ...Object.keys(WATER_DEFAULTS),
@@ -735,6 +821,7 @@ function fieldWater(indexer, state, seed, opts, works, active, heightfield, refM
  *   boroughGap?: number, boroughLane?: number, boroughWeight?: number,
  *   townSpacing?: number, townShift?: number, besideDist?: number,
  *   shoreStandoff?: number, riverSeat?: number, riverBank?: number,
+ *   monasteryHeight?: number, monasterySize?: number,
  *   townBlockScale?: number, riverSpring?: number, riverMouth?: number,
  *   riverClear?: number, riverDelta?: number, lakeWeight?: number
  * }} TownOpts
@@ -984,6 +1071,40 @@ function besideSeats(center, n, dist, minSep, away, phase, ok) {
  * @returns {CartographyTown[]}
  */
 export function computeTowns(indexer, state, field, opts = {}) {
+  return computeSettlements(indexer, state, field, opts).towns;
+}
+
+/**
+ * @typedef {Object} CartographyMonastery A small town on a mountain (ho-08.4, MONASTERIES).
+ * @property {string} id the mountain's work id
+ * @property {{ x: number, y: number }} seat
+ * @property {import('./settlements.js').Block[]} blocks deformed, settlement-local
+ * @property {number} extent measured max corner radius
+ * @property {boolean} match whether its mountain matches the active filter — it recedes with it
+ * @property {boolean} crowded no seat at or near the height asked for stood the settlement gap clear of every
+ *   town; it took the clearest at that height
+ */
+
+/**
+ * Every settlement on a computed field: the writing-group towns (see
+ * `computeTowns`, which returns these alone) and the monasteries.
+ *
+ * A monastery (ho-08.4) is seated after every town, and moves none of them:
+ * on its own mountain's slope, where the ground stands at the
+ * `monasteryHeight` fraction of the summit's height, on the first bearing —
+ * in an order the seed chooses — that is buildable ground, nearer its own
+ * summit than any other, and the settlement gap clear of every town (where
+ * that height has none, the heights just below and above it are tried). It is
+ * sized by the `monasterySize` dial as a town is by its weight (0 = none),
+ * takes no part in the borough grouping, and stands only once the whole
+ * world has risen — its seat is read off the finished ground.
+ * @param {Indexer} indexer
+ * @param {FilterState} state
+ * @param {CartographyField} field
+ * @param {TownOpts} [opts]
+ * @returns {{ towns: CartographyTown[], monasteries: CartographyMonastery[] }}
+ */
+export function computeSettlements(indexer, state, field, opts = {}) {
   const { peaks, heightfield: hf, seed, water } = field;
   const o = { ...TOWN_DEFAULTS, ...opts };
   /** @type {Map<string, Pt>} */
@@ -1495,7 +1616,71 @@ export function computeTowns(indexer, state, field, opts = {}) {
     : layOut(stand, new Map(unmoved.map((t) => [t.id, t.seat])));
   // Catalog order, as before — callers index and find by id.
   const order = new Map(works.map((w, i) => [w.id, i]));
-  return towns.sort((a, b) => /** @type {number} */ (order.get(a.id)) - /** @type {number} */ (order.get(b.id)));
+  towns.sort((a, b) => /** @type {number} */ (order.get(a.id)) - /** @type {number} */ (order.get(b.id)));
+
+  // ---- the monasteries (ho-08.4) ----
+  /** @type {CartographyMonastery[]} */
+  const monasteries = [];
+  const emergenceScale = opts.emergenceScale ?? (() => 1);
+  const worldStands = peakWorks(indexer).every((w) => emergenceScale(w.id) === 1);
+  const size = o.monasterySize;
+  if (size > 0 && worldStands) {
+    const townBodies = towns.map((t) => ({ seat: t.seat, r: bodyRadius(t.blocks) }));
+    for (const id of MONASTERIES) {
+      const peak = peaks.find((p) => p.id === id);
+      const work = indexer.getWork(id);
+      if (!peak || !work) continue;
+      const key = hashSeed(`monastery:${id}`, seed);
+      const grown = growSettlement(sizeBand(size, o.thresholds), key, { density: o.density + size * o.extentScale });
+      const body = bodyRadius(grown.blocks);
+      const top = sampleField(hf, peak.x, peak.y);
+      const radius = (opts.radiusBase ?? 12) + peak.importance * (opts.radiusScale ?? 8);
+      /** @type {Pt | null} */
+      let seat = null;
+      let crowded = false;
+      /** @type {Pt | null} */
+      let clearest = null;
+      let most = -Infinity;
+      // At the height asked for first; where no bearing there is clear of the
+      // towns, a little lower, then a little higher, and so on outward.
+      for (const off of MONASTERY_HEIGHTS) {
+        const h = o.monasteryHeight + off;
+        if (seat || h <= 0 || h > 1) continue;
+        const target = top * h;
+        for (let k = 0; k < MONASTERY_BEARINGS && !seat; k++) {
+          const a = (((key % MONASTERY_BEARINGS) + k) / MONASTERY_BEARINGS) * 2 * Math.PI;
+          // Down this bearing from the summit to where the ground first stands at the height asked for.
+          /** @type {Pt | null} */
+          let pt = null;
+          for (let r = 0; r <= radius && !pt; r += 1) {
+            const q = { x: peak.x + Math.cos(a) * r, y: peak.y + Math.sin(a) * r };
+            if (sampleField(hf, q.x, q.y) <= target) pt = q;
+          }
+          if (!pt || !buildable(pt)) continue;
+          const own = reach(pt, peak);
+          if (peaks.some((q) => q.id !== id && reach(pt, q) < own)) continue; // another mountain's slope
+          // Clear of every town: seats the settlement gap apart, as towns' are, and the two bodies not touching.
+          const room = townBodies.reduce(
+            (m, t) => Math.min(m, reach(pt, t.seat) - Math.max(o.boroughGap, t.r + body)),
+            Infinity,
+          );
+          if (room >= 0) seat = pt;
+          else if (off === 0 && room > most) {
+            most = room;
+            clearest = pt;
+          }
+        }
+      }
+      if (!seat && clearest) {
+        seat = clearest;
+        crowded = true;
+      }
+      if (!seat) continue;
+      const blocks = keepDry(deform(grown.blocks, hf, seat, opts), seat);
+      monasteries.push({ id, seat, blocks, extent: blocksExtent(blocks), match: matchesFilter(work, state), crowded });
+    }
+  }
+  return { towns, monasteries };
 }
 
 /**

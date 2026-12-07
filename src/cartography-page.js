@@ -28,7 +28,7 @@ import { createGate } from './gate.js';
 import {
   createCartographer,
   computeField,
-  computeTowns,
+  computeSettlements,
   computeRoadEdges,
   computeTrailEdges,
   archipelagoReport,
@@ -36,7 +36,7 @@ import {
 } from './cartographer.js';
 import { contourMapSvg } from './contour-map.js';
 import { hachureMapSvg } from './hachure-map.js';
-import { settlementSvg, settlementClearingSvg, townInkColor } from './settlement-map.js';
+import { settlementSvg, settlementClearingSvg, townInkColor, monasteryInkColor } from './settlement-map.js';
 import { revealedBlocks } from './settlements.js';
 import { chipVocabulary } from './grid.js';
 import { buildEmergenceTimeline, emergencePlan, scaleFn } from './emergence.js';
@@ -301,6 +301,62 @@ const renderIslandsOut = (field) => {
   el.textContent = report ? `${report} — seed ${field.seed}` : '';
 };
 
+/**
+ * The pair's and the monastery's readout (ho-08.4): how each twin pair
+ * outside the ranges was seated, and where each monastery stands.
+ * @param {import('./cartographer.js').CartographyField} field
+ * @param {import('./cartographer.js').CartographyMonastery[]} monasteries
+ */
+const renderPairsOut = (field, monasteries) => {
+  const el = document.getElementById('pairs-out');
+  if (!el) return;
+  const how = {
+    range: 'seated by their range',
+    seated: 'seated side by side',
+    off: 'left where the scatter put them (pair gap is 0)',
+    mixed: 'left apart — one stands in a range and one outside',
+    'no-room': 'left apart — no seat beside the senior partner',
+  };
+  const lines = field.pairs
+    .filter((p) => p.how !== 'range')
+    .map((p) => {
+      const a = field.peaks.find((q) => q.id === p.senior);
+      const b = field.peaks.find((q) => q.id === p.junior);
+      const d = a && b ? `, ${Math.round(Math.hypot(a.x - b.x, a.y - b.y))} px apart` : '';
+      return `${p.senior} + ${p.junior}: ${how[p.how]}${d}`;
+    });
+  for (const m of monasteries) {
+    const peak = field.peaks.find((q) => q.id === m.id);
+    const r = peak ? Math.round(Math.hypot(m.seat.x - peak.x, m.seat.y - peak.y)) : 0;
+    lines.push(`monastery on ${m.id}: ${r} px from the summit${m.crowded ? ', CROWDED by a town (no clear seat at this height)' : ''}`);
+  }
+  el.textContent = lines.join(' — ');
+};
+
+/**
+ * The monasteries (ho-08.4): small towns on their mountains, drawn as towns
+ * are — clearing, then buildings — in the towns' ink tinted pink. They
+ * recede with a filtered mountain as a non-matching town does.
+ * @param {import('./cartographer.js').CartographyMonastery[]} monasteries
+ */
+const monasteriesSvg = (monasteries) => {
+  const scale = tuners.townBlockScale;
+  const ink = monasteryInkColor(tuners.townInk, tuners.monasteryPink);
+  return monasteries
+    .map((m) => {
+      const g =
+        `<g transform="translate(${m.seat.x.toFixed(1)},${m.seat.y.toFixed(1)})">` +
+        (m.match ? settlementClearingSvg(m.blocks, tuners.townClear, undefined, scale) : '') +
+        settlementSvg(m.blocks, { ink, scale }) +
+        '</g>';
+      return m.match ? g : `<g opacity="0.1">${g}</g>`;
+    })
+    .join('');
+};
+
+/** No settlements at all — the writing layer off. @type {ReturnType<typeof computeSettlements>} */
+const NO_SETTLEMENTS = { towns: [], monasteries: [] };
+
 /** The drawn ridge crests, in the crest dials' grammar. @param {import('./cartographer.js').CartographyField} field */
 const crestsSvg = (field) =>
   rangeCrestSvg(field.crests, {
@@ -478,6 +534,14 @@ const ARCHIPELAGO_TUNER_SPECS = [
   { key: 'islandLabel', label: 'island label size', min: 0.3, max: 1, step: 0.05, tip: 'The size of an island work\'s name, as a fraction of what its importance would give it on the main land.' },
 ];
 
+/** The rangeless twins and the monastery (ho-08.4). @type {TunerSpec[]} */
+const PAIR_TUNER_SPECS = [
+  { key: 'pairGap', label: 'pair gap', min: 0, max: 1.5, step: 0.05, tip: 'Twin peaks outside every range (Satori and Glassroom): the lesser is set beside the greater, this far from it — summit to summit, as a fraction of their two radii added together. Only that one peak moves; the water and the towns then settle on the new ground. 0 = left where the scatter put it.' },
+  { key: 'monasteryHeight', label: 'monastery height', min: 0.3, max: 1, step: 0.01, tip: 'How far up Pink Teaming the monastery stands: the height of the ground there as a fraction of the summit\'s. 1 = on the summit.' },
+  { key: 'monasterySize', label: 'monastery size', min: 0, max: 1.6, step: 0.05, tip: 'The monastery\'s size, on the scale a town is sized by (hamlet below 0.7, village to 1.5). 0 = no monastery.' },
+  { key: 'monasteryPink', label: 'monastery pink', min: 0, max: 1, step: 0.05, tip: 'The colour of the monastery\'s buildings: 0 = the towns\' own ink, 1 = the full muted pink.' },
+];
+
 /** The inland water — lake, rivers, mountain lakes (ho-08.1, session 11). @type {TunerSpec[]} */
 const WATER_TUNER_SPECS = [
   { key: 'rivers', label: 'rivers (0 = off)', min: 0, max: 1, step: 0.05, tip: 'Master dial. 0 = no inland water and an untouched field. Above 0 the lake and rivers draw, at this ink strength.' },
@@ -540,8 +604,9 @@ let showWriting = true;
  * beacons in the oblique world, resolved from the same dials as the recto.
  * @param {import('./cartographer.js').CartographyField} field
  * @param {import('./cartographer.js').CartographyTown[]} [towns]
+ * @param {import('./cartographer.js').CartographyMonastery[]} [monasteries]
  */
-const renderRelief = (field, towns = []) => {
+const renderRelief = (field, towns = [], monasteries = []) => {
   const el = document.getElementById('relief');
   const plate = document.getElementById('reliefPlate');
   const turnsRow = document.getElementById('reliefTurns');
@@ -587,7 +652,11 @@ const renderRelief = (field, towns = []) => {
     townScale: tuners.reliefTownSize,
     townInk: tuners.reliefTownInk,
     cliff: tuners.reliefCliff,
-    towns: towns.map((t) => ({ id: t.id, x: t.seat.x, y: t.seat.y, level: t.level, match: t.match })),
+    towns: [
+      ...towns.map((t) => ({ id: t.id, x: t.seat.x, y: t.seat.y, level: t.level, match: t.match })),
+      // A monastery is a small town on the relief too (ho-08.4), in the plate's own ink.
+      ...monasteries.map((m) => ({ id: `monastery:${m.id}`, x: m.seat.x, y: m.seat.y, level: 0, match: m.match })),
+    ],
     beacons: reliefBeacons(field),
     roads: roadRoutes.map((r) => ({ id: r.id, pts: r.pts })),
     trails: trailRoutes.map((r) => ({ id: r.id, pts: r.pts })),
@@ -698,8 +767,9 @@ const townsSvg = (towns) => {
  * this wrapper resolves each peak's and town's work via the Indexer — name,
  * native script, importance — and hands label-map the pure inputs.
  * @param {import('./cartographer.js').CartographyField} field @param {import('./cartographer.js').CartographyTown[]} towns
+ * @param {import('./cartographer.js').CartographyMonastery[]} [monasteries]
  */
-const placeNamesSvg = (field, towns) => {
+const placeNamesSvg = (field, towns, monasteries = []) => {
   /** @type {import('./label-map.js').PeakLabelInput[]} */
   const peakInputs = [];
   const islandIds = new Set((field.archipelago?.islands ?? []).map((i) => i.id));
@@ -740,6 +810,11 @@ const placeNamesSvg = (field, towns) => {
     rangeNameInk: tuners.rangeNameInk,
   });
   if (nameBox) obstacles.push(nameBox);
+  // A monastery carries no name, and no name is set across its buildings (ho-08.4).
+  for (const m of monasteries) {
+    const r = m.extent * tuners.townBlockScale;
+    obstacles.push({ x1: m.seat.x - r, y1: m.seat.y - r, x2: m.seat.x + r, y2: m.seat.y + r });
+  }
   return placeNameLayer(peakInputs, townInputs, { ...nameLayerOpts(), obstacles });
 };
 
@@ -884,9 +959,9 @@ const render = () => {
   const field = computeField(indexer, state, seed, fieldOpts());
   // Writing off → no towns anywhere downstream: no buildings, no town labels,
   // no roads, no town-to-peak climbs (hiking trails between peaks remain).
-  const towns = showWriting
-    ? computeTowns(indexer, state, field, townOptsFor(tuners))
-    : [];
+  const { towns, monasteries } = showWriting
+    ? computeSettlements(indexer, state, field, townOptsFor(tuners))
+    : NO_SETTLEMENTS;
   const layers = gate.currentLayers();
   let svg = layers.hachure ? labelGlowFilter(tuners.labelGlow) : '';
   svg += terrainSvg(field.heightfield);
@@ -915,6 +990,7 @@ const render = () => {
   if (layers.iso) svg += elevationLabelsSvg(field.heightfield, { elevationScale: tuners.elevationScale });
   svg += featuresSvg(field, towns);
   svg += townsSvg(towns); // settlement buildings (labels go on the top layer)
+  svg += monasteriesSvg(monasteries); // the small town on Pink Teaming's mountain (ho-08.4)
   // The island edge always reads: re-stroke the coast ink above the towns —
   // a chart's shore line is never interrupted by its buildings.
   svg += coastlineOverlaySvg(field.heightfield, { coastWeight: tuners.coastWeight });
@@ -928,14 +1004,15 @@ const render = () => {
   });
   if (showPeaks) svg += peakDotsSvg(field.peaks); // debug id dots, on toggle
   svg += rangeNamesSvg(field); // range names — read second, under the work labels
-  svg += placeNamesSvg(field, towns); // ALL place names, above everything, collision-checked
+  svg += placeNamesSvg(field, towns, monasteries); // ALL place names, above everything, collision-checked
   svg += keyG(field); // the face key — junior furniture, under the title block
   svg += roseG(field); // the wind rose — the sheet's third furniture
   svg += cartoucheG(field); // the title block signs last — top-most furniture
   map.innerHTML = svg;
-  renderRelief(field, towns); // the sketch DEM follows the same field + towns
+  renderRelief(field, towns, monasteries); // the sketch DEM follows the same field + towns
   renderRiversOut(field);
   renderIslandsOut(field);
+  renderPairsOut(field, monasteries);
   seedOut.textContent = String(seed);
   pinned.textContent = gate.currentSeed() == null ? '(ephemeral — reload reseeds)' : '(pinned by ?seed)';
   renderChips();
@@ -1024,9 +1101,9 @@ const playWriting = (writeSteps, token, layers) => {
   const seed = carto.activeSeed();
   const state = gate.currentState();
   const field = computeField(indexer, state, seed, fieldOpts()); // full terrain, once
-  const allTowns = showWriting
-    ? computeTowns(indexer, state, field, townOptsFor(tuners))
-    : [];
+  const { towns: allTowns, monasteries } = showWriting
+    ? computeSettlements(indexer, state, field, townOptsFor(tuners))
+    : NO_SETTLEMENTS;
   const byId = new Map(allTowns.map((t) => [t.id, t]));
   // Freeze the terrain once (breathing beacons keep their phase); only `towns` redraws.
   layers.terr.innerHTML =
@@ -1053,6 +1130,7 @@ const playWriting = (writeSteps, token, layers) => {
       ? elevationLabelsSvg(field.heightfield, { elevationScale: tuners.elevationScale })
       : '') +
     featuresSvg(field, allTowns) +
+    monasteriesSvg(monasteries) + // it stands from the moment the world does (ho-08.4)
     crestsSvg(field) +
     beaconSvg(field.peaks, {
       beaconOpacity: tuners.beaconOpacity,
@@ -1068,7 +1146,7 @@ const playWriting = (writeSteps, token, layers) => {
   // The world is frozen for the writing phase, so the relief plate can come
   // current NOW instead of waiting out the whole house-by-house build (it
   // used to sit empty for the duration on a first visit).
-  renderRelief(field, allTowns);
+  renderRelief(field, allTowns, monasteries);
 
   /** @type {import('./cartographer.js').CartographyTown[]} */
   const built = [];
@@ -1225,6 +1303,7 @@ const TUNER_SECTIONS = [
   ]},
   { title: 'water (session 11)', specs: WATER_TUNER_SPECS },
   { title: 'the archipelago (ho-08.3)', specs: ARCHIPELAGO_TUNER_SPECS },
+  { title: 'the pair & the monastery (ho-08.4)', specs: PAIR_TUNER_SPECS },
   { title: 'coast & sea', specs: COAST_TUNER_SPECS },
   { title: 'waves', specs: WAVE_TUNER_SPECS },
   { title: 'roads & trails', specs: ROUTE_TUNER_SPECS },
