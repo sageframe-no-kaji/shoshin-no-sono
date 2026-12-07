@@ -4,8 +4,9 @@ import { createIndexer } from '../src/indexer.js';
 import { computeField, computeSettlements, computeTowns, MONASTERIES } from '../src/cartographer.js';
 import { matchesFilter } from '../src/filter.js';
 import { seatBeside } from '../src/ranges.js';
-import { sampleField, bodyRadius } from '../src/settlements.js';
-import { isWet } from '../src/hydrology.js';
+import { sampleField, bodyRadius, footprintPoints, footprintGap } from '../src/settlements.js';
+import { nearStandingWater, standsAbove, COAST_FRACTION } from '../src/hydrology.js';
+import { smoothRiver } from '../src/river-map.js';
 import { sinkReach } from '../src/archipelago.js';
 import { monasteryInkColor, townInkColor, mixColor, MONASTERY_PINK } from '../src/settlement-map.js';
 import { LANDED_TUNERS, townOptsFor, furnitureReserves } from '../src/landed.js';
@@ -196,12 +197,39 @@ describe('the pair rule is read from the catalog, not from two ids', () => {
     expect(dist(peakOf(field, 'pink-reader'), peakOf(field, 'glassroom'))).toBeGreaterThan(20); // not on its fellow
   });
 
-  it('a peak is moved once: one already seated beside its twin is not then moved to a companion', () => {
+  it('a peak with two partners stands beside the greater, and is moved once', () => {
     const data = structuredClone(real);
-    // Glassroom, Satori's twin, made a companion of the greater Pink Teaming as well.
+    // Glassroom, Satori's twin (7), made a companion of the greater Pink Teaming (8) as well.
     data.works.find((/** @type {{ id: string }} */ w) => w.id === 'glassroom').relationships.push({ type: 'companion_to', target: 'pink-teaming' });
     const field = computeField(createIndexer(data), NEUTRAL, 12345, OPTS);
-    expect(field.pairs.find((p) => p.type === 'companion_to' && p.junior === 'glassroom')?.how).toBe('no-room');
+    expect(field.pairs.find((p) => p.type === 'companion_to' && p.junior === 'glassroom')?.how).toBe('seated');
+    expect(field.pairs.find((p) => p.type === 'paired_with' && p.junior === 'glassroom')?.how).toBe('no-room');
+    expect(dist(peakOf(field, 'glassroom'), peakOf(field, 'pink-teaming'))).toBeCloseTo(LANDED_TUNERS.pairGap * (radiusOf(8) + radiusOf(6)), 9);
+    // Pink Teaming's other companion may take a different side now that Glassroom stands there too; no one else moves.
+    const differ = moved(field, computeField(realIndexer, NEUTRAL, 12345, OPTS));
+    expect(differ).toContain('glassroom');
+    expect(differ.every((id) => JUNIORS.includes(id))).toBe(true);
+  });
+
+  it('a seated peak may have a lesser peak seated beside it in turn: the chain holds, whatever the ids (review F5)', () => {
+    // Reading Instrument (6) stands beside Pink Teaming (8); give it lesser twins whose ids sort before and after it.
+    for (const lesser of ['audiobook-qc', 'resonance-field']) {
+      const field = computeField(withPair(lesser, 'reading-instrument'), NEUTRAL, 12345, OPTS);
+      const ri = peakOf(field, 'reading-instrument');
+      expect(field.pairs.find((p) => p.junior === 'reading-instrument')?.how, lesser).toBe('seated');
+      expect(dist(ri, peakOf(field, 'pink-teaming')), lesser).toBeCloseTo(LANDED_TUNERS.pairGap * (radiusOf(8) + radiusOf(6)), 9);
+      const twin = /** @type {NonNullable<typeof field.pairs[number]>} */ (field.pairs.find((p) => p.type === 'paired_with' && p.junior === lesser));
+      // Audiobook-QC is M4Bookmaker's companion too, and the two seniors are equal (6): the twin comes first.
+      expect(twin.how, lesser).toBe('seated');
+      expect(dist(peakOf(field, lesser), ri), lesser).toBeCloseTo(LANDED_TUNERS.pairGap * (radiusOf(6) + radiusOf(3)), 9);
+    }
+  });
+
+  it('two peaks joined by both edges are reported seated by both', () => {
+    const data = structuredClone(real);
+    data.works.find((/** @type {{ id: string }} */ w) => w.id === 'glassroom').relationships.push({ type: 'companion_to', target: 'satori' });
+    const field = computeField(createIndexer(data), NEUTRAL, 12345, OPTS);
+    expect(field.pairs.filter((p) => p.junior === 'glassroom').map((p) => `${p.type}:${p.how}`).sort()).toEqual(['companion_to:seated', 'paired_with:seated']);
     expect(moved(field, computeField(realIndexer, NEUTRAL, 12345, OPTS))).toEqual([]);
   });
 
@@ -229,6 +257,9 @@ describe('the pair rule is read from the catalog, not from two ids', () => {
   });
 });
 
+/** Every plate on which the monastery was crowded, for the count below. @type {string[]} */
+const crowdedPlates = [];
+
 describe.each(CATALOGS)('the monastery, proven across seeds — $name', ({ indexer }) => {
   it.each(SEEDS)('seed %i: a small town high on Pink Teaming, dry, clear of every town, moving none — and the same under a filter', (seed) => {
     for (const state of [NEUTRAL, CRAFT]) {
@@ -245,6 +276,7 @@ describe.each(CATALOGS)('the monastery, proven across seeds — $name', ({ index
       // catalog's seed 314: a town 69 px across, 43 px from the summit). ho-08.45 takes towns off the
       // summits; this allowance goes with it.
       if (m.crowded) {
+        crowdedPlates.push(tag);
         expect(
           towns.some((t) => dist(t.seat, pt) <= bodyRadius(t.blocks)),
           `crowded with no town on the summit (${tag})`,
@@ -266,25 +298,47 @@ describe.each(CATALOGS)('the monastery, proven across seeds — $name', ({ index
       expect(h, tag).toBeGreaterThanOrEqual(LANDED_TUNERS.monasteryHeight - 0.4 - 0.03);
       expect(h, tag).toBeLessThanOrEqual(LANDED_TUNERS.monasteryHeight + 0.1 + 1e-9);
 
-      // Dry: the seat and every building, out of the sea and out of standing water.
-      for (const b of [{ x: 0, y: 0 }, ...m.blocks]) {
-        const x = m.seat.x + b.x;
-        const y = m.seat.y + b.y;
-        expect(sampleField(hf, x, y), `a building in the sea (${tag})`).toBeGreaterThan(0);
-        expect(isWet(field.water, hf, x, y), `a building in standing water (${tag})`).toBe(false);
+      // Dry, as the plate DRAWS it (review F3): every building's whole footprint at the page's
+      // building size — above the drawn coast, out of every lake, tarn and pond with its
+      // shoreline stroke, and off every river's ink and casing.
+      const scale = LANDED_TUNERS.townBlockScale;
+      const step = hf.cell / 2;
+      const slack = step * Math.SQRT1_2;
+      const coast = COAST_FRACTION * hf.max;
+      const channel = Math.max(LANDED_TUNERS.riverSpring, LANDED_TUNERS.riverMouth) / 2 + LANDED_TUNERS.riverClear;
+      const rivers = field.water.rivers.filter((r) => r.pts.length >= 2).map((r) => smoothRiver(r.pts));
+      for (const b of m.blocks) {
+        const at = { ...b, x: m.seat.x + b.x, y: m.seat.y + b.y };
+        for (const p of footprintPoints(at, scale, step)) {
+          expect(standsAbove(hf, p.x, p.y, coast, slack), `a building in the drawn sea (${tag})`).toBe(true);
+          expect(nearStandingWater(field.water, hf, p.x, p.y, slack + LANDED_TUNERS.lakeWeight / 2), `a building in standing water (${tag})`).toBe(false);
+        }
+        for (const line of rivers) expect(footprintGap(at, scale, line), `a building in a river (${tag})`).toBeGreaterThanOrEqual(channel);
       }
-      // The settlement gap from every town's seat, and no town's body touching its own.
-      const body = bodyRadius(m.blocks);
+      // Clear of every town (review F1): its seat the settlement gap from every town's seat, and
+      // no building of its own within the two clearings of any town's building, as drawn.
       if (!m.crowded) {
         for (const t of towns) {
           expect(dist(m.seat, t.seat), `${t.id} within the gap (${tag})`).toBeGreaterThanOrEqual(LANDED_TUNERS.boroughGap);
+          for (const tb of t.blocks) {
+            for (const b of m.blocks) {
+              const apart = dist({ x: m.seat.x + b.x, y: m.seat.y + b.y }, { x: t.seat.x + tb.x, y: t.seat.y + tb.y });
+              const reach = ((Math.hypot(b.w, b.h) + Math.hypot(tb.w, tb.h)) * scale) / 2 + 2 * LANDED_TUNERS.townClear;
+              expect(apart, `a building on one of ${t.id}'s (${tag})`).toBeGreaterThanOrEqual(reach - 1e-9);
+            }
+          }
         }
       }
-      expect(body).toBeGreaterThan(0);
       // It moves no town: the towns are what they are without it.
       expect(computeSettlements(indexer, state, field, { ...OPTS, monasterySize: 0 })).toEqual({ towns, monasteries: [] });
       expect(computeTowns(indexer, state, field, OPTS)).toEqual(towns);
     }
+  });
+});
+
+describe('the monastery is crowded on few plates', () => {
+  it('no more than two of the thirty-two proven above (a town on the summit: ho-08.45 removes the cause)', () => {
+    expect(crowdedPlates.length, crowdedPlates.join('; ')).toBeLessThanOrEqual(2);
   });
 });
 

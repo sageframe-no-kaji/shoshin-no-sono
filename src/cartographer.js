@@ -502,8 +502,8 @@ export function computeField(indexer, state, seed, opts = {}) {
  * @property {string} junior the partner that is moved
  * @property {'range' | 'seated' | 'mixed' | 'no-room' | 'off'} how `range` — both stand in a range, which seats them;
  *   `seated` — both rangeless, the junior set beside the senior; `mixed` — one in a range and one outside, left as the
- *   scatter put them; `no-room` — rangeless, and no legal seat beside the senior, or the junior is already seated
- *   elsewhere; `off` — the `pairGap` dial is zero
+ *   scatter put them; `no-room` — rangeless, and no legal seat beside the senior, or the junior already stands
+ *   beside a greater partner; `off` — the `pairGap` dial is zero
  */
 
 /**
@@ -513,9 +513,9 @@ export function computeField(indexer, state, seed, opts = {}) {
  * 2026-12-07). For each such edge whose two ends both stand outside every
  * range, the junior is moved to the clearest seat beside the senior
  * (src/ranges.js `seatBeside`). Every other peak keeps the seat the scatter
- * gave it. The Indexer answers the edges, twins first, each list in id order.
- * A peak is moved once at most, and a peak another was seated beside is not
- * then moved away from it.
+ * gave it. The Indexer answers the edges; they are taken greatest senior
+ * first, so a peak is moved once at most and never after another has been
+ * seated beside it.
  * @param {Indexer} indexer
  * @param {Map<string, { x: number, y: number }>} pos the main land's peaks, by id — a junior's seat is replaced
  * @param {Map<string, number>} importanceOf each main-land peak's importance
@@ -529,49 +529,65 @@ export function computeField(indexer, state, seed, opts = {}) {
 function seatPairs(indexer, pos, importanceOf, memberIds, strip, pad, opts) {
   /** @type {CartographyPair[]} */
   const pairs = [];
-  /** The peaks that may not be moved now: already moved, or the anchor another stands beside. */
-  const fixed = new Set();
+  /** Each moved peak and the summit it was seated beside. @type {Map<string, string>} */
+  const beside = new Map();
   const on = (opts.pairGap ?? 0) > 0;
   /** @param {string} id */
   const peak = (id) => ({ id, importance: /** @type {number} */ (importanceOf.get(id)), .../** @type {{ x: number, y: number }} */ (pos.get(id)) });
-  /** @type {[CartographyPair['type'], [string, string][]][]} */
-  const edges = [
+  /** @type {{ type: CartographyPair['type'], senior: string, junior: string, si: number, ji: number }[]} */
+  const edges = [];
+  for (const [type, list] of /** @type {[CartographyPair['type'], [string, string][]][]} */ ([
     ['paired_with', indexer.twins()],
     ['companion_to', indexer.companions()],
-  ];
-  for (const [type, list] of edges) {
+  ])) {
     for (const [aId, bId] of list) {
-      if (!pos.has(aId) || !pos.has(bId) || !importanceOf.has(aId) || !importanceOf.has(bId)) continue; // a writing, or an archived or island work: not a main-land peak
-      const p = peak(aId);
-      const q = peak(bId);
+      const ai = importanceOf.get(aId);
+      const bi = importanceOf.get(bId);
+      if (ai === undefined || bi === undefined || !pos.has(aId) || !pos.has(bId)) continue; // a writing, or an archived or island work: not a main-land peak
       // The higher importance keeps its seat; a tie goes to the earlier id (aId < bId).
-      const [senior, junior] = q.importance > p.importance ? [q, p] : [p, q];
-      const inRange = Number(memberIds.has(aId)) + Number(memberIds.has(bId));
-      /** @type {CartographyPair['how']} */
-      let how = inRange === 2 ? 'range' : inRange === 1 ? 'mixed' : on ? 'no-room' : 'off';
-      if (inRange === 0 && on && !fixed.has(junior.id)) {
-        const others = [...pos.keys()].filter((id) => id !== senior.id && id !== junior.id && importanceOf.has(id)).map(peak);
-        // The seat it would take with no archipelago on the plate, first: the
-        // main land is to be what it is without the islands wherever it
-        // leaves them room (ho-08.3). Only a seat that would stand in the
-        // strip's water is looked for again, clear of it.
-        let seat = seatBeside(senior, junior, others, opts);
-        if (
-          seat && strip &&
-          seat.x >= strip.x - pad && seat.x <= strip.x + strip.w + pad &&
-          seat.y >= strip.y - pad && seat.y <= strip.y + strip.h + pad
-        ) {
-          seat = seatBeside(senior, junior, others, { ...opts, keepOut: [strip], keepOutPad: pad });
-        }
-        if (seat) {
-          how = 'seated';
-          pos.set(junior.id, seat);
-          fixed.add(junior.id);
-          fixed.add(senior.id);
-        }
-      }
-      pairs.push({ type, senior: senior.id, junior: junior.id, how });
+      edges.push(bi > ai ? { type, senior: bId, junior: aId, si: bi, ji: ai } : { type, senior: aId, junior: bId, si: ai, ji: bi });
     }
+  }
+  // The greatest seniors first, and under one senior its greatest junior
+  // first: a peak that is to be moved is moved before anything is seated
+  // beside it, so no seating is undone by a later one, and the order the
+  // catalog lists its edges in decides nothing (review F5). A peak with more
+  // than one partner stands beside the greatest of them — a twin before a
+  // companion where they are equal.
+  edges.sort(
+    (a, b) =>
+      b.si - a.si || b.ji - a.ji || Number(b.type === 'paired_with') - Number(a.type === 'paired_with') ||
+      (a.senior + a.junior < b.senior + b.junior ? -1 : 1),
+  );
+  for (const { type, senior: seniorId, junior: juniorId } of edges) {
+    const inRange = Number(memberIds.has(seniorId)) + Number(memberIds.has(juniorId));
+    /** @type {CartographyPair['how']} */
+    let how = inRange === 2 ? 'range' : inRange === 1 ? 'mixed' : on ? 'no-room' : 'off';
+    if (inRange === 0 && on && beside.get(juniorId) === seniorId) {
+      how = 'seated'; // the same two, joined by both edges
+    } else if (inRange === 0 && on && !beside.has(juniorId)) {
+      const senior = peak(seniorId);
+      const junior = peak(juniorId);
+      const others = [...pos.keys()].filter((id) => id !== seniorId && id !== juniorId && importanceOf.has(id)).map(peak);
+      // The seat it would take with no archipelago on the plate, first: the
+      // main land is to be what it is without the islands wherever it
+      // leaves them room (ho-08.3). Only a seat that would stand in the
+      // strip's water is looked for again, clear of it.
+      let seat = seatBeside(senior, junior, others, opts);
+      if (
+        seat && strip &&
+        seat.x >= strip.x - pad && seat.x <= strip.x + strip.w + pad &&
+        seat.y >= strip.y - pad && seat.y <= strip.y + strip.h + pad
+      ) {
+        seat = seatBeside(senior, junior, others, { ...opts, keepOut: [strip], keepOutPad: pad });
+      }
+      if (seat) {
+        how = 'seated';
+        pos.set(juniorId, seat);
+        beside.set(juniorId, seniorId);
+      }
+    }
+    pairs.push({ type, senior: seniorId, junior: juniorId, how });
   }
   return pairs;
 }
@@ -857,7 +873,7 @@ function fieldWater(indexer, state, seed, opts, works, active, heightfield, refM
  *   shoreStandoff?: number, riverSeat?: number, riverBank?: number,
  *   monasteryHeight?: number, monasterySize?: number,
  *   townBlockScale?: number, riverSpring?: number, riverMouth?: number,
- *   riverClear?: number, riverDelta?: number, lakeWeight?: number
+ *   riverClear?: number, riverDelta?: number, lakeWeight?: number, townClear?: number
  * }} TownOpts
  * With a `seaFraction` datum in force the heightfield's sea is flat zero, and
  * town seats stop just above the shore (negative ground prohibits settlement).
@@ -869,7 +885,9 @@ function fieldWater(indexer, state, seed, opts, works, active, heightfield, refM
  * block). `riverSpring`, `riverMouth` and `riverClear` are the river's stroke
  * widths and its cream casing, `riverDelta` the length of the fan at a sea
  * mouth, `lakeWeight` the shoreline's stroke; their defaults are the river
- * and lake marks' own (0.5, 1.6, 1.2, 0, 0.7).
+ * and lake marks' own (0.5, 1.6, 1.2, 0, 0.7). `townClear` (ho-08.4) is the
+ * cream clearing round each building: a monastery's buildings keep both
+ * clearings from every town's (default 0).
  */
 
 /**
@@ -1659,14 +1677,35 @@ export function computeSettlements(indexer, state, field, opts = {}) {
   const worldStands = peakWorks(indexer).every((w) => emergenceScale(w.id) === 1);
   const size = o.monasterySize;
   if (size > 0 && worldStands) {
-    const townBodies = towns.map((t) => ({ seat: t.seat, r: bodyRadius(t.blocks) }));
+    // Every town building where it stands on the plate, with the reach of its
+    // drawn footprint: the monastery's buildings keep clear of each of them by
+    // both clearings (review F1 — a town's outer buildings stand beyond its
+    // body radius, and a monastery building once stood on one of Three Hours').
+    const blockScale = opts.townBlockScale ?? 1;
+    const clearing = opts.townClear ?? 0;
+    const townBlocks = towns.flatMap((t) =>
+      t.blocks.map((b) => ({ x: t.seat.x + b.x, y: t.seat.y + b.y, r: (Math.hypot(b.w, b.h) * blockScale) / 2 })),
+    );
+    /**
+     * How far the nearest town building's clearing stands from these buildings' own — negative where they meet.
+     * @param {Block[]} blocks settlement-local @param {Pt} at
+     */
+    const roomAmong = (blocks, at) => {
+      let room = Infinity;
+      for (const b of blocks) {
+        const x = at.x + b.x;
+        const y = at.y + b.y;
+        const r = (Math.hypot(b.w, b.h) * blockScale) / 2 + 2 * clearing;
+        for (const t of townBlocks) room = Math.min(room, Math.hypot(x - t.x, y - t.y) - t.r - r);
+      }
+      return room;
+    };
     for (const id of MONASTERIES) {
       const peak = peaks.find((p) => p.id === id);
       const work = indexer.getWork(id);
       if (!peak || !work) continue;
       const key = hashSeed(`monastery:${id}`, seed);
       const grown = growSettlement(sizeBand(size, o.thresholds), key, { density: o.density + size * o.extentScale });
-      const body = bodyRadius(grown.blocks);
       const top = sampleField(hf, peak.x, peak.y);
       const radius = (opts.radiusBase ?? 12) + peak.importance * (opts.radiusScale ?? 8);
       /** @type {Pt | null} */
@@ -1674,6 +1713,10 @@ export function computeSettlements(indexer, state, field, opts = {}) {
       let crowded = false;
       /** @type {Pt | null} */
       let clearest = null;
+      /** @type {Block[]} */
+      let blocks = [];
+      /** @type {Block[]} */
+      let clearestBlocks = [];
       let most = -Infinity;
       // At the height asked for first; where no bearing there is clear of the
       // towns, a little lower, then a little higher, and so on outward.
@@ -1693,24 +1736,30 @@ export function computeSettlements(indexer, state, field, opts = {}) {
           if (!pt || !buildable(pt)) continue;
           const own = reach(pt, peak);
           if (peaks.some((q) => q.id !== id && reach(pt, q) < own)) continue; // another mountain's slope
-          // Clear of every town: seats the settlement gap apart, as towns' are, and the two bodies not touching.
-          const room = townBodies.reduce(
-            (m, t) => Math.min(m, reach(pt, t.seat) - Math.max(o.boroughGap, t.r + body)),
-            Infinity,
+          // Clear of every town: seats the settlement gap apart, as towns' are,
+          // and no building of its own within the clearings of a town's.
+          const built = keepDry(deform(grown.blocks, hf, pt, opts), pt);
+          const here = pt;
+          const room = Math.min(
+            towns.reduce((m, t) => Math.min(m, reach(here, t.seat) - o.boroughGap), Infinity),
+            roomAmong(built, here),
           );
-          if (room >= 0) seat = pt;
-          else if (off === 0 && room > most) {
+          if (room >= 0) {
+            seat = pt;
+            blocks = built;
+          } else if (off === 0 && room > most) {
             most = room;
             clearest = pt;
+            clearestBlocks = built;
           }
         }
       }
       if (!seat && clearest) {
         seat = clearest;
+        blocks = clearestBlocks;
         crowded = true;
       }
       if (!seat) continue;
-      const blocks = keepDry(deform(grown.blocks, hf, seat, opts), seat);
       monasteries.push({ id, seat, blocks, extent: blocksExtent(blocks), match: matchesFilter(work, state), crowded });
     }
   }

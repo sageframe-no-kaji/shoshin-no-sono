@@ -344,15 +344,27 @@ const monasteriesSvg = (monasteries) => {
   const ink = monasteryInkColor(tuners.townInk, tuners.monasteryPink);
   return monasteries
     .map((m) => {
-      const g =
-        `<g transform="translate(${m.seat.x.toFixed(1)},${m.seat.y.toFixed(1)})">` +
-        (m.match ? settlementClearingSvg(m.blocks, tuners.townClear, undefined, scale) : '') +
-        settlementSvg(m.blocks, { ink, scale }) +
-        '</g>';
+      const g = `<g transform="translate(${m.seat.x.toFixed(1)},${m.seat.y.toFixed(1)})">${settlementSvg(m.blocks, { ink, scale })}</g>`;
       return m.match ? g : `<g opacity="0.1">${g}</g>`;
     })
     .join('');
 };
+
+/**
+ * The monasteries' cream clearings, drawn BEFORE every town's buildings so a
+ * clearing never paints over a neighbour's building (review F1; the same
+ * two-pass order the towns keep among themselves).
+ * @param {import('./cartographer.js').CartographyMonastery[]} monasteries
+ */
+const monasteryClearingsSvg = (monasteries) =>
+  monasteries
+    .filter((m) => m.match)
+    .map(
+      (m) =>
+        `<g transform="translate(${m.seat.x.toFixed(1)},${m.seat.y.toFixed(1)})">` +
+        `${settlementClearingSvg(m.blocks, tuners.townClear, undefined, tuners.townBlockScale)}</g>`,
+    )
+    .join('');
 
 /** No settlements at all — the writing layer off. @type {ReturnType<typeof computeSettlements>} */
 const NO_SETTLEMENTS = { towns: [], monasteries: [] };
@@ -767,9 +779,8 @@ const townsSvg = (towns) => {
  * this wrapper resolves each peak's and town's work via the Indexer — name,
  * native script, importance — and hands label-map the pure inputs.
  * @param {import('./cartographer.js').CartographyField} field @param {import('./cartographer.js').CartographyTown[]} towns
- * @param {import('./cartographer.js').CartographyMonastery[]} [monasteries]
  */
-const placeNamesSvg = (field, towns, monasteries = []) => {
+const placeNamesSvg = (field, towns) => {
   /** @type {import('./label-map.js').PeakLabelInput[]} */
   const peakInputs = [];
   const islandIds = new Set((field.archipelago?.islands ?? []).map((i) => i.id));
@@ -810,11 +821,6 @@ const placeNamesSvg = (field, towns, monasteries = []) => {
     rangeNameInk: tuners.rangeNameInk,
   });
   if (nameBox) obstacles.push(nameBox);
-  // A monastery carries no name, and no name is set across its buildings (ho-08.4).
-  for (const m of monasteries) {
-    const r = m.extent * tuners.townBlockScale;
-    obstacles.push({ x1: m.seat.x - r, y1: m.seat.y - r, x2: m.seat.x + r, y2: m.seat.y + r });
-  }
   return placeNameLayer(peakInputs, townInputs, { ...nameLayerOpts(), obstacles });
 };
 
@@ -989,6 +995,7 @@ const render = () => {
   // iso layer is on, regardless of hachures.
   if (layers.iso) svg += elevationLabelsSvg(field.heightfield, { elevationScale: tuners.elevationScale });
   svg += featuresSvg(field, towns);
+  svg += monasteryClearingsSvg(monasteries); // under every building
   svg += townsSvg(towns); // settlement buildings (labels go on the top layer)
   svg += monasteriesSvg(monasteries); // the small town on Pink Teaming's mountain (ho-08.4)
   // The island edge always reads: re-stroke the coast ink above the towns —
@@ -1004,7 +1011,7 @@ const render = () => {
   });
   if (showPeaks) svg += peakDotsSvg(field.peaks); // debug id dots, on toggle
   svg += rangeNamesSvg(field); // range names — read second, under the work labels
-  svg += placeNamesSvg(field, towns, monasteries); // ALL place names, above everything, collision-checked
+  svg += placeNamesSvg(field, towns); // ALL place names, above everything, collision-checked
   svg += keyG(field); // the face key — junior furniture, under the title block
   svg += roseG(field); // the wind rose — the sheet's third furniture
   svg += cartoucheG(field); // the title block signs last — top-most furniture
@@ -1130,6 +1137,7 @@ const playWriting = (writeSteps, token, layers) => {
       ? elevationLabelsSvg(field.heightfield, { elevationScale: tuners.elevationScale })
       : '') +
     featuresSvg(field, allTowns) +
+    monasteryClearingsSvg(monasteries) +
     monasteriesSvg(monasteries) + // it stands from the moment the world does (ho-08.4)
     crestsSvg(field) +
     beaconSvg(field.peaks, {

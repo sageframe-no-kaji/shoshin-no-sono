@@ -32,7 +32,7 @@ describe('the landed plate (src/landed.js)', () => {
   });
 
   it('the town dials are the same numbers as TOWN_DEFAULTS — the two move together', () => {
-    for (const k of /** @type {const} */ (['boroughGap', 'boroughLane', 'boroughWeight', 'townSpacing', 'townShift', 'besideDist', 'shoreStandoff', 'riverSeat', 'riverBank', 'anchorBias', 'strengthFull', 'footOffset', 'elongK', 'contourFollow', 'density', 'extentScale'])) {
+    for (const k of /** @type {const} */ (['boroughGap', 'boroughLane', 'boroughWeight', 'townSpacing', 'townShift', 'besideDist', 'shoreStandoff', 'riverSeat', 'riverBank', 'anchorBias', 'strengthFull', 'footOffset', 'elongK', 'contourFollow', 'density', 'extentScale', 'monasteryHeight', 'monasterySize'])) {
       expect(LANDED_TUNERS[k], k).toBe(TOWN_DEFAULTS[k]);
     }
   });
