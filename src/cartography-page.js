@@ -315,7 +315,7 @@ const renderPairsOut = (field, monasteries) => {
     seated: 'seated side by side',
     off: 'left where the scatter put them (pair gap is 0)',
     mixed: 'left apart — one stands in a range and one outside',
-    'no-room': 'left apart — no seat beside the senior partner',
+    'no-room': 'left apart — no seat beside the senior partner, or the junior is seated elsewhere',
   };
   const lines = field.pairs
     .filter((p) => p.how !== 'range')
@@ -323,7 +323,7 @@ const renderPairsOut = (field, monasteries) => {
       const a = field.peaks.find((q) => q.id === p.senior);
       const b = field.peaks.find((q) => q.id === p.junior);
       const d = a && b ? `, ${Math.round(Math.hypot(a.x - b.x, a.y - b.y))} px apart` : '';
-      return `${p.senior} + ${p.junior}: ${how[p.how]}${d}`;
+      return `${p.senior} + ${p.junior} (${p.type === 'paired_with' ? 'twins' : 'companions'}): ${how[p.how]}${d}`;
     });
   for (const m of monasteries) {
     const peak = field.peaks.find((q) => q.id === m.id);
@@ -536,7 +536,7 @@ const ARCHIPELAGO_TUNER_SPECS = [
 
 /** The rangeless twins and the monastery (ho-08.4). @type {TunerSpec[]} */
 const PAIR_TUNER_SPECS = [
-  { key: 'pairGap', label: 'pair gap', min: 0, max: 1.5, step: 0.05, tip: 'Twin peaks outside every range (Satori and Glassroom): the lesser is set beside the greater, this far from it — summit to summit, as a fraction of their two radii added together. Only that one peak moves; the water and the towns then settle on the new ground. 0 = left where the scatter put it.' },
+  { key: 'pairGap', label: 'pair & companion gap', min: 0, max: 1.5, step: 0.05, tip: 'Peaks that belong side by side and stand in no range — twins (Satori and Glassroom) and companion works (Pink Teaming and its Reading Instrument): the lesser is set beside the greater, this far from it, summit to summit, as a fraction of their two radii added together. Only those peaks move; the water and the towns then settle on the new ground. 0 = left where the scatter put them.' },
   { key: 'monasteryHeight', label: 'monastery height', min: 0.3, max: 1, step: 0.01, tip: 'How far up Pink Teaming the monastery stands: the height of the ground there as a fraction of the summit\'s. 1 = on the summit.' },
   { key: 'monasterySize', label: 'monastery size', min: 0, max: 1.6, step: 0.05, tip: 'The monastery\'s size, on the scale a town is sized by (hamlet below 0.7, village to 1.5). 0 = no monastery.' },
   { key: 'monasteryPink', label: 'monastery pink', min: 0, max: 1, step: 0.05, tip: 'The colour of the monastery\'s buildings: 0 = the towns\' own ink, 1 = the full muted pink.' },

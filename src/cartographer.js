@@ -266,7 +266,8 @@ export function rangeMeta(indexer) {
  * @property {import('./hydrology.js').Water} water the lake, mountain lakes and rivers (ho-08.1; empty when the rivers dial is 0)
  * @property {CartographyArchipelago | null} archipelago the islands' region and seats (ho-08.3); null when the
  *   catalog has no ARCHIPELAGO works, or there is no sea for them to stand in
- * @property {CartographyPair[]} pairs every `paired_with` edge between main-land peaks, and how it was seated (ho-08.4)
+ * @property {CartographyPair[]} pairs every `paired_with` and `companion_to` edge between main-land peaks, and how it
+ *   was seated (ho-08.4)
  */
 
 /**
@@ -322,6 +323,17 @@ export function computeField(indexer, state, seed, opts = {}) {
   let connectors = [];
   /** Every work that stands in a range. @type {Set<string>} */
   const memberIds = new Set();
+  // The peaks that belong side by side (ho-08.4): after the scatter, and moving
+  // nothing else, the lesser of a rangeless `paired_with` pair, or of two
+  // rangeless peaks that are companions, is set down beside its partner. No
+  // mark and no injected saddle: two near summits hold a col between them on
+  // their own. Like every seat, a property of the seed.
+  const importanceOf = new Map(works.map((w) => [w.id, w.importance]));
+  const stripPad = feather + KEEP_OUT_STANDOFF;
+  /** @param {Map<string, { x: number, y: number }>} pos @param {{ x: number, y: number, w: number, h: number } | null} strip */
+  const seated = (pos, strip) => seatPairs(indexer, pos, importanceOf, memberIds, strip, stripPad, opts);
+  /** @type {CartographyPair[]} */
+  let pairs;
   if (units.length === 0) {
     positioned = computePositions(
       works.map((w) => ({ id: w.id, importance: w.importance, amplitude: w.importance })),
@@ -336,6 +348,9 @@ export function computeField(indexer, state, seed, opts = {}) {
           }
         : opts,
     );
+    const pos = new Map(positioned.map((p) => [p.id, { x: p.x, y: p.y }]));
+    pairs = seated(pos, region);
+    positioned = positioned.map((p) => ({ ...p, .../** @type {{ x: number, y: number }} */ (pos.get(p.id)) }));
   } else {
     /** @param {import('./ranges.js').RangeUnit} u */
     const collect = (u) => {
@@ -361,13 +376,17 @@ export function computeField(indexer, state, seed, opts = {}) {
     const natural = layoutRanges(units, singles, seed, opts);
     let layout = natural;
     if (offshore) {
-      const pad = feather + KEEP_OUT_STANDOFF;
-      const chosen = chooseStrip(regions, natural, pad, (r) =>
-        layoutRanges(units, singles, seed, { ...opts, keepOut: [r], keepOutPad: pad }),
+      const chosen = chooseStrip(regions, natural, stripPad, (r) =>
+        layoutRanges(units, singles, seed, { ...opts, keepOut: [r], keepOutPad: stripPad }),
       );
       region = chosen.region;
       layout = chosen.layout;
     }
+    // The strip is chosen first, on the scatter alone, and the seating then
+    // keeps out of it: so the gap dial moves the seated peaks and nothing
+    // else — not the islands, not the main land (the ho-08.3 first look: a
+    // dial that re-arranged the whole map).
+    pairs = seated(layout.pos, region);
     connectors = layout.connectors;
     positioned = works.map((w) => {
       // Every peak work is a range member or a single; the fallback is defensive.
@@ -375,12 +394,6 @@ export function computeField(indexer, state, seed, opts = {}) {
       return { id: w.id, importance: w.importance, amplitude: w.importance, x: p.x, y: p.y };
     });
   }
-
-  // The rangeless twins (ho-08.4): after the scatter, and moving nothing else,
-  // the lesser of a `paired_with` pair that stands in no range is set down
-  // beside its partner. No mark and no injected saddle: two near summits hold
-  // a col between them on their own. Like every seat, a property of the seed.
-  const pairs = seatPairs(indexer, positioned, memberIds, region, feather + KEEP_OUT_STANDOFF, opts);
 
   const weighted = positioned.map((p, i) => ({
     ...p,
@@ -482,62 +495,83 @@ export function computeField(indexer, state, seed, opts = {}) {
 }
 
 /**
- * @typedef {Object} CartographyPair One `paired_with` edge between peaks, and what the layout did about it.
+ * @typedef {Object} CartographyPair One `paired_with` or `companion_to` edge between two peaks, and what the
+ *   layout did about it.
+ * @property {'paired_with' | 'companion_to'} type
  * @property {string} senior the partner that keeps its seat (the higher importance; a tie goes to the earlier id)
  * @property {string} junior the partner that is moved
  * @property {'range' | 'seated' | 'mixed' | 'no-room' | 'off'} how `range` — both stand in a range, which seats them;
  *   `seated` — both rangeless, the junior set beside the senior; `mixed` — one in a range and one outside, left as the
- *   scatter put them; `no-room` — rangeless, and no legal seat beside the senior; `off` — the `pairGap` dial is zero
+ *   scatter put them; `no-room` — rangeless, and no legal seat beside the senior, or the junior is already seated
+ *   elsewhere; `off` — the `pairGap` dial is zero
  */
 
 /**
- * Seat the rangeless twins (ho-08.4), in place: for each `paired_with` edge
- * whose two ends are both peaks outside every range, the junior partner is
- * moved to the clearest seat beside the senior (src/ranges.js `seatBeside`).
- * Every other peak keeps the seat the scatter gave it. The Indexer answers
- * the pairs (`twins`), in id order; a peak takes part in one seating at most.
+ * Seat the peaks that belong side by side (ho-08.4), in place. Two edges say
+ * so: `paired_with` (twins) and `companion_to` where both ends are peaks (a
+ * companion work — Reading Instrument is Pink Teaming's; practitioner,
+ * 2026-12-07). For each such edge whose two ends both stand outside every
+ * range, the junior is moved to the clearest seat beside the senior
+ * (src/ranges.js `seatBeside`). Every other peak keeps the seat the scatter
+ * gave it. The Indexer answers the edges, twins first, each list in id order.
+ * A peak is moved once at most, and a peak another was seated beside is not
+ * then moved away from it.
  * @param {Indexer} indexer
- * @param {import('./field.js').PositionedPeak[]} positioned the main land's peaks — the junior's entry is replaced
+ * @param {Map<string, { x: number, y: number }>} pos the main land's peaks, by id — a junior's seat is replaced
+ * @param {Map<string, number>} importanceOf each main-land peak's importance
  * @param {Set<string>} memberIds the works that stand in a range
- * @param {{ x: number, y: number, w: number, h: number } | null} region the archipelago's strip, if there is one
+ * @param {{ x: number, y: number, w: number, h: number } | null} strip the archipelago's strip, if there is one: no
+ *   junior is seated in its water
  * @param {number} pad how far a summit keeps from the strip
  * @param {CartographyOpts} opts
  * @returns {CartographyPair[]}
  */
-function seatPairs(indexer, positioned, memberIds, region, pad, opts) {
-  const at = new Map(positioned.map((p, i) => [p.id, i]));
+function seatPairs(indexer, pos, importanceOf, memberIds, strip, pad, opts) {
   /** @type {CartographyPair[]} */
   const pairs = [];
-  const settled = new Set();
-  for (const [aId, bId] of indexer.twins()) {
-    const ai = at.get(aId);
-    const bi = at.get(bId);
-    if (ai === undefined || bi === undefined) continue; // an archived or island partner is not on the main land
-    const p = positioned[ai];
-    const q = positioned[bi];
-    // The higher importance keeps its seat; a tie goes to the earlier id (aId < bId).
-    const [senior, junior] = q.importance > p.importance ? [q, p] : [p, q];
-    const inRange = Number(memberIds.has(aId)) + Number(memberIds.has(bId));
-    /** @type {CartographyPair['how']} */
-    let how = inRange === 2 ? 'range' : inRange === 1 ? 'mixed' : 'off';
-    // A peak is moved at most once, and one that was moved is not then an anchor: a third twin stays put.
-    if (inRange === 0 && (opts.pairGap ?? 0) > 0 && !settled.has(junior.id) && !settled.has(senior.id)) {
-      const seat = seatBeside(
-        senior,
-        junior,
-        positioned.filter((o) => o.id !== senior.id && o.id !== junior.id),
-        { ...opts, ...(region ? { keepOut: [region], keepOutPad: pad } : {}) },
-      );
-      how = seat ? 'seated' : 'no-room';
-      if (seat) {
-        positioned[/** @type {number} */ (at.get(junior.id))] = { ...junior, x: seat.x, y: seat.y };
-        settled.add(junior.id);
-        settled.add(senior.id);
+  /** The peaks that may not be moved now: already moved, or the anchor another stands beside. */
+  const fixed = new Set();
+  const on = (opts.pairGap ?? 0) > 0;
+  /** @param {string} id */
+  const peak = (id) => ({ id, importance: /** @type {number} */ (importanceOf.get(id)), .../** @type {{ x: number, y: number }} */ (pos.get(id)) });
+  /** @type {[CartographyPair['type'], [string, string][]][]} */
+  const edges = [
+    ['paired_with', indexer.twins()],
+    ['companion_to', indexer.companions()],
+  ];
+  for (const [type, list] of edges) {
+    for (const [aId, bId] of list) {
+      if (!pos.has(aId) || !pos.has(bId) || !importanceOf.has(aId) || !importanceOf.has(bId)) continue; // a writing, or an archived or island work: not a main-land peak
+      const p = peak(aId);
+      const q = peak(bId);
+      // The higher importance keeps its seat; a tie goes to the earlier id (aId < bId).
+      const [senior, junior] = q.importance > p.importance ? [q, p] : [p, q];
+      const inRange = Number(memberIds.has(aId)) + Number(memberIds.has(bId));
+      /** @type {CartographyPair['how']} */
+      let how = inRange === 2 ? 'range' : inRange === 1 ? 'mixed' : on ? 'no-room' : 'off';
+      if (inRange === 0 && on && !fixed.has(junior.id)) {
+        const others = [...pos.keys()].filter((id) => id !== senior.id && id !== junior.id && importanceOf.has(id)).map(peak);
+        // The seat it would take with no archipelago on the plate, first: the
+        // main land is to be what it is without the islands wherever it
+        // leaves them room (ho-08.3). Only a seat that would stand in the
+        // strip's water is looked for again, clear of it.
+        let seat = seatBeside(senior, junior, others, opts);
+        if (
+          seat && strip &&
+          seat.x >= strip.x - pad && seat.x <= strip.x + strip.w + pad &&
+          seat.y >= strip.y - pad && seat.y <= strip.y + strip.h + pad
+        ) {
+          seat = seatBeside(senior, junior, others, { ...opts, keepOut: [strip], keepOutPad: pad });
+        }
+        if (seat) {
+          how = 'seated';
+          pos.set(junior.id, seat);
+          fixed.add(junior.id);
+          fixed.add(senior.id);
+        }
       }
-    } else if (inRange === 0 && (opts.pairGap ?? 0) > 0) {
-      how = 'no-room';
+      pairs.push({ type, senior: senior.id, junior: junior.id, how });
     }
-    pairs.push({ senior: senior.id, junior: junior.id, how });
   }
   return pairs;
 }

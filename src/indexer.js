@@ -304,6 +304,23 @@ export function createIndexer(data) {
   const asSucceeds = (e) =>
     Object.freeze({ ...e, type: 'succeeds', source: e.target, target: e.source });
 
+  /**
+   * Every edge of a symmetric type, once: `[a, b]` id pairs, each sorted, the list in id order.
+   * @param {string} type @returns {[string, string][]}
+   */
+  const symmetricPairs = (type) => {
+    /** @type {Map<string, [string, string]>} */
+    const pairs = new Map();
+    for (const w of allWorks) {
+      for (const r of w.relationships) {
+        if (r.type !== type) continue;
+        const pair = /** @type {[string, string]} */ ([w.id, r.target].sort());
+        pairs.set(pair.join('|'), pair);
+      }
+    }
+    return [...pairs.keys()].sort().map((key) => /** @type {[string, string]} */ (pairs.get(key)));
+  };
+
   const api = {
     /** @param {string} id @returns {Work | undefined} */
     getWork(id) {
@@ -403,16 +420,17 @@ export function createIndexer(data) {
      * @returns {[string, string][]}
      */
     twins() {
-      /** @type {Map<string, [string, string]>} */
-      const pairs = new Map();
-      for (const w of allWorks) {
-        for (const r of w.relationships) {
-          if (r.type !== 'paired_with') continue;
-          const pair = /** @type {[string, string]} */ ([w.id, r.target].sort());
-          pairs.set(pair.join('|'), pair);
-        }
-      }
-      return [...pairs.keys()].sort().map((k) => /** @type {[string, string]} */ (pairs.get(k)));
+      return symmetricPairs('paired_with');
+    },
+
+    /**
+     * Every `companion_to` edge, once, in the same form as `twins()` (ho-08.4).
+     * Between two writings it is a road; between two peaks it seats them side
+     * by side — which is the Cartographer's to decide, not the Indexer's.
+     * @returns {[string, string][]}
+     */
+    companions() {
+      return symmetricPairs('companion_to');
     },
 
     /** All families (ranges), catalog order. @returns {Family[]} */

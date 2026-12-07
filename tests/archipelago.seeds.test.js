@@ -230,16 +230,23 @@ describe('the chain stands where the main land leaves room', () => {
   it('on most seeds the main land is exactly what it is without the archipelago', () => {
     const base = createIndexer(modelInterference(real));
     let untouched = 0;
+    /** Seeds where only a seated peak differs. @type {number[]} */
+    const stepped = [];
     for (const seed of SEEDS) {
       const withIslands = computeField(MODELS[1].indexer, NEUTRAL, seed, { ...OPTS, rivers: 0 });
       const without = computeField(base, NEUTRAL, seed, { ...OPTS, rivers: 0 });
-      const same = without.peaks.every((p) => {
+      // A peak seated beside another (ho-08.4) whose seat would stand in the islands' water
+      // steps aside for them; it alone may differ, and it is counted below.
+      const junior = new Set(withIslands.pairs.filter((p) => p.how === 'seated').map((p) => p.junior));
+      const differ = without.peaks.filter((p) => {
         const q = withIslands.peaks.find((x) => x.id === p.id);
-        return q != null && q.x === p.x && q.y === p.y;
+        return !(q != null && q.x === p.x && q.y === p.y);
       });
-      if (same) untouched++;
+      if (differ.every((p) => junior.has(p.id))) untouched++;
+      if (differ.length > 0 && differ.every((p) => junior.has(p.id))) stepped.push(seed);
     }
     expect(untouched).toBeGreaterThanOrEqual(6);
+    expect(stepped.length).toBeLessThanOrEqual(3);
   });
 });
 

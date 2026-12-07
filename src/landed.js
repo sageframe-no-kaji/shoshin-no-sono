@@ -207,7 +207,7 @@ export const LANDED_TUNERS = Object.freeze({
   islandLabel: 0.7, // an island work's label size × what its importance would give it on the main land
   // ho-08.4 — the pair and the monastery. PROVISIONAL until the by-feel landing. The two
   // monastery seat dials are the same numbers as TOWN_DEFAULTS in src/settlements.js.
-  pairGap: 0.8, // a rangeless twin's distance from its partner × (rA + rB); 0 = left where the scatter put it
+  pairGap: 0.8, // a rangeless twin's or companion peak's distance from its partner × (rA + rB); 0 = left where the scatter put it
   monasteryHeight: 0.8, // how far up its mountain the monastery stands (ground height ÷ summit height)
   monasterySize: 0.4, // the monastery's size on the scale of a town's weight (0 = none)
   monasteryPink: 0.7, // the monastery's buildings: 0 = the towns' ink → 1 = the pink

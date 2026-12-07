@@ -225,6 +225,13 @@ trail the launch. Required path, in order: close ho-08 (§1) → the verso (§2)
       rounds inside the hos (`6c16de1..3894c9e`, tests 662 → 750). ACCEPTED
       by the practitioner; both hos CLOSED. Records:
       `ho-process/reviews/shoshin-ho-08.1-08.2/`.
+- [ ] **The ho-08 remainder, split 2026-12-06 into four hos and the close:**
+      ho-08.4 the pair and the monastery (BUILT 2026-12-07, first look taken,
+      not yet landed or reviewed — companions are seated like twins, ruled at
+      the look); **ho-08.45 towns off the summits and fewer buildings**
+      (RULED 2026-12-07 at that look, to be authored, done next); ho-08.7
+      Lake Coherence under every filter, its name, the range colours; ho-08.8
+      bridges; ho-08.9 the opening order; then ho-08's own close.
 - [ ] **`paired_with` twin-peaks call** — the last unmet "done means" bullet of
       ho-08. Data-sharpened: 3 edges, two inside ranges (sutra↔shodō in Kekkai,
       forteller↔palana in Shōjiki — the latter already pair-plus-sub-peak);
