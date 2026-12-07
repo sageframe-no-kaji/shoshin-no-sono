@@ -60,3 +60,6 @@ Prepared by the coordinator (the builder's session), 2026-12-07.
 
 - **Owner instruction (2026-12-07, after pass 3 was dispatched):** "you should be running antagonists in a worktree controlled by hc, not in some hidden ass way." Passes 1–3 were same-family subagents in the main checkout; they stand as recorded. A further review, by an independent reviewer in a worktree under hc, is run on the owner's instruction. Its endpoint is the commit that adds this entry.
 - Builder repairs after pass 3 (unreviewed): N2 — the name box is asked for without the halo; N3 — the monastery proofs use the tester's options.
+| 4 | `01abd2e` | ho-system `a683e7f` | `pass-4-report.md` | Return (N4, F2 must fix; N3 owner's look; F6, N5) — Codex, hc `t12r`, worktree `../shoshin-no-sono-review-08.4`; dispatch `shoshin-ho-08.4/pass-4/2026-12-07`, handoff `pass-3-handoff.md`, completed |
+
+- Cycle status: stopped. Zero passes remain. Builder response: `pass-4-builder-response.md` (repairs unreviewed). Owner acceptance: not yet given.

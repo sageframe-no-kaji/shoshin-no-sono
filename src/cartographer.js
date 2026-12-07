@@ -541,6 +541,7 @@ function seatPairs(indexer, pos, importanceOf, memberIds, strip, pad, opts) {
     for (const [aId, bId] of list) {
       const ai = importanceOf.get(aId);
       const bi = importanceOf.get(bId);
+      if (aId === bId) continue; // a work paired with itself is no pair (review N5)
       if (ai === undefined || bi === undefined || !pos.has(aId) || !pos.has(bId)) continue; // a writing, or an archived or island work: not a main-land peak
       // The higher importance keeps its seat; a tie goes to the earlier id (aId < bId).
       edges.push(bi > ai ? { type, senior: bId, junior: aId, si: bi, ji: ai } : { type, senior: aId, junior: bId, si: ai, ji: bi });
@@ -904,7 +905,8 @@ function fieldWater(indexer, state, seed, opts, works, active, heightfield, refM
  * cream clearing round each building: a monastery's buildings keep both
  * clearings from every town's (default 0). `keepClear` (ho-08.4) is ground a
  * monastery's buildings stay out of — the page passes the box its mountain's
- * name is set in, so the one name there is not printed across it.
+ * name is set in and the square its beacon's glow burns in. No monastery is
+ * seated in it, crowded or not: with no ground outside it there is none.
  */
 
 /**
@@ -1151,7 +1153,7 @@ export function computeTowns(indexer, state, field, opts = {}) {
  * @property {number} extent measured max corner radius
  * @property {boolean} match whether its mountain matches the active filter — it recedes with it
  * @property {boolean} crowded no seat at or near the height asked for stood the settlement gap clear of every
- *   town; it took the clearest at that height
+ *   town; it took the clearest of them among the seats tried
  */
 
 /**
@@ -1767,12 +1769,14 @@ export function computeSettlements(indexer, state, field, opts = {}) {
           const room = Math.min(
             towns.reduce((m, t) => Math.min(m, reach(here, t.seat) - o.boroughGap), Infinity),
             roomAmong(built, here),
-            underName ? -1 : Infinity,
+            underName ? -Infinity : Infinity,
           );
           if (room >= 0) {
             seat = pt;
             blocks = built;
-          } else if (off === 0 && room > most) {
+          } else if (!underName && room > most) {
+            // The clearest of the towns among every seat tried — never one under the
+            // name or on the beacon (review, pass 4: the fallback once took such a seat).
             most = room;
             clearest = pt;
             clearestBlocks = built;

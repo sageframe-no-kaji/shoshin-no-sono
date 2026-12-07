@@ -9,6 +9,7 @@ import { nearStandingWater, standsAbove, COAST_FRACTION } from '../src/hydrology
 import { smoothRiver } from '../src/river-map.js';
 import { sinkReach } from '../src/archipelago.js';
 import { peakLabelBox } from '../src/label-map.js';
+import { beaconRadii } from '../src/beacon-map.js';
 import { monasteryInkColor, townInkColor, mixColor, MONASTERY_PINK } from '../src/settlement-map.js';
 import { LANDED_TUNERS, townOptsFor, furnitureReserves } from '../src/landed.js';
 import { modelled } from './fixtures/modelled-catalog.js';
@@ -42,6 +43,8 @@ const CATALOGS = [
 ];
 const realIndexer = CATALOGS[0].indexer;
 
+/** The beacon's two dials, as the tester lands them. */
+const BEACON_DIALS = { beaconOpacity: LANDED_TUNERS.beaconOpacity, beaconImportance: LANDED_TUNERS.beaconImportance };
 /** The label dials the tester hands the name layer, with no halo: the box of the lettering alone (review N2). */
 const LABEL_OPTS = {
   labelRed: LANDED_TUNERS.labelRed,
@@ -54,14 +57,20 @@ const LABEL_OPTS = {
 };
 /**
  * The options the TESTER computes the settlements with (its `settlementOpts`): the landed town
- * options and the box Pink Teaming's name is set in. The monastery proofs use these, so they
- * certify the monastery the plate draws (review N3).
+ * options, the box Pink Teaming's name is set in and the square its beacon's glow burns in. The
+ * monastery proofs use these, so they certify the monastery the plate draws (review N3, N4).
  * @param {import('../src/cartographer.js').CartographyField} field @param {ReturnType<typeof createIndexer>} indexer
  */
 const drawnOpts = (field, indexer) => {
   const p = field.peaks.find((q) => q.id === 'pink-teaming');
   const w = indexer.getWork('pink-teaming');
-  const keepClear = p && w ? [peakLabelBox({ x: p.x, y: p.y, name: w.name, native: w.native_script, importance: p.importance }, LABEL_OPTS)] : [];
+  /** @type {{ x1: number, y1: number, x2: number, y2: number }[]} */
+  const keepClear = [];
+  if (p && w) {
+    keepClear.push(peakLabelBox({ x: p.x, y: p.y, name: w.name, native: w.native_script, importance: p.importance }, LABEL_OPTS));
+    const { glow } = beaconRadii(p.importance, BEACON_DIALS);
+    keepClear.push({ x1: p.x - glow, y1: p.y - glow, x2: p.x + glow, y2: p.y + glow });
+  }
   return { ...OPTS, keepClear };
 };
 
@@ -267,6 +276,12 @@ describe('the pair rule is read from the catalog, not from two ids', () => {
     }
   });
 
+  it('a work paired with itself is no pair: nothing moves and nothing is reported (review N5)', () => {
+    const field = computeField(withPair('satori', 'satori'), NEUTRAL, 12345, OPTS);
+    expect(field.pairs.some((p) => p.senior === p.junior)).toBe(false);
+    expect(moved(field, computeField(realIndexer, NEUTRAL, 12345, OPTS))).toEqual([]);
+  });
+
   it('two peaks joined by both edges are reported seated by both', () => {
     const data = structuredClone(real);
     data.works.find((/** @type {{ id: string }} */ w) => w.id === 'glassroom').relationships.push({ type: 'companion_to', target: 'satori' });
@@ -357,6 +372,17 @@ describe.each(CATALOGS)('the monastery, proven across seeds — $name', ({ index
         }
         for (const line of rivers) expect(footprintGap(at, scale, line), `a building in a river (${tag})`).toBeGreaterThanOrEqual(channel);
       }
+      // Clear of the summit's fire and out from under its name (Question 5; review N4, F2) — crowded
+      // or not: no corner of any building's drawn footprint inside the beacon's glow, and none in
+      // the box the name is first set in.
+      const { glow } = beaconRadii(pt.importance, BEACON_DIALS);
+      const nameBox = /** @type {{ x1: number, y1: number, x2: number, y2: number }} */ (drawnOpts(field, indexer).keepClear[0]);
+      for (const b of m.blocks) {
+        for (const p of footprintPoints({ ...b, x: m.seat.x + b.x, y: m.seat.y + b.y }, scale, step)) {
+          expect(dist(p, pt), `a building in the beacon's glow (${tag})`).toBeGreaterThan(glow);
+          expect(p.x > nameBox.x1 && p.x < nameBox.x2 && p.y > nameBox.y1 && p.y < nameBox.y2, `a building under the name (${tag})`).toBe(false);
+        }
+      }
       // Clear of every town (review F1): its seat the settlement gap from every town's seat, and
       // no building of its own within the two clearings of any town's building, as drawn.
       if (!m.crowded) {
@@ -440,10 +466,26 @@ describe('the monastery\'s dials change the monastery and nothing else', () => {
     expect(withDials({ monasterySize: 0 }).monasteries).toEqual([]);
   });
 
-  it('with no seat clear of the towns anywhere it takes the clearest at its height, and says it is crowded', () => {
+  it('with no seat clear of the towns anywhere it takes the clearest of them, and says it is crowded', () => {
     const packed = withDials({ boroughGap: 2000 }); // no point of the plate is that far from every town
     expect(packed.monasteries).toHaveLength(1);
     expect(packed.monasteries[0].crowded).toBe(true);
+  });
+
+  it('crowded, it still keeps out from under the name and off the beacon; with no ground outside them there is no monastery (review, pass 4)', () => {
+    const drawn = drawnOpts(field, realIndexer);
+    const packed = computeSettlements(realIndexer, NEUTRAL, field, { ...drawn, boroughGap: 2000 });
+    expect(packed.monasteries[0].crowded).toBe(true);
+    const m = packed.monasteries[0];
+    for (const b of m.blocks) {
+      const r = (Math.hypot(b.w, b.h) * LANDED_TUNERS.townBlockScale) / 2;
+      const x = m.seat.x + b.x;
+      const y = m.seat.y + b.y;
+      for (const k of drawn.keepClear) expect(x + r > k.x1 && x - r < k.x2 && y + r > k.y1 && y - r < k.y2).toBe(false);
+    }
+    const nowhere = computeSettlements(realIndexer, NEUTRAL, field, { ...OPTS, keepClear: [{ x1: 0, y1: 0, x2: 1000, y2: 620 }] });
+    expect(nowhere.monasteries).toEqual([]);
+    expect(nowhere.towns).toEqual(landed.towns);
   });
 
   it('stands only once the whole world has risen', () => {

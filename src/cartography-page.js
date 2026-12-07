@@ -57,7 +57,7 @@ import {
   archipelagoNameSvg,
   archipelagoNameBox,
 } from './label-map.js';
-import { beaconSvg, corpusFloorSvg, BEACON_AMBER } from './beacon-map.js';
+import { beaconSvg, beaconRadii, corpusFloorSvg, BEACON_AMBER } from './beacon-map.js';
 import { rangeCrestSvg, familyBeaconColors } from './range-map.js';
 import { reliefSvg, reliefPencilSvg } from './relief-map.js';
 import { cartoucheSvg } from './cartouche-map.js';
@@ -332,6 +332,12 @@ const renderPairsOut = (field, monasteries) => {
     const r = peak ? Math.round(Math.hypot(m.seat.x - peak.x, m.seat.y - peak.y)) : 0;
     lines.push(`monastery on ${m.id}: ${r} px from the summit${m.crowded ? ', CROWDED by a town (no clear seat at this height)' : ''}`);
   }
+  // A mountain that should carry one and has no ground for it says so (review, pass 4).
+  for (const id of MONASTERIES) {
+    if (showWriting && field.peaks.some((q) => q.id === id) && !monasteries.some((m) => m.id === id)) {
+      lines.push(`NO monastery on ${id}: no ground at these dials clear of its name and its beacon`);
+    }
+  }
   el.textContent = lines.join(' — ');
 };
 
@@ -370,9 +376,10 @@ const monasteryClearingsSvg = (monasteries) =>
 
 /**
  * The options the settlements are computed with: the landed town options,
- * and the box each monastery mountain's name is set in, so the monastery
- * keeps out from under the one name its mountain carries (practitioner,
- * 2026-12-07; the names themselves are placed exactly as before).
+ * and for each monastery mountain the box its name is set in and the square
+ * its beacon's glow burns in, so the monastery keeps out from under the one
+ * name its mountain carries and clear of its fire (practitioner, 2026-12-07;
+ * names and beacons themselves are drawn exactly as before).
  * @param {import('./cartographer.js').CartographyField} field
  */
 const settlementOpts = (field) => {
@@ -388,6 +395,10 @@ const settlementOpts = (field) => {
       keepClear.push(
         peakLabelBox({ x: p.x, y: p.y, name: w.name, native: w.native_script, importance: p.importance }, { ...nameLayerOpts(), hachure: false }),
       );
+      // And the summit's fire (Question 5, review N4): the beacon's glow — its bright middle
+      // disc, not the faint outer halo — as the square that holds it.
+      const { glow } = beaconRadii(p.importance, { beaconOpacity: tuners.beaconOpacity, beaconImportance: tuners.beaconImportance });
+      if (glow > 0) keepClear.push({ x1: p.x - glow, y1: p.y - glow, x2: p.x + glow, y2: p.y + glow });
     }
   }
   return { ...townOptsFor(tuners), keepClear };
