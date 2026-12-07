@@ -45,3 +45,14 @@ Prepared by the coordinator (the builder's session), 2026-12-07.
 
 - Status: ready
 - Passes remaining: 2 of 2
+
+## Ledger
+
+| Pass | Endpoint | Instructions | Report | Assessment |
+|---|---|---|---|---|
+| 1 | `cd28a00` | ho-system `a683e7f` | `pass-1-report.md` | Return (F1–F6) |
+| 2 | `96374bd` | ho-system `a683e7f` | `pass-2-report.md` | Return (N1 new; F2 decision open; F5, F6 partly) |
+
+- **Owner budget exception (2026-12-07, in the builder's session, the owner's words): "Allow a third."** Scope: this cycle only. The third pass is the new ceiling; after its report the cycle stops.
+- **Owner ruling on F2 (same message):** "The monastery doesn't need its own name. Isn't it the summit name anyway? … if there's just one in your fix is fine. We really are gonna have to handle the labels later on in any case and the cramping … should be handled in the next ho." Read by the builder as: one name, the summit's; move the monastery out from under it (the builder's proposed fix); wider label work and town crowding are later hos.
+- Builder responses: `pass-1-builder-response.md`, `pass-2-builder-response.md`. The pass-3 endpoint is the commit that adds this ledger.

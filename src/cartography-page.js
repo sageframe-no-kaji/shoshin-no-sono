@@ -29,6 +29,7 @@ import {
   createCartographer,
   computeField,
   computeSettlements,
+  MONASTERIES,
   computeRoadEdges,
   computeTrailEdges,
   archipelagoReport,
@@ -50,6 +51,7 @@ import {
   peakNameScale,
   townLabelSvg,
   placeNameLayer,
+  peakLabelBox,
   elevationLabelsSvg,
   rangeNameLayer,
   archipelagoNameSvg,
@@ -365,6 +367,24 @@ const monasteryClearingsSvg = (monasteries) =>
         `${settlementClearingSvg(m.blocks, tuners.townClear, undefined, tuners.townBlockScale)}</g>`,
     )
     .join('');
+
+/**
+ * The options the settlements are computed with: the landed town options,
+ * and the box each monastery mountain's name is set in, so the monastery
+ * keeps out from under the one name its mountain carries (practitioner,
+ * 2026-12-07; the names themselves are placed exactly as before).
+ * @param {import('./cartographer.js').CartographyField} field
+ */
+const settlementOpts = (field) => {
+  /** @type {{ x1: number, y1: number, x2: number, y2: number }[]} */
+  const keepClear = [];
+  for (const id of MONASTERIES) {
+    const p = field.peaks.find((q) => q.id === id);
+    const w = indexer.getWork(id);
+    if (p && w) keepClear.push(peakLabelBox({ x: p.x, y: p.y, name: w.name, native: w.native_script, importance: p.importance }, nameLayerOpts()));
+  }
+  return { ...townOptsFor(tuners), keepClear };
+};
 
 /** No settlements at all — the writing layer off. @type {ReturnType<typeof computeSettlements>} */
 const NO_SETTLEMENTS = { towns: [], monasteries: [] };
@@ -966,7 +986,7 @@ const render = () => {
   // Writing off → no towns anywhere downstream: no buildings, no town labels,
   // no roads, no town-to-peak climbs (hiking trails between peaks remain).
   const { towns, monasteries } = showWriting
-    ? computeSettlements(indexer, state, field, townOptsFor(tuners))
+    ? computeSettlements(indexer, state, field, settlementOpts(field))
     : NO_SETTLEMENTS;
   const layers = gate.currentLayers();
   let svg = layers.hachure ? labelGlowFilter(tuners.labelGlow) : '';
@@ -1109,7 +1129,7 @@ const playWriting = (writeSteps, token, layers) => {
   const state = gate.currentState();
   const field = computeField(indexer, state, seed, fieldOpts()); // full terrain, once
   const { towns: allTowns, monasteries } = showWriting
-    ? computeSettlements(indexer, state, field, townOptsFor(tuners))
+    ? computeSettlements(indexer, state, field, settlementOpts(field))
     : NO_SETTLEMENTS;
   const byId = new Map(allTowns.map((t) => [t.id, t]));
   // Freeze the terrain once (breathing beacons keep their phase); only `towns` redraws.

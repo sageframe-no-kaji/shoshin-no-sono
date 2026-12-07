@@ -8,6 +8,7 @@ import { sampleField, bodyRadius, footprintPoints, footprintGap } from '../src/s
 import { nearStandingWater, standsAbove, COAST_FRACTION } from '../src/hydrology.js';
 import { smoothRiver } from '../src/river-map.js';
 import { sinkReach } from '../src/archipelago.js';
+import { peakLabelBox } from '../src/label-map.js';
 import { monasteryInkColor, townInkColor, mixColor, MONASTERY_PINK } from '../src/settlement-map.js';
 import { LANDED_TUNERS, townOptsFor, furnitureReserves } from '../src/landed.js';
 import { modelled } from './fixtures/modelled-catalog.js';
@@ -351,6 +352,39 @@ describe.each(CATALOGS)('the monastery, proven across seeds — $name', ({ index
       expect(computeSettlements(indexer, state, field, { ...OPTS, monasterySize: 0 })).toEqual({ towns, monasteries: [] });
       expect(computeTowns(indexer, state, field, OPTS)).toEqual(towns);
     }
+  });
+});
+
+describe.each(CATALOGS)('the monastery keeps out from under its mountain\'s name — $name', ({ indexer }) => {
+  // The page passes the box Pink Teaming's name is set in (`keepClear`); the name is placed as it
+  // always was, and the monastery's buildings stay out of the box (practitioner, 2026-12-07).
+  const labelOpts = {
+    labelRed: LANDED_TUNERS.labelRed,
+    labelGlow: LANDED_TUNERS.labelGlow,
+    hachure: true,
+    peakLabelScale: LANDED_TUNERS.peakLabelScale,
+    importanceScale: LANDED_TUNERS.importanceScale,
+    townLabelScale: LANDED_TUNERS.townLabelScale,
+    townLabelGap: LANDED_TUNERS.townLabelGap,
+  };
+  it.each(SEEDS)('seed %i: no building of it stands in the name\'s box, it is still high and clear, and no town has moved', (seed) => {
+    const field = computeField(indexer, NEUTRAL, seed, OPTS);
+    const pt = peakOf(field, 'pink-teaming');
+    const box = peakLabelBox({ x: pt.x, y: pt.y, name: 'Pink Teaming', native: null, importance: pt.importance }, labelOpts);
+    expect(box.x2 - box.x1).toBeGreaterThan(60); // a real box, over the summit
+    expect(box.y2).toBeLessThan(pt.y);
+    const { towns, monasteries } = computeSettlements(indexer, NEUTRAL, field, { ...OPTS, keepClear: [box] });
+    const m = monasteries[0];
+    expect(m.crowded, `crowded (seed ${seed})`).toBe(false);
+    for (const b of m.blocks) {
+      const r = (Math.hypot(b.w, b.h) * LANDED_TUNERS.townBlockScale) / 2;
+      const x = m.seat.x + b.x;
+      const y = m.seat.y + b.y;
+      expect(x + r > box.x1 && x - r < box.x2 && y + r > box.y1 && y - r < box.y2, `a building under the name (seed ${seed})`).toBe(false);
+    }
+    const top = sampleField(field.heightfield, pt.x, pt.y);
+    expect(sampleField(field.heightfield, m.seat.x, m.seat.y) / top).toBeGreaterThanOrEqual(LANDED_TUNERS.monasteryHeight - 0.4 - 0.03);
+    expect(towns).toEqual(computeTowns(indexer, NEUTRAL, field, OPTS));
   });
 });
 

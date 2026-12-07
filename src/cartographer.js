@@ -887,7 +887,8 @@ function fieldWater(indexer, state, seed, opts, works, active, heightfield, refM
  *   shoreStandoff?: number, riverSeat?: number, riverBank?: number,
  *   monasteryHeight?: number, monasterySize?: number,
  *   townBlockScale?: number, riverSpring?: number, riverMouth?: number,
- *   riverClear?: number, riverDelta?: number, lakeWeight?: number, townClear?: number
+ *   riverClear?: number, riverDelta?: number, lakeWeight?: number, townClear?: number,
+ *   keepClear?: { x1: number, y1: number, x2: number, y2: number }[]
  * }} TownOpts
  * With a `seaFraction` datum in force the heightfield's sea is flat zero, and
  * town seats stop just above the shore (negative ground prohibits settlement).
@@ -901,7 +902,9 @@ function fieldWater(indexer, state, seed, opts, works, active, heightfield, refM
  * mouth, `lakeWeight` the shoreline's stroke; their defaults are the river
  * and lake marks' own (0.5, 1.6, 1.2, 0, 0.7). `townClear` (ho-08.4) is the
  * cream clearing round each building: a monastery's buildings keep both
- * clearings from every town's (default 0).
+ * clearings from every town's (default 0). `keepClear` (ho-08.4) is ground a
+ * monastery's buildings stay out of — the page passes the box its mountain's
+ * name is set in, so the one name there is not printed across it.
  */
 
 /**
@@ -1754,9 +1757,17 @@ export function computeSettlements(indexer, state, field, opts = {}) {
           // and no building of its own within the clearings of a town's.
           const built = keepDry(deform(grown.blocks, hf, pt, opts), pt);
           const here = pt;
+          // And out from under its mountain's name, where the page says the name is set.
+          const underName = built.some((b) => {
+            const r = (Math.hypot(b.w, b.h) * blockScale) / 2 + clearing;
+            const x = here.x + b.x;
+            const y = here.y + b.y;
+            return (opts.keepClear ?? []).some((k) => x + r > k.x1 && x - r < k.x2 && y + r > k.y1 && y - r < k.y2);
+          });
           const room = Math.min(
             towns.reduce((m, t) => Math.min(m, reach(here, t.seat) - o.boroughGap), Infinity),
             roomAmong(built, here),
+            underName ? -1 : Infinity,
           );
           if (room >= 0) {
             seat = pt;

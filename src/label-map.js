@@ -287,6 +287,36 @@ export const placeLabels = (items, obstacles = []) => {
  */
 
 /**
+ * The box a peak's name takes at its first-choice position, just above the
+ * summit — the same arithmetic the place-name layer places it by. For a mark
+ * that must keep out from under the name (ho-08.4: the monastery stands on
+ * its mountain clear of the mountain's own name).
+ * @param {PeakLabelInput} p @param {PlaceNameOpts} opts
+ * @returns {{ x1: number, y1: number, x2: number, y2: number }}
+ */
+export const peakLabelBox = (p, opts) => {
+  const { w, h, fs } = peakLabelSize(p, opts);
+  const top = p.y - 12 - fs;
+  return { x1: p.x - w / 2, y1: top, x2: p.x + w / 2, y2: top + h };
+};
+
+/**
+ * A peak name's collision box and type size.
+ * @param {PeakLabelInput} p @param {PlaceNameOpts} opts
+ * @returns {{ w: number, h: number, fs: number, sc: number }}
+ */
+const peakLabelSize = (p, opts) => {
+  // Hachure layer on: SVG filter dilates the text alpha by ~4*glow px;
+  // collision boxes grow modestly to match the visible glow footprint.
+  const pad = opts.hachure ? 3 * opts.labelGlow : 0;
+  const sc = peakNameScale(p.importance, opts) * (p.scale ?? 1);
+  const fs = 16.5 * sc;
+  const chars = (p.name || '').length;
+  const wide = chars * fs * 0.78 + (p.native ? fs * 2.6 : 0); // caps + tracking + native
+  return { w: wide + 6 + 2 * pad, h: fs + 6 + 2 * pad, fs, sc };
+};
+
+/**
  * The collision-checked place-name layer for the resting map: peaks and towns,
  * sized by importance, biggest first.
  * @param {PeakLabelInput[]} peaks @param {TownLabelInput[]} towns @param {PlaceNameOpts} opts
@@ -297,14 +327,9 @@ export const placeNameLayer = (peaks, towns, opts) => {
   // Hachure layer on: SVG filter dilates the text alpha by ~4*glow px;
   // collision boxes grow modestly to match the visible glow footprint.
   // Hachure layer off: tighter stroke-halo box.
-  const peakCardPad = opts.hachure ? 3 * opts.labelGlow : 0;
   const townCardPad = opts.hachure ? 3 * opts.labelGlow : 0;
   for (const p of peaks) {
-    const sc = peakNameScale(p.importance, opts) * (p.scale ?? 1);
-    const fs = 16.5 * sc;
-    const chars = (p.name || '').length;
-    const wide = chars * fs * 0.78 + (p.native ? fs * 2.6 : 0); // caps + tracking + native
-    const w = wide + 6 + 2 * peakCardPad;
+    const { w, h, fs, sc } = peakLabelSize(p, opts);
     // Fallback placements for the clustered field (session 10): below the
     // summit, then flanking it. Nested members' above-labels always collide
     // with their summit's; before ranges every peak stood alone and the
@@ -318,7 +343,7 @@ export const placeNameLayer = (peaks, towns, opts) => {
     items.push({
       ...main,
       w,
-      h: fs + 6 + 2 * peakCardPad,
+      h,
       priority: p.importance + 0.5, // a work edges out an equal-importance town
       alts: [
         at(p.x, p.y + 14 + fs), // below the beacon
