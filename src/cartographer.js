@@ -513,9 +513,9 @@ export function computeField(indexer, state, seed, opts = {}) {
  * 2026-12-07). For each such edge whose two ends both stand outside every
  * range, the junior is moved to the clearest seat beside the senior
  * (src/ranges.js `seatBeside`). Every other peak keeps the seat the scatter
- * gave it. The Indexer answers the edges; they are taken greatest senior
- * first, so a peak is moved once at most and never after another has been
- * seated beside it.
+ * gave it. The Indexer answers the edges, twins first, each list in id order,
+ * and they are taken in that order. A peak is moved once at most, beside the
+ * greatest of its partners, and always before anything is seated beside it.
  * @param {Indexer} indexer
  * @param {Map<string, { x: number, y: number }>} pos the main land's peaks, by id — a junior's seat is replaced
  * @param {Map<string, number>} importanceOf each main-land peak's importance
@@ -529,8 +529,6 @@ export function computeField(indexer, state, seed, opts = {}) {
 function seatPairs(indexer, pos, importanceOf, memberIds, strip, pad, opts) {
   /** @type {CartographyPair[]} */
   const pairs = [];
-  /** Each moved peak and the summit it was seated beside. @type {Map<string, string>} */
-  const beside = new Map();
   const on = (opts.pairGap ?? 0) > 0;
   /** @param {string} id */
   const peak = (id) => ({ id, importance: /** @type {number} */ (importanceOf.get(id)), .../** @type {{ x: number, y: number }} */ (pos.get(id)) });
@@ -548,47 +546,63 @@ function seatPairs(indexer, pos, importanceOf, memberIds, strip, pad, opts) {
       edges.push(bi > ai ? { type, senior: bId, junior: aId, si: bi, ji: ai } : { type, senior: aId, junior: bId, si: ai, ji: bi });
     }
   }
-  // The greatest seniors first, and under one senior its greatest junior
-  // first: a peak that is to be moved is moved before anything is seated
-  // beside it, so no seating is undone by a later one, and the order the
-  // catalog lists its edges in decides nothing (review F5). A peak with more
-  // than one partner stands beside the greatest of them — a twin before a
-  // companion where they are equal.
-  edges.sort(
-    (a, b) =>
-      b.si - a.si || b.ji - a.ji || Number(b.type === 'paired_with') - Number(a.type === 'paired_with') ||
-      (a.senior + a.junior < b.senior + b.junior ? -1 : 1),
-  );
-  for (const { type, senior: seniorId, junior: juniorId } of edges) {
-    const inRange = Number(memberIds.has(seniorId)) + Number(memberIds.has(juniorId));
+  // Each peak that is to be moved has ONE edge it is seated by: the one to
+  // the greatest of its partners outside the ranges — a twin before a
+  // companion where they are equal, then the earlier in the Indexer's order.
+  /** @type {Map<string, number>} junior → index into `edges` */
+  const chosen = new Map();
+  edges.forEach((e, k) => {
+    if (memberIds.has(e.senior) || memberIds.has(e.junior)) return;
+    const held = chosen.get(e.junior);
+    if (held === undefined || e.si > edges[held].si) chosen.set(e.junior, k); // (twins precede companions in `edges`)
+  });
+  /** @type {Map<number, boolean>} edge index → was a seat found (present = tried) */
+  const tried = new Map();
+  /**
+   * Seat one chosen edge's junior. The edges are taken in the Indexer's
+   * order, twins first — the order the dials were landed on — with one
+   * exception: a senior that is itself to be moved is moved first, so
+   * nothing is seated beside a peak that then leaves (review F5, and N1:
+   * taking the greatest senior first everywhere moved seats that no chain
+   * touched).
+   * @param {number} k
+   */
+  const seat = (k) => {
+    if (tried.has(k)) return;
+    tried.set(k, false);
+    const e = edges[k];
+    const above = chosen.get(e.senior);
+    if (above !== undefined) seat(above);
+    const senior = peak(e.senior);
+    const junior = peak(e.junior);
+    const others = [...pos.keys()].filter((id) => id !== e.senior && id !== e.junior && importanceOf.has(id)).map(peak);
+    // The seat it would take with no archipelago on the plate, first: the
+    // main land is to be what it is without the islands wherever it leaves
+    // them room (ho-08.3). Only a seat that would stand in the strip's water
+    // is looked for again, clear of it.
+    let at = seatBeside(senior, junior, others, opts);
+    if (
+      at && strip &&
+      at.x >= strip.x - pad && at.x <= strip.x + strip.w + pad &&
+      at.y >= strip.y - pad && at.y <= strip.y + strip.h + pad
+    ) {
+      at = seatBeside(senior, junior, others, { ...opts, keepOut: [strip], keepOutPad: pad });
+    }
+    if (at) {
+      pos.set(e.junior, at);
+      tried.set(k, true);
+    }
+  };
+  if (on) edges.forEach((e, k) => chosen.get(e.junior) === k && seat(k));
+  edges.forEach((e) => {
+    const inRange = Number(memberIds.has(e.senior)) + Number(memberIds.has(e.junior));
+    const by = chosen.get(e.junior);
     /** @type {CartographyPair['how']} */
     let how = inRange === 2 ? 'range' : inRange === 1 ? 'mixed' : on ? 'no-room' : 'off';
-    if (inRange === 0 && on && beside.get(juniorId) === seniorId) {
-      how = 'seated'; // the same two, joined by both edges
-    } else if (inRange === 0 && on && !beside.has(juniorId)) {
-      const senior = peak(seniorId);
-      const junior = peak(juniorId);
-      const others = [...pos.keys()].filter((id) => id !== seniorId && id !== juniorId && importanceOf.has(id)).map(peak);
-      // The seat it would take with no archipelago on the plate, first: the
-      // main land is to be what it is without the islands wherever it
-      // leaves them room (ho-08.3). Only a seat that would stand in the
-      // strip's water is looked for again, clear of it.
-      let seat = seatBeside(senior, junior, others, opts);
-      if (
-        seat && strip &&
-        seat.x >= strip.x - pad && seat.x <= strip.x + strip.w + pad &&
-        seat.y >= strip.y - pad && seat.y <= strip.y + strip.h + pad
-      ) {
-        seat = seatBeside(senior, junior, others, { ...opts, keepOut: [strip], keepOutPad: pad });
-      }
-      if (seat) {
-        how = 'seated';
-        pos.set(juniorId, seat);
-        beside.set(juniorId, seniorId);
-      }
-    }
-    pairs.push({ type, senior: seniorId, junior: juniorId, how });
-  }
+    // Seated by this edge — or by another edge between the same two.
+    if (inRange === 0 && on && by !== undefined && edges[by].senior === e.senior && tried.get(by)) how = 'seated';
+    pairs.push({ type: e.type, senior: e.senior, junior: e.junior, how });
+  });
   return pairs;
 }
 

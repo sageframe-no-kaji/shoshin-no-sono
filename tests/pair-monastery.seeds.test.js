@@ -225,6 +225,24 @@ describe('the pair rule is read from the catalog, not from two ids', () => {
     }
   });
 
+  it('a chain of equals holds too: each stands beside the one above it (review pass 2, F5)', () => {
+    const data = structuredClone(real);
+    const work = (/** @type {string} */ id) => data.works.find((/** @type {{ id: string }} */ w) => w.id === id);
+    // Satori (7) — Glassroom (6) — M4Bookmaker (6, Glassroom's twin by this edge) — Audiobook-QC (3).
+    work('glassroom').relationships.push({ type: 'paired_with', target: 'm4bookmaker' });
+    const field = computeField(createIndexer(data), NEUTRAL, 12345, OPTS);
+    const gap = (/** @type {string} */ x, /** @type {string} */ y) => dist(peakOf(field, x), peakOf(field, y));
+    expect(gap('glassroom', 'satori')).toBeCloseTo(LANDED_TUNERS.pairGap * (radiusOf(7) + radiusOf(6)), 9);
+    expect(gap('m4bookmaker', 'glassroom')).toBeCloseTo(LANDED_TUNERS.pairGap * (radiusOf(6) + radiusOf(6)), 9);
+    expect(gap('audiobook-qc', 'm4bookmaker')).toBeCloseTo(LANDED_TUNERS.pairGap * (radiusOf(6) + radiusOf(3)), 9);
+    // Every edge reported seated has its two summits the gap apart: none says seated and stands elsewhere.
+    for (const p of field.pairs.filter((q) => q.how === 'seated')) {
+      const a = peakOf(field, p.senior);
+      const b2 = peakOf(field, p.junior);
+      expect(dist(a, b2), `${p.senior}+${p.junior}`).toBeCloseTo(LANDED_TUNERS.pairGap * (radiusOf(a.importance) + radiusOf(b2.importance)), 9);
+    }
+  });
+
   it('two peaks joined by both edges are reported seated by both', () => {
     const data = structuredClone(real);
     data.works.find((/** @type {{ id: string }} */ w) => w.id === 'glassroom').relationships.push({ type: 'companion_to', target: 'satori' });
