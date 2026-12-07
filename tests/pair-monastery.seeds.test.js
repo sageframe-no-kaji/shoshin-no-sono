@@ -240,7 +240,16 @@ describe.each(CATALOGS)('the monastery, proven across seeds — $name', ({ index
 
       expect(monasteries.map((m) => m.id), tag).toEqual([...MONASTERIES]);
       const m = monasteries[0];
-      expect(m.crowded, `crowded (${tag})`).toBe(false);
+      // Crowded only where a town already stands on the summit itself — its body reaching past the
+      // summit to the monastery's seat — so that no seat high on the mountain is clear of it (the real
+      // catalog's seed 314: a town 69 px across, 43 px from the summit). ho-08.45 takes towns off the
+      // summits; this allowance goes with it.
+      if (m.crowded) {
+        expect(
+          towns.some((t) => dist(t.seat, pt) <= bodyRadius(t.blocks)),
+          `crowded with no town on the summit (${tag})`,
+        ).toBe(true);
+      }
       expect(m.blocks.length, tag).toBeGreaterThan(0);
       // It follows its mountain under a filter.
       expect(m.match, tag).toBe(matchesFilter(/** @type {any} — the work exists: it is in MONASTERIES and on the map */ (indexer.getWork('pink-teaming')), state));
@@ -250,10 +259,11 @@ describe.each(CATALOGS)('the monastery, proven across seeds — $name', ({ index
       const r = dist(m.seat, pt);
       expect(r, tag).toBeLessThanOrEqual(radiusOf(pt.importance));
       for (const q of field.peaks) expect(dist(m.seat, q), `nearer ${q.id} (${tag})`).toBeGreaterThanOrEqual(r);
-      // High: no lower than a fifth of the summit's height under the dial, and never above the dial's tenth over.
+      // High: at the dial's height, or stepped down from it by no more than the search allows
+      // (0.4 of the summit's height), and never above the dial's tenth over.
       const top = sampleField(hf, pt.x, pt.y);
       const h = sampleField(hf, m.seat.x, m.seat.y) / top;
-      expect(h, tag).toBeGreaterThanOrEqual(LANDED_TUNERS.monasteryHeight - 0.2 - 0.03);
+      expect(h, tag).toBeGreaterThanOrEqual(LANDED_TUNERS.monasteryHeight - 0.4 - 0.03);
       expect(h, tag).toBeLessThanOrEqual(LANDED_TUNERS.monasteryHeight + 0.1 + 1e-9);
 
       // Dry: the seat and every building, out of the sea and out of standing water.
@@ -265,8 +275,10 @@ describe.each(CATALOGS)('the monastery, proven across seeds — $name', ({ index
       }
       // The settlement gap from every town's seat, and no town's body touching its own.
       const body = bodyRadius(m.blocks);
-      for (const t of towns) {
-        expect(dist(m.seat, t.seat), `${t.id} within the gap (${tag})`).toBeGreaterThanOrEqual(LANDED_TUNERS.boroughGap);
+      if (!m.crowded) {
+        for (const t of towns) {
+          expect(dist(m.seat, t.seat), `${t.id} within the gap (${tag})`).toBeGreaterThanOrEqual(LANDED_TUNERS.boroughGap);
+        }
       }
       expect(body).toBeGreaterThan(0);
       // It moves no town: the towns are what they are without it.

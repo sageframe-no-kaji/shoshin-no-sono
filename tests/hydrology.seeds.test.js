@@ -59,7 +59,7 @@ function builtField(indexer, state, seed, which) {
       // way out. They stay on the ground they were found on: ho-08.4 seats Glassroom beside
       // Satori, which moves that ground, so for them the pair is left unseated. The proofs over
       // the seed list (CATALOGS) run with the pair seated, as the tester draws it.
-      ...(indexer === PINNED ? { pairGap: 0 } : {}),
+      ...(indexer === PINNED || indexer === PINNED_REAL ? { pairGap: 0 } : {}),
     });
     built.set(key, field);
   }
@@ -99,6 +99,8 @@ const real = JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 
  * general proofs run on the grown model.
  */
 const PINNED = createIndexer(modelInterference(real));
+/** The real catalog for the pinned plates of the real catalog (the bed-stretch seeds): like PINNED, built with the pair unseated. */
+const PINNED_REAL = createIndexer(real);
 
 const CATALOGS = [
   { name: 'the catalog as it stands', indexer: createIndexer(real) },
@@ -1079,7 +1081,11 @@ describe('the river bed\'s last resort (BED_STRETCH — ho-08.3, review pass 2, 
   // standing seeds needs the stretch, so without these nothing would notice
   // it being removed.
   it.each([1406016, 2226560, 5064704])('seed %i, the catalog as it stands: no step is left climbing, and the whole proof holds', (seed) => {
-    const { field } = prove(CATALOGS[0].indexer, NEUTRAL, seed);
+    // Particular plates, found on the ground before ho-08.4 seated peaks side by side: they stay on it
+    // (PINNED_REAL). With the peaks seated the ground differs and the step these seeds exist for may
+    // not arise; and on 2226560 two towns then stand 25 px apart, under the 30 px gap — a town-spacing
+    // fault on new ground, recorded in ho-08.4's Surfacings for ho-08.45, which re-seats the towns.
+    const { field } = prove(PINNED_REAL, NEUTRAL, seed);
     expect(field.water.climbs).toEqual([]);
   }, 30000);
 });

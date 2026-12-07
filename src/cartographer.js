@@ -86,7 +86,7 @@ export const ARCHIPELAGO_NAME = 'the Endeavor Archipelago';
 export const MONASTERIES = Object.freeze(['pink-teaming']);
 
 /** The heights a monastery's seat is looked for at, as offsets from the `monasteryHeight` dial, in order. */
-const MONASTERY_HEIGHTS = [0, -0.05, 0.05, -0.1, 0.1, -0.15, -0.2];
+const MONASTERY_HEIGHTS = [0, -0.05, 0.05, -0.1, 0.1, -0.15, -0.2, -0.25, -0.3, -0.4];
 
 /** How many bearings round the summit a monastery's seat is looked for on. */
 const MONASTERY_BEARINGS = 36;
