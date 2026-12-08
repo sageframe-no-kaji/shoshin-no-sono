@@ -29,7 +29,6 @@ import {
   createCartographer,
   computeField,
   computeSettlements,
-  MONASTERIES,
   computeRoadEdges,
   computeTrailEdges,
   archipelagoReport,
@@ -51,13 +50,12 @@ import {
   peakNameScale,
   townLabelSvg,
   placeNameLayer,
-  peakLabelBox,
   elevationLabelsSvg,
   rangeNameLayer,
   archipelagoNameSvg,
   archipelagoNameBox,
 } from './label-map.js';
-import { beaconSvg, beaconRadii, corpusFloorSvg, BEACON_AMBER } from './beacon-map.js';
+import { beaconSvg, corpusFloorSvg, BEACON_AMBER } from './beacon-map.js';
 import { rangeCrestSvg, familyBeaconColors } from './range-map.js';
 import { reliefSvg, reliefPencilSvg } from './relief-map.js';
 import { cartoucheSvg } from './cartouche-map.js';
@@ -328,15 +326,7 @@ const renderPairsOut = (field, monasteries) => {
       return `${p.senior} + ${p.junior} (${p.type === 'paired_with' ? 'twins' : 'companions'}): ${how[p.how]}${d}`;
     });
   for (const m of monasteries) {
-    const peak = field.peaks.find((q) => q.id === m.id);
-    const r = peak ? Math.round(Math.hypot(m.seat.x - peak.x, m.seat.y - peak.y)) : 0;
-    lines.push(`monastery on ${m.id}: ${r} px from the summit${m.crowded ? ', CROWDED by a town (no clear seat at this height)' : ''}`);
-  }
-  // A mountain that should carry one and has no ground for it says so (review, pass 4).
-  for (const id of MONASTERIES) {
-    if (showWriting && field.peaks.some((q) => q.id === id) && !monasteries.some((m) => m.id === id)) {
-      lines.push(`NO monastery on ${id}: no ground at these dials clear of its name and its beacon`);
-    }
+    lines.push(`monastery on ${m.id}'s summit${m.crowded ? ' — CROWDED: a town is built up onto the summit (ho-08.45 takes the towns off)' : ''}`);
   }
   el.textContent = lines.join(' — ');
 };
@@ -348,11 +338,12 @@ const renderPairsOut = (field, monasteries) => {
  * @param {import('./cartographer.js').CartographyMonastery[]} monasteries
  */
 const monasteriesSvg = (monasteries) => {
-  const scale = tuners.townBlockScale;
+  // The cloister's wings are drawn at their own size: the towns' building-size
+  // dial would shrink each wing about its own middle and pull the cloister apart.
   const ink = monasteryInkColor(tuners.townInk, tuners.monasteryPink);
   return monasteries
     .map((m) => {
-      const g = `<g transform="translate(${m.seat.x.toFixed(1)},${m.seat.y.toFixed(1)})">${settlementSvg(m.blocks, { ink, scale })}</g>`;
+      const g = `<g transform="translate(${m.seat.x.toFixed(1)},${m.seat.y.toFixed(1)})">${settlementSvg(m.blocks, { ink, scale: 1, sep: 0 })}</g>`;
       return m.match ? g : `<g opacity="0.1">${g}</g>`;
     })
     .join('');
@@ -370,39 +361,9 @@ const monasteryClearingsSvg = (monasteries) =>
     .map(
       (m) =>
         `<g transform="translate(${m.seat.x.toFixed(1)},${m.seat.y.toFixed(1)})">` +
-        `${settlementClearingSvg(m.blocks, tuners.townClear, undefined, tuners.townBlockScale)}</g>`,
+        `${settlementClearingSvg(m.blocks, tuners.townClear, undefined, 1)}</g>`,
     )
     .join('');
-
-/**
- * The options the settlements are computed with: the landed town options,
- * and for each monastery mountain the box its name is set in and the square
- * its beacon's glow burns in, so the monastery keeps out from under the one
- * name its mountain carries and clear of its fire (practitioner, 2026-12-07;
- * names and beacons themselves are drawn exactly as before).
- * @param {import('./cartographer.js').CartographyField} field
- */
-const settlementOpts = (field) => {
-  /** @type {{ x1: number, y1: number, x2: number, y2: number }[]} */
-  const keepClear = [];
-  for (const id of MONASTERIES) {
-    const p = field.peaks.find((q) => q.id === id);
-    const w = indexer.getWork(id);
-    // The box of the lettering alone — no halo, whatever layers are on — so that neither the
-    // hachure switch nor the label-glow dial moves the monastery (review N2). The two label SIZE
-    // dials do move it: it keeps out from under the name, and the name is that size.
-    if (p && w) {
-      keepClear.push(
-        peakLabelBox({ x: p.x, y: p.y, name: w.name, native: w.native_script, importance: p.importance }, { ...nameLayerOpts(), hachure: false }),
-      );
-      // And the summit's fire (Question 5, review N4): the beacon's glow — its bright middle
-      // disc, not the faint outer halo — as the square that holds it.
-      const { glow } = beaconRadii(p.importance, { beaconOpacity: tuners.beaconOpacity, beaconImportance: tuners.beaconImportance });
-      if (glow > 0) keepClear.push({ x1: p.x - glow, y1: p.y - glow, x2: p.x + glow, y2: p.y + glow });
-    }
-  }
-  return { ...townOptsFor(tuners), keepClear };
-};
 
 /** No settlements at all — the writing layer off. @type {ReturnType<typeof computeSettlements>} */
 const NO_SETTLEMENTS = { towns: [], monasteries: [] };
@@ -587,9 +548,8 @@ const ARCHIPELAGO_TUNER_SPECS = [
 /** The rangeless twins and the monastery (ho-08.4). @type {TunerSpec[]} */
 const PAIR_TUNER_SPECS = [
   { key: 'pairGap', label: 'pair & companion gap', min: 0, max: 1.5, step: 0.05, tip: 'Peaks that belong side by side and stand in no range — twins (Satori and Glassroom) and companion works (Pink Teaming and its Reading Instrument): the lesser is set beside the greater, this far from it, summit to summit, as a fraction of their two radii added together. Only those peaks move; the water and the towns then settle on the new ground. 0 = left where the scatter put them.' },
-  { key: 'monasteryHeight', label: 'monastery height', min: 0.3, max: 1, step: 0.01, tip: 'How far up Pink Teaming the monastery stands: the height of the ground there as a fraction of the summit\'s. 1 = on the summit.' },
-  { key: 'monasterySize', label: 'monastery size', min: 0, max: 1.6, step: 0.05, tip: 'The monastery\'s size, on the scale a town is sized by (hamlet below 0.7, village to 1.5). 0 = no monastery.' },
-  { key: 'monasteryPink', label: 'monastery pink', min: 0, max: 1, step: 0.05, tip: 'The colour of the monastery\'s buildings: 0 = the towns\' own ink, 1 = the full muted pink.' },
+  { key: 'monasterySize', label: 'monastery size', min: 0, max: 18, step: 0.5, tip: 'The monastery is a cloister on Pink Teaming\'s summit, round the beacon: this is its half-width in px. 0 = no monastery.' },
+  { key: 'monasteryPink', label: 'monastery pink', min: 0, max: 1, step: 0.05, tip: 'The colour of the monastery\'s wings: 0 = the towns\' own ink, 1 = the full muted pink.' },
 ];
 
 /** The inland water — lake, rivers, mountain lakes (ho-08.1, session 11). @type {TunerSpec[]} */
@@ -1004,7 +964,7 @@ const render = () => {
   // Writing off → no towns anywhere downstream: no buildings, no town labels,
   // no roads, no town-to-peak climbs (hiking trails between peaks remain).
   const { towns, monasteries } = showWriting
-    ? computeSettlements(indexer, state, field, settlementOpts(field))
+    ? computeSettlements(indexer, state, field, townOptsFor(tuners))
     : NO_SETTLEMENTS;
   const layers = gate.currentLayers();
   let svg = layers.hachure ? labelGlowFilter(tuners.labelGlow) : '';
@@ -1147,7 +1107,7 @@ const playWriting = (writeSteps, token, layers) => {
   const state = gate.currentState();
   const field = computeField(indexer, state, seed, fieldOpts()); // full terrain, once
   const { towns: allTowns, monasteries } = showWriting
-    ? computeSettlements(indexer, state, field, settlementOpts(field))
+    ? computeSettlements(indexer, state, field, townOptsFor(tuners))
     : NO_SETTLEMENTS;
   const byId = new Map(allTowns.map((t) => [t.id, t]));
   // Freeze the terrain once (breathing beacons keep their phase); only `towns` redraws.

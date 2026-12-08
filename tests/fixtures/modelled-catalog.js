@@ -111,11 +111,31 @@ export function modelEndeavors(base, opts = {}) {
 }
 
 /**
- * The whole modelled catalog: Interference, then Endeavors.
+ * Pink Teaming as the practitioner ruled it on 2026-12-08, ahead of keisaku:
+ * the mountain stands at importance 10, and Reading Instrument is out of the
+ * catalog ("it's causing problems and I don't think it will be live on
+ * release") — the work and every edge to it.
+ * @param {any} base a catalog — not mutated
+ * @returns {any}
+ */
+export function modelPinkTeaming(base) {
+  const data = structuredClone(base);
+  data.works = data.works.filter((/** @type {any} */ w) => w.id !== 'reading-instrument');
+  for (const w of data.works) {
+    w.relationships = w.relationships.filter(
+      (/** @type {any} */ r) => r.target !== 'reading-instrument' && r.articulated_in !== 'reading-instrument',
+    );
+    if (w.id === 'pink-teaming') w.importance = 10;
+  }
+  return data;
+}
+
+/**
+ * The whole modelled catalog: Interference, Pink Teaming as ruled, then Endeavors.
  * @param {any} real
  * @param {{ members?: number, essay?: boolean }} [opts]
  * @returns {any}
  */
 export function modelled(real, opts) {
-  return modelEndeavors(modelInterference(real), opts);
+  return modelEndeavors(modelPinkTeaming(modelInterference(real)), opts);
 }

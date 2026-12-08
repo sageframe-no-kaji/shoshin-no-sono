@@ -66,9 +66,8 @@ export const TOWN_DEFAULTS = {
   shoreStandoff: 10, // px the capital stands back from the lake's edge
   riverSeat: 0.5, // 0–1 along its river (spring → mouth) where an arguing essay's town sits
   riverBank: 9, // px the river town stands off the channel
-  // ho-08.4 — the monastery. LANDED BY FEEL 2026-12-07 (practitioner).
-  monasteryHeight: 0.92, // how far up its mountain a monastery stands: the ground's height there ÷ the summit's
-  monasterySize: 0.1, // a monastery's size, on the scale of a town's weight (0 = no monastery)
+  // ho-08.4 — the monastery. PROVISIONAL until the by-feel landing (re-made a cloister 2026-12-08).
+  monasterySize: 9, // the cloister's half-width in px, on the summit (0 = no monastery)
 };
 
 /* ---------------- growth primitives (ported from the spike) ---------------- */

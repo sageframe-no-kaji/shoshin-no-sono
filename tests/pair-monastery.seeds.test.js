@@ -1,15 +1,12 @@
 import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createIndexer } from '../src/indexer.js';
-import { computeField, computeSettlements, computeTowns, MONASTERIES } from '../src/cartographer.js';
+import { computeField, computeSettlements, computeTowns, cloister, MONASTERIES, CLOISTER_WING } from '../src/cartographer.js';
 import { matchesFilter } from '../src/filter.js';
 import { seatBeside } from '../src/ranges.js';
-import { sampleField, bodyRadius, footprintPoints, footprintGap } from '../src/settlements.js';
-import { nearStandingWater, standsAbove, COAST_FRACTION } from '../src/hydrology.js';
-import { smoothRiver } from '../src/river-map.js';
+import { sampleField } from '../src/settlements.js';
+import { isWet } from '../src/hydrology.js';
 import { sinkReach } from '../src/archipelago.js';
-import { peakLabelBox } from '../src/label-map.js';
-import { beaconRadii } from '../src/beacon-map.js';
 import { monasteryInkColor, townInkColor, mixColor, MONASTERY_PINK } from '../src/settlement-map.js';
 import { LANDED_TUNERS, townOptsFor, furnitureReserves } from '../src/landed.js';
 import { modelled } from './fixtures/modelled-catalog.js';
@@ -23,8 +20,8 @@ import { modelled } from './fixtures/modelled-catalog.js';
  * the lesser, Glassroom, is set beside the greater. Companion works are
  * seated the same way (practitioner, 2026-12-07): Reading Instrument beside
  * Pink Teaming, Audiobook-QC beside M4Bookmaker. No other peak moves.
- * The monastery: a small town high on Pink Teaming's own slope, which moves
- * no town.
+ * The monastery: a cloister on Pink Teaming's summit, round the beacon, which
+ * moves no town.
  */
 
 // Every case here builds whole maps with their water.
@@ -37,42 +34,13 @@ const NEUTRAL = { themes: [], media: [], status: [] };
 const CRAFT = { themes: ['craft'], media: [], status: [] };
 
 const real = JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 'utf8'));
+// The modelled catalog carries Pink Teaming as ruled on 2026-12-08: importance 10, and Reading
+// Instrument out of the catalog. So the peaks seated beside another differ by catalog.
 const CATALOGS = [
-  { name: 'the catalog as it stands', indexer: createIndexer(real) },
-  { name: 'the modelled catalog', indexer: createIndexer(modelled(real, { members: 4 })) },
+  { name: 'the catalog as it stands', indexer: createIndexer(real), juniors: ['audiobook-qc', 'glassroom', 'reading-instrument'], pinkTeaming: 8 },
+  { name: 'the modelled catalog', indexer: createIndexer(modelled(real, { members: 4 })), juniors: ['audiobook-qc', 'glassroom'], pinkTeaming: 10 },
 ];
 const realIndexer = CATALOGS[0].indexer;
-
-/** The beacon's two dials, as the tester lands them. */
-const BEACON_DIALS = { beaconOpacity: LANDED_TUNERS.beaconOpacity, beaconImportance: LANDED_TUNERS.beaconImportance };
-/** The label dials the tester hands the name layer, with no halo: the box of the lettering alone (review N2). */
-const LABEL_OPTS = {
-  labelRed: LANDED_TUNERS.labelRed,
-  labelGlow: LANDED_TUNERS.labelGlow,
-  hachure: false,
-  peakLabelScale: LANDED_TUNERS.peakLabelScale,
-  importanceScale: LANDED_TUNERS.importanceScale,
-  townLabelScale: LANDED_TUNERS.townLabelScale,
-  townLabelGap: LANDED_TUNERS.townLabelGap,
-};
-/**
- * The options the TESTER computes the settlements with (its `settlementOpts`): the landed town
- * options, the box Pink Teaming's name is set in and the square its beacon's glow burns in. The
- * monastery proofs use these, so they certify the monastery the plate draws (review N3, N4).
- * @param {import('../src/cartographer.js').CartographyField} field @param {ReturnType<typeof createIndexer>} indexer
- */
-const drawnOpts = (field, indexer) => {
-  const p = field.peaks.find((q) => q.id === 'pink-teaming');
-  const w = indexer.getWork('pink-teaming');
-  /** @type {{ x1: number, y1: number, x2: number, y2: number }[]} */
-  const keepClear = [];
-  if (p && w) {
-    keepClear.push(peakLabelBox({ x: p.x, y: p.y, name: w.name, native: w.native_script, importance: p.importance }, LABEL_OPTS));
-    const { glow } = beaconRadii(p.importance, BEACON_DIALS);
-    keepClear.push({ x1: p.x - glow, y1: p.y - glow, x2: p.x + glow, y2: p.y + glow });
-  }
-  return { ...OPTS, keepClear };
-};
 
 /** The field's radius convention. @param {number} importance */
 const radiusOf = (importance) => LANDED_TUNERS.radiusBase + importance * LANDED_TUNERS.radiusScale;
@@ -82,8 +50,8 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const peakOf = (field, id) => /** @type {import('../src/field.js').PositionedPeak} */ (field.peaks.find((p) => p.id === id));
 /** The peaks whose seats differ between two fields. @param {import('../src/cartographer.js').CartographyField} a @param {import('../src/cartographer.js').CartographyField} b */
 const moved = (a, b) => a.peaks.filter((p) => dist(p, peakOf(b, p.id)) > 1e-9).map((p) => p.id).sort();
-/** The peaks the landed catalog seats beside another: Satori's twin, and the two companion works. */
-const JUNIORS = ['audiobook-qc', 'glassroom', 'reading-instrument'];
+/** The peaks the real catalog seats beside another: Satori's twin, and the two companion works. */
+const JUNIORS = CATALOGS[0].juniors;
 
 describe('the Indexer answers the twin pairs', () => {
   it('each `paired_with` edge once, sorted, in id order', () => {
@@ -139,7 +107,7 @@ describe('a seat beside a summit', () => {
   });
 });
 
-describe.each(CATALOGS)('the pair, proven across seeds — $name', ({ indexer }) => {
+describe.each(CATALOGS)('the pair, proven across seeds — $name', ({ indexer, juniors }) => {
   it.each(SEEDS)('seed %i: Glassroom stands beside Satori and each companion beside its work, on the main land, and no other peak has moved', (seed) => {
     const field = computeField(indexer, NEUTRAL, seed, OPTS);
     const before = computeField(indexer, NEUTRAL, seed, { ...OPTS, pairGap: 0 });
@@ -147,12 +115,12 @@ describe.each(CATALOGS)('the pair, proven across seeds — $name', ({ indexer })
     const glassroom = peakOf(field, 'glassroom');
 
     expect(dist(satori, glassroom)).toBeCloseTo(LANDED_TUNERS.pairGap * (radiusOf(7) + radiusOf(6)), 9);
-    expect(moved(field, before)).toEqual(JUNIORS);
+    expect(moved(field, before)).toEqual(juniors);
     expect(field.pairs.find((p) => p.junior === 'glassroom')).toEqual({ type: 'paired_with', senior: 'satori', junior: 'glassroom', how: 'seated' });
     expect(field.pairs.filter((p) => p.type === 'paired_with' && p.junior !== 'glassroom').map((p) => p.how)).toEqual(['range', 'range']);
     expect(before.pairs.find((p) => p.junior === 'glassroom')?.how).toBe('off');
     // The companion works: seated the same way, each the gap from its own.
-    for (const [seniorId, juniorId] of [['pink-teaming', 'reading-instrument'], ['m4bookmaker', 'audiobook-qc']]) {
+    for (const [seniorId, juniorId] of [['pink-teaming', 'reading-instrument'], ['m4bookmaker', 'audiobook-qc']].filter(([, j]) => juniors.includes(j))) {
       const a = peakOf(field, seniorId);
       const b = peakOf(field, juniorId);
       expect(field.pairs.find((p) => p.junior === juniorId)).toEqual({ type: 'companion_to', senior: seniorId, junior: juniorId, how: 'seated' });
@@ -175,7 +143,7 @@ describe.each(CATALOGS)('the pair, proven across seeds — $name', ({ indexer })
     // Clear of the furniture, and of the archipelago's strip where there is one — every seated peak.
     const strip = field.archipelago?.region;
     const pad = sinkReach();
-    for (const j of JUNIORS.map((id) => peakOf(field, id))) {
+    for (const j of juniors.map((id) => peakOf(field, id))) {
       for (const r of furnitureReserves(LANDED_TUNERS)) {
         expect(j.x < r.x || j.x > r.x + r.w || j.y < r.y || j.y > r.y + r.h, `${j.id} under the furniture (seed ${seed})`).toBe(true);
       }
@@ -191,7 +159,7 @@ describe.each(CATALOGS)('the pair, proven across seeds — $name', ({ indexer })
   it.each([12345, 99])('seed %i: the gap dial moves the seated peaks and no other, and a filter moves nobody', (seed) => {
     const field = computeField(indexer, NEUTRAL, seed, OPTS);
     const nearer = computeField(indexer, NEUTRAL, seed, { ...OPTS, pairGap: 0.6 });
-    expect(moved(nearer, field)).toEqual(JUNIORS);
+    expect(moved(nearer, field)).toEqual(juniors);
     expect(dist(peakOf(nearer, 'satori'), peakOf(nearer, 'glassroom'))).toBeCloseTo(0.6 * (radiusOf(7) + radiusOf(6)), 9);
     const sunk = computeField(indexer, CRAFT, seed, OPTS);
     expect(moved(sunk, field)).toEqual([]);
@@ -314,178 +282,101 @@ describe('the pair rule is read from the catalog, not from two ids', () => {
   });
 });
 
-/** Every plate on which the monastery was crowded, for the count below. @type {string[]} */
+/** Every plate on which a town reaches the monastery, for the count below. @type {string[]} */
 const crowdedPlates = [];
+/** How many of the 32 proven plates had a town on the summit when the cloister was built. */
+const CROWDED_COUNTED = 6;
 
-describe.each(CATALOGS)('the monastery, proven across seeds — $name', ({ indexer }) => {
-  it.each(SEEDS)('seed %i: a small town high on Pink Teaming, dry, clear of every town, moving none — and the same under a filter', (seed) => {
+describe('the cloister', () => {
+  it('is four wings round a square court, centred on the origin, turned as asked', () => {
+    const wings = cloister(9, 0);
+    expect(wings).toHaveLength(4);
+    const t = 9 * CLOISTER_WING;
+    // No wing reaches into the court, and none past the cloister's edge.
+    for (const w of wings) {
+      expect(Math.max(Math.abs(w.x) + w.w / 2, Math.abs(w.y) + w.h / 2)).toBeCloseTo(9, 9);
+      expect(Math.max(Math.abs(w.x) - w.w / 2, Math.abs(w.y) - w.h / 2)).toBeCloseTo(9 - t, 9);
+    }
+    const turned = cloister(9, 30);
+    expect(turned.every((w) => w.a === 30)).toBe(true);
+    turned.forEach((w, i) => expect(Math.hypot(w.x, w.y)).toBeCloseTo(Math.hypot(wings[i].x, wings[i].y), 9));
+  });
+});
+
+describe.each(CATALOGS)('the monastery, proven across seeds — $name', ({ indexer, pinkTeaming }) => {
+  it.each(SEEDS)('seed %i: a cloister on Pink Teaming\'s summit, the beacon in its court, moving no town — and the same under a filter', (seed) => {
     for (const state of [NEUTRAL, CRAFT]) {
       const field = computeField(indexer, state, seed, OPTS);
-      const { towns, monasteries } = computeSettlements(indexer, state, field, drawnOpts(field, indexer));
+      const { towns, monasteries } = computeSettlements(indexer, state, field, OPTS);
       const hf = field.heightfield;
       const pt = peakOf(field, 'pink-teaming');
       const tag = `seed ${seed}, ${state.themes.join() || 'no filter'}`;
+      expect(pt.importance).toBe(pinkTeaming);
 
       expect(monasteries.map((m) => m.id), tag).toEqual([...MONASTERIES]);
       const m = monasteries[0];
-      // Crowded only where a town already stands on the summit itself — its body reaching past the
-      // summit to the monastery's seat — so that no seat high on the mountain is clear of it (the real
-      // catalog's seed 314: a town 69 px across, 43 px from the summit). ho-08.45 takes towns off the
-      // summits; this allowance goes with it.
-      if (m.crowded) {
-        crowdedPlates.push(tag);
-        expect(
-          towns.some((t) => dist(t.seat, pt) <= bodyRadius(t.blocks)),
-          `crowded with no town on the summit (${tag})`,
-        ).toBe(true);
+      // At the very top: its seat IS the summit, and nothing of it reaches farther than its own corner.
+      expect(m.seat).toEqual({ x: pt.x, y: pt.y });
+      expect(m.blocks).toHaveLength(4);
+      const half = LANDED_TUNERS.monasterySize;
+      expect(m.extent, tag).toBeLessThanOrEqual(half * Math.SQRT2 + 1e-9);
+      // The fire burns in the court: the beacon's bright glow (3.4 px × the weight's root past 1,
+      // src/beacon-map.js) fits inside the wings.
+      const norm = pt.importance / 10;
+      const scaled = LANDED_TUNERS.beaconOpacity * (1 - LANDED_TUNERS.beaconImportance + LANDED_TUNERS.beaconImportance * norm * norm);
+      const glow = 3.4 * (scaled > 1 ? Math.sqrt(scaled) : 1);
+      expect(half * (1 - CLOISTER_WING), `the glow does not fit the court (${tag})`).toBeGreaterThanOrEqual(glow);
+      // Dry ground: the summit and the cloister's corners stand out of the sea and out of standing water.
+      for (const [dx, dy] of [[0, 0], [half, half], [half, -half], [-half, half], [-half, -half]]) {
+        if (state === NEUTRAL) expect(sampleField(hf, pt.x + dx, pt.y + dy), `the cloister in the sea (${tag})`).toBeGreaterThan(0);
+        expect(isWet(field.water, hf, pt.x + dx, pt.y + dy), `the cloister in standing water (${tag})`).toBe(false);
       }
-      expect(m.blocks.length, tag).toBeGreaterThan(0);
       // It follows its mountain under a filter.
       expect(m.match, tag).toBe(matchesFilter(/** @type {any} — the work exists: it is in MONASTERIES and on the map */ (indexer.getWork('pink-teaming')), state));
       expect(m.match).toBe(state === NEUTRAL);
-
-      // On its own mountain: inside the mountain's radius, and nearer its summit than any other.
-      const r = dist(m.seat, pt);
-      expect(r, tag).toBeLessThanOrEqual(radiusOf(pt.importance));
-      for (const q of field.peaks) expect(dist(m.seat, q), `nearer ${q.id} (${tag})`).toBeGreaterThanOrEqual(r);
-      // High: at the dial's height, or stepped down from it by no more than the search allows
-      // (0.4 of the summit's height), and never above the dial's tenth over.
-      const top = sampleField(hf, pt.x, pt.y);
-      const h = sampleField(hf, m.seat.x, m.seat.y) / top;
-      expect(h, tag).toBeGreaterThanOrEqual(LANDED_TUNERS.monasteryHeight - 0.4 - 0.03);
-      expect(h, tag).toBeLessThanOrEqual(LANDED_TUNERS.monasteryHeight + 0.1 + 1e-9);
-
-      // Dry, as the plate DRAWS it (review F3): every building's whole footprint at the page's
-      // building size — above the drawn coast, out of every lake, tarn and pond with its
-      // shoreline stroke, and off every river's ink and casing.
-      const scale = LANDED_TUNERS.townBlockScale;
-      const step = hf.cell / 2;
-      const slack = step * Math.SQRT1_2;
-      const coast = COAST_FRACTION * hf.max;
-      const channel = Math.max(LANDED_TUNERS.riverSpring, LANDED_TUNERS.riverMouth) / 2 + LANDED_TUNERS.riverClear;
-      const rivers = field.water.rivers.filter((r) => r.pts.length >= 2).map((r) => smoothRiver(r.pts));
-      for (const b of m.blocks) {
-        const at = { ...b, x: m.seat.x + b.x, y: m.seat.y + b.y };
-        for (const p of footprintPoints(at, scale, step)) {
-          expect(standsAbove(hf, p.x, p.y, coast, slack), `a building in the drawn sea (${tag})`).toBe(true);
-          expect(nearStandingWater(field.water, hf, p.x, p.y, slack + LANDED_TUNERS.lakeWeight / 2), `a building in standing water (${tag})`).toBe(false);
-        }
-        for (const line of rivers) expect(footprintGap(at, scale, line), `a building in a river (${tag})`).toBeGreaterThanOrEqual(channel);
-      }
-      // Clear of the summit's fire and out from under its name (Question 5; review N4, F2) — crowded
-      // or not: no corner of any building's drawn footprint inside the beacon's glow, and none in
-      // the box the name is first set in.
-      const { glow } = beaconRadii(pt.importance, BEACON_DIALS);
-      const nameBox = /** @type {{ x1: number, y1: number, x2: number, y2: number }} */ (drawnOpts(field, indexer).keepClear[0]);
-      for (const b of m.blocks) {
-        for (const p of footprintPoints({ ...b, x: m.seat.x + b.x, y: m.seat.y + b.y }, scale, step)) {
-          expect(dist(p, pt), `a building in the beacon's glow (${tag})`).toBeGreaterThan(glow);
-          expect(p.x > nameBox.x1 && p.x < nameBox.x2 && p.y > nameBox.y1 && p.y < nameBox.y2, `a building under the name (${tag})`).toBe(false);
-        }
-      }
-      // Clear of every town (review F1): its seat the settlement gap from every town's seat, and
-      // no building of its own within the two clearings of any town's building, as drawn.
-      if (!m.crowded) {
-        for (const t of towns) {
-          expect(dist(m.seat, t.seat), `${t.id} within the gap (${tag})`).toBeGreaterThanOrEqual(LANDED_TUNERS.boroughGap);
-          for (const tb of t.blocks) {
-            for (const b of m.blocks) {
-              const apart = dist({ x: m.seat.x + b.x, y: m.seat.y + b.y }, { x: t.seat.x + tb.x, y: t.seat.y + tb.y });
-              const reach = ((Math.hypot(b.w, b.h) + Math.hypot(tb.w, tb.h)) * scale) / 2 + 2 * LANDED_TUNERS.townClear;
-              expect(apart, `a building on one of ${t.id}'s (${tag})`).toBeGreaterThanOrEqual(reach - 1e-9);
-            }
-          }
-        }
-      }
+      // Crowded says exactly this: some town building's drawn reach, with its clearing, meets the cloister's.
+      const reaches = towns.some((t) =>
+        t.blocks.some(
+          (b) =>
+            dist({ x: t.seat.x + b.x, y: t.seat.y + b.y }, pt) <
+            (Math.hypot(b.w, b.h) * LANDED_TUNERS.townBlockScale) / 2 + LANDED_TUNERS.townClear + half * Math.SQRT2,
+        ),
+      );
+      expect(m.crowded, tag).toBe(reaches);
+      if (m.crowded) crowdedPlates.push(`${indexer === realIndexer ? 'real' : 'model'} ${tag}`);
       // It moves no town: the towns are what they are without it.
-      expect(computeSettlements(indexer, state, field, { ...drawnOpts(field, indexer), monasterySize: 0 })).toEqual({ towns, monasteries: [] });
+      expect(computeSettlements(indexer, state, field, { ...OPTS, monasterySize: 0 })).toEqual({ towns, monasteries: [] });
       expect(computeTowns(indexer, state, field, OPTS)).toEqual(towns);
     }
   });
 });
 
-describe.each(CATALOGS)('the monastery keeps out from under its mountain\'s name — $name', ({ indexer }) => {
-  // The page passes the box Pink Teaming's name is set in (`keepClear`); the name is placed as it
-  // always was, and the monastery's buildings stay out of the box (practitioner, 2026-12-07).
-  it.each(SEEDS)('seed %i: no building of it stands in the name\'s box, it is still high and clear, and no town has moved', (seed) => {
-    const field = computeField(indexer, NEUTRAL, seed, OPTS);
-    const pt = peakOf(field, 'pink-teaming');
-    const box = /** @type {{ x1: number, y1: number, x2: number, y2: number }} */ (drawnOpts(field, indexer).keepClear[0]);
-    expect(box.x2 - box.x1).toBeGreaterThan(60); // a real box, over the summit
-    expect(box.y2).toBeLessThan(pt.y);
-    const { towns, monasteries } = computeSettlements(indexer, NEUTRAL, field, { ...OPTS, keepClear: [box] });
-    const m = monasteries[0];
-    expect(m.crowded, `crowded (seed ${seed})`).toBe(false);
-    for (const b of m.blocks) {
-      const r = (Math.hypot(b.w, b.h) * LANDED_TUNERS.townBlockScale) / 2;
-      const x = m.seat.x + b.x;
-      const y = m.seat.y + b.y;
-      expect(x + r > box.x1 && x - r < box.x2 && y + r > box.y1 && y - r < box.y2, `a building under the name (seed ${seed})`).toBe(false);
-    }
-    const top = sampleField(field.heightfield, pt.x, pt.y);
-    expect(sampleField(field.heightfield, m.seat.x, m.seat.y) / top).toBeGreaterThanOrEqual(LANDED_TUNERS.monasteryHeight - 0.4 - 0.03);
-    expect(towns).toEqual(computeTowns(indexer, NEUTRAL, field, OPTS));
-  });
-
-  it('the box is the lettering\'s alone: the halo and the hachure layer do not enter it (review N2)', () => {
-    const p = { x: 500, y: 300, name: 'Pink Teaming', native: null, importance: 8 };
-    const plain = peakLabelBox(p, LABEL_OPTS);
-    expect(peakLabelBox(p, { ...LABEL_OPTS, labelGlow: 1 })).toEqual(plain);
-    const haloed = peakLabelBox(p, { ...LABEL_OPTS, hachure: true });
-    expect(haloed.x2 - haloed.x1).toBeGreaterThan(plain.x2 - plain.x1); // which is why the tester asks for it without
-  });
-});
-
-describe('the monastery is crowded on few plates', () => {
-  it('no more than two of the thirty-two proven above (a town on the summit: ho-08.45 removes the cause)', () => {
-    expect(crowdedPlates.length, crowdedPlates.join('; ')).toBeLessThanOrEqual(2);
+describe('a town built up onto the summit runs into the monastery', () => {
+  // The monastery stands on the summit and yields to no town; ho-07 seats a town 20 px below the
+  // peak it documents, whatever its size. Until ho-08.45 takes the towns off the summits this
+  // happens, and the count is held here so it cannot grow unnoticed. Measured 2026-12-08.
+  it('on no more plates than were counted when the cloister was built', () => {
+    expect(crowdedPlates.length, crowdedPlates.join('; ')).toBeLessThanOrEqual(CROWDED_COUNTED);
   });
 });
 
 describe('the monastery\'s dials change the monastery and nothing else', () => {
   const field = computeField(realIndexer, NEUTRAL, 12345, OPTS);
   const landed = computeSettlements(realIndexer, NEUTRAL, field, OPTS);
-  const pt = peakOf(field, 'pink-teaming');
-  const top = sampleField(field.heightfield, pt.x, pt.y);
   /** @param {object} dials */
   const withDials = (dials) => computeSettlements(realIndexer, NEUTRAL, field, { ...OPTS, ...dials });
-  /** @param {{ seat: { x: number, y: number } }} m its ground's height as a fraction of the summit's */
-  const heightOf = (m) => sampleField(field.heightfield, m.seat.x, m.seat.y) / top;
 
-  it('height: lower on the mountain at a lower setting, the towns untouched', () => {
-    const low = withDials({ monasteryHeight: 0.5 });
-    expect(low.towns).toEqual(landed.towns);
-    expect(heightOf(low.monasteries[0])).toBeLessThan(heightOf(landed.monasteries[0]));
-    expect(dist(low.monasteries[0].seat, pt)).toBeGreaterThan(dist(landed.monasteries[0].seat, pt));
-  });
-
-  it('size: more buildings at a larger setting, none at zero, the towns untouched', () => {
-    const large = withDials({ monasterySize: 1.6 });
+  it('size: a wider cloister at a larger setting, none at zero, still on the summit, the towns untouched', () => {
+    const large = withDials({ monasterySize: 14 });
     expect(large.towns).toEqual(landed.towns);
-    expect(large.monasteries[0].blocks.length).toBeGreaterThan(landed.monasteries[0].blocks.length);
+    expect(large.monasteries[0].seat).toEqual(landed.monasteries[0].seat);
+    expect(large.monasteries[0].extent).toBeGreaterThan(landed.monasteries[0].extent);
     expect(withDials({ monasterySize: 0 }).monasteries).toEqual([]);
   });
 
-  it('with no seat clear of the towns anywhere it takes the clearest of them, and says it is crowded', () => {
-    const packed = withDials({ boroughGap: 2000 }); // no point of the plate is that far from every town
-    expect(packed.monasteries).toHaveLength(1);
-    expect(packed.monasteries[0].crowded).toBe(true);
-  });
-
-  it('crowded, it still keeps out from under the name and off the beacon; with no ground outside them there is no monastery (review, pass 4)', () => {
-    const drawn = drawnOpts(field, realIndexer);
-    const packed = computeSettlements(realIndexer, NEUTRAL, field, { ...drawn, boroughGap: 2000 });
-    expect(packed.monasteries[0].crowded).toBe(true);
-    const m = packed.monasteries[0];
-    for (const b of m.blocks) {
-      const r = (Math.hypot(b.w, b.h) * LANDED_TUNERS.townBlockScale) / 2;
-      const x = m.seat.x + b.x;
-      const y = m.seat.y + b.y;
-      for (const k of drawn.keepClear) expect(x + r > k.x1 && x - r < k.x2 && y + r > k.y1 && y - r < k.y2).toBe(false);
-    }
-    const nowhere = computeSettlements(realIndexer, NEUTRAL, field, { ...OPTS, keepClear: [{ x1: 0, y1: 0, x2: 1000, y2: 620 }] });
-    expect(nowhere.monasteries).toEqual([]);
-    expect(nowhere.towns).toEqual(landed.towns);
+  it('a town\'s building within reach makes it crowded; none does not', () => {
+    expect(withDials({ monasterySize: 400 }).monasteries[0].crowded).toBe(true); // a cloister wider than the plate reaches every town
+    expect(withDials({ monasterySize: 0.01 }).monasteries[0].crowded).toBe(false);
   });
 
   it('stands only once the whole world has risen', () => {

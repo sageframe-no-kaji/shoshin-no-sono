@@ -23,7 +23,6 @@ import {
   seatDownhill,
   sizeBand,
   growSettlement,
-  sampleField,
   deform,
   blocksExtent,
   clusterSeats,
@@ -75,9 +74,10 @@ export const ARCHIPELAGO = 'endeavors';
 export const ARCHIPELAGO_NAME = 'the Endeavor Archipelago';
 
 /**
- * The mountains that carry a monastery (ho-08.4): a small town on the
- * mountain's own slope, high up. Pink Teaming is a peak that is also a place
- * writing is published, so it needs no town at its foot — it has one on it.
+ * The mountains that carry a monastery (ho-08.4): a cloister on the summit
+ * itself, round the mountain's beacon. Pink Teaming is a peak that is also a
+ * place writing is published, so it needs no town at its foot — it has a
+ * monastery on its top.
  * A monastery is not a work: it has no catalog entry, no name on the map and
  * no door of its own. Like LAKE_ANCHOR, a cartographic convention owned here;
  * a list, since there may come to be more (practitioner, 2026-12-07).
@@ -85,11 +85,33 @@ export const ARCHIPELAGO_NAME = 'the Endeavor Archipelago';
  */
 export const MONASTERIES = Object.freeze(['pink-teaming']);
 
-/** The heights a monastery's seat is looked for at, as offsets from the `monasteryHeight` dial, in order. */
-const MONASTERY_HEIGHTS = [0, -0.05, 0.05, -0.1, 0.1, -0.15, -0.2, -0.25, -0.3, -0.4];
+/** A cloister wing's thickness as a fraction of the cloister's half-width; the rest is the court. */
+export const CLOISTER_WING = 0.4;
 
-/** How many bearings round the summit a monastery's seat is looked for on. */
-const MONASTERY_BEARINGS = 36;
+/**
+ * A monastery's mark (ho-08.4; practitioner, 2026-12-08: "it's a monastery",
+ * at the very top, tight around the beacon): a cloister — four wings round a
+ * square court — centred on the summit, so the mountain's fire burns in the
+ * court. One compact mark, not a scatter of town buildings.
+ * @param {number} half the cloister's half-width, px
+ * @param {number} turn degrees it is turned by
+ * @returns {import('./settlements.js').Block[]} settlement-local, centred on the origin
+ */
+export function cloister(half, turn) {
+  const t = half * CLOISTER_WING;
+  const off = half - t / 2;
+  const a = (turn * Math.PI) / 180;
+  const c = Math.cos(a);
+  const sn = Math.sin(a);
+  /** @param {number} x @param {number} y @param {number} w @param {number} h */
+  const wing = (x, y, w, h) => ({ x: x * c - y * sn, y: x * sn + y * c, w, h, a: turn });
+  return [
+    wing(0, -off, 2 * half, t),
+    wing(0, off, 2 * half, t),
+    wing(-off, 0, t, 2 * half - 2 * t),
+    wing(off, 0, t, 2 * half - 2 * t),
+  ];
+}
 
 /**
  * Default sink depth for works that don't match the active filter (Decision 2/8).
@@ -886,10 +908,9 @@ function fieldWater(indexer, state, seed, opts, works, active, heightfield, refM
  *   boroughGap?: number, boroughLane?: number, boroughWeight?: number,
  *   townSpacing?: number, townShift?: number, besideDist?: number,
  *   shoreStandoff?: number, riverSeat?: number, riverBank?: number,
- *   monasteryHeight?: number, monasterySize?: number,
+ *   monasterySize?: number,
  *   townBlockScale?: number, riverSpring?: number, riverMouth?: number,
- *   riverClear?: number, riverDelta?: number, lakeWeight?: number, townClear?: number,
- *   keepClear?: { x1: number, y1: number, x2: number, y2: number }[]
+ *   riverClear?: number, riverDelta?: number, lakeWeight?: number, townClear?: number
  * }} TownOpts
  * With a `seaFraction` datum in force the heightfield's sea is flat zero, and
  * town seats stop just above the shore (negative ground prohibits settlement).
@@ -902,11 +923,8 @@ function fieldWater(indexer, state, seed, opts, works, active, heightfield, refM
  * widths and its cream casing, `riverDelta` the length of the fan at a sea
  * mouth, `lakeWeight` the shoreline's stroke; their defaults are the river
  * and lake marks' own (0.5, 1.6, 1.2, 0, 0.7). `townClear` (ho-08.4) is the
- * cream clearing round each building: a monastery's buildings keep both
- * clearings from every town's (default 0). `keepClear` (ho-08.4) is ground a
- * monastery's buildings stay out of — the page passes the box its mountain's
- * name is set in and the square its beacon's glow burns in. No monastery is
- * seated in it, crowded or not: with no ground outside it there is none.
+ * cream clearing round each building, read to say whether a town's building
+ * reaches a monastery (default 0).
  */
 
 /**
@@ -1146,29 +1164,23 @@ export function computeTowns(indexer, state, field, opts = {}) {
 }
 
 /**
- * @typedef {Object} CartographyMonastery A small town on a mountain (ho-08.4, MONASTERIES).
+ * @typedef {Object} CartographyMonastery A cloister on a mountain's summit (ho-08.4, MONASTERIES).
  * @property {string} id the mountain's work id
- * @property {{ x: number, y: number }} seat
- * @property {import('./settlements.js').Block[]} blocks deformed, settlement-local
+ * @property {{ x: number, y: number }} seat the summit
+ * @property {import('./settlements.js').Block[]} blocks the cloister's four wings, settlement-local
  * @property {number} extent measured max corner radius
  * @property {boolean} match whether its mountain matches the active filter — it recedes with it
- * @property {boolean} crowded no seat at or near the height asked for stood the settlement gap clear of every
- *   town; it took the clearest of them among the seats tried
+ * @property {boolean} crowded a town's building stands within the cloister's reach — a town built up onto the summit
  */
 
 /**
  * Every settlement on a computed field: the writing-group towns (see
  * `computeTowns`, which returns these alone) and the monasteries.
  *
- * A monastery (ho-08.4) is seated after every town, and moves none of them:
- * on its own mountain's slope, where the ground stands at the
- * `monasteryHeight` fraction of the summit's height, on the first bearing —
- * in an order the seed chooses — that is buildable ground, nearer its own
- * summit than any other, and the settlement gap clear of every town (where
- * that height has none, the heights just below and above it are tried). It is
- * sized by the `monasterySize` dial as a town is by its weight (0 = none),
- * takes no part in the borough grouping, and stands only once the whole
- * world has risen — its seat is read off the finished ground.
+ * A monastery (ho-08.4) is a cloister on its mountain's summit, its
+ * half-width the `monasterySize` dial (0 = none). It takes no part in the
+ * town seating — no town's seat depends on it — and stands only once the
+ * whole world has risen: after the geography, before the first town.
  * @param {Indexer} indexer
  * @param {FilterState} state
  * @param {CartographyField} field
@@ -1694,101 +1706,26 @@ export function computeSettlements(indexer, state, field, opts = {}) {
   const monasteries = [];
   const emergenceScale = opts.emergenceScale ?? (() => 1);
   const worldStands = peakWorks(indexer).every((w) => emergenceScale(w.id) === 1);
-  const size = o.monasterySize;
-  if (size > 0 && worldStands) {
-    // Every town building where it stands on the plate, with the reach of its
-    // drawn footprint: the monastery's buildings keep clear of each of them by
-    // both clearings (review F1 — a town's outer buildings stand beyond its
-    // body radius, and a monastery building once stood on one of Three Hours').
+  const half = o.monasterySize;
+  if (half > 0 && worldStands) {
     const blockScale = opts.townBlockScale ?? 1;
     const clearing = opts.townClear ?? 0;
-    const townBlocks = towns.flatMap((t) =>
-      t.blocks.map((b) => ({ x: t.seat.x + b.x, y: t.seat.y + b.y, r: (Math.hypot(b.w, b.h) * blockScale) / 2 })),
-    );
-    /**
-     * How far the nearest town building's clearing stands from these buildings' own — negative where they meet.
-     * @param {Block[]} blocks settlement-local @param {Pt} at
-     */
-    const roomAmong = (blocks, at) => {
-      let room = Infinity;
-      for (const b of blocks) {
-        const x = at.x + b.x;
-        const y = at.y + b.y;
-        const r = (Math.hypot(b.w, b.h) * blockScale) / 2 + 2 * clearing;
-        for (const t of townBlocks) room = Math.min(room, Math.hypot(x - t.x, y - t.y) - t.r - r);
-      }
-      return room;
-    };
     for (const id of MONASTERIES) {
       const peak = peaks.find((p) => p.id === id);
       const work = indexer.getWork(id);
       if (!peak || !work) continue;
-      const key = hashSeed(`monastery:${id}`, seed);
-      const grown = growSettlement(sizeBand(size, o.thresholds), key, { density: o.density + size * o.extentScale });
-      const top = sampleField(hf, peak.x, peak.y);
-      const radius = (opts.radiusBase ?? 12) + peak.importance * (opts.radiusScale ?? 8);
-      /** @type {Pt | null} */
-      let seat = null;
-      let crowded = false;
-      /** @type {Pt | null} */
-      let clearest = null;
-      /** @type {Block[]} */
-      let blocks = [];
-      /** @type {Block[]} */
-      let clearestBlocks = [];
-      let most = -Infinity;
-      // At the height asked for first; where no bearing there is clear of the
-      // towns, a little lower, then a little higher, and so on outward.
-      for (const off of MONASTERY_HEIGHTS) {
-        const h = o.monasteryHeight + off;
-        if (seat || h <= 0 || h > 1) continue;
-        const target = top * h;
-        for (let k = 0; k < MONASTERY_BEARINGS && !seat; k++) {
-          const a = (((key % MONASTERY_BEARINGS) + k) / MONASTERY_BEARINGS) * 2 * Math.PI;
-          // Down this bearing from the summit to where the ground first stands at the height asked for.
-          /** @type {Pt | null} */
-          let pt = null;
-          for (let r = 0; r <= radius && !pt; r += 1) {
-            const q = { x: peak.x + Math.cos(a) * r, y: peak.y + Math.sin(a) * r };
-            if (sampleField(hf, q.x, q.y) <= target) pt = q;
-          }
-          if (!pt || !buildable(pt)) continue;
-          const own = reach(pt, peak);
-          if (peaks.some((q) => q.id !== id && reach(pt, q) < own)) continue; // another mountain's slope
-          // Clear of every town: seats the settlement gap apart, as towns' are,
-          // and no building of its own within the clearings of a town's.
-          const built = keepDry(deform(grown.blocks, hf, pt, opts), pt);
-          const here = pt;
-          // And out from under its mountain's name, where the page says the name is set.
-          const underName = built.some((b) => {
-            const r = (Math.hypot(b.w, b.h) * blockScale) / 2 + clearing;
-            const x = here.x + b.x;
-            const y = here.y + b.y;
-            return (opts.keepClear ?? []).some((k) => x + r > k.x1 && x - r < k.x2 && y + r > k.y1 && y - r < k.y2);
-          });
-          const room = Math.min(
-            towns.reduce((m, t) => Math.min(m, reach(here, t.seat) - o.boroughGap), Infinity),
-            roomAmong(built, here),
-            underName ? -Infinity : Infinity,
-          );
-          if (room >= 0) {
-            seat = pt;
-            blocks = built;
-          } else if (!underName && room > most) {
-            // The clearest of the towns among every seat tried — never one under the
-            // name or on the beacon (review, pass 4: the fallback once took such a seat).
-            most = room;
-            clearest = pt;
-            clearestBlocks = built;
-          }
-        }
-      }
-      if (!seat && clearest) {
-        seat = clearest;
-        blocks = clearestBlocks;
-        crowded = true;
-      }
-      if (!seat) continue;
+      const seat = { x: peak.x, y: peak.y };
+      const blocks = cloister(half, hashSeed(`monastery:${id}`, seed) % 90);
+      // It stands where it stands — the summit — and yields to no town. A town
+      // built up onto the summit (ho-07's seat, 20 px below it, whatever the
+      // town's size) can run into it; that is reported, and ho-08.45, which
+      // takes the towns off the summits, is where it ends.
+      const crowded = towns.some((t) =>
+        t.blocks.some((b) => {
+          const r = (Math.hypot(b.w, b.h) * blockScale) / 2 + clearing;
+          return reach({ x: t.seat.x + b.x, y: t.seat.y + b.y }, seat) < r + half * Math.SQRT2;
+        }),
+      );
       monasteries.push({ id, seat, blocks, extent: blocksExtent(blocks), match: matchesFilter(work, state), crowded });
     }
   }

@@ -5,7 +5,7 @@ import { createIndexer } from '../src/indexer.js';
 import { computeField, computeTowns, archipelagoReport, chooseStrip, ARCHIPELAGO, ARCHIPELAGO_NAME } from '../src/cartographer.js';
 import { sinkReach, STRIP } from '../src/archipelago.js';
 import { LANDED_TUNERS, townOptsFor, furnitureReserves } from '../src/landed.js';
-import { modelled, modelInterference, modelEndeavors, ENDEAVORS, ENDEAVORS_ESSAY } from './fixtures/modelled-catalog.js';
+import { modelled, modelInterference, modelPinkTeaming, modelEndeavors, ENDEAVORS, ENDEAVORS_ESSAY } from './fixtures/modelled-catalog.js';
 
 /**
  * The Endeavor Archipelago, proven across seeds (ho-08.3) at the landed dials
@@ -228,7 +228,7 @@ describe('the islands\' dials change the islands and nothing else', () => {
 
 describe('the chain stands where the main land leaves room', () => {
   it('on most seeds the main land is exactly what it is without the archipelago', () => {
-    const base = createIndexer(modelInterference(real));
+    const base = createIndexer(modelPinkTeaming(modelInterference(real)));
     let untouched = 0;
     /** Seeds where only a seated peak differs. @type {number[]} */
     const stepped = [];

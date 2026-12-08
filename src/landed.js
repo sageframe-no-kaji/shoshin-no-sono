@@ -205,12 +205,12 @@ export const LANDED_TUNERS = Object.freeze({
   islandCurve: 7, // px the middle of the chain bows off a straight line (0 = straight)
   islandCrater: 0.35, // the crater in the largest island's summit × its height (0 = none)
   islandLabel: 0.7, // an island work's label size × what its importance would give it on the main land
-  // ho-08.4 — the pair and the monastery. LANDED BY FEEL 2026-12-07 (practitioner). The two
-  // monastery seat dials are the same numbers as TOWN_DEFAULTS in src/settlements.js — they move together.
+  // ho-08.4 — the pair and the monastery. The gap LANDED BY FEEL 2026-12-07 (practitioner). The monastery was
+  // re-made a cloister on the summit on 2026-12-08: its size is PROVISIONAL (the same number as TOWN_DEFAULTS
+  // in src/settlements.js — they move together); its pink was landed on the earlier mark.
   pairGap: 0.65, // a rangeless twin's or companion peak's distance from its partner × (rA + rB); 0 = left where the scatter put it
-  monasteryHeight: 0.92, // how far up its mountain the monastery stands (ground height ÷ summit height)
-  monasterySize: 0.1, // the monastery's size on the scale of a town's weight (0 = none)
-  monasteryPink: 0.95, // the monastery's buildings: 0 = the towns' ink → 1 = the pink
+  monasterySize: 9, // the cloister's half-width in px, on Pink Teaming's summit (0 = none)
+  monasteryPink: 0.95, // the monastery's wings: 0 = the towns' ink → 1 = the pink
 });
 
 /** @typedef {Record<string, number>} Tuners */
