@@ -1,0 +1,3 @@
+# Initial reviewer handoff
+
+Dispatch shoshin-ho-08.45/pass-1/b5f27e6. Pass 1 of 2. Read review-context.md beside this file. Work in the detached review checkout at `/Users/atmarcus/Vaults/sageframe-no-kaji-dev/shoshin-no-sono-review-08.45`, pinned at `b5f27e6ddc1637072469f55a880382e6c83177e5`. Use the portable review skill at `/var/folders/1t/n7c3pcbs76z7b8df4yj1q29h0000gn/T//shoshin-0845.c0c5Fh/rules/skills/ho-antagonist-review` (recoverable from the ho-system commit identified in the review context). Check the requirements and implementation before relying on the builder’s execution notes. Write `pass-1-report.md` and `pass-1-handoff.md` beside this handoff. Report completion in your hc terminal.

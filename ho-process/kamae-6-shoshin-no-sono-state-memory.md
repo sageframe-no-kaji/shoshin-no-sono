@@ -13,9 +13,9 @@ This file is the build's living cross-session memory: hot, mutable, and non-cano
 ---
 
 **STATE-SUMMARY**
-- **COMPLETED** — 2026-12-09. Andrew accepted and closed ho-08.4 at `1f01ffd` on local `labs`. Pair gap 0.65, summit cloister half-width 9 px, pink 0.95. Four review passes covered earlier revisions. Andrew accepted the replacement by eye. The ho-08.4 review worktree was removed. The subsequent catalog ruling keeps Reading Instrument shipped with every edge and plot false. Pink Teaming is 10 in both tester modes.
-- **NEXT** — Approve the draft in `ho-process/hos/ho-08.45-towns-off-the-summits.md` before implementation.
-- **ACTION ITEMS / BLOCKS** — Four current plates crowd the cloister. See ho-08.45 for their seeds and filters. At cutover the projection must retain the shipped entry, all its relationships and Pink Teaming at 10. Preserve Shoshin’s per-work editorial plot flag when replacing the catalog.
+- **COMPLETED** — 2026-12-09. Ho-08.4 closed. Reading Instrument remains shipped with its relationships and plot false. Pink Teaming has importance 10 in both modes. Opus built ho-08.45 at `b5f27e6` and repaired the independent review findings at `09aff79` on local `labs`. The final independent review returned that revision despite 1,266 passing tests. Across the 32 real and four-member model plates, buildings fell from 8,863 to 7,216 and crowded cloisters from four to zero.
+- **NEXT** — Andrew decides whether to authorize Opus to repair the five remaining findings and a further independent review.
+- **ACTION ITEMS / BLOCKS** — BLOCKED: Both authorized review passes finished. Feasible town seats and a dry island house can be missed, height controls can suppress valid houses, and the removal count and island measurement command need repair. Andrew’s visual landing and small-island ruling are pending. At fixed city rows the capital draws up to 12 fewer buildings on one map. Matched plates and the island detail are in `design/samples/ho-08.45/plates.html`. The review ledger is in `ho-process/reviews/shoshin-ho-08.45/ledger.md`.
 - **PROJECT LIFECYCLE** — dev
 
 ## Later work
