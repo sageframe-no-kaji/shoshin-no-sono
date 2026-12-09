@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { beaconSvg, corpusFloorSvg, BEACON_AMBER } from '../src/beacon-map.js';
+import { beaconSvg, beaconRadii, corpusFloorSvg, BEACON_AMBER } from '../src/beacon-map.js';
 import { CORPUS_FLOOR } from '../src/emergence.js';
 
 /** A positioned peak fixture — only the fields the beacon reads matter here. */
@@ -18,6 +18,18 @@ const opacities = (/** @type {string} */ svg) =>
 
 describe('beaconSvg', () => {
   const base = { beaconOpacity: 1, beaconImportance: 0 };
+
+  it('draws the radii beaconRadii answers (ho-08.45: a town keeps off them), at every weight', () => {
+    for (const opts of [base, { beaconOpacity: 1.85, beaconImportance: 0.6 }, { beaconOpacity: 4, beaconImportance: 1 }]) {
+      for (const imp of [1, 6, 10]) {
+        const drawn = [...beaconSvg([peak(imp)], opts).matchAll(/ r="([\d.]+)"/g)].map((m) => parseFloat(m[1]));
+        const { halo, glow, core } = beaconRadii(imp, opts);
+        expect(drawn).toEqual([halo, glow, core].map((r) => parseFloat(r.toFixed(1))));
+        expect(halo).toBeGreaterThan(glow);
+        expect(glow).toBeGreaterThan(core);
+      }
+    }
+  });
 
   it('renders nothing at weight 0 (the dial hides the layer)', () => {
     expect(beaconSvg([peak(9)], { ...base, beaconOpacity: 0 })).toBe('');

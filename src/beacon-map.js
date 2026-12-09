@@ -37,7 +37,6 @@ export const beaconSvg = (peaks, opts) => {
   const op = opts.beaconOpacity;
   if (op <= 0) return '';
   const anim = opts.pulse ? ' style="animation:emgBeacon 2800ms ease-in-out infinite;"' : '';
-  const dial = opts.beaconImportance;
   const colors = opts.colors ?? {};
   // Quadratic spread by importance: factor = (imp/10)^2. Log compressed the
   // high end so peaks 5–10 all read at ~60–100% — not enough contrast. The
@@ -45,15 +44,10 @@ export const beaconSvg = (peaks, opts) => {
   // hierarchy reads. `dial` lerps from uniform (0) to fully spread (1).
   return peaks
     .map((p) => {
-      const norm = Math.max(0, Math.min(1, p.importance / 10));
-      const factor = norm * norm;
-      const scaled = op * (1 - dial + dial * factor);
-      // Opacity caps at 1 (SVG). Past `scaled=1` the dial keeps amplifying via
-      // radius growth — sqrt so a 5× weight ~doubles the visible glow, not 5×.
-      const sizeMul = scaled > 1 ? Math.sqrt(scaled) : 1;
-      const rHalo = (9 * sizeMul).toFixed(1);
-      const rGlow = (3.4 * sizeMul).toFixed(1);
-      const rCore = (1.3 * sizeMul).toFixed(1);
+      const { scaled, halo, glow, core } = beaconRadii(p.importance, opts);
+      const rHalo = halo.toFixed(1);
+      const rGlow = glow.toFixed(1);
+      const rCore = core.toFixed(1);
       const opHalo = Math.min(1, 0.18 * scaled).toFixed(3);
       const opGlow = Math.min(1, 0.55 * scaled).toFixed(3);
       const opCore = Math.min(1, 0.95 * scaled).toFixed(3);
@@ -66,6 +60,25 @@ export const beaconSvg = (peaks, opts) => {
     })
     .join('');
 };
+
+/**
+ * A beacon's drawn size (ho-08.45: a town keeps off it): the weight its
+ * importance gives it, and the radii of its three circles — the wide faint
+ * halo, the glow and the core — by the arithmetic `beaconSvg` draws them with.
+ * Quadratic spread by importance: factor = (imp/10)^2, which `beaconImportance`
+ * lerps from uniform (0) to fully spread (1). Opacity caps at 1 (SVG); past a
+ * weight of 1 the beacon keeps growing instead — by the square root, so a 5×
+ * weight about doubles the visible glow, not 5×.
+ * @param {number} importance
+ * @param {{ beaconOpacity: number, beaconImportance: number }} opts
+ * @returns {{ scaled: number, halo: number, glow: number, core: number }}
+ */
+export function beaconRadii(importance, opts) {
+  const norm = Math.max(0, Math.min(1, importance / 10));
+  const scaled = opts.beaconOpacity * (1 - opts.beaconImportance + opts.beaconImportance * norm * norm);
+  const sizeMul = scaled > 1 ? Math.sqrt(scaled) : 1;
+  return { scaled, halo: 9 * sizeMul, glow: 3.4 * sizeMul, core: 1.3 * sizeMul };
+}
 
 /**
  * The corpus-floor marker (ho-07.2 Decision 5): a faint dashed horizon near the

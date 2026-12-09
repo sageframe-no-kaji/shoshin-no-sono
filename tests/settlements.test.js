@@ -19,6 +19,8 @@ import {
   footprintPoints,
   footprintGap,
   blocksOverlap,
+  mountainTops,
+  heightOnMountain,
   SETTLEMENT_GRAMMAR,
 } from '../src/settlements.js';
 
@@ -536,5 +538,73 @@ describe('merging and boroughs (ho-08.2)', () => {
     let calls = 0;
     const once = (/** @type {{x:number,y:number}} */ p) => (calls++ === 0 || p.x >= 60 ? { x: 60, y: 0 } : null);
     expect(spreadSeats(seats, need, [1, 1, 1], [true, false, true], 50, undefined, [null, once, null], 12)[1]).toEqual({ x: 60, y: 0 });
+  });
+});
+
+describe('a city\'s flanking rows (ho-08.45)', () => {
+  it('the spike\'s two a side by default: the grammar, and the row count asked for, grow the same city', () => {
+    expect(SETTLEMENT_GRAMMAR.rows).toBe(2);
+    for (const seed of [1, 42, 777]) expect(growSettlement(3, seed, { grammar: { rows: 2 } })).toEqual(growSettlement(3, seed));
+  });
+
+  it('fewer rows, fewer houses — and the cathedral stands at every count', () => {
+    for (const seed of [1, 42, 777]) {
+      const counts = [2, 1, 0].map((rows) => growSettlement(3, seed, { grammar: { rows } }).blocks);
+      expect(counts[1].length).toBeLessThan(counts[0].length);
+      expect(counts[2].length).toBeLessThan(counts[1].length);
+      for (const blocks of counts) expect(blocks.filter((b) => b.terra)).toHaveLength(1);
+    }
+  });
+
+  it('touch only the city: a hamlet, a village and a town grow the same at any row count', () => {
+    for (const level of [0, 1, 2]) {
+      for (const seed of [1, 42, 777]) expect(growSettlement(level, seed, { grammar: { rows: 0 } })).toEqual(growSettlement(level, seed));
+    }
+  });
+
+  it('at one row a side a city is still larger than a town', () => {
+    let city = 0;
+    let town = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      city += growSettlement(3, seed * 7919, { grammar: { rows: 1 }, density: 2.1 }).blocks.length;
+      town += growSettlement(2, seed * 7919, { density: 1.9 }).blocks.length;
+    }
+    expect(city).toBeGreaterThan(1.5 * town);
+  });
+});
+
+describe('how high up its mountain (ho-08.45)', () => {
+  // Two cones on a sea-level plain: a tall one (10) at x 40 and a low one (4) at x 140, with a bump on the tall one's flank.
+  const cone = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ cx, /** @type {number} */ h) => Math.max(0, h - Math.hypot(x - cx, y - 40) / 4);
+  const bump = (/** @type {number} */ x, /** @type {number} */ y) => 3 * Math.exp(-((x - 60) ** 2 + (y - 40) ** 2) / 8);
+  const hf = grid(46, 21, 4, (i, j) => Math.max(cone(i * 4, j * 4, 40, 10) + bump(i * 4, j * 4), cone(i * 4, j * 4, 140, 4)));
+  const summits = [{ x: 40, y: 40 }, { x: 140, y: 40 }];
+  const tops = mountainTops(hf, summits);
+
+  it('every cell reads the summit of the mountain it stands on', () => {
+    expect(tops[10 * 46 + 10]).toBeCloseTo(10, 6); // the tall one's summit cell
+    expect(tops[10 * 46 + 35]).toBeCloseTo(4, 6); // the low one's
+    expect(tops[10 * 46 + 5]).toBeCloseTo(10, 6); // its west flank
+  });
+
+  it('a bump on a flank is not a mountain: the cell climbs to it and reads the summit beside it', () => {
+    const k = 10 * 46 + 15;
+    for (const n of [k - 1, k + 1, k - 46, k + 46]) expect(hf.field[k]).toBeGreaterThan(hf.field[n]); // a top of its own
+    expect(tops[k]).toBeCloseTo(10, 6);
+    expect(tops[k + 1]).toBeCloseTo(10, 6);
+  });
+
+  it('a fraction of the mountain above the base: 1 on top, half-way half-way, 0 at the shore', () => {
+    expect(heightOnMountain(hf, tops, { x: 40, y: 40 }, 0)).toBeCloseTo(1, 6);
+    expect(heightOnMountain(hf, tops, { x: 20, y: 40 }, 0)).toBeCloseTo(0.5, 6);
+    expect(heightOnMountain(hf, tops, { x: 140, y: 40 }, 0)).toBeCloseTo(1, 6);
+    expect(heightOnMountain(hf, tops, { x: 0, y: 40 }, 0)).toBeCloseTo(0, 6);
+    // Measured from the coast line, not from zero.
+    expect(heightOnMountain(hf, tops, { x: 20, y: 40 }, 2)).toBeCloseTo(3 / 8, 6);
+  });
+
+  it('flat ground with nothing above its base reads 0', () => {
+    const flat = grid(5, 5, 4, () => 0);
+    expect(heightOnMountain(flat, mountainTops(flat, []), { x: 8, y: 8 }, 0)).toBe(0);
   });
 });

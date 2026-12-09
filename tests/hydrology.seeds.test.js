@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createIndexer } from '../src/indexer.js';
-import { historicalIndexer } from './fixtures/historical-map.js';
+import { historicalIndexer, BEFORE_SUMMITS } from './fixtures/historical-map.js';
 import { computeField, computeTowns, LAKE_ANCHOR, CAPITAL } from '../src/cartographer.js';
 import { isWet, seaCells, drainage, COAST_FRACTION, FALL_TOLERANCE, BED_STRETCH } from '../src/hydrology.js';
 import { smoothRiver } from '../src/river-map.js';
@@ -36,6 +36,7 @@ const PROOF_DIALS = Object.fromEntries(WATER_KEYS.map((k) => [k, LANDED_TUNERS[k
 /** The same plate with no water dial set at all — the field as it was before ho-08.1. */
 const LANDED = Object.fromEntries(Object.entries(TESTER).filter(([k]) => !(/** @type {readonly string[]} */ (WATER_KEYS)).includes(k)));
 const NEUTRAL = { themes: [], media: [], status: [] };
+const CRAFT = { themes: ['craft'], media: [], status: [] };
 
 /**
  * Built fields, kept: several proofs look at the same plate, and a field is
@@ -781,6 +782,15 @@ describe.each(CATALOGS)('the water, proven across seeds — $name', ({ indexer }
       proveBounds(field, dryField(indexer, NEUTRAL, seed), seed);
     }, 30000);
 
+    // ho-08.45 moves towns off the summits on both views it is proven on; the town proofs
+    // (dry ground, boroughs, the capital's shore and Medium's ring, river banks, the farthest
+    // move) are run under Craft too, on the same plate the summit proofs use.
+    it('under Craft the towns stay dry, on their banks and shore, apart, and inside the farthest move', () => {
+      const opts = { ...LANDED, ...PROOF_DIALS };
+      const field = wetField(indexer, CRAFT, seed);
+      proveTowns(computeTowns(indexer, CRAFT, field, opts), field, seed, computeTowns(indexer, CRAFT, field, { ...opts, townSpacing: 0 }));
+    }, 30000);
+
     // "With every new dial at zero the heightfield is identical, sample for
     // sample, to today's" (Decision 4) — on every seed and both catalogs
     // (review F7; this ran on two seeds of the real catalog).
@@ -1017,7 +1027,16 @@ describe('the water under a filter and during the emergence', () => {
     [0, 7, 'Knowledge', 'medium-outlet', { themes: ['knowledge'], media: [], status: [] }],
   ]))('catalog %i, seed %i under %s: %s and every other town end within the farthest-move dial, on dry ground', (which, seed, _name, id, state) => {
     const { indexer: idx } = CATALOGS[which];
-    const opts = { ...LANDED, ...PROOF_DIALS };
+    // Found on the towns as they stood before ho-08.45 (BEFORE_SUMMITS): the witness is proven there,
+    // where spacing moved the named town, and the same plate is proven again with the towns off the summits.
+    for (const opts of [{ ...LANDED, ...PROOF_DIALS, ...BEFORE_SUMMITS }, { ...LANDED, ...PROOF_DIALS }]) provenWithin(idx, state, seed, id, opts, opts.summitClear === 0);
+  }, 30000);
+
+  /**
+   * @param {ReturnType<typeof createIndexer>} idx @param {import('../src/gate.js').FilterState} state @param {number} seed
+   * @param {string} id the town the witness names @param {Record<string, any>} opts @param {boolean} witness spacing must have moved it
+   */
+  function provenWithin(idx, state, seed, id, opts, witness) {
     const field = wetField(idx, state, seed);
     const hf = field.heightfield;
     const towns = computeTowns(idx, state, field, opts);
@@ -1030,10 +1049,10 @@ describe('the water under a filter and during the emergence', () => {
       expect(sampleField(hf, t.seat.x, t.seat.y), `${t.id} seat below the drawn coast`).toBeGreaterThan(coast);
       expect(isWet(field.water, hf, t.seat.x, t.seat.y), `${t.id} seat in a lake`).toBe(false);
     }
-    // The named town really was moved, and stopped inside the dial.
+    // The named town really was moved (on the towns the witness was found on), and stopped inside the dial.
     const at = (/** @type {typeof towns} */ list) => /** @type {(typeof towns)[number]} */ (list.find((t) => t.id === id)).seat;
     const moved = Math.hypot(at(towns).x - at(unspaced).x, at(towns).y - at(unspaced).y);
-    expect(moved).toBeGreaterThan(1);
+    if (witness) expect(moved).toBeGreaterThan(1);
     expect(moved).toBeLessThanOrEqual(TOWN_DEFAULTS.townShift + 1e-6);
     // Settlements still stand the merge gap apart.
     const leads = towns.filter((t) => t.id === t.town);
@@ -1042,7 +1061,7 @@ describe('the water under a filter and during the emergence', () => {
         expect(Math.hypot(leads[i].seat.x - leads[j].seat.x, leads[i].seat.y - leads[j].seat.y), `${leads[i].id} lands on ${leads[j].id}`).toBeGreaterThanOrEqual(TOWN_DEFAULTS.boroughGap);
       }
     }
-  }, 30000);
+  }
 
   it('no water while any peak is still rising; the water arrives when the last one stands', () => {
     const opts = { ...LANDED, ...PROOF_DIALS };

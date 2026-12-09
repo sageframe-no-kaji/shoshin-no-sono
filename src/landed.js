@@ -210,6 +210,12 @@ export const LANDED_TUNERS = Object.freeze({
   pairGap: 0.65, // a rangeless twin's or companion peak's distance from its partner × (rA + rB); 0 = left where the scatter put it
   monasterySize: 9, // the cloister's half-width in px, on Pink Teaming's summit (0 = none)
   monasteryPink: 0.95, // the monastery's wings: 0 = the towns' ink → 1 = the pink
+  // ho-08.45 — towns off the summits. PROVISIONAL: candidates for the practitioner's
+  // landing by eye. The same numbers as TOWN_DEFAULTS in src/settlements.js — the two move together.
+  summitClear: 15, // px every building's drawn reach, with its clearing, keeps from every summit (0 = no rule)
+  townCeiling: 0.6, // highest a settlement's seat stands × its own mountain's summit height above the coast (1 = no ceiling)
+  summitShift: 60, // px: the farthest a settlement is moved off a summit or down its mountain
+  cityRows: 1, // flanking rows down each long side of a city's cathedral (2 = the spike's close)
 });
 
 /** @typedef {Record<string, number>} Tuners */

@@ -15,7 +15,7 @@ import {
 } from '../src/cartographer.js';
 import { isWet, nearStandingWater } from '../src/hydrology.js';
 import { smoothRiver } from '../src/river-map.js';
-import { sampleField, footprintPoints, footprintGap, blocksOverlap } from '../src/settlements.js';
+import { sampleField, footprintPoints, footprintGap, blocksOverlap, TOWN_DEFAULTS } from '../src/settlements.js';
 
 /**
  * Three works: two peaks (a methodology, a production system) and one town (a
@@ -659,7 +659,8 @@ describe('computeTowns — the capital and the towns (ho-08.2)', () => {
     /** @type {any} */
     const river = { kind: 'river', id: 'arguer', peakId: 'ho-system', cells: [], pts, mouth: 'sea' };
     const wet = { ...field, water: { bodies: [lake], rivers: [river], site: centre, outletCut: 0 } };
-    const t = computeTowns(idx, empty, wet);
+    // The ho-08.2 rules alone: this river runs off a summit, and the summit rule (ho-08.45) would move its town.
+    const t = computeTowns(idx, empty, wet, { summitClear: 0, townCeiling: 1 });
 
     it('the capital stands on the lake shore, on the side of the anchor summit', () => {
       const seat = town(CAPITAL, t).seat;
@@ -672,6 +673,14 @@ describe('computeTowns — the capital and the towns (ho-08.2)', () => {
       const seat = town('arguer', t).seat;
       expect(Math.abs(seat.y - (spring.y + 40))).toBeLessThan(1);
       expect(Math.abs(Math.abs(seat.x - spring.x) - 9)).toBeLessThan(1);
+    });
+
+    it('off the summit (ho-08.45), it slides down its bank and no farther than the dial: lower, still on the river', () => {
+      const off = computeTowns(idx, empty, wet);
+      const seat = town('arguer', off).seat;
+      expect(Math.abs(Math.abs(seat.x - spring.x) - 9)).toBeLessThan(1); // still on its bank
+      expect(seat.y).toBeGreaterThan(spring.y + 40 - 1e-9); // down the river, never up it
+      expect(dist(seat, town('arguer', t).seat)).toBeLessThanOrEqual(TOWN_DEFAULTS.summitShift + 1e-9);
     });
 
     it('no building stands in the water', () => {
@@ -703,7 +712,7 @@ describe('computeTowns — the capital and the towns (ho-08.2)', () => {
     it('no building\'s drawn footprint lies in a lake or across a river — landmarks included', () => {
       expect(footprintsInWater(wet, t, 1)).toEqual([]);
       // At the page's smaller building size too, passed in as an option.
-      const small = computeTowns(idx, empty, wet, { townBlockScale: 0.64 });
+      const small = computeTowns(idx, empty, wet, { townBlockScale: 0.64, summitClear: 0, townCeiling: 1 });
       expect(footprintsInWater(wet, small, 0.64)).toEqual([]);
       // A smaller building clears water a full-size one would touch, so no fewer stand.
       const count = (/** @type {typeof t} */ towns) => towns.reduce((n, x) => n + x.blocks.length, 0);

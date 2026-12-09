@@ -38,8 +38,10 @@ const RELAX_ITERS = 14; // overlap-relaxation passes after the deform (dense clo
 /**
  * The frozen session-2 grammar (design/visual-register.html §2). These are
  * register dials reproduced from the blessed spike, not ho-07 tuners.
+ * `rows` (ho-08.45) is the spike's own count of flanking rows down each long
+ * side of a city's cathedral; the town dial `cityRows` thins it.
  */
-export const SETTLEMENT_GRAMMAR = { unit: 8.5, pack: 0.24, curve: 24, corridors: 5, ravel: 7 };
+export const SETTLEMENT_GRAMMAR = { unit: 8.5, pack: 0.24, curve: 24, corridors: 5, ravel: 7, rows: 2 };
 
 /**
  * ho-07 placement/size/deform tuners (Decision 7). Defaults are the by-feel
@@ -68,6 +70,11 @@ export const TOWN_DEFAULTS = {
   riverBank: 9, // px the river town stands off the channel
   // ho-08.4 — the summit cloister, landed by eye on 2026-12-09.
   monasterySize: 9, // the cloister's half-width in px, on the summit (0 = no monastery)
+  // ho-08.45 — towns off the summits. PROVISIONAL until landed by eye.
+  summitClear: 15, // px every building's drawn reach (with its clearing) keeps from every summit (0 = no rule)
+  townCeiling: 0.6, // highest a settlement's seat stands, × its own mountain's summit height above the coast (1 = no ceiling)
+  summitShift: 60, // px: the farthest a settlement is moved off a summit or down its mountain
+  cityRows: 1, // flanking rows down each long side of a city's cathedral (2 = the spike's close)
 };
 
 /* ---------------- growth primitives (ported from the spike) ---------------- */
@@ -379,7 +386,7 @@ export function growSettlement(level, seed, opts = {}) {
       }
     };
     for (let sd = -1; sd <= 1; sd += 2) {
-      for (let row = 0; row < 2; row++) {
+      for (let row = 0; row < g.rows; row++) {
         const yy = sd * (streetOff + row * unit * 1.2);
         rowLine(apX, yy, fx1, yy, 0);
       }
@@ -551,6 +558,84 @@ export function seatDownhill(seat, hf, footOffset, floor = -Infinity) {
     y = ny;
   }
   return { x, y };
+}
+
+/**
+ * The summit of the mountain each grid cell stands on (ho-08.45): from every
+ * cell the steepest way up, neighbour to neighbour, to the top it ends on —
+ * and since the field's noise can raise a small bump on a flank, that top is
+ * read as the summit nearest it, whichever of the two stands higher. Returns
+ * that summit's height for every cell, in the heightfield's units. Pure; one
+ * pass over the grid.
+ * @param {Heightfield} hf
+ * @param {Point[]} summits the peaks' positions
+ * @returns {Float64Array}
+ */
+export function mountainTops(hf, summits) {
+  const { field, cols, rows, cell } = hf;
+  const n = cols * rows;
+  /** The neighbour each cell climbs to, or itself at a top. */
+  const up = new Int32Array(n);
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < cols; i++) {
+      const k = j * cols + i;
+      let best = k;
+      for (let dj = -1; dj <= 1; dj++) {
+        for (let di = -1; di <= 1; di++) {
+          const ii = i + di;
+          const jj = j + dj;
+          if ((di === 0 && dj === 0) || ii < 0 || jj < 0 || ii >= cols || jj >= rows) continue;
+          const m = jj * cols + ii;
+          if (field[m] > field[best]) best = m;
+        }
+      }
+      up[k] = best;
+    }
+  }
+  const top = new Float64Array(n).fill(NaN);
+  /** @type {number[]} */
+  const path = [];
+  for (let k = 0; k < n; k++) {
+    let c = k;
+    while (Number.isNaN(top[c]) && up[c] !== c) {
+      path.push(c);
+      c = up[c];
+    }
+    if (Number.isNaN(top[c])) {
+      // A top: the summit nearest it, or the top itself where it stands higher.
+      const x = (c % cols) * cell;
+      const y = Math.floor(c / cols) * cell;
+      let h = field[c];
+      let near = Infinity;
+      let at = h;
+      for (const s of summits) {
+        const d = Math.hypot(s.x - x, s.y - y);
+        if (d < near) {
+          near = d;
+          at = sampleField(hf, s.x, s.y);
+        }
+      }
+      top[c] = Math.max(h, at);
+    }
+    for (const p of path) top[p] = top[c];
+    path.length = 0;
+  }
+  return top;
+}
+
+/**
+ * How high up its own mountain a point stands (ho-08.45): its height above
+ * `base` (the drawn coast) as a fraction of its mountain's summit height
+ * above the same line — 0 at the shore, 1 at the top.
+ * @param {Heightfield} hf @param {Float64Array} tops from `mountainTops`
+ * @param {Point} p @param {number} base
+ * @returns {number}
+ */
+export function heightOnMountain(hf, tops, p, base) {
+  const i = Math.max(0, Math.min(hf.cols - 1, Math.round(p.x / hf.cell)));
+  const j = Math.max(0, Math.min(hf.rows - 1, Math.round(p.y / hf.cell)));
+  const span = tops[j * hf.cols + i] - base;
+  return span > 0 ? (sampleField(hf, p.x, p.y) - base) / span : 0;
 }
 
 /**

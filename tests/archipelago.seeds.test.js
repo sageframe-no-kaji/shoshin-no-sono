@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { createIndexer } from '../src/indexer.js';
-import { historicalIndexer } from './fixtures/historical-map.js';
+import { historicalIndexer, BEFORE_SUMMITS } from './fixtures/historical-map.js';
 import { computeField, computeTowns, archipelagoReport, chooseStrip, ARCHIPELAGO, ARCHIPELAGO_NAME } from '../src/cartographer.js';
 import { sinkReach, STRIP } from '../src/archipelago.js';
 import { LANDED_TUNERS, townOptsFor, furnitureReserves } from '../src/landed.js';
@@ -273,8 +273,10 @@ describe('the real catalog on its historical terrain, before ho-08.3', () => {
     // The archipelago's dials are new; the old code was called without them.
     // And with the pair left unseated (ho-08.4): `pair gap` at 0 is the map as
     // it was, which makes these hashes the proof of that dial's zero as well.
+    // And with the towns as they stood before ho-08.45 (BEFORE_SUMMITS): the town seats
+    // hashed here are the old ones, so the hashes prove the summit dials' zero too.
     const dials = Object.fromEntries(Object.entries(LANDED_TUNERS).filter(([k]) => !k.startsWith('island')));
-    const opts = { ...townOptsFor(dials), pairGap: 0 };
+    const opts = { ...townOptsFor(dials), pairGap: 0, ...BEFORE_SUMMITS };
     const field = computeField(pinned, state, seed, opts);
     expect(field.archipelago).toBeNull();
     const towns = computeTowns(pinned, state, field, opts);

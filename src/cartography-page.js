@@ -326,9 +326,33 @@ const renderPairsOut = (field, monasteries) => {
       return `${p.senior} + ${p.junior} (${p.type === 'paired_with' ? 'twins' : 'companions'}): ${how[p.how]}${d}`;
     });
   for (const m of monasteries) {
-    lines.push(`monastery on ${m.id}'s summit${m.crowded ? ' — CROWDED: a town is built up onto the summit (ho-08.45 takes the towns off)' : ''}`);
+    lines.push(`monastery on ${m.id}'s summit${m.crowded ? ' — CROWDED: a town building reaches the cloister (summit clearance is under its corner)' : ''}`);
   }
   el.textContent = lines.join(' — ');
+};
+
+/**
+ * The summit rule's readout (ho-08.45): every settlement where it gave way,
+ * named — the island town kept as one building (PROVISIONAL, awaiting the
+ * practitioner's ruling) or waived, the houses not built because they would
+ * stand on a summit, the seats over the ceiling. "Clear" when there are none.
+ * @param {import('./cartographer.js').CartographySummitException[]} exceptions
+ */
+const renderSummitsOut = (exceptions) => {
+  const el = document.getElementById('summits-out');
+  if (!el) return;
+  if (!showWriting || !(tuners.summitClear > 0 || tuners.townCeiling < 1)) {
+    el.textContent = '';
+    return;
+  }
+  const why = { seat: 'no clear seat within reach', spacing: 'moved there by town spacing' };
+  const lines = exceptions.map((e) => {
+    if (e.kind === 'one-building') return `${e.town}: one building on its island, ${(e.clear ?? 0).toFixed(1)} px off ${e.summit} (PROVISIONAL)`;
+    if (e.kind === 'waived') return `${e.town}: no room on its island — ${e.summit}'s summit not kept clear`;
+    if (e.kind === 'trimmed') return `${e.town} (${e.hold}): ${e.count} house${e.count === 1 ? '' : 's'} not built on a summit — ${e.hold === 'capital' ? 'the capital keeps its shore' : why[e.stage]}`;
+    return `${e.town} (${e.hold}): seat at ${(e.height ?? 0).toFixed(2)} of its mountain, over the ceiling — ${e.hold === 'capital' ? 'the capital keeps its shore' : why[e.stage]}`;
+  });
+  el.textContent = `summits: ${lines.length ? lines.join(' — ') : 'every summit clear, every seat under the ceiling'}`;
 };
 
 /**
@@ -366,7 +390,7 @@ const monasteryClearingsSvg = (monasteries) =>
     .join('');
 
 /** No settlements at all — the writing layer off. @type {ReturnType<typeof computeSettlements>} */
-const NO_SETTLEMENTS = { towns: [], monasteries: [] };
+const NO_SETTLEMENTS = { towns: [], monasteries: [], exceptions: [] };
 
 /** The drawn ridge crests, in the crest dials' grammar. @param {import('./cartographer.js').CartographyField} field */
 const crestsSvg = (field) =>
@@ -543,6 +567,14 @@ const ARCHIPELAGO_TUNER_SPECS = [
   { key: 'islandCurve', label: 'chain curve', min: 0, max: 24, step: 1, tip: 'How far the middle of the island chain bows off a straight line, in px. 0 = a straight line. The seed chooses which way it bows.' },
   { key: 'islandCrater', label: 'volcano crater', min: 0, max: 0.5, step: 0.01, tip: 'The largest island is a volcano: the depth of the crater in its summit, as a fraction of its height. 0 = no crater.' },
   { key: 'islandLabel', label: 'island label size', min: 0.3, max: 1, step: 0.05, tip: 'The size of an island work\'s name, as a fraction of what its importance would give it on the main land.' },
+];
+
+/** Towns off the summits (ho-08.45). PROVISIONAL until landed by eye. @type {TunerSpec[]} */
+const SUMMIT_TUNER_SPECS = [
+  { key: 'summitClear', label: 'summit clearance (0 = none)', min: 0, max: 40, step: 0.5, tip: 'How far every town building — the circle round it, with its cream clearing — keeps from every summit, in px. Above the cloister\'s corner (its half-width × 1.41) no town can crowd the monastery. A house that cannot keep it is not built; the readout names every one. 0 = towns may stand on the summits, as before.' },
+  { key: 'townCeiling', label: 'town ceiling (1 = none)', min: 0.1, max: 1, step: 0.05, tip: 'The highest a town may stand on its own mountain: its height above the coast as a fraction of that mountain\'s summit. A town over it walks down to lower ground. 1 = no ceiling.' },
+  { key: 'summitShift', label: 'farthest move off a summit', min: 0, max: 150, step: 5, tip: 'How far a town may be moved to find a seat that clears the summits and stands under the ceiling, in px. A river town slides along its bank, Medium keeps its ring round the capital, an island\'s town keeps its island; the capital never moves.' },
+  { key: 'cityRows', label: 'city: flanking rows a side', min: 0, max: 2, step: 1, tip: 'Rows of houses down each long side of a city\'s cathedral. 2 = the original close; fewer = fewer buildings in a city. Towns, villages and hamlets are not touched.' },
 ];
 
 /** The rangeless twins and the monastery (ho-08.4). @type {TunerSpec[]} */
@@ -963,7 +995,7 @@ const render = () => {
   const field = computeField(indexer, state, seed, fieldOpts());
   // Writing off → no towns anywhere downstream: no buildings, no town labels,
   // no roads, no town-to-peak climbs (hiking trails between peaks remain).
-  const { towns, monasteries } = showWriting
+  const { towns, monasteries, exceptions } = showWriting
     ? computeSettlements(indexer, state, field, townOptsFor(tuners))
     : NO_SETTLEMENTS;
   const layers = gate.currentLayers();
@@ -1018,6 +1050,7 @@ const render = () => {
   renderRiversOut(field);
   renderIslandsOut(field);
   renderPairsOut(field, monasteries);
+  renderSummitsOut(exceptions);
   seedOut.textContent = String(seed);
   pinned.textContent = gate.currentSeed() == null ? '(ephemeral — reload reseeds)' : '(pinned by ?seed)';
   renderChips();
@@ -1310,6 +1343,7 @@ const TUNER_SECTIONS = [
   { title: 'water (session 11)', specs: WATER_TUNER_SPECS },
   { title: 'the archipelago (ho-08.3)', specs: ARCHIPELAGO_TUNER_SPECS },
   { title: 'the pair & the monastery (ho-08.4)', specs: PAIR_TUNER_SPECS },
+  { title: 'towns off the summits (ho-08.45)', specs: SUMMIT_TUNER_SPECS },
   { title: 'coast & sea', specs: COAST_TUNER_SPECS },
   { title: 'waves', specs: WAVE_TUNER_SPECS },
   { title: 'roads & trails', specs: ROUTE_TUNER_SPECS },

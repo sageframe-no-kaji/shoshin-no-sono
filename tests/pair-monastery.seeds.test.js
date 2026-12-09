@@ -306,14 +306,11 @@ describe('the pair rule is read from the catalog, not from two ids', () => {
   });
 });
 
-// Ho-08.45 inherits these plates. Omitting the Reading Instrument mark changes the real terrain.
-// On modelled seed 5150 under craft, restoring its incoming documents edge grows the essay's town.
-const KNOWN_CROWDED = new Set([
-  'real seed 7, craft',
-  'model seed 1, no filter',
-  'model seed 314, craft',
-  'model seed 5150, craft',
-]);
+// Ho-08.45 inherited four crowded plates (real seed 7 under craft; the model's seed 1 unfiltered and seeds 314
+// and 5150 under craft). With the towns off the summits none is crowded: the summit clearance is wider than the
+// cloister's corner, and the rule measures a building's reach as this proof does.
+/** @type {Set<string>} */
+const KNOWN_CROWDED = new Set();
 
 describe('the cloister', () => {
   it('is four wings round a square court, centred on the origin, turned as asked', () => {
@@ -335,7 +332,7 @@ describe.each(CATALOGS)('the monastery, proven across seeds — $name', ({ index
   it.each(SEEDS)('seed %i: a cloister on Pink Teaming\'s summit, the beacon in its court, moving no town — and the same under a filter', (seed) => {
     for (const state of [NEUTRAL, CRAFT]) {
       const field = computeField(indexer, state, seed, OPTS);
-      const { towns, monasteries } = computeSettlements(indexer, state, field, OPTS);
+      const { towns, monasteries, exceptions } = computeSettlements(indexer, state, field, OPTS);
       const hf = field.heightfield;
       const pt = peakOf(field, 'pink-teaming');
       const tag = `seed ${seed}, ${state.themes.join() || 'no filter'}`;
@@ -378,7 +375,7 @@ describe.each(CATALOGS)('the monastery, proven across seeds — $name', ({ index
       const plate = `${indexer === realIndexer ? 'real' : 'model'} ${tag}`;
       if (!KNOWN_CROWDED.has(plate)) expect(m.crowded, plate).toBe(false);
       // It moves no town: the towns are what they are without it.
-      expect(computeSettlements(indexer, state, field, { ...OPTS, monasterySize: 0 })).toEqual({ towns, monasteries: [] });
+      expect(computeSettlements(indexer, state, field, { ...OPTS, monasterySize: 0 })).toEqual({ towns, monasteries: [], exceptions });
       expect(computeTowns(indexer, state, field, OPTS)).toEqual(towns);
     }
   });
