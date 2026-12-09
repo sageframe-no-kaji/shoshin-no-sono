@@ -737,3 +737,10 @@ When a per-ho document is needed for an upcoming session, the practitioner invok
 When the architecture reveals a gap during the build, the practitioner returns to the System Design and updates it; this overview gets refreshed downstream. When a scope decision needs revisiting, the practitioner returns to the seed and asks whether the core idea is still right. The chain stays honest by being walked.
 
 The map is the argument. The argument is that the work is one project. The project is Shoshin. The garden is Shoshin no Sono.
+
+## Build record — 2026-12-09 · ho-08.4
+
+- **COMPLETED** — Andrew accepted the pair seating and summit cloister on `labs` at `1f01ffd`. The gap is 0.65, cloister half-width 9 px and pink 0.95. The fourth review returned the earlier monastery. Repairs and the subsequent cloister replacement are recorded in the ho. Acceptance of the cloister was by visual inspection.
+- **NEXT** — ho-08.45, towns off the summits and fewer buildings.
+- **ACTION ITEMS / BLOCKS** — Six crowded plates and the spacing witness on seed 2226560 carry into ho-08.45. At cutover keisaku raises Pink Teaming to 10 and removes Reading Instrument.
+- **PROJECT LIFECYCLE** — dev
