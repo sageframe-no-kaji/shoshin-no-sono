@@ -279,7 +279,7 @@
           "url": "https://sageframe.substack.com/p/pink-teaming"
         }
       ],
-      "importance": 8,
+      "importance": 10,
       "ordinal": 24
     },
     "keisaku": {
@@ -804,6 +804,7 @@
       "ordinal": 22
     },
     "reading-instrument": {
+      "plot": false,
       "ordinal": 25
     }
   },

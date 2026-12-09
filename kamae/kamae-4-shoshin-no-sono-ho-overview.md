@@ -744,3 +744,7 @@ The map is the argument. The argument is that the work is one project. The proje
 - **NEXT** — ho-08.45, towns off the summits and fewer buildings.
 - **ACTION ITEMS / BLOCKS** — Six crowded plates and the spacing witness on seed 2226560 carry into ho-08.45. At cutover keisaku raises Pink Teaming to 10 and removes Reading Instrument.
 - **PROJECT LIFECYCLE** — dev
+
+### December 9 catalog ruling after close
+
+Andrew rescinded the pending removal of Reading Instrument. It stays shipped with every link and relationship. Shoshin’s per-work editorial patch sets `plot: false`. The current catalog carries the flag and both tester modes read it. Pink Teaming stands at 10 in both. At cutover retain that field in the projected catalog or apply the Shoshin patch when importing it. Ho-08.45 inherits four crowded plates on this terrain.

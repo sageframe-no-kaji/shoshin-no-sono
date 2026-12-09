@@ -101,6 +101,7 @@
 
       "color": "string | null (hex). $comment: Work-specific color for visual identity across the catalog (accent on card, town tint in cartography). Null falls back to group color.",
 
+      "plot": "optional boolean, defaults to true. False omits a work from the Shoshin map and its emergence. Catalog status, listing and relationships are preserved.",
       "featured": "boolean. $comment: Curatorial flag, orthogonal to status. Featured works get fuller cards with imagery; non-featured renders as compact catalog-tier listing.",
 
       "media": [

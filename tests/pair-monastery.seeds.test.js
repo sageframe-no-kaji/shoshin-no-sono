@@ -18,8 +18,8 @@ import { modelled } from './fixtures/modelled-catalog.js';
  *
  * The pair: Satori and Glassroom are `paired_with` and stand in no range, so
  * the lesser, Glassroom, is set beside the greater. Companion works are
- * seated the same way (practitioner, 2026-12-07): Reading Instrument beside
- * Pink Teaming, Audiobook-QC beside M4Bookmaker. No other peak moves.
+ * seated the same way: Audiobook-QC beside M4Bookmaker. Reading Instrument
+ * remains a catalog companion of Pink Teaming and has no map mark.
  * The monastery: a cloister on Pink Teaming's summit, round the beacon, which
  * moves no town.
  */
@@ -34,11 +34,10 @@ const NEUTRAL = { themes: [], media: [], status: [] };
 const CRAFT = { themes: ['craft'], media: [], status: [] };
 
 const real = JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 'utf8'));
-// The modelled catalog carries Pink Teaming as ruled on 2026-12-08: importance 10, and Reading
-// Instrument out of the catalog. So the peaks seated beside another differ by catalog.
+// Both catalog modes carry the shipped Reading Instrument and honour its plot flag.
 const CATALOGS = [
-  { name: 'the catalog as it stands', indexer: createIndexer(real), juniors: ['audiobook-qc', 'glassroom', 'reading-instrument'], pinkTeaming: 8 },
-  { name: 'the modelled catalog', indexer: createIndexer(modelled(real, { members: 4 })), juniors: ['audiobook-qc', 'glassroom'], pinkTeaming: 10 },
+  { name: 'the catalog as it stands', indexer: createIndexer(real) },
+  { name: 'the modelled catalog', indexer: createIndexer(modelled(real, { members: 4 })) },
 ];
 const realIndexer = CATALOGS[0].indexer;
 
@@ -50,8 +49,8 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const peakOf = (field, id) => /** @type {import('../src/field.js').PositionedPeak} */ (field.peaks.find((p) => p.id === id));
 /** The peaks whose seats differ between two fields. @param {import('../src/cartographer.js').CartographyField} a @param {import('../src/cartographer.js').CartographyField} b */
 const moved = (a, b) => a.peaks.filter((p) => dist(p, peakOf(b, p.id)) > 1e-9).map((p) => p.id).sort();
-/** The peaks the real catalog seats beside another: Satori's twin, and the two companion works. */
-const JUNIORS = CATALOGS[0].juniors;
+/** The two plotted juniors: Satori's twin and M4Bookmaker's companion. */
+const JUNIORS = ['audiobook-qc', 'glassroom'];
 
 describe('the Indexer answers the twin pairs', () => {
   it('each `paired_with` edge once, sorted, in id order', () => {
@@ -60,6 +59,18 @@ describe('the Indexer answers the twin pairs', () => {
       ['glassroom', 'satori'],
       ['shodo', 'sutra'],
     ]);
+  });
+
+  it.each([false, true, undefined])('uses plot=%s for any shipped peak while retaining its record', (plot) => {
+    const id = 'resonance-field';
+    const data = structuredClone(real);
+    const work = data.works.find((/** @type {{ id: string }} */ w) => w.id === id);
+    if (plot === undefined) delete work.plot;
+    else work.plot = plot;
+    const indexer = createIndexer(data);
+    const field = computeField(indexer, NEUTRAL, 12345, OPTS);
+    expect(indexer.getWork(id)?.status).toBe('shipped');
+    expect(field.peaks.some((p) => p.id === id)).toBe(plot !== false);
   });
 
   it('a pair declared on both endpoints is one pair', () => {
@@ -107,7 +118,19 @@ describe('a seat beside a summit', () => {
   });
 });
 
-describe.each(CATALOGS)('the pair, proven across seeds — $name', ({ indexer, juniors }) => {
+describe.each(CATALOGS)('the pair, proven across seeds — $name', ({ indexer }) => {
+  it('keeps the shipped Reading Instrument record and its relationships in the Indexer', () => {
+    const id = 'reading-instrument';
+    expect(indexer.getWork(id)).toMatchObject({ status: 'shipped', plot: false });
+    expect(indexer.getWork(id)).toEqual(realIndexer.getWork(id));
+    expect(indexer.getIncoming(id)).toEqual(realIndexer.getIncoming(id));
+    expect(indexer.getOutgoing(id)).toEqual(realIndexer.getOutgoing(id));
+    expect(indexer.getIncoming(id, 'documents').map((e) => e.source)).toContain('pink-teaming-how-the-page-reads');
+    expect(indexer.getIncoming(id, 'descends_from').map((e) => e.source)).toContain('pink-reader');
+    expect(indexer.getOutgoing(id, 'companion_to').map((e) => e.target)).toContain('pink-teaming');
+    expect(indexer.getOutgoing(id, 'uses_pedagogy_of').map((e) => e.target)).toContain('resonance-field');
+  });
+
   it.each(SEEDS)('seed %i: Glassroom stands beside Satori and each companion beside its work, on the main land, and no other peak has moved', (seed) => {
     const field = computeField(indexer, NEUTRAL, seed, OPTS);
     const before = computeField(indexer, NEUTRAL, seed, { ...OPTS, pairGap: 0 });
@@ -115,18 +138,15 @@ describe.each(CATALOGS)('the pair, proven across seeds — $name', ({ indexer, j
     const glassroom = peakOf(field, 'glassroom');
 
     expect(dist(satori, glassroom)).toBeCloseTo(LANDED_TUNERS.pairGap * (radiusOf(7) + radiusOf(6)), 9);
-    expect(moved(field, before)).toEqual(juniors);
+    expect(moved(field, before)).toEqual(JUNIORS);
     expect(field.pairs.find((p) => p.junior === 'glassroom')).toEqual({ type: 'paired_with', senior: 'satori', junior: 'glassroom', how: 'seated' });
     expect(field.pairs.filter((p) => p.type === 'paired_with' && p.junior !== 'glassroom').map((p) => p.how)).toEqual(['range', 'range']);
     expect(before.pairs.find((p) => p.junior === 'glassroom')?.how).toBe('off');
-    // The companion works: seated the same way, each the gap from its own.
-    for (const [seniorId, juniorId] of [['pink-teaming', 'reading-instrument'], ['m4bookmaker', 'audiobook-qc']].filter(([, j]) => juniors.includes(j))) {
-      const a = peakOf(field, seniorId);
-      const b = peakOf(field, juniorId);
-      expect(field.pairs.find((p) => p.junior === juniorId)).toEqual({ type: 'companion_to', senior: seniorId, junior: juniorId, how: 'seated' });
-      expect(dist(a, b), `${juniorId} (seed ${seed})`).toBeCloseTo(LANDED_TUNERS.pairGap * (radiusOf(a.importance) + radiusOf(b.importance)), 9);
-      expect(sampleField(field.heightfield, b.x, b.y), `${juniorId} stands in the sea (seed ${seed})`).toBeGreaterThan(0);
-    }
+    const qc = peakOf(field, 'audiobook-qc');
+    const maker = peakOf(field, 'm4bookmaker');
+    expect(field.pairs.find((p) => p.junior === qc.id)).toEqual({ type: 'companion_to', senior: maker.id, junior: qc.id, how: 'seated' });
+    expect(dist(maker, qc)).toBeCloseTo(LANDED_TUNERS.pairGap * (radiusOf(maker.importance) + radiusOf(qc.importance)), 9);
+    expect(sampleField(field.heightfield, qc.x, qc.y), `Audiobook-QC stands in the sea (seed ${seed})`).toBeGreaterThan(0);
     // Pink Teaming is a companion of Destructive Interference too, which stands in a range: left alone.
     expect(field.pairs.find((p) => p.junior === 'destructive-interference')?.how).toBe('mixed');
     // Companions inside one range are the range's to seat.
@@ -143,7 +163,7 @@ describe.each(CATALOGS)('the pair, proven across seeds — $name', ({ indexer, j
     // Clear of the furniture, and of the archipelago's strip where there is one — every seated peak.
     const strip = field.archipelago?.region;
     const pad = sinkReach();
-    for (const j of juniors.map((id) => peakOf(field, id))) {
+    for (const j of JUNIORS.map((id) => peakOf(field, id))) {
       for (const r of furnitureReserves(LANDED_TUNERS)) {
         expect(j.x < r.x || j.x > r.x + r.w || j.y < r.y || j.y > r.y + r.h, `${j.id} under the furniture (seed ${seed})`).toBe(true);
       }
@@ -159,7 +179,7 @@ describe.each(CATALOGS)('the pair, proven across seeds — $name', ({ indexer, j
   it.each([12345, 99])('seed %i: the gap dial moves the seated peaks and no other, and a filter moves nobody', (seed) => {
     const field = computeField(indexer, NEUTRAL, seed, OPTS);
     const nearer = computeField(indexer, NEUTRAL, seed, { ...OPTS, pairGap: 0.6 });
-    expect(moved(nearer, field)).toEqual(juniors);
+    expect(moved(nearer, field)).toEqual(JUNIORS);
     expect(dist(peakOf(nearer, 'satori'), peakOf(nearer, 'glassroom'))).toBeCloseTo(0.6 * (radiusOf(7) + radiusOf(6)), 9);
     const sunk = computeField(indexer, CRAFT, seed, OPTS);
     expect(moved(sunk, field)).toEqual([]);
@@ -192,37 +212,41 @@ describe('the pair rule is read from the catalog, not from two ids', () => {
 
   it('a summit may have more than one peak seated beside it', () => {
     const indexer = withPair('pink-reader', 'satori');
-    const field = computeField(indexer, NEUTRAL, 12345, OPTS);
+    const field = computeField(indexer, NEUTRAL, 7, OPTS);
     expect(field.pairs.find((p) => p.junior === 'pink-reader')?.how).toBe('seated');
-    expect(moved(field, computeField(realIndexer, NEUTRAL, 12345, OPTS))).toEqual(['pink-reader']);
+    expect(moved(field, computeField(realIndexer, NEUTRAL, 7, OPTS))).toEqual(['pink-reader']);
     expect(dist(peakOf(field, 'pink-reader'), peakOf(field, 'glassroom'))).toBeGreaterThan(20); // not on its fellow
   });
 
   it('a peak with two partners stands beside the greater, and is moved once', () => {
     const data = structuredClone(real);
-    // Glassroom, Satori's twin (7), made a companion of the greater Pink Teaming (8) as well.
+    // Glassroom, Satori's twin (7), made a companion of the greater Pink Teaming (10) as well.
     data.works.find((/** @type {{ id: string }} */ w) => w.id === 'glassroom').relationships.push({ type: 'companion_to', target: 'pink-teaming' });
     const field = computeField(createIndexer(data), NEUTRAL, 12345, OPTS);
     expect(field.pairs.find((p) => p.type === 'companion_to' && p.junior === 'glassroom')?.how).toBe('seated');
     expect(field.pairs.find((p) => p.type === 'paired_with' && p.junior === 'glassroom')?.how).toBe('no-room');
-    expect(dist(peakOf(field, 'glassroom'), peakOf(field, 'pink-teaming'))).toBeCloseTo(LANDED_TUNERS.pairGap * (radiusOf(8) + radiusOf(6)), 9);
-    // Pink Teaming's other companion may take a different side now that Glassroom stands there too; no one else moves.
+    expect(dist(peakOf(field, 'glassroom'), peakOf(field, 'pink-teaming'))).toBeCloseTo(LANDED_TUNERS.pairGap * (radiusOf(10) + radiusOf(6)), 9);
+    // A later seating may take a different side now that Glassroom stands there.
     const differ = moved(field, computeField(realIndexer, NEUTRAL, 12345, OPTS));
     expect(differ).toContain('glassroom');
     expect(differ.every((id) => JUNIORS.includes(id))).toBe(true);
   });
 
   it('a seated peak may have a lesser peak seated beside it in turn: the chain holds, whatever the ids (review F5)', () => {
-    // Reading Instrument (6) stands beside Pink Teaming (8); give it lesser twins whose ids sort before and after it.
+    // Make Pink Reader (6) a companion of Pink Teaming (10). Give it lesser twins whose ids sort on either side.
     for (const lesser of ['audiobook-qc', 'resonance-field']) {
-      const field = computeField(withPair(lesser, 'reading-instrument'), NEUTRAL, 12345, OPTS);
-      const ri = peakOf(field, 'reading-instrument');
-      expect(field.pairs.find((p) => p.junior === 'reading-instrument')?.how, lesser).toBe('seated');
-      expect(dist(ri, peakOf(field, 'pink-teaming')), lesser).toBeCloseTo(LANDED_TUNERS.pairGap * (radiusOf(8) + radiusOf(6)), 9);
+      const data = structuredClone(real);
+      const reader = data.works.find((/** @type {{ id: string }} */ w) => w.id === 'pink-reader');
+      reader.importance = 6;
+      reader.relationships.push({ type: 'companion_to', target: 'pink-teaming' }, { type: 'paired_with', target: lesser });
+      const field = computeField(createIndexer(data), NEUTRAL, 12345, OPTS);
+      const middle = peakOf(field, 'pink-reader');
+      expect(field.pairs.find((p) => p.junior === middle.id)?.how, lesser).toBe('seated');
+      expect(dist(middle, peakOf(field, 'pink-teaming')), lesser).toBeCloseTo(LANDED_TUNERS.pairGap * (radiusOf(10) + radiusOf(6)), 9);
       const twin = /** @type {NonNullable<typeof field.pairs[number]>} */ (field.pairs.find((p) => p.type === 'paired_with' && p.junior === lesser));
       // Audiobook-QC is M4Bookmaker's companion too, and the two seniors are equal (6): the twin comes first.
       expect(twin.how, lesser).toBe('seated');
-      expect(dist(peakOf(field, lesser), ri), lesser).toBeCloseTo(LANDED_TUNERS.pairGap * (radiusOf(6) + radiusOf(3)), 9);
+      expect(dist(peakOf(field, lesser), middle), lesser).toBeCloseTo(LANDED_TUNERS.pairGap * (radiusOf(6) + radiusOf(3)), 9);
     }
   });
 
@@ -282,10 +306,14 @@ describe('the pair rule is read from the catalog, not from two ids', () => {
   });
 });
 
-/** Every plate on which a town reaches the monastery, for the count below. @type {string[]} */
-const crowdedPlates = [];
-/** How many of the 32 proven plates had a town on the summit when the cloister was built. */
-const CROWDED_COUNTED = 6;
+// Ho-08.45 inherits these plates. Omitting the Reading Instrument mark changes the real terrain.
+// On modelled seed 5150 under craft, restoring its incoming documents edge grows the essay's town.
+const KNOWN_CROWDED = new Set([
+  'real seed 7, craft',
+  'model seed 1, no filter',
+  'model seed 314, craft',
+  'model seed 5150, craft',
+]);
 
 describe('the cloister', () => {
   it('is four wings round a square court, centred on the origin, turned as asked', () => {
@@ -303,7 +331,7 @@ describe('the cloister', () => {
   });
 });
 
-describe.each(CATALOGS)('the monastery, proven across seeds — $name', ({ indexer, pinkTeaming }) => {
+describe.each(CATALOGS)('the monastery, proven across seeds — $name', ({ indexer }) => {
   it.each(SEEDS)('seed %i: a cloister on Pink Teaming\'s summit, the beacon in its court, moving no town — and the same under a filter', (seed) => {
     for (const state of [NEUTRAL, CRAFT]) {
       const field = computeField(indexer, state, seed, OPTS);
@@ -311,7 +339,11 @@ describe.each(CATALOGS)('the monastery, proven across seeds — $name', ({ index
       const hf = field.heightfield;
       const pt = peakOf(field, 'pink-teaming');
       const tag = `seed ${seed}, ${state.themes.join() || 'no filter'}`;
-      expect(pt.importance).toBe(pinkTeaming);
+      expect(pt.importance).toBe(10);
+      const id = 'reading-instrument';
+      expect(field.peaks.some((p) => p.id === id), tag).toBe(false);
+      expect(field.pairs.some((p) => p.junior === id || p.senior === id), tag).toBe(false);
+      expect(towns.some((t) => t.id === id), tag).toBe(false);
 
       expect(monasteries.map((m) => m.id), tag).toEqual([...MONASTERIES]);
       const m = monasteries[0];
@@ -343,20 +375,12 @@ describe.each(CATALOGS)('the monastery, proven across seeds — $name', ({ index
         ),
       );
       expect(m.crowded, tag).toBe(reaches);
-      if (m.crowded) crowdedPlates.push(`${indexer === realIndexer ? 'real' : 'model'} ${tag}`);
+      const plate = `${indexer === realIndexer ? 'real' : 'model'} ${tag}`;
+      if (!KNOWN_CROWDED.has(plate)) expect(m.crowded, plate).toBe(false);
       // It moves no town: the towns are what they are without it.
       expect(computeSettlements(indexer, state, field, { ...OPTS, monasterySize: 0 })).toEqual({ towns, monasteries: [] });
       expect(computeTowns(indexer, state, field, OPTS)).toEqual(towns);
     }
-  });
-});
-
-describe('a town built up onto the summit runs into the monastery', () => {
-  // The monastery stands on the summit and yields to no town; ho-07 seats a town 20 px below the
-  // peak it documents, whatever its size. Until ho-08.45 takes the towns off the summits this
-  // happens, and the count is held here so it cannot grow unnoticed. Measured 2026-12-08.
-  it('on no more plates than were counted when the cloister was built', () => {
-    expect(crowdedPlates.length, crowdedPlates.join('; ')).toBeLessThanOrEqual(CROWDED_COUNTED);
   });
 });
 

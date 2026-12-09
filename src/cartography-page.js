@@ -547,7 +547,7 @@ const ARCHIPELAGO_TUNER_SPECS = [
 
 /** The rangeless twins and the monastery (ho-08.4). @type {TunerSpec[]} */
 const PAIR_TUNER_SPECS = [
-  { key: 'pairGap', label: 'pair & companion gap', min: 0, max: 1.5, step: 0.05, tip: 'Peaks that belong side by side and stand in no range — twins (Satori and Glassroom) and companion works (Pink Teaming and its Reading Instrument): the lesser is set beside the greater, this far from it, summit to summit, as a fraction of their two radii added together. Only those peaks move; the water and the towns then settle on the new ground. 0 = left where the scatter put them.' },
+  { key: 'pairGap', label: 'pair & companion gap', min: 0, max: 1.5, step: 0.05, tip: 'Peaks that belong side by side and stand in no range — twins (Satori and Glassroom) and companion works (M4Bookmaker and Audiobook-QC): the lesser is set beside the greater, this far from it, summit to summit, as a fraction of their two radii added together. Only those peaks move; the water and the towns then settle on the new ground. 0 = left where the scatter put them.' },
   { key: 'monasterySize', label: 'monastery size', min: 0, max: 18, step: 0.5, tip: 'The monastery is a cloister on Pink Teaming\'s summit, round the beacon: this is its half-width in px. 0 = no monastery.' },
   { key: 'monasteryPink', label: 'monastery pink', min: 0, max: 1, step: 0.05, tip: 'The colour of the monastery\'s wings: 0 = the towns\' own ink, 1 = the full muted pink.' },
 ];

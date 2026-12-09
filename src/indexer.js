@@ -49,6 +49,7 @@
  * @property {string | null} hero
  * @property {number} importance
  * @property {string | null} color
+ * @property {boolean} [plot] False omits this work from the map while preserving its catalog entry and edges.
  * @property {boolean} featured
  * @property {string[]} media
  * @property {string} group

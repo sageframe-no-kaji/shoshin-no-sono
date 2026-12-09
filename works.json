@@ -648,7 +648,7 @@
       "native_script": null,
       "native_translation": null,
       "hero": "The cooperative counterpart to red teaming.",
-      "importance": 8,
+      "importance": 10,
       "color": null,
       "featured": true,
       "media": [
@@ -1049,6 +1049,7 @@
       "native_translation": null,
       "hero": "The page is already reading.",
       "importance": 6,
+      "plot": false,
       "color": null,
       "featured": true,
       "media": [

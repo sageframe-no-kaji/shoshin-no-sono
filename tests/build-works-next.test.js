@@ -407,6 +407,18 @@ describe('buildWorksNext', () => {
 });
 
 describe('buildWorksNext against the real overlay', () => {
+  it('reapplies the map rulings when the incoming catalog predates them', () => {
+    const base = real();
+    const instrument = base.works.find((/** @type {{ id: string }} */ w) => w.id === 'reading-instrument');
+    delete instrument.plot;
+    base.works.find((/** @type {{ id: string }} */ w) => w.id === 'pink-teaming').importance = 8;
+    const overlay = JSON.parse(readFileSync(new URL('../metadata/corpus-overlay.json', import.meta.url), 'utf8'));
+    const { data } = buildWorksNext(base, {}, overlay);
+    const work = (/** @type {string} */ id) => data.works.find((/** @type {{ id: string }} */ w) => w.id === id);
+    expect(work('reading-instrument')).toMatchObject({ plot: false, status: 'shipped', relationships: instrument.relationships });
+    expect(work('pink-teaming').importance).toBe(10);
+  });
+
   it('the committed overlay is internally consistent with the real corpus', () => {
     /** @type {any} */
     const overlay = JSON.parse(

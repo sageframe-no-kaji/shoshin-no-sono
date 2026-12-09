@@ -166,6 +166,9 @@ export function validateWorks(data) {
     if (!Number.isInteger(w.importance) || w.importance < 1 || w.importance > 10) {
       errors.push(`${id}: importance must be an integer 1-10`);
     }
+    if ('plot' in w && typeof w.plot !== 'boolean') {
+      errors.push(`${id}: plot must be a boolean when present`);
+    }
     const media = Array.isArray(w.media) ? w.media : [];
     if (media.length === 0 || !media.every((/** @type {string} */ m) => MEDIA.has(m))) {
       errors.push(`${id}: media must be a non-empty subset of the media vocabulary`);

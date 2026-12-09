@@ -13,9 +13,9 @@ This file is the build's living cross-session memory: hot, mutable, and non-cano
 ---
 
 **STATE-SUMMARY**
-- **COMPLETED** — 2026-12-09. Andrew accepted and closed ho-08.4 at `1f01ffd` on local `labs`. Pair gap 0.65, summit cloister half-width 9 px, pink 0.95. Four review passes covered earlier revisions. Andrew accepted the replacement by eye. The ho-08.4 review worktree was removed.
-- **NEXT** — ho-08.45, towns off the summits and fewer buildings.
-- **ACTION ITEMS / BLOCKS** — Ho-08.45 inherits six crowded plates out of 32 and the town-spacing fault on real seed 2226560. At cutover keisaku raises Pink Teaming to 10 and removes Reading Instrument. The tester already models both changes.
+- **COMPLETED** — 2026-12-09. Andrew accepted and closed ho-08.4 at `1f01ffd` on local `labs`. Pair gap 0.65, summit cloister half-width 9 px, pink 0.95. Four review passes covered earlier revisions. Andrew accepted the replacement by eye. The ho-08.4 review worktree was removed. The subsequent catalog ruling keeps Reading Instrument shipped with every edge and plot false. Pink Teaming is 10 in both tester modes.
+- **NEXT** — Approve the draft in `ho-process/hos/ho-08.45-towns-off-the-summits.md` before implementation.
+- **ACTION ITEMS / BLOCKS** — Four current plates crowd the cloister. See ho-08.45 for their seeds and filters. At cutover the projection must retain the shipped entry, all its relationships and Pink Teaming at 10. Preserve Shoshin’s per-work editorial plot flag when replacing the catalog.
 - **PROJECT LIFECYCLE** — dev
 
 ## Later work

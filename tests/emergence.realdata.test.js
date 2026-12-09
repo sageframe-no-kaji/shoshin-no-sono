@@ -36,12 +36,13 @@ describe('emergence over the real corpus', () => {
     const pulse = timeline.world.find((b) => b.kind === 'pulse');
     expect(pulse?.date).toBe('2026-03-21');
     expect(pulse?.ids.sort()).toEqual(['forteller', 'palana']);
-    // the pulse sits at its ordinal slot — after reading-instrument, before glassroom
+    // the pulse sits at its ordinal slot — after the March 4 pair, before glassroom
     const order = timeline.world.map((b) => `${b.kind}:${b.ids.join('+')}`);
-    const ri = order.indexOf('rise:reading-instrument');
+    const march4 = timeline.world.findIndex((b) => b.date === '2026-03-04');
     const pi = order.findIndex((s) => s.startsWith('pulse:'));
     const gl = order.indexOf('rise:glassroom');
-    expect(ri).toBeLessThan(pi);
+    expect(march4).toBeGreaterThanOrEqual(0);
+    expect(march4).toBeLessThan(pi);
     expect(pi).toBeLessThan(gl);
   });
 
@@ -63,10 +64,10 @@ describe('emergence over the real corpus', () => {
     expect(pair?.ids.sort()).toEqual(['judgment-at-scale', 'the-empty-container']);
   });
 
-  it('ends fully emerged — every catalog work present', () => {
+  it('ends fully emerged — every mapped work present', () => {
     const last = finalStep(emergencePlan(timeline));
     if (!last) throw new Error('expected a final step');
     const revealed = new Set([...last.peakScale, ...last.towns]);
-    for (const w of data.works) expect(revealed.has(w.id)).toBe(true);
+    for (const w of data.works) expect(revealed.has(w.id), w.id).toBe(w.id !== 'reading-instrument');
   });
 });

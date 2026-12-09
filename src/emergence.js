@@ -17,7 +17,7 @@
  * read from the catalog. Recorded in ho-process/hos/ho-07.2-emergence-animation.md.
  */
 
-import { isPeak } from './cartographer.js';
+import { isPeak, sampled } from './cartographer.js';
 
 /** @typedef {import('./indexer.js').Work} Work */
 /** @typedef {ReturnType<typeof import('./indexer.js').createIndexer>} Indexer */
@@ -127,6 +127,7 @@ export function buildEmergenceTimeline(indexer) {
       floorIds.push(w.id);
       return; // the ground — never an event
     }
+    if (!sampled(w)) return;
     if (isPeak(w)) {
       worldEvents.push({ date: w.conceived, kind: 'rise', id: w.id, ord });
       if (w.named) worldEvents.push({ date: w.named, kind: 'pulse', id: w.id, ord });

@@ -66,7 +66,7 @@ export const TOWN_DEFAULTS = {
   shoreStandoff: 10, // px the capital stands back from the lake's edge
   riverSeat: 0.5, // 0–1 along its river (spring → mouth) where an arguing essay's town sits
   riverBank: 9, // px the river town stands off the channel
-  // ho-08.4 — the monastery. PROVISIONAL until the by-feel landing (re-made a cloister 2026-12-08).
+  // ho-08.4 — the summit cloister, landed by eye on 2026-12-09.
   monasterySize: 9, // the cloister's half-width in px, on the summit (0 = no monastery)
 };
 

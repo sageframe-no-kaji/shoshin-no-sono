@@ -2,10 +2,11 @@ import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { createIndexer } from '../src/indexer.js';
+import { historicalIndexer } from './fixtures/historical-map.js';
 import { computeField, computeTowns, archipelagoReport, chooseStrip, ARCHIPELAGO, ARCHIPELAGO_NAME } from '../src/cartographer.js';
 import { sinkReach, STRIP } from '../src/archipelago.js';
 import { LANDED_TUNERS, townOptsFor, furnitureReserves } from '../src/landed.js';
-import { modelled, modelInterference, modelPinkTeaming, modelEndeavors, ENDEAVORS, ENDEAVORS_ESSAY } from './fixtures/modelled-catalog.js';
+import { modelled, modelInterference, modelEndeavors, ENDEAVORS, ENDEAVORS_ESSAY } from './fixtures/modelled-catalog.js';
 
 /**
  * The Endeavor Archipelago, proven across seeds (ho-08.3) at the landed dials
@@ -228,7 +229,7 @@ describe('the islands\' dials change the islands and nothing else', () => {
 
 describe('the chain stands where the main land leaves room', () => {
   it('on most seeds the main land is exactly what it is without the archipelago', () => {
-    const base = createIndexer(modelPinkTeaming(modelInterference(real)));
+    const base = createIndexer(modelInterference(real));
     let untouched = 0;
     /** Seeds where only a seated peak differs. @type {number[]} */
     const stepped = [];
@@ -250,7 +251,8 @@ describe('the chain stands where the main land leaves room', () => {
   });
 });
 
-describe('the real catalog, which has no Endeavors, is the map it was before ho-08.3', () => {
+describe('the real catalog on its historical terrain, before ho-08.3', () => {
+  const pinned = historicalIndexer(real);
   // Hashes taken from the code at 8282b50 (the commit before this ho's build),
   // at the landed dials: the heightfield, the peaks, the rivers' cells and the
   // town seats. All eight standing seeds, and two under a filter (review F1: three
@@ -273,17 +275,21 @@ describe('the real catalog, which has no Endeavors, is the map it was before ho-
     // it was, which makes these hashes the proof of that dial's zero as well.
     const dials = Object.fromEntries(Object.entries(LANDED_TUNERS).filter(([k]) => !k.startsWith('island')));
     const opts = { ...townOptsFor(dials), pairGap: 0 };
-    const field = computeField(realIndexer, state, seed, opts);
+    const field = computeField(pinned, state, seed, opts);
     expect(field.archipelago).toBeNull();
-    const towns = computeTowns(realIndexer, state, field, opts);
+    const towns = computeTowns(pinned, state, field, opts);
     const h = createHash('sha256');
     h.update(Buffer.from(field.heightfield.field.buffer));
     h.update(JSON.stringify(field.peaks));
     h.update(JSON.stringify(field.water.rivers.map((r) => r.cells)));
     h.update(JSON.stringify(towns.map((t) => [t.id, t.seat])));
     expect(h.digest('hex').slice(0, 16)).toBe(hash);
-    // And the dials themselves change nothing where there is no archipelago.
-    expect(computeField(realIndexer, state, seed, { ...OPTS, pairGap: 0 }).heightfield.field).toEqual(field.heightfield.field);
+    // The same archipelago dials still have no effect on the current real
+    // catalog, whose terrain now excludes Reading Instrument.
+    const current = computeField(realIndexer, state, seed, opts);
+    expect(current.archipelago).toBeNull();
+    expect(current.peaks.some((p) => p.id === 'reading-instrument')).toBe(false);
+    expect(computeField(realIndexer, state, seed, { ...OPTS, pairGap: 0 }).heightfield.field).toEqual(current.heightfield.field);
   });
 });
 

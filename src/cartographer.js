@@ -138,10 +138,11 @@ export function isPeak(work) {
  * but they do not enter the sampling — no massif, no town, no beacon, no
  * label, no weight in the sea datum or the thresholds. The corpus-floor
  * horizon marker still names where the record begins; the floor works
- * themselves speak from the verso.
+ * themselves speak from the verso. A shipped work can also opt out of the map
+ * with its editorial plot flag. The Indexer still returns its record and edges.
  * @param {Work} work
  */
-const sampled = (work) => work.status !== 'archived';
+export const sampled = (work) => work.status !== 'archived' && work.plot !== false;
 
 /** Peak works the recto samples (archived excluded). @param {Indexer} indexer @returns {Work[]} */
 export function peakWorks(indexer) {
@@ -210,7 +211,7 @@ export function rangeUnits(indexer) {
     summitId: f.peak_id,
     members: indexer
       .familyMembers(f.id)
-      .filter(isPeak)
+      .filter((w) => isPeak(w) && sampled(w))
       .map((w) => ({
         id: w.id,
         importance: w.importance,
@@ -259,7 +260,7 @@ export function rangeMeta(indexer) {
       color: f.color,
       memberIds: indexer
         .familyMembers(f.id)
-        .filter(isPeak)
+        .filter((w) => isPeak(w) && sampled(w))
         .map((w) => w.id),
     }))
     .filter((r) => r.memberIds.length > 0 || indexer.familyChildren(r.id).length > 0);
@@ -530,9 +531,8 @@ export function computeField(indexer, state, seed, opts = {}) {
 
 /**
  * Seat the peaks that belong side by side (ho-08.4), in place. Two edges say
- * so: `paired_with` (twins) and `companion_to` where both ends are peaks (a
- * companion work — Reading Instrument is Pink Teaming's; practitioner,
- * 2026-12-07). For each such edge whose two ends both stand outside every
+ * so: `paired_with` (twins) and `companion_to` where both ends are peaks (for
+ * example, Audiobook-QC and M4Bookmaker). For each such edge whose two ends both stand outside every
  * range, the junior is moved to the clearest seat beside the senior
  * (src/ranges.js `seatBeside`). Every other peak keeps the seat the scatter
  * gave it. The Indexer answers the edges, twins first, each list in id order,

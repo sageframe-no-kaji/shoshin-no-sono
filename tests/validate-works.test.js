@@ -59,6 +59,11 @@ describe('validateWorks catches corruption', () => {
     expect(errors.join('\n')).toContain('unknown relationship type');
   });
 
+  it('rejects a non-boolean plot setting', () => {
+    const errors = corrupt((d) => (d.works[0].plot = 'false'));
+    expect(errors.join('\n')).toContain('plot must be a boolean');
+  });
+
   it('unknown status', () => {
     const errors = corrupt((d) => (d.works[0].status = 'demonstrating'));
     expect(errors.join('\n')).toContain('unknown status');

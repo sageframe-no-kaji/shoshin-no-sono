@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createIndexer } from '../src/indexer.js';
+import { historicalIndexer } from './fixtures/historical-map.js';
 import { computeField, computeTowns, LAKE_ANCHOR, CAPITAL } from '../src/cartographer.js';
 import { isWet, seaCells, drainage, COAST_FRACTION, FALL_TOLERANCE, BED_STRETCH } from '../src/hydrology.js';
 import { smoothRiver } from '../src/river-map.js';
@@ -48,7 +49,7 @@ const built = new Map();
  * @returns {import('../src/cartographer.js').CartographyField}
  */
 function builtField(indexer, state, seed, which) {
-  const key = `${which}|${CATALOGS.findIndex((c) => c.indexer === indexer)}|${seed}|${JSON.stringify(state)}`;
+  const key = `${which}|${proofIndexers.indexOf(indexer)}|${seed}|${JSON.stringify(state)}`;
   let field = built.get(key);
   if (!field) {
     field = computeField(indexer, state, seed, {
@@ -98,9 +99,9 @@ const real = JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 
  * terrain — so they stay on the terrain they were pinned to, while the
  * general proofs run on the grown model.
  */
-const PINNED = createIndexer(modelInterference(real));
+const PINNED = historicalIndexer(modelInterference(real));
 /** The real catalog for the pinned plates of the real catalog (the bed-stretch seeds): like PINNED, built with the pair unseated. */
-const PINNED_REAL = createIndexer(real);
+const PINNED_REAL = historicalIndexer(real);
 
 const CATALOGS = [
   { name: 'the catalog as it stands', indexer: createIndexer(real) },
@@ -108,6 +109,7 @@ const CATALOGS = [
   // ho-08.3 the Endeavors works — three, as keisaku's projection lists them — with one essay on them.
   { name: 'the catalog with the Interference range and the Endeavors modelled', indexer: createIndexer(modelled(real)) },
 ];
+const proofIndexers = [...CATALOGS.map((c) => c.indexer), PINNED, PINNED_REAL];
 
 /**
  * How far the ground climbs along a drawn line — the whole line, between its
@@ -762,6 +764,7 @@ describe.each(CATALOGS)('the water, proven across seeds — $name', ({ indexer }
   describe.each(SEEDS)('seed %i', (seed) => {
     it('rivers fall to water, summits and towns stay dry, the lake stands under the range, no two towns coincide', () => {
       const { field, lake } = prove(indexer, NEUTRAL, seed);
+      expect(field.peaks.some((p) => p.id === 'reading-instrument')).toBe(false);
       // The lake draws on every seed, in the ring under the anchor summit.
       expect(lake, `no lake on seed ${seed}`).toBeDefined();
       const anchor = field.peaks.find((p) => p.id === LAKE_ANCHOR);
