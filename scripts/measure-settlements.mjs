@@ -12,6 +12,8 @@
  *   node scripts/measure-settlements.mjs --members 3     # the modelled catalog with three members
  *   node scripts/measure-settlements.mjs --set density=1 --set summitClear=0
  *   node scripts/measure-settlements.mjs --before        # the towns as they stood before ho-08.45 (BEFORE_SUMMITS)
+ *   node scripts/measure-settlements.mjs --capital       # the capital, plate by plate: buildings drawn with the summit
+ *                                                        # rule off and on, houses not built and landmarks moved
  *   node scripts/measure-settlements.mjs --island        # the island town, plate by plate: the island's dry ground,
  *                                                        # the most clearance one building could have, and what is built
  *   node scripts/measure-settlements.mjs --seed 2226560 --pinned   # one seed; real catalog unseated (pair gap 0)
@@ -165,8 +167,8 @@ function island() {
   }
 }
 
-/** @type {{ buildings: number[], settlements: number[], nearSummits: number, crowded: number, plates: number, worstGap: number, exceptions: Record<string, number>, trimmedHouses: number }} */
-const totals = { buildings: [0, 0, 0, 0], settlements: [0, 0, 0, 0], nearSummits: 0, crowded: 0, plates: 0, worstGap: Infinity, exceptions: {}, trimmedHouses: 0 };
+/** @type {{ buildings: number[], settlements: number[], nearSummits: number, crowded: number, plates: number, worstGap: number, exceptions: Record<string, number>, trimmedHouses: number, movedLandmarks: number, byHold: Record<string, number> }} */
+const totals = { buildings: [0, 0, 0, 0], settlements: [0, 0, 0, 0], nearSummits: 0, crowded: 0, plates: 0, worstGap: Infinity, exceptions: {}, trimmedHouses: 0, movedLandmarks: 0, byHold: {} };
 /** @type {string[]} */
 const rows = [];
 for (const { name, indexer } of catalogs) {
@@ -219,6 +221,20 @@ for (const { name, indexer } of catalogs) {
       const crowded = monasteries.filter((m) => m.crowded).map((m) => m.id);
       for (const e of exceptions) totals.exceptions[e.kind] = (totals.exceptions[e.kind] ?? 0) + 1;
       totals.trimmedHouses += exceptions.filter((e) => e.kind === 'trimmed').reduce((n, e) => n + (e.count ?? 0), 0);
+      totals.movedLandmarks += exceptions.filter((e) => e.kind === 'trimmed').reduce((n, e) => n + (e.landmarks ?? 0), 0);
+      for (const e of exceptions.filter((x) => x.kind === 'trimmed')) {
+        const k = e.hold === 'capital' ? 'capital' : 'others';
+        totals.byHold[k] = (totals.byHold[k] ?? 0) + (e.count ?? 0);
+      }
+      if (args.includes('--capital')) {
+        const off = computeSettlements(indexer, state, field, { ...OPTS, summitClear: 0, townCeiling: 1 }).towns;
+        const drawn = (/** @type {typeof towns} */ ts) => ts.filter((t) => t.town === 'constructive-interference').flatMap((t) => t.blocks);
+        const e = exceptions.find((x) => x.kind === 'trimmed' && x.town === 'constructive-interference');
+        rows.push(
+          `    capital: ${drawn(off).length} buildings drawn with the summit rule off, ${drawn(towns).length} with it on ` +
+            `(${drawn(towns).filter((b) => b.terra).length} landmarks); ${e?.count ?? 0} houses not built, ${e?.landmarks ?? 0} landmarks moved off a summit`,
+        );
+      }
       totals.plates++;
       totals.nearSummits += near.length;
       totals.crowded += crowded.length;
@@ -235,7 +251,12 @@ for (const { name, indexer } of catalogs) {
         for (const n of near) rows.push(`    near: ${n}`);
         for (const h of high) rows.push(`    high: ${h}`);
         for (const e of exceptions) {
-          const what = e.kind === 'trimmed' ? `${e.count} houses` : e.kind === 'over-ceiling' ? `at ${e.height?.toFixed(2)}` : `${e.summit}${e.clear != null ? ` ${e.clear.toFixed(2)}px` : ''}`;
+          const what =
+            e.kind === 'trimmed'
+              ? `${e.count} houses not built, ${e.landmarks ?? 0} landmarks moved`
+              : e.kind === 'over-ceiling'
+                ? `at ${e.height?.toFixed(2)}`
+                : `${e.summit}${e.clear != null ? ` ${e.clear.toFixed(2)}px` : ''}`;
           rows.push(`    exception: ${e.kind} ${e.town} (${e.hold}, ${e.stage}) ${what}`);
         }
       }
@@ -249,4 +270,7 @@ console.log(
   `TOTAL ${totals.plates} plates: buildings ${totals.buildings.join('/')} (= ${totals.buildings.reduce((a, b) => a + b, 0)}), ` +
     `settlements ${totals.settlements.join('/')}, near summits ${totals.nearSummits}, closest ${totals.worstGap.toFixed(1)}px, crowded cloisters ${totals.crowded}`,
 );
-console.log(`EXCEPTIONS ${JSON.stringify(totals.exceptions)}; houses not built on a summit ${totals.trimmedHouses}`);
+console.log(
+  `EXCEPTIONS ${JSON.stringify(totals.exceptions)}; houses not built on a summit ${totals.trimmedHouses} ` +
+    `(capital ${totals.byHold.capital ?? 0}, others ${totals.byHold.others ?? 0}); landmarks moved off a summit ${totals.movedLandmarks}`,
+);

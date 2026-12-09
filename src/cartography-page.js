@@ -345,12 +345,22 @@ const renderSummitsOut = (exceptions) => {
     el.textContent = '';
     return;
   }
-  const why = { seat: 'no clear seat within reach', spacing: 'moved there by town spacing' };
+  const why = {
+    fixed: 'the capital keeps its shore',
+    'no-seat': 'no clear seat within the farthest move',
+    budget: 'the search ran out of tries before finding a clear seat',
+    spacing: 'moved there by town spacing',
+  };
   const lines = exceptions.map((e) => {
     if (e.kind === 'one-building') return `${e.town}: one building on its island, ${(e.clear ?? 0).toFixed(1)} px off ${e.summit} (PROVISIONAL)`;
-    if (e.kind === 'waived') return `${e.town}: no room on its island — ${e.summit}'s summit not kept clear`;
-    if (e.kind === 'trimmed') return `${e.town} (${e.hold}): ${e.count} house${e.count === 1 ? '' : 's'} not built on a summit — ${e.hold === 'capital' ? 'the capital keeps its shore' : why[e.stage]}`;
-    return `${e.town} (${e.hold}): seat at ${(e.height ?? 0).toFixed(2)} of its mountain, over the ceiling — ${e.hold === 'capital' ? 'the capital keeps its shore' : why[e.stage]}`;
+    if (e.kind === 'waived') return `${e.town}: no seat on its island within reach clears ${e.summit} — its house stands ${(e.clear ?? 0).toFixed(1)} px off the summit${e.glow ? '' : ', on the beacon glow'} (PROVISIONAL)`;
+    if (e.kind === 'no-ground') return `${e.town}: NO dry ground on its island for its house — drawn without a building`;
+    if (e.kind === 'trimmed') {
+      const houses = e.count ? `${e.count} house${e.count === 1 ? '' : 's'} not built` : '';
+      const marks = e.landmarks ? `${e.landmarks} landmark${e.landmarks === 1 ? '' : 's'} moved` : '';
+      return `${e.town} (${e.hold}): ${[houses, marks].filter(Boolean).join(' and ')} off a summit — ${why[e.stage]}`;
+    }
+    return `${e.town} (${e.hold}): seat at ${(e.height ?? 0).toFixed(2)} of its mountain, over the ceiling — ${why[e.stage]}`;
   });
   el.textContent = `summits: ${lines.length ? lines.join(' — ') : 'every summit clear, every seat under the ceiling'}`;
 };

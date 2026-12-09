@@ -745,7 +745,7 @@ const KEEP_OUT_STANDOFF = 12;
  * (ho-08.45) — the true look, after the cheap one has passed a seat. A bound
  * on the work, not a visual constant: past it the best seat seen is taken.
  */
-const SUMMIT_TRIES = 160;
+const SUMMIT_TRIES = 3000;
 
 /** The most places town spacing tries for a settlement the summit rule turns down (ho-08.45) — a bound on the work. */
 const SPACED_TRIES = 12;
@@ -1195,16 +1195,21 @@ export function computeTowns(indexer, state, field, opts = {}) {
  * @typedef {Object} CartographySummitException Where the summit rule gave way for one settlement (ho-08.45).
  * @property {string} town the settlement's lead
  * @property {string[]} members every writing in it
- * @property {'one-building' | 'waived' | 'trimmed' | 'over-ceiling'} kind `one-building`: an island's town, with
- *   no room on its island for the full clearance, stands as one building on a dry flank, off the beacon, `clear` px
- *   off its island's own `summit` — the most the island allows; `waived`: not even that — it keeps its ho-08.3
- *   seat and its island's `summit` is not kept clear of it; `trimmed`: `count` houses that would stand on a summit
- *   are not built; `over-ceiling`: its seat stands at `height` of its mountain
+ * @property {'one-building' | 'waived' | 'no-ground' | 'trimmed' | 'over-ceiling'} kind `one-building`: an island's
+ *   town, with no room on its island for the full clearance, stands as one building on a dry flank, off the beacon
+ *   glow, `clear` px off its island's own `summit` — the most the island allows in reach (PROVISIONAL); `waived`:
+ *   no such seat in reach — it keeps its seat, its one house stands on the nearest dry ground of its island, `clear`
+ *   px off the `summit`, off the glow if `glow`; `no-ground`: not even that — no ground of its island holds its
+ *   house dry, and it has no building; `trimmed`: in the settlement as drawn, `count` houses that stood dry were
+ *   not built because they stood on a summit, and `landmarks` landmarks were moved off one (review F5: counted
+ *   where it happens); `over-ceiling`: its seat stands at `height` of its mountain
  * @property {'capital' | 'island' | 'river' | 'beside' | 'free'} hold what kept the settlement where it is — its
  *   shore, its island, its river's bank, its ring beside the capital, or nothing
- * @property {'seat' | 'spacing'} stage `seat`: no seat that clears turned up within the `summitShift` dial (the
- *   capital is never moved); `spacing`: it was clear, and town spacing moved it for a neighbour
- * @property {string} [summit] @property {number} [count] @property {number} [height] @property {number} [clear]
+ * @property {'fixed' | 'no-seat' | 'budget' | 'spacing'} stage `fixed`: the capital, never moved; `no-seat`: every
+ *   seat within the `summitShift` dial was tried and none clears (review F1); `budget`: the bounded search ran out
+ *   of tries first — a seat may exist; `spacing`: town spacing moved it from the seat the search gave it
+ * @property {string} [summit] @property {number} [count] @property {number} [landmarks] @property {number} [height]
+ * @property {number} [clear] @property {boolean} [glow]
  */
 
 /**
@@ -1513,7 +1518,7 @@ export function computeSettlements(indexer, state, field, opts = {}) {
    * A relief from the rule for one settlement and one summit: that summit is
    * kept `clear` px off instead of `summitClear` (an island's town, where its
    * island has no room — see offTheSummit).
-   * @typedef {{ summit: Pt, clear: number, reached?: number }} Relief
+   * @typedef {{ summit: Pt, clear: number, reached?: number, glow?: boolean }} Relief
    */
   /** The clearance a summit is kept. @param {Pt} s @param {Relief | null} relief */
   const clearOf = (s, relief) => (relief && s === relief.summit ? relief.clear : o.summitClear);
@@ -1541,14 +1546,17 @@ export function computeSettlements(indexer, state, field, opts = {}) {
     if (!(o.summitClear > 0) || blocks.length === 0) return 0;
     let far = 0;
     for (const b of blocks) far = Math.max(far, Math.hypot(b.x, b.y) + reachOf(b));
-    const near = summits.filter((s) => (s.x - seat.x) ** 2 + (s.y - seat.y) ** 2 < (far + clearOf(s, relief)) ** 2);
+    const near = summits.filter((s) => far + clearOf(s, relief) > 0 && (s.x - seat.x) ** 2 + (s.y - seat.y) ** 2 < (far + clearOf(s, relief)) ** 2);
     if (near.length === 0) return 0;
     let n = 0;
     for (const b of blocks) {
       const x = seat.x + b.x;
       const y = seat.y + b.y;
       const r = reachOf(b);
-      if (near.some((s) => (s.x - x) ** 2 + (s.y - y) ** 2 < (r + clearOf(s, relief)) ** 2)) n++;
+      if (near.some((s) => {
+        const need = r + clearOf(s, relief);
+        return need > 0 && (s.x - x) ** 2 + (s.y - y) ** 2 < need * need;
+      })) n++;
     }
     return n;
   };
@@ -1569,9 +1577,10 @@ export function computeSettlements(indexer, state, field, opts = {}) {
 
   /**
    * Move a building to the nearest ground it may stand on — dry, and off the
-   * summits (`may`) — clear of the buildings in `clear`. It stays where it
-   * is if none turns up.
-   * @param {Block} b town-local @param {Pt} seat @param {Block[]} [clear] @param {Stands} [may] @returns {Block}
+   * summits (`may`) — clear of the buildings in `clear`. Null where none
+   * turns up (ho-08.45 review F4: it used to hand back the building where it
+   * stood, in the water or not).
+   * @param {Block} b town-local @param {Pt} seat @param {Block[]} [clear] @param {Stands} [may] @returns {Block | null}
    */
   const moveDry = (b, seat, clear = [], may = stands) => {
     for (let r = 0; r <= 160; r += 2) {
@@ -1582,8 +1591,15 @@ export function computeSettlements(indexer, state, field, opts = {}) {
         if (may(to, seat) && !clear.some((c) => blocksOverlap(c, to))) return to;
       }
     }
-    return b;
+    return null;
   };
+  /**
+   * What the summits cost one laying-out of a settlement (ho-08.45 review F5):
+   * houses that stood dry and were not built because they stood on a summit,
+   * and landmarks moved off one — counted where it happens, not guessed
+   * from a shape on the way.
+   * @typedef {{ houses: number, landmarks: number }} Tally
+   */
   /**
    * A settlement's buildings with none in the water and none on a summit
    * (ho-08.45): a house that would stand there is not built; a landmark is
@@ -1592,24 +1608,36 @@ export function computeSettlements(indexer, state, field, opts = {}) {
    * vanishes: one that lost every building is given one back, on the nearest
    * such ground to its seat. `may` is what a building must satisfy (by
    * default dry and off the summits).
-   * @param {Block[]} blocks town-local @param {Pt} seat @param {Stands} [may] @returns {Block[]}
+   * A landmark or a given-back building for which no such ground turns up
+   * is not drawn: nothing is ever drawn in water (review F4).
+   * @param {Block[]} blocks town-local @param {Pt} seat @param {Stands} [may] @param {Tally} [tally] what the summits cost, added to
+   * @returns {Block[]}
    */
-  const keepDry = (blocks, seat, may = stands) => {
+  const keepDry = (blocks, seat, may = stands, tally) => {
     /** @type {Block[]} */
     let out = [];
     for (const b of blocks) {
       if (may(b, seat)) {
         out.push(b);
-      } else if (b.terra) {
+        continue;
+      }
+      const summitOnly = tally && standsDry(b, seat);
+      if (b.terra) {
         const moved = moveDry(b, seat, out.filter((x) => x.terra), may);
+        if (!moved) continue;
+        if (summitOnly) tally.landmarks++;
         out = out.filter((x) => x.terra || !blocksOverlap(x, moved));
         out.push(moved);
+      } else if (summitOnly) {
+        tally.houses++;
       }
     }
     // (A landmark moved onto houses later in the list clears those too.)
     const landmarks = out.filter((x) => x.terra && !blocks.includes(x));
     out = out.filter((x) => x.terra || !landmarks.some((m) => blocksOverlap(x, m)));
-    return out.length > 0 || blocks.length === 0 ? out : [moveDry({ ...blocks[0], x: 0, y: 0 }, seat, [], may)];
+    if (out.length > 0 || blocks.length === 0) return out;
+    const given = moveDry({ ...blocks[0], x: 0, y: 0 }, seat, [], may);
+    return given ? [given] : [];
   };
 
   const group = clusterSeats(seatList, o.boroughGap);
@@ -1657,42 +1685,53 @@ export function computeSettlements(indexer, state, field, opts = {}) {
   /** Its buildings warped to the ground at a seat, kept out of the water — the summits not yet asked. @param {number} g @param {Pt} at */
   const shapeAt = (g, at) => keepDry(warpedAt(g, at), at, standsDry);
   /**
-   * How many of its buildings, warped to the ground at a seat and kept out
-   * of the water, would stand on a summit. The water is asked only where the
-   * warped buildings come near one: keeping out of the water only takes
-   * houses away (a landmark it moves is asked again when it is built).
-   * @param {number} g @param {Pt} at @param {Relief | null} [waive] @param {number} [enough] past this the exact count is not needed
+   * How many of its buildings, warped to the ground at a seat, would stand
+   * on a summit: every landmark that does (it would be moved) and every house
+   * that does and stands dry (one in the water is not built anyway). The
+   * water is asked only of the buildings on a summit.
+   * @param {number} g @param {Pt} at @param {Relief | null} [relief]
    */
-  const summitCount = (g, at, waive = null, enough = Infinity) => {
-    const warped = warpedAt(g, at);
-    const n = onSummits(warped, at, waive);
-    return n === 0 || n > enough ? n : onSummits(keepDry(warped, at, standsDry), at, waive);
+  const summitCost = (g, at, relief = null) => {
+    let n = 0;
+    for (const b of warpedAt(g, at)) if (!offSummits(b, at, relief) && (b.terra || standsDry(b, at))) n++;
+    return n;
   };
 
   /**
    * Off the summits and down the mountain (ho-08.45). A settlement whose
    * buildings, grown and warped to the ground at its seat, come too near a
    * summit — or whose seat stands over the ceiling on its own mountain — is
-   * moved to the nearest seat that is neither, lower ground first: within
-   * `summitShift` of its seat, on ground it may be seated on. It keeps to
-   * what holds it: the capital never moves (its shore); a river town slides
-   * along its bank; a town beside the capital keeps to its ring round it;
-   * an island's town keeps to its island. Where no such seat turns up it
-   * takes the one with the fewest buildings on a summit — those few are not
-   * built (keepDry) — and the seat it had where none is better.
+   * moved to the nearest seat that is neither, within `summitShift` of its
+   * seat, on ground it may be seated on, lower ground first. It keeps to what
+   * holds it: the capital never moves (its shore); a river town slides along
+   * its bank; a town beside the capital keeps to its ring round it; an
+   * island's town keeps to its island. No seat it moves to stands nearer
+   * another settlement's seat than the merge gap (`others`: ho-08.2 —
+   * settlements are never seated on one another; which writings are
+   * boroughs of which is settled before this).
    *
-   * An island is small. Where no seat on it clears its own summit, its
-   * town stays on its island as one building (`islandHamlet`): on a dry
-   * flank, off the summit's beacon glow, as far from the summit as the
-   * island allows; that one summit is kept only the clearance reached
-   * (`relieved`). Every other summit is kept the full clearance. Where the
-   * island has no such ground at all, the town keeps the seat ho-08.3 gave
-   * it and its summit is not kept clear of it. PROVISIONAL (ho-08.45): one
-   * building against a full waiver is the practitioner's ruling, still open.
+   * Every candidate is judged by its buildings warped to the ground there
+   * (review F1: a cheap look at the home shape carried over used to turn
+   * good seats down), and only seats under the ceiling are spent on first
+   * (review F1: seats over it used to spend the search). The search is
+   * bounded (`SUMMIT_TRIES` seats warped to); `searched` records whether it
+   * tried every seat in reach or ran out.
    *
-   * No seat it moves to stands nearer another settlement's seat than the
-   * merge gap (`others`: ho-08.2 — settlements are never seated on one
-   * another; which writings are boroughs of which is settled before this).
+   * Where no seat is clear and under the ceiling: the clear seat over it
+   * standing lowest on its mountain; failing that, the seat with the fewest
+   * buildings on a summit (those houses are not built — keepDry); the seat
+   * it had where none is better.
+   *
+   * An island is small. Where no seat on it within reach clears its own
+   * summit, its town stays on its island as one building (`islandHamlet`):
+   * on a dry flank, off the summit's beacon glow, as far from the summit as
+   * the island allows within reach, under the ceiling where it can be; that
+   * one summit is kept only the clearance reached (`relieved`). Every other
+   * summit is kept the full clearance. Where there is no such seat in reach,
+   * the town keeps its seat and its one house stands on the nearest dry
+   * ground of its island (`islandHouse`), and that summit is waived.
+   * PROVISIONAL (ho-08.45): one building against a full waiver is the
+   * practitioner's ruling, still open.
    * @param {number} g @param {Pt} home @param {Pt[]} others every other settlement's seat as it now stands
    * @returns {Pt}
    */
@@ -1715,105 +1754,187 @@ export function computeSettlements(indexer, state, field, opts = {}) {
       }
       return buildable(p) ? p : null;
     };
-    const here = shapeAt(g, home);
     /**
-     * An island's town at a seat is clear only as it will be built — dry and
-     * off the summits, a building given back where none is left — and with
-     * every building on its island.
+     * Is the settlement clear at a seat? An island's town only as it will be
+     * built — dry and off the summits, a building given back where none is
+     * left — with every building on its island.
      * @param {Pt} at
      */
-    const builtOnIsland = (at) => {
+    const clearAt = (at) => {
+      if (!isl) return summitCost(g, at) === 0;
       const built = keepDry(warpedAt(g, at), at, stands);
-      return built.length > 0 && onSummits(built, at) === 0 && built.every((b) => reach({ x: at.x + b.x, y: at.y + b.y }, /** @type {Pt} */ (isl)) < /** @type {import('./archipelago.js').Island} */ (isl).reach);
+      return built.length > 0 && onSummits(built, at) === 0 && built.every((b) => reach({ x: at.x + b.x, y: at.y + b.y }, isl) < isl.reach);
     };
-    let best = { at: home, n: onSummits(here, home), ceiled: underCeiling(home) };
-    if (isl ? builtOnIsland(home) : best.n === 0 && best.ceiled) return home;
-    // An island's town: clear of its own summit somewhere on the island, or one building as far off it as there is room.
-    const ownSummit = isl ? summits[peaks.findIndex((pk) => pk.id === isl.id)] : null;
-    if (isl && ownSummit) best.ceiled = true; // (an island is all mountain: the ceiling is not asked of it)
+    const homeCeiled = underCeiling(home);
+    if (homeCeiled && clearAt(home)) return home;
+
+    // Every seat in reach, nearest first.
     const low = sampleField(hf, home.x, home.y);
-    let exact = 0;
-    for (const lower of [true, false]) {
-      const seen = new Set();
-      for (let r = 2; r <= o.summitShift && exact < SUMMIT_TRIES; r += 2) {
-        const steps = Math.max(8, Math.round((Math.PI * r) / 2));
-        for (let q = 0; q < steps && exact < SUMMIT_TRIES; q++) {
-          const a = (q / steps) * 2 * Math.PI;
-          const at = rail({ x: home.x + Math.cos(a) * r, y: home.y + Math.sin(a) * r });
-          if (!at || reach(at, home) > o.summitShift || others.some((q) => reach(at, q) < o.boroughGap)) continue;
-          const key = `${Math.round(at.x * 2)},${Math.round(at.y * 2)}`;
-          if (seen.has(key)) continue;
-          seen.add(key);
-          if (lower && !isl && sampleField(hf, at.x, at.y) > low) continue;
-          const ceiled = isl ? true : underCeiling(at);
-          if (!ceiled && best.ceiled) continue;
-          // The cheap look first — the buildings as they stand at home, carried here — then the true one.
-          if (onSummits(here, at) > best.n) continue;
-          const n = summitCount(g, at, null, best.n);
-          exact++;
-          if (isl) {
-            if (builtOnIsland(at)) return at;
-            continue;
-          }
-          if (n === 0 && ceiled) return at;
-          if ((ceiled && !best.ceiled) || n < best.n) best = { at, n, ceiled };
+    /** @type {{ at: Pt, lower: boolean, ceiled: boolean }[]} */
+    const cands = [];
+    const seen = new Set();
+    for (let r = 2; r <= o.summitShift; r += 2) {
+      const steps = Math.max(8, Math.round((Math.PI * r) / 2));
+      for (let q = 0; q < steps; q++) {
+        const a = (q / steps) * 2 * Math.PI;
+        const at = rail({ x: home.x + Math.cos(a) * r, y: home.y + Math.sin(a) * r });
+        if (!at || reach(at, home) > o.summitShift || others.some((p) => reach(at, p) < o.boroughGap)) continue;
+        const key = `${Math.round(at.x * 2)},${Math.round(at.y * 2)}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        cands.push({ at, lower: sampleField(hf, at.x, at.y) <= low, ceiled: underCeiling(at) });
+      }
+    }
+    let tries = 0;
+    /** Warp to a seat, within the bound. @param {Pt} at @returns {number | null} buildings on a summit, or null with the bound spent */
+    const cost = (at) => {
+      if (tries >= SUMMIT_TRIES) return null;
+      tries++;
+      return isl ? (clearAt(at) ? 0 : 1) : summitCost(g, at);
+    };
+    let best = { at: home, n: isl ? (clearAt(home) ? 0 : 1) : summitCost(g, home), ceiled: homeCeiled };
+    /** @type {{ at: Pt, lower: boolean, ceiled: boolean }[]} */
+    const firstLower = isl ? [] : cands.filter((c) => c.ceiled && c.lower);
+    const thenHigher = cands.filter((c) => c.ceiled && (isl || !c.lower));
+    let spent = false;
+    for (const c of [...firstLower, ...thenHigher]) {
+      const n = cost(c.at);
+      if (n === null) {
+        spent = true;
+        break;
+      }
+      if (n === 0) return c.at;
+      if (!best.ceiled || n < best.n) best = { at: c.at, n, ceiled: true };
+    }
+    // No clear seat under the ceiling: a clear seat over it, the lowest first.
+    if (best.n > 0 && !isl) {
+      const over = cands.filter((c) => !c.ceiled).sort((p, q) => sampleField(hf, p.at.x, p.at.y) - sampleField(hf, q.at.x, q.at.y));
+      for (const c of over) {
+        if (best.n === 0 && sampleField(hf, c.at.x, c.at.y) >= sampleField(hf, best.at.x, best.at.y)) break;
+        const n = cost(c.at);
+        if (n === null) {
+          spent = true;
+          break;
+        }
+        if (n === 0) {
+          best = { at: c.at, n: 0, ceiled: false };
+          break;
         }
       }
     }
-    if (isl && ownSummit) {
-      const hamlet = islandHamlet(g, isl, ownSummit);
+    searched.set(g, spent ? 'budget' : 'all');
+    if (isl) {
+      const own = summits[peaks.findIndex((pk) => pk.id === isl.id)];
+      const hamlet = islandHamlet(g, isl, own, home);
       if (hamlet) {
         plans[g].grown = { blocks: [hamlet.block], extent: blocksExtent([hamlet.block]) };
         // (A hair under what was reached, so the building it was reached with stands.)
-        relieved.set(g, { summit: ownSummit, clear: hamlet.clear - 1e-6, reached: hamlet.clear });
+        relieved.set(g, { summit: own, clear: hamlet.clear - 1e-6, reached: hamlet.clear });
         return hamlet.at;
       }
-      relieved.set(g, { summit: ownSummit, clear: -Infinity });
+      const house = islandHouse(g, isl, own, home);
+      if (house) plans[g].grown = { blocks: [house.block], extent: blocksExtent([house.block]) };
+      relieved.set(g, { summit: own, clear: -Infinity, reached: house?.clear, glow: house?.glow });
       return home;
     }
     return best.at;
   };
+  /** Whether each settlement's search tried every seat in reach (`all`) or ran out of tries (`budget`). @type {Map<number, 'all' | 'budget'>} */
+  const searched = new Map();
   /**
-   * An island town as one building, on the ground of its own island that
-   * stands it farthest from the summit (see offTheSummit): its one building
-   * — the settlement's first, turned whichever way of twelve lets it stand —
-   * with its whole footprint dry, off the summit's beacon glow (the bright
-   * middle disc, by the beacon dials the page draws it with: ho-08.4's
-   * measure, review N4), and the full clearance off every other summit. The
-   * clearance reached is the distance from the summit to the building's
-   * drawn reach, the rule's own measure. Null where the island has no such
-   * ground.
-   * @param {number} g @param {import('./archipelago.js').Island} isl @param {Pt} summit
-   * @returns {{ at: Pt, block: Block, clear: number } | null}
+   * The beacon glow of a summit, by the beacon dials the page draws it with.
+   * @param {Pt} summit
    */
-  const islandHamlet = (g, isl, summit) => {
-    const peak = peaks[summits.indexOf(summit)];
-    const glow = beaconRadii(peak.importance, {
+  const glowOf = (summit) =>
+    beaconRadii(peaks[summits.indexOf(summit)].importance, {
       beaconOpacity: opts.beaconOpacity ?? 1,
       beaconImportance: opts.beaconImportance ?? 0,
     }).glow;
-    // Its smallest house: the one that stands farthest out on a small island.
-    const first = plans[g].grown.blocks.reduce((s, b) => (b.w * b.h < s.w * s.h ? b : s));
+  /** Its smallest house: the one that stands farthest out on a small island. @param {number} g */
+  const smallestHouse = (g) => plans[g].grown.blocks.reduce((s, b) => (b.w * b.h < s.w * s.h ? b : s));
+  /**
+   * An island town as one building, seated on it (see offTheSummit): the
+   * seat within `summitShift` of its own that stands it farthest from the
+   * summit — under the ceiling where any is — its smallest house there,
+   * turned whichever way of twelve lets it stand, with its whole footprint
+   * dry, off the summit's beacon glow (the bright middle disc: ho-08.4's
+   * measure, review N4), and the full clearance off every other summit. The
+   * clearance reached is the distance from the summit to the building's
+   * drawn reach, the rule's own measure. Null where the island has no such
+   * seat in reach.
+   * @param {number} g @param {import('./archipelago.js').Island} isl @param {Pt} summit @param {Pt} home
+   * @returns {{ at: Pt, block: Block, clear: number, ceiled: boolean } | null}
+   */
+  const islandHamlet = (g, isl, summit, home) => {
+    const glow = glowOf(summit);
+    const first = smallestHouse(g);
     const others = { summit, clear: -Infinity };
+    /** @type {{ at: Pt, block: Block, clear: number, ceiled: boolean } | null} */
+    let over = null;
     for (let r = isl.reach; r >= 0; r -= 0.25) {
       const steps = Math.max(8, Math.round(4 * Math.PI * r));
       for (let q = 0; q < steps; q++) {
         const a = (q / steps) * 2 * Math.PI;
         const at = { x: summit.x + Math.cos(a) * r, y: summit.y + Math.sin(a) * r };
-        if (reach(at, isl) >= isl.reach || !dry(at)) continue;
-        // The slope turns a building to its contour (deform); it is set so it stands turned `turn`.
+        if (reach(at, home) > o.summitShift || reach(at, isl) >= isl.reach || !dry(at)) continue;
+        const ceiled = underCeiling(at);
+        if (!ceiled && over) continue;
+        // The slope turns a building to its contour (deform) by the same angle whatever its own, and
+        // leaves one at the seat where it is: it is set so it stands turned `turn`.
         const along = deform([{ ...first, x: 0, y: 0, a: 0 }], hf, at, opts)[0].a;
         for (let turn = 0; turn < 180; turn += 15) {
           const one = { ...first, x: 0, y: 0, a: turn - along };
-          const [b] = deform([one], hf, at, opts);
+          const b = { ...first, x: 0, y: 0, a: turn };
           if (!standsDry(b, at)) continue;
           if (footprintGap({ ...b, x: at.x + b.x, y: at.y + b.y }, blockScale, [summit]) < glow) continue;
           if (!offSummits(b, at, others)) continue;
-          return { at, block: one, clear: Math.hypot(at.x + b.x - summit.x, at.y + b.y - summit.y) - reachOf(b) };
+          const found = { at, block: one, clear: Math.hypot(at.x + b.x - summit.x, at.y + b.y - summit.y) - reachOf(b), ceiled };
+          if (ceiled) return found;
+          over = found;
+          break;
         }
       }
     }
-    return null;
+    return over;
+  };
+  /**
+   * An island town held to its seat (see offTheSummit), its summit waived:
+   * its smallest house on the nearest ground of its island to the seat where
+   * the whole footprint stands dry, off the beacon glow where it can be, the
+   * full clearance off every other summit — turned whichever way of twelve
+   * lets it stand. Null where no ground of the island holds it dry (then it
+   * has no building, and the readout says so: the owner's question).
+   * @param {number} g @param {import('./archipelago.js').Island} isl @param {Pt} summit @param {Pt} home
+   * @returns {{ block: Block, clear: number, glow: boolean } | null}
+   */
+  const islandHouse = (g, isl, summit, home) => {
+    const glow = glowOf(summit);
+    const first = smallestHouse(g);
+    const others = { summit, clear: -Infinity };
+    /** @type {{ block: Block, clear: number, glow: boolean } | null} */
+    let onGlow = null;
+    for (let r = 0; r <= 2 * isl.reach; r += 0.25) {
+      const steps = r === 0 ? 1 : Math.max(8, Math.round(4 * Math.PI * r));
+      for (let q = 0; q < steps; q++) {
+        const a = (q / steps) * 2 * Math.PI;
+        const spot = { x: home.x + Math.cos(a) * r, y: home.y + Math.sin(a) * r };
+        if (reach(spot, isl) >= isl.reach) continue;
+        // Where the slope at the seat carries a building set here (deform): its place does not depend
+        // on its angle, and its angle is turned by the same amount whatever it was.
+        const probe = { ...first, x: spot.x - home.x, y: spot.y - home.y, a: 0 };
+        const [warped] = deform([probe], hf, home, opts);
+        const at = { x: home.x + warped.x, y: home.y + warped.y };
+        if (reach(at, isl) >= isl.reach || !dry(at)) continue;
+        for (let turn = 0; turn < 180; turn += 15) {
+          const b = { ...warped, a: turn };
+          if (!standsDry(b, home) || !offSummits(b, home, others)) continue;
+          const found = { block: { ...probe, a: turn - warped.a }, clear: reach(at, summit) - reachOf(b), glow: true };
+          if (footprintGap({ ...b, ...at }, blockScale, [summit]) >= glow) return found;
+          onGlow ??= { ...found, glow: false };
+        }
+      }
+    }
+    return onGlow;
   };
   /** The one summit an island's town is kept a lesser clearance off, where its island has no room (see offTheSummit). @type {Map<number, Relief>} */
   const relieved = new Map();
@@ -1838,7 +1959,7 @@ export function computeSettlements(indexer, state, field, opts = {}) {
   }
   /** Each settlement's buildings as they stand at its home, for the cheap look town spacing takes. */
   const atHome = summitRule ? homes.map((p, g) => ({ blocks: shapeAt(g, p), n: 0, ceiled: underCeiling(p) })) : [];
-  atHome.forEach((h, g) => (h.n = onSummits(h.blocks, homes[g], relieved.get(g))));
+  atHome.forEach((h, g) => (h.n = summitCost(g, homes[g], relieved.get(g))));
   /** @type {Map<string, boolean>} */
   const spacedSeen = new Map();
   /**
@@ -1857,7 +1978,7 @@ export function computeSettlements(indexer, state, field, opts = {}) {
     const key = `${g}|${p.x}|${p.y}`;
     let ok = spacedSeen.get(key);
     if (ok === undefined) {
-      ok = summitCount(g, p, w, h.n) <= h.n;
+      ok = summitCost(g, p, w) <= h.n;
       spacedSeen.set(key, ok);
     }
     return ok;
@@ -1919,6 +2040,8 @@ export function computeSettlements(indexer, state, field, opts = {}) {
         )
       : homes;
 
+  /** What the summits cost each settlement where it was last laid out (review F5). @type {Map<number, Tally>} */
+  const tallies = new Map();
   /**
    * One settlement laid out on a seat: its buildings warped to the ground
    * there and kept out of the water, divided among its member writings, each
@@ -1932,12 +2055,16 @@ export function computeSettlements(indexer, state, field, opts = {}) {
   const settlementAt = (g, seat, taken, within) => {
     const { members, lead, hasCapital, level, grown, home } = plans[g];
     const may = mayFor(g);
-    let blocks = keepDry(deform(grown.blocks, hf, seat, opts), seat, may);
+    /** @type {Tally} */
+    const tally = { houses: 0, landmarks: 0 };
+    let blocks = keepDry(deform(grown.blocks, hf, seat, opts), seat, may, tally);
     if (hasCapital) {
       const cities = works.filter((w, i) => indexer.venue(w.id) === CAPITAL && group[i] !== g && levels[i] >= 3);
       // A raised landmark is larger than the house it replaces: check again.
-      blocks = keepDry(addOpenLandmarks(blocks, cities.length), seat, may);
+      blocks = keepDry(addOpenLandmarks(blocks, cities.length), seat, may, tally);
     }
+    // The settlement's last laying-out is the one drawn: what the summits cost it is read from there.
+    tallies.set(g, tally);
     // One point per member: the lead at the centre, the others out toward
     // where they would have sat, so a borough faces what it writes about.
     const span = blocksExtent(blocks) * 0.55;
@@ -1962,7 +2089,8 @@ export function computeSettlements(indexer, state, field, opts = {}) {
       const w = works[i];
       const venue = indexer.venue(w.id);
       const open = venue != null && isTown.has(venue) && groupOf(venue) !== g;
-      const own = parts[k].length > 0 ? parts[k] : [moveDry({ x: points[k].x, y: points[k].y, w: 6, h: 6, a: 0 }, seat, [], may)];
+      const given = parts[k].length > 0 ? null : moveDry({ x: points[k].x, y: points[k].y, w: 6, h: 6, a: 0 }, seat, [], may);
+      const own = parts[k].length > 0 ? parts[k] : given ? [given] : [];
       // The lead keeps the settlement's seat; a borough is seated on one of
       // its own buildings, clear of every other seat where it can be.
       const avoid = [...taken, ...out.map((t) => t.seat)];
@@ -2053,23 +2181,28 @@ export function computeSettlements(indexer, state, field, opts = {}) {
       const isl = islandOf.get(leadId);
       /** @type {CartographySummitException['hold']} */
       const hold = plans[g].hasCapital ? 'capital' : isl ? 'island' : riverLineOf(g) ? 'river' : besideIds.has(leadId) ? 'beside' : 'free';
+      const moved = lead.seat.x !== homes[g].x || lead.seat.y !== homes[g].y;
+      /** Why it is where it is, unless town spacing moved it off a seat that was clear of what is reported. @type {CartographySummitException['stage']} */
+      const stage = plans[g].hasCapital ? 'fixed' : searched.get(g) === 'budget' ? 'budget' : 'no-seat';
       const w = relieved.get(g);
       if (w) {
         const summit = peaks[summits.indexOf(w.summit)].id;
+        const built = towns.filter((t) => t.town === leadId).reduce((n, t) => n + t.blocks.length, 0);
         exceptions.push(
           Number.isFinite(w.clear)
-            ? { town: leadId, members, kind: 'one-building', hold, summit, clear: w.reached, stage: 'seat' }
-            : { town: leadId, members, kind: 'waived', hold, summit, stage: 'seat' },
+            ? { town: leadId, members, kind: 'one-building', hold, summit, clear: w.reached, stage }
+            : built > 0
+              ? { town: leadId, members, kind: 'waived', hold, summit, clear: w.reached, glow: w.glow, stage }
+              : { town: leadId, members, kind: 'no-ground', hold, summit, stage },
         );
       }
-      const n = onSummits(shapeAt(g, lead.seat), lead.seat, w ?? null);
-      if (n > 0) {
-        const moved = lead.seat.x !== homes[g].x || lead.seat.y !== homes[g].y;
-        exceptions.push({ town: leadId, members, kind: 'trimmed', hold, count: n, stage: moved && atHome[g].n === 0 ? 'spacing' : 'seat' });
+      const tally = tallies.get(g) ?? { houses: 0, landmarks: 0 };
+      if (tally.houses > 0 || tally.landmarks > 0) {
+        exceptions.push({ town: leadId, members, kind: 'trimmed', hold, count: tally.houses, landmarks: tally.landmarks, stage: moved && atHome[g].n === 0 ? 'spacing' : stage });
       }
-      if (!isl && !underCeiling(lead.seat)) {
+      if (!underCeiling(lead.seat)) {
         tops ??= mountainTops(hf, summits);
-        exceptions.push({ town: leadId, members, kind: 'over-ceiling', hold, height: heightOnMountain(hf, tops, lead.seat, coastLine), stage: lead.seat.x !== homes[g].x || lead.seat.y !== homes[g].y ? 'spacing' : 'seat' });
+        exceptions.push({ town: leadId, members, kind: 'over-ceiling', hold, height: heightOnMountain(hf, tops, lead.seat, coastLine), stage: moved && atHome[g].ceiled ? 'spacing' : stage });
       }
     }
   }

@@ -253,12 +253,18 @@ function loose(/** @type {number} */ ct, /** @type {number} */ unit, pl, /** @ty
  * fixed; the fabric moves around it. @param {Block[]} blocks @param {number} inset @param {number} step @param {number} iters
  */
 function relaxBlocks(blocks, inset, step, iters) {
+  // Each block's inset rectangle lies inside a circle of this radius about its
+  // centre; two whose circles do not meet cannot overlap, and the exact test is
+  // skipped for them (ho-08.45: the summit search warps many more settlements).
+  const radius = blocks.map((b) => Math.hypot(Math.max(0.2, b.w - 2 * inset), Math.max(0.2, b.h - 2 * inset)) / 2);
   for (let it = 0; it < iters; it++) {
     let moved = false;
     for (let i = 0; i < blocks.length; i++) {
       for (let j = i + 1; j < blocks.length; j++) {
         const bi = blocks[i];
         const bj = blocks[j];
+        const near = radius[i] + radius[j];
+        if ((bj.x - bi.x) ** 2 + (bj.y - bi.y) ** 2 > near * near * (1 + 1e-9) + 1e-9) continue;
         if (!sat(corn(shr(bi, inset)), corn(shr(bj, inset)))) continue;
         const dx = bj.x - bi.x;
         const dy = bj.y - bi.y;
