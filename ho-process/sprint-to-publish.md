@@ -225,8 +225,8 @@ trail the launch. Required path, in order: close ho-08 (§1) → the verso (§2)
       rounds inside the hos (`6c16de1..3894c9e`, tests 662 → 750). ACCEPTED
       by the practitioner; both hos CLOSED. Records:
       `ho-process/reviews/shoshin-ho-08.1-08.2/`.
-- [ ] **The ho-08 remainder.** After ho-08.4 comes ho-08.45 (towns off the summits
-      and fewer buildings), then ho-08.7 (Lake Coherence under every filter,
+- [x] **Towns off the summits (ho-08.45).** Andrew accepted the lakeshore spacing on December 10. All 32 standard maps clear the summit cloister. The 48-map spacing check found no overlapping buildings.
+- [ ] **The ho-08 remainder.** Next is ho-08.7 (Lake Coherence under every filter,
       its name and the range colours), ho-08.8 (bridges), ho-08.9 (the opening
       order), and the parent ho's close.
 - [x] **`paired_with` twin peaks.** Glassroom stands beside Satori. The two

@@ -748,3 +748,10 @@ The map is the argument. The argument is that the work is one project. The proje
 ### December 9 catalog ruling after close
 
 Andrew rescinded the pending removal of Reading Instrument. It stays shipped with every link and relationship. Shoshin’s per-work editorial patch sets `plot: false`. The current catalog carries the flag and both tester modes read it. Pink Teaming stands at 10 in both. At cutover retain that field in the projected catalog or apply the Shoshin patch when importing it. Ho-08.45 inherits four crowded plates on this terrain.
+
+## Build record — 2026-12-10 · ho-08.45
+
+- **COMPLETED** — 2026-12-10. Andrew accepted the right-hand map on real seed 7. All 226 buildings remain, and the eight overlapping pairs are clear. Opus committed the placement and measurement repairs at `1b7f041` and the building spacing at `732a6ab`. All 1,334 tests passed.
+- **NEXT** — Ho-08.7, Lake Coherence under every filter, its name and the range colours.
+- **ACTION ITEMS / BLOCKS** — none for ho-08.45.
+- **PROJECT LIFECYCLE** — dev

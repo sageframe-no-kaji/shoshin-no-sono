@@ -15,3 +15,7 @@ Both passes are complete. The reviewer independently verified all four formerly 
 Andrew subsequently authorized one more Opus repair and a fresh review of the five remaining findings. The cumulative limit is now three for this cycle only. See [the dated authorization](pass-2-repair-authorization.md).
 
 Pass 3 finished December 10. The reviewer verified all five previously reported examples and the four original cloisters. F4 and F5 are resolved, and the measurement command handles an empty island. F1 still discards usable sampled seats. F3 has a nearest-seat discrepancy and the R1 height diagnostic misses a high seat with sea level zero. All 1,276 tests passed. The owner-approved cycle is exhausted. Andrew decides further scope or acceptance with these limitations.
+
+### Owner disposition · 2026-12-10
+
+The third independent pass returned `02ab86b`. Andrew then authorized repairs and identified overlapping town buildings on the visual proof. Opus committed the placement and diagnostic fixes at `1b7f041` and the footprint spacing at `732a6ab`. The final suite passed 1,334 tests. The coordinator measured all 48 maps, found zero footprint overlaps and reproduced the accepted image in a fresh browser capture. Andrew accepted the right-hand map. Ho-08.45 closed by visual acceptance after repair. The last independent review applies to `02ab86b`.

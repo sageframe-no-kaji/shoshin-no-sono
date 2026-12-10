@@ -13,9 +13,9 @@ This file is the build's living cross-session memory: hot, mutable, and non-cano
 ---
 
 **STATE-SUMMARY**
-- **COMPLETED** — 2026-12-10. Ho-08.4 is closed. Reading Instrument remains shipped with its relationships and plot false. Pink Teaming is importance 10 in both modes. Opus repaired the five pass 2 reproductions. The third independent review returned ho-08.45 on additional supported inputs. Local `labs` commit `02ab86b` passed the normal hooks and 1,276 tests. The 32 real and four-member model maps now have 7,223 buildings versus 8,863 before the ho, with zero crowded cloisters.
-- **NEXT** — Andrew decides whether to authorize a separate correction to settlement ranking and the sea-off height diagnostic or accept the reviewed limitations.
-- **ACTION ITEMS / BLOCKS** — BLOCKED: The three authorized passes are complete. Placement can discard a better sampled seat, and the sea-off height diagnostic can miss an exception. Andrew’s visual landing and small-island ruling remain open. The matched default and extreme-dial browser captures are in `design/samples/ho-08.45/pass-3/plates.html`. The review ledger is in `ho-process/reviews/shoshin-ho-08.45/ledger.md`.
+- **COMPLETED** — 2026-12-10. Andrew accepted the right-hand map on real seed 7. All 226 buildings remain, and the eight overlapping pairs are clear. Opus committed the placement and measurement repairs at `1b7f041` and the building spacing at `732a6ab`. All 1,334 tests passed.
+- **NEXT** — Ho-08.7, Lake Coherence under every filter, its name and the range colours.
+- **ACTION ITEMS / BLOCKS** — none for ho-08.45.
 - **PROJECT LIFECYCLE** — dev
 
 ## Later work
