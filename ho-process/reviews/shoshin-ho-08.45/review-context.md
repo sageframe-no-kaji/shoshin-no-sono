@@ -26,3 +26,7 @@ Check the exact detached endpoint with npm run validate, npm run lint, npm run t
 ## Pass 2
 
 The same review worktree is detached at `09aff79551a7e8e377d8232a62350daa7587ac16`. The six pass-1 findings and further owner decisions are recorded in [the repair handoff](pass-1-builder-response-handoff.md). Review the repairs there and record the final assessment. The earlier endpoint and report remain part of this cycle.
+
+## Pass 3
+
+Andrew authorized a third cumulative pass for this cycle on December 9. On December 10 the coordinator pinned the same review worktree at `02ab86be3414308c7c34c1d1bbac1e43eee5e6db` with a clean working tree. [The repair handoff](pass-2-builder-response-handoff.md) identifies the prior findings, evidence, independently staffed reviewer role and reporting scope. The actual-browser comparisons match the reviewed Git tree `b87077b0851bc15a4d592ce27a3eb2a77b84fea4`. The earlier pass records remain as issued.

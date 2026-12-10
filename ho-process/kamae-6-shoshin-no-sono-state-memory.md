@@ -13,9 +13,9 @@ This file is the build's living cross-session memory: hot, mutable, and non-cano
 ---
 
 **STATE-SUMMARY**
-- **COMPLETED** — 2026-12-09. Ho-08.4 closed. Reading Instrument remains shipped with its relationships and plot false. Pink Teaming has importance 10 in both modes. Opus built ho-08.45 at `b5f27e6` and repaired the independent review findings at `09aff79` on local `labs`. The final independent review returned that revision despite 1,266 passing tests. Across the 32 real and four-member model plates, buildings fell from 8,863 to 7,216 and crowded cloisters from four to zero.
-- **NEXT** — Andrew decides whether to authorize Opus to repair the five remaining findings and a further independent review.
-- **ACTION ITEMS / BLOCKS** — BLOCKED: Both authorized review passes finished. Feasible town seats and a dry island house can be missed, height controls can suppress valid houses, and the removal count and island measurement command need repair. Andrew’s visual landing and small-island ruling are pending. At fixed city rows the capital draws up to 12 fewer buildings on one map. Matched plates and the island detail are in `design/samples/ho-08.45/plates.html`. The review ledger is in `ho-process/reviews/shoshin-ho-08.45/ledger.md`.
+- **COMPLETED** — 2026-12-10. Ho-08.4 is closed. Reading Instrument remains shipped with its relationships and plot false. Pink Teaming is importance 10 in both modes. Opus repaired the five pass 2 reproductions. The third independent review returned ho-08.45 on additional supported inputs. Local `labs` commit `02ab86b` passed the normal hooks and 1,276 tests. The 32 real and four-member model maps now have 7,223 buildings versus 8,863 before the ho, with zero crowded cloisters.
+- **NEXT** — Andrew decides whether to authorize a separate correction to settlement ranking and the sea-off height diagnostic or accept the reviewed limitations.
+- **ACTION ITEMS / BLOCKS** — BLOCKED: The three authorized passes are complete. Placement can discard a better sampled seat, and the sea-off height diagnostic can miss an exception. Andrew’s visual landing and small-island ruling remain open. The matched default and extreme-dial browser captures are in `design/samples/ho-08.45/pass-3/plates.html`. The review ledger is in `ho-process/reviews/shoshin-ho-08.45/ledger.md`.
 - **PROJECT LIFECYCLE** — dev
 
 ## Later work
