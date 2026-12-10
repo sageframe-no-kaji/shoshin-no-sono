@@ -789,7 +789,10 @@ describe.each(CATALOGS)('the water, proven across seeds — $name', ({ indexer }
       const opts = { ...LANDED, ...PROOF_DIALS };
       const field = wetField(indexer, CRAFT, seed);
       proveTowns(computeTowns(indexer, CRAFT, field, opts), field, seed, computeTowns(indexer, CRAFT, field, { ...opts, townSpacing: 0 }));
-    }, 30000);
+      // Two full layouts. Measured alone, the slowest plate (the modelled catalog, seed 42 under Craft) takes
+      // 7.4 s for the pair since the summit search weighs every seat it can still rank by its cuts (review
+      // pass 3); under coverage and the parallel suite that passed 30 s, so this proof gets 120 s.
+    }, 120000);
 
     // "With every new dial at zero the heightfield is identical, sample for
     // sample, to today's" (Decision 4) — on every seed and both catalogs

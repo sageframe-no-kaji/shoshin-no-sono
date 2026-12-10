@@ -1800,17 +1800,24 @@ export function computeSettlements(indexer, state, field, opts = {}) {
     const noRoom = Boolean(isl && own && o.summitClear > 0 && dryReach(isl, own) + 1 < o.summitClear + smallest);
     const far = isl ? islandFar(isl, home) : 160;
     /**
-     * Is the settlement clear at a seat? An island's town only as it will be
-     * built — dry and off the summits, a building given back where none is
-     * left — with every building on its island.
-     * @param {Pt} at
+     * What the summits cost the settlement at a seat: 0 is clear. An island's
+     * town is judged as it will be built — kept dry and on its island, a
+     * building given back where none is left — and every house the summit
+     * rule took away or moved counts (review pass 3: the survivors alone were
+     * asked, after the summit houses had been pruned). One with no building
+     * left is never clear.
+     * @param {Pt} at @returns {number}
      */
-    const clearAt = (at) => {
-      if (!isl) return summitCost(g, at) === 0;
-      if (noRoom) return false;
-      const built = keepDry(warpedAt(g, at), at, mayFor(g), undefined, far);
-      return built.length > 0 && onSummits(built, at) === 0;
+    const costAt = (at) => {
+      if (!isl) return summitCost(g, at);
+      if (noRoom) return Infinity;
+      /** @type {Tally} */
+      const tally = { houses: 0, landmarks: 0, moved: 0 };
+      const built = keepDry(warpedAt(g, at), at, mayFor(g), tally, far);
+      return built.length === 0 ? Infinity : tally.houses + tally.landmarks + tally.moved;
     };
+    /** @param {Pt} at */
+    const clearAt = (at) => costAt(at) === 0;
     const homeCeiled = underCeiling(home);
     const homeClear = clearAt(home);
     if (homeCeiled && homeClear) return home;
@@ -1842,26 +1849,31 @@ export function computeSettlements(indexer, state, field, opts = {}) {
     let tries = 0;
     let spent = false;
     // A city's cathedral stands on its seat whatever the ground (deform leaves it there): where it would
-    // stand on a summit, the seat cannot be clear.
+    // stand on a summit, the seat cannot be clear — at least one building is cut there.
     const mark = plans[g].grown.blocks.find((b) => b.terra && b.x === 0 && b.y === 0);
-    /** Warp to a seat, within the bound. @param {Pt} at @returns {number | null} buildings on a summit (Infinity: the cathedral), or null with the bound spent */
+    /** @param {Pt} at */
+    const cathedralCut = (at) => Boolean(mark && !isl && !offSummits(mark, at));
+    /** Warp to a seat, within the bound. @param {Pt} at @returns {number | null} buildings on a summit, or null with the bound spent */
     const cost = (at) => {
-      if (mark && !isl && !offSummits(mark, at)) return Infinity;
       if (tries >= SUMMIT_TRIES) {
         spent = true;
         return null;
       }
       tries++;
-      return isl ? (clearAt(at) ? 0 : 1) : summitCost(g, at);
+      return costAt(at);
     };
-    // 1. Clear and under the ceiling: on each grid in turn, lower ground first, then nearest.
-    let best = { at: home, n: isl ? (homeClear ? 0 : 1) : summitCost(g, home), ceiled: homeCeiled };
+    // 1. Clear and under the ceiling: on each grid in turn, lower ground first, then nearest. A seat that
+    // cannot be clear is still weighed against the others by what it really cuts (review pass 3): it is
+    // passed over only where it could not cut fewer than the best seat so far (it cuts at least its cathedral).
+    const homeCost = costAt(home);
+    let best = { at: home, n: homeCost, ceiled: homeCeiled };
     for (const grid of SEAT_GRIDS) {
       const found = sample(grid);
       if (noRoom || spent) continue;
       const firstLower = isl ? [] : found.filter((c) => c.ceiled && c.lower);
       const thenHigher = found.filter((c) => c.ceiled && (isl || !c.lower));
       for (const c of [...firstLower, ...thenHigher]) {
+        if (cathedralCut(c.at) && best.ceiled && best.n <= 1) continue;
         const n = cost(c.at);
         if (n === null) break;
         if (n === 0) {
@@ -1871,13 +1883,13 @@ export function computeSettlements(indexer, state, field, opts = {}) {
         if (Number.isFinite(n) && (!best.ceiled || n < best.n)) best = { at: c.at, n, ceiled: true };
       }
     }
-    // 2. Clear, over the ceiling: the lowest such seat, its own among them.
+    // 2. Clear, over the ceiling: the lowest such seat on its own mountain — the dial's own measure
+    // (review pass 3: raw ground height ranked seats across two mountains the wrong way) — its own among them.
     if (!noRoom) {
-      const pool = [...cands.filter((c) => !c.ceiled).map((c) => c.at), ...(homeCeiled ? [] : [home])].sort(
-        (p, q) => sampleField(hf, p.x, p.y) - sampleField(hf, q.x, q.y),
-      );
+      const tall = (/** @type {Pt} */ p) => heightOnMountain(hf, (tops ??= mountainTops(hf, summits)), p, coastLine);
+      const pool = [...cands.filter((c) => !c.ceiled).map((c) => c.at), ...(homeCeiled ? [] : [home])].sort((p, q) => tall(p) - tall(q));
       for (const at of pool) {
-        const clear = at === home ? homeClear : cost(at) === 0;
+        const clear = at === home ? homeClear : !cathedralCut(at) && cost(at) === 0;
         if (spent) break;
         if (clear) {
           searched.set(g, 'all');
@@ -1899,7 +1911,13 @@ export function computeSettlements(indexer, state, field, opts = {}) {
     relieved.set(g, { summit: own, clear: -Infinity });
     const seatsTried = [
       ...(homeCeiled ? [home] : []),
-      ...cands.filter((c) => c.ceiled).map((c) => c.at).slice(0, HOUSE_SEATS),
+      // The nearest seats in reach under the ceiling, by how far they move it (review pass 3: the grids
+      // were taken in turn, so a fine seat 1 px off came after coarse seats 2 px off).
+      ...cands
+        .filter((c) => c.ceiled)
+        .map((c) => c.at)
+        .sort((p, q) => reach(p, home) - reach(q, home))
+        .slice(0, HOUSE_SEATS),
       ...(homeCeiled ? [] : [home]),
     ];
     for (const at of seatsTried) {

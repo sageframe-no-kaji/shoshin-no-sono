@@ -175,9 +175,11 @@ for (const { name, indexer } of catalogs) {
         settlements[band]++;
         buildings[band] += members.reduce((s, m) => s + m.blocks.length, 0);
         // The product's own measure and the dial's ceiling (review pass 2: a separate climb and a fixed 0.6 disagreed).
+        // Against the product's own base: the drawn coast, or 0 with the sea off (review pass 3); no ceiling at 1.
         tops ??= mountainTops(hf, field.peaks);
-        const frac = heightOnMountain(hf, tops, leadTown.seat, floor);
-        if (frac > tuners.townCeiling) high.push(`${lead}@${frac.toFixed(2)}`);
+        const base = (OPTS.seaFraction ?? 0) > 0 ? floor : 0;
+        const frac = heightOnMountain(hf, tops, leadTown.seat, base);
+        if (tuners.townCeiling < 1 && frac > tuners.townCeiling) high.push(`${lead}@${frac.toFixed(2)}`);
       }
       // Summits a building comes near, by the drawn footprint.
       /** @type {string[]} */

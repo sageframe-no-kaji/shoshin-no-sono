@@ -447,3 +447,72 @@ describe('the review\'s witnesses (ho-08.45, independent review pass 2)', () => 
     expect(run.stdout.split('\n').filter((l) => l.startsWith('model4 5150'))).toHaveLength(2);
   });
 });
+
+describe('the review\'s remaining defects (ho-08.45, independent review pass 3)', () => {
+  const MODEL4 = CATALOGS[1].indexer;
+  const REAL = CATALOGS[0].indexer;
+  const ESSAY = 'an-essay-on-the-practice';
+  /** Every building of a settlement, placed. @param {ReturnType<typeof plate>} p @param {string} lead */
+  const drawnOf = (p, lead) => p.built.towns.filter((t) => t.town === lead).flatMap((t) => t.blocks.map((b) => ({ ...b, x: t.seat.x + b.x, y: t.seat.y + b.y })));
+
+  // A seat whose cathedral stands on a summit cannot be clear, but it is still weighed by what it really cuts.
+  it('cathedral: real 7, clearance 40, reach 15, no ceiling, no spacing — Falcon Cameras takes a seat that cuts fewer than the review\'s 37', () => {
+    const p = plate(REAL, 7, NEUTRAL, { summitClear: 40, summitShift: 15, townCeiling: 1, townSpacing: 0 });
+    const e = /** @type {(typeof p.built.exceptions)[number]} */ (p.built.exceptions.find((x) => x.town === 'falcon-cameras' && x.kind === 'trimmed'));
+    expect(e.count).toBeLessThanOrEqual(37);
+    const drawn = drawnOf(p, 'falcon-cameras');
+    expect(drawn.length).toBeGreaterThanOrEqual(5);
+    for (const b of drawn) {
+      for (const pk of p.field.peaks) expect(dist(b, pk) - reachOf(b)).toBeGreaterThanOrEqual(40 - 1e-9);
+      expect(footprintDry(p.field, b, LANDED_TUNERS.townBlockScale)).toBe(true);
+    }
+  });
+
+  // The fallback over the ceiling ranks seats by the dial's own measure, height on their own mountain.
+  it('over-ceiling: real 7, reach 30, ceiling 0.10, no spacing — Three Hours takes the lowest clear seat on its mountain', () => {
+    const p = plate(REAL, 7, NEUTRAL, { summitShift: 30, townCeiling: 0.1, townSpacing: 0 });
+    const t = p.town('three-hours');
+    expect(p.height(t.seat)).toBeLessThanOrEqual(0.13629 + 1e-5); // the review's seat; the endpoint took 0.15735
+    const e = p.built.exceptions.filter((x) => x.members.includes('three-hours'));
+    expect(e.map((x) => x.kind)).toEqual(['over-ceiling']);
+    expect(e[0].height).toBeCloseTo(p.height(t.seat), 9);
+  });
+
+  // An island seat is clear only where the summit rule takes nothing away.
+  it('island: four-member 12345, island 0.30, building 0.40, clearance 6, reach 15, no spacing — a clear seat with nothing cut', () => {
+    const p = plate(MODEL4, 12345, NEUTRAL, { islandScale: 0.3, townBlockScale: 0.4, summitClear: 6, summitShift: 15, townSpacing: 0 });
+    expect(p.built.exceptions.filter((x) => x.members.includes(ESSAY))).toEqual([]);
+    const drawn = drawnOf(p, ESSAY);
+    expect(drawn.length).toBeGreaterThan(0);
+    for (const b of drawn) {
+      const reach = (Math.hypot(b.w, b.h) * 0.4) / 2 + LANDED_TUNERS.townClear;
+      for (const pk of p.field.peaks) expect(dist(b, pk) - reach).toBeGreaterThanOrEqual(6 - 1e-9);
+      expect(footprintDry(p.field, b, 0.4)).toBe(true);
+    }
+    expect(dist(p.town(ESSAY).seat, p.town(ESSAY, p.unmoved.towns).seat)).toBeLessThanOrEqual(15 + 1e-9);
+  });
+
+  // The waived house takes the nearest seat under the ceiling by how far it moves.
+  it('waiver: four-member 12345, island 0.05, building 1.4, ceiling 0.40 — the seat 1 px off, under the ceiling, its house dry', () => {
+    const p = plate(MODEL4, 12345, NEUTRAL, { islandScale: 0.05, townBlockScale: 1.4, townCeiling: 0.4 });
+    const t = p.town(ESSAY);
+    expect(dist(t.seat, p.town(ESSAY, p.unmoved.towns).seat)).toBeLessThanOrEqual(1 + 1e-6);
+    expect(p.height(t.seat)).toBeLessThanOrEqual(0.4);
+    const [b] = drawnOf(p, ESSAY);
+    expect(footprintDry(p.field, b, 1.4)).toBe(true);
+  });
+
+  // The measurement's height diagnostic uses the product's base: 0 with the sea off.
+  it('R1: with the sea off the detail diagnostic names every seat over the ceiling, Three Hours among them', () => {
+    const run = spawnSync(
+      process.execPath,
+      ['scripts/measure-settlements.mjs', '--detail', '--seed', '7', '--set', 'waveThreshold=0', '--set', 'summitShift=0', '--set', 'townSpacing=0', '--set', 'townCeiling=0.3'],
+      { cwd: new URL('..', import.meta.url), encoding: 'utf8' },
+    );
+    expect(run.status, run.stderr).toBe(0);
+    const high = run.stdout.split('\n').filter((l) => l.startsWith('    high: '));
+    const over = run.stdout.split('\n').filter((l) => l.startsWith('    exception: over-ceiling '));
+    expect(high.length).toBe(over.length);
+    expect(high.some((l) => l.includes('three-hours@'))).toBe(true);
+  });
+});
