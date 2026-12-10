@@ -25,7 +25,7 @@
 import { readFileSync } from 'node:fs';
 import { createIndexer } from '../src/indexer.js';
 import { computeField, computeSettlements, MONASTERIES } from '../src/cartographer.js';
-import { footprintGap, footprintPoints, sampleField, sizeBand } from '../src/settlements.js';
+import { footprintGap, footprintPoints, sampleField, sizeBand, mountainTops, heightOnMountain } from '../src/settlements.js';
 import { COAST_FRACTION, standsAbove, nearStandingWater } from '../src/hydrology.js';
 import { beaconRadii } from '../src/beacon-map.js';
 import { LANDED_TUNERS, townOptsFor } from '../src/landed.js';
@@ -71,32 +71,6 @@ const states = [
   { name: 'craft', state: { themes: ['craft'], media: [], status: [] } },
 ];
 
-/**
- * The summit of the mountain a point stands on: climb the ground's gradient
- * until it stops rising, then take the summit nearest where the climb ended.
- * @param {import('../src/field.js').Heightfield} hf
- * @param {{ x: number, y: number }} p
- * @param {{ x: number, y: number, id: string }[]} peaks
- */
-function localSummit(hf, p, peaks) {
-  let x = p.x;
-  let y = p.y;
-  for (let k = 0; k < 400; k++) {
-    const e = hf.cell;
-    const gx = (sampleField(hf, x + e, y) - sampleField(hf, x - e, y)) / (2 * e);
-    const gy = (sampleField(hf, x, y + e) - sampleField(hf, x, y - e)) / (2 * e);
-    const m = Math.hypot(gx, gy);
-    if (m < 1e-9) break;
-    const nx = x + (gx / m) * 1;
-    const ny = y + (gy / m) * 1;
-    if (sampleField(hf, nx, ny) <= sampleField(hf, x, y)) break;
-    x = nx;
-    y = ny;
-  }
-  let best = peaks[0];
-  for (const q of peaks) if (Math.hypot(q.x - x, q.y - y) < Math.hypot(best.x - x, best.y - y)) best = q;
-  return best;
-}
 
 if (args.includes('--island')) {
   island();
@@ -130,7 +104,8 @@ function island() {
       const town = towns.find((t) => t.id === 'an-essay-on-the-practice');
       if (!isl || !peak || !town) continue;
       const { core, glow, halo } = beaconRadii(peak.importance, beacon);
-      const house = town.blocks.reduce((a, b) => (b.w * b.h < a.w * a.h ? b : a));
+      // The house it draws; where it draws none (review pass 2, R1), the 6 × 6 house a settlement is given back.
+      const house = town.blocks.length > 0 ? town.blocks.reduce((a, b) => (b.w * b.h < a.w * a.h ? b : a)) : { x: 0, y: 0, w: 6, h: 6, a: 0 };
       const reach = (Math.hypot(house.w, house.h) * scale) / 2 + tuners.townClear;
       let dryTo = 0;
       let bestGlow = -Infinity;
@@ -154,15 +129,17 @@ function island() {
           }
         }
       }
-      const gap = Math.min(...town.blocks.map((b) => footprintGap({ ...b, x: town.seat.x + b.x, y: town.seat.y + b.y }, scale, [peak])));
-      const e = exceptions.find((x) => x.members.includes(town.id) && (x.kind === 'one-building' || x.kind === 'waived'));
+      const e = exceptions.find((x) => x.members.includes(town.id) && (x.kind === 'one-building' || x.kind === 'waived' || x.kind === 'unplaced'));
       const built = e ? `${e.kind}${e.clear != null ? ` ${e.clear.toFixed(2)}px` : ''}` : 'full clearance';
-      const against = gap >= halo ? 'clear of the halo' : gap >= glow ? 'outer halo overlapped' : gap >= core ? 'GLOW overlapped' : 'ON THE CORE';
       const fmt = (/** @type {number} */ v) => (Number.isFinite(v) ? `${v.toFixed(2)}px` : 'none');
-      console.log(
-        `model${members} ${seed} ${sname.padEnd(7)} | ${dryTo.toFixed(2)}px | ${fmt(bestGlow)} / ${fmt(bestHalo)} | ${built}, ${town.blocks.length} building | ` +
-          `${gap.toFixed(2)}px vs ${core.toFixed(2)}/${glow.toFixed(2)}/${halo.toFixed(2)}: ${against}`,
-      );
+      const head = `model${members} ${seed} ${sname.padEnd(7)} | ${dryTo.toFixed(2)}px | ${fmt(bestGlow)} / ${fmt(bestHalo)} | ${built}, ${town.blocks.length} building`;
+      if (town.blocks.length === 0) {
+        console.log(`${head} | nothing drawn`);
+        continue;
+      }
+      const gap = Math.min(...town.blocks.map((b) => footprintGap({ ...b, x: town.seat.x + b.x, y: town.seat.y + b.y }, scale, [peak])));
+      const against = gap >= halo ? 'clear of the halo' : gap >= glow ? 'outer halo overlapped' : gap >= core ? 'GLOW overlapped' : 'ON THE CORE';
+      console.log(`${head} | ${gap.toFixed(2)}px vs ${core.toFixed(2)}/${glow.toFixed(2)}/${halo.toFixed(2)}: ${against}`);
     }
   }
 }
@@ -184,6 +161,8 @@ for (const { name, indexer } of catalogs) {
       for (const t of towns) groups.set(t.town, [...(groups.get(t.town) ?? []), t]);
       const buildings = [0, 0, 0, 0];
       const settlements = [0, 0, 0, 0];
+      /** @type {Float64Array | undefined} */
+      let tops;
       /** @type {string[]} */
       const high = [];
       for (const [lead, members] of groups) {
@@ -195,9 +174,10 @@ for (const { name, indexer } of catalogs) {
             : Math.max(sizeBand(combined, OPTS.thresholds), ...members.map((m) => m.level));
         settlements[band]++;
         buildings[band] += members.reduce((s, m) => s + m.blocks.length, 0);
-        const summit = localSummit(hf, leadTown.seat, field.peaks);
-        const frac = (sampleField(hf, leadTown.seat.x, leadTown.seat.y) - floor) / (sampleField(hf, summit.x, summit.y) - floor);
-        if (frac > 0.6) high.push(`${lead}@${frac.toFixed(2)} of ${summit.id}`);
+        // The product's own measure and the dial's ceiling (review pass 2: a separate climb and a fixed 0.6 disagreed).
+        tops ??= mountainTops(hf, field.peaks);
+        const frac = heightOnMountain(hf, tops, leadTown.seat, floor);
+        if (frac > tuners.townCeiling) high.push(`${lead}@${frac.toFixed(2)}`);
       }
       // Summits a building comes near, by the drawn footprint.
       /** @type {string[]} */
@@ -253,7 +233,7 @@ for (const { name, indexer } of catalogs) {
         for (const e of exceptions) {
           const what =
             e.kind === 'trimmed'
-              ? `${e.count} houses not built, ${e.landmarks ?? 0} landmarks moved`
+              ? `${e.count} houses not built, ${e.moved ?? 0} houses moved, ${e.landmarks ?? 0} landmarks moved`
               : e.kind === 'over-ceiling'
                 ? `at ${e.height?.toFixed(2)}`
                 : `${e.summit}${e.clear != null ? ` ${e.clear.toFixed(2)}px` : ''}`;

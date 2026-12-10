@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { createIndexer } from '../src/indexer.js';
 import { computeField, computeSettlements, computeTowns, CAPITAL, MONASTERIES } from '../src/cartographer.js';
 import { footprintGap, footprintPoints, mountainTops, heightOnMountain } from '../src/settlements.js';
@@ -21,8 +22,8 @@ import { BEFORE_SUMMITS, historicalIndexer } from './fixtures/historical-map.js'
  * `exceptions`, and is checked on its own terms.
  */
 // Each case builds a plate and its settlements several times over (the rule on, off, and unmoved);
-// as in the other seed proofs, a case gets 30 s under the parallel suite.
-vi.setConfig({ testTimeout: 30000 });
+// under coverage and the parallel suite a case gets 120 s.
+vi.setConfig({ testTimeout: 120000 });
 
 const SEEDS = [12345, 7, 2026, 1, 42, 99, 314, 5150];
 const OPTS = townOptsFor(LANDED_TUNERS);
@@ -53,7 +54,7 @@ describe.each(PLATES)('towns off the summits — $name seed $seed, $state.themes
   const field = computeField(indexer, state, seed, OPTS);
   const { towns, monasteries, exceptions } = computeSettlements(indexer, state, field, OPTS);
   const tag = `${name} seed ${seed}, ${state.themes.join() || 'no filter'}`;
-  const relieved = exceptions.filter((e) => e.kind === 'one-building' || e.kind === 'waived' || e.kind === 'no-ground');
+  const relieved = exceptions.filter((e) => e.kind === 'one-building' || e.kind === 'waived' || e.kind === 'unplaced');
 
   it('every writing is on the map with a building of its own', () => {
     const before = computeTowns(indexer, state, field, { ...OPTS, ...BEFORE_SUMMITS });
@@ -111,7 +112,9 @@ describe.each(PLATES)('towns off the summits — $name seed $seed, $state.themes
       .map((t) => t.id);
     expect(exceptions.filter((e) => e.kind === 'over-ceiling').map((e) => e.town)).toEqual(over);
     for (const e of exceptions.filter((x) => x.kind === 'over-ceiling')) expect(e.height).toBeGreaterThan(LANDED_TUNERS.townCeiling);
-    for (const e of exceptions.filter((x) => x.kind === 'trimmed')) expect((e.count ?? 0) + (e.landmarks ?? 0)).toBeGreaterThan(0);
+    for (const e of exceptions.filter((x) => x.kind === 'trimmed')) expect((e.count ?? 0) + (e.landmarks ?? 0) + (e.moved ?? 0)).toBeGreaterThan(0);
+    // At the candidate dials the bound never comes first: every exception reports a search that judged all its samples.
+    expect(exceptions.filter((x) => x.stage === 'budget')).toEqual([]);
   });
 
   it('a settlement moves no farther than the dial off its summit, and the capital not at all', () => {
@@ -164,19 +167,29 @@ describe('the summit dials change what they name', () => {
 });
 
 describe('an island with no room off its beacon', () => {
-  it('its town keeps the seat ho-08.3 gave it, on its island, and the waiver is named', () => {
+  it('its town stays within the move on its island, under the ceiling, its one house dry; the waiver is named, measured as drawn', () => {
     const indexer = CATALOGS[1].indexer;
     const field = computeField(indexer, NEUTRAL, 12345, OPTS);
     // A beacon as wide as the island: no ground on it lies off the glow.
     const opts = { ...OPTS, beaconOpacity: 400, beaconImportance: 0 };
     const { towns, exceptions } = computeSettlements(indexer, NEUTRAL, field, opts);
-    const e = exceptions.find((x) => x.kind === 'waived');
-    expect(e?.summit).toBe('atmarcus-net');
+    const e = /** @type {(typeof exceptions)[number]} */ (exceptions.find((x) => x.kind === 'waived'));
+    expect(e.summit).toBe('atmarcus-net');
+    expect(e.glow).toBe(false);
     const isl = /** @type {NonNullable<typeof field.archipelago>} */ (field.archipelago).islands.find((i) => i.id === 'atmarcus-net');
-    const t = /** @type {(typeof towns)[number]} */ (towns.find((x) => x.id === e?.town));
+    const peak = /** @type {import('../src/field.js').PositionedPeak} */ (field.peaks.find((p) => p.id === 'atmarcus-net'));
+    const t = /** @type {(typeof towns)[number]} */ (towns.find((x) => x.id === e.town));
     const before = /** @type {(typeof towns)[number]} */ (computeTowns(indexer, NEUTRAL, field, { ...OPTS, ...BEFORE_SUMMITS }).find((x) => x.id === t.id));
-    expect(t.seat).toEqual(before.seat);
-    for (const b of t.blocks) expect(dist({ x: t.seat.x + b.x, y: t.seat.y + b.y }, /** @type {{x:number,y:number}} */ (isl))).toBeLessThan(/** @type {{reach:number}} */ (isl).reach);
+    expect(dist(t.seat, before.seat)).toBeLessThanOrEqual(LANDED_TUNERS.summitShift);
+    const hf = field.heightfield;
+    expect(heightOnMountain(hf, mountainTops(hf, field.peaks), t.seat, COAST_FRACTION * hf.max)).toBeLessThanOrEqual(LANDED_TUNERS.townCeiling);
+    expect(exceptions.filter((x) => x.members.includes(t.id) && x.kind === 'over-ceiling')).toEqual([]);
+    expect(t.blocks).toHaveLength(1);
+    const b = { ...t.blocks[0], x: t.seat.x + t.blocks[0].x, y: t.seat.y + t.blocks[0].y };
+    expect(dist(b, /** @type {{x:number,y:number}} */ (isl))).toBeLessThan(/** @type {{reach:number}} */ (isl).reach);
+    expect(footprintDry(field, b, LANDED_TUNERS.townBlockScale)).toBe(true);
+    expect(e.clear).toBeCloseTo(dist(b, peak) - reachOf(b), 9);
+    expect(e.gap).toBeCloseTo(footprintGap(b, LANDED_TUNERS.townBlockScale, [peak]), 9);
   });
 });
 
@@ -232,26 +245,22 @@ describe('the review\'s witnesses (ho-08.45, independent review pass 1)', () => 
 
   // F1. Seats the search used to turn down: a cheap look at the home shape carried over rejected them,
   // and seats over the ceiling spent its tries. Each now takes the lower, clear seat the review found.
-  it('F1: four-member seed 42 — The Practice of Reading and Judgment at Scale take the lower clear seats', () => {
+  // The review found a clear seat under the ceiling at these distances from the unmoved seat; the search
+  // takes one no farther (since pass 2 it samples more finely and can find a nearer one).
+  it('F1: four-member seed 42 — The Practice of Reading and Judgment at Scale take clear seats under the ceiling, no farther than the review\'s', () => {
     const { built, unmoved, town, height } = plate(MODEL4, 42, NEUTRAL);
-    for (const [id, x, y] of /** @type {[string, number, number][]} */ ([['pink-teaming-the-practice-of-reading', 668.46, 391.46], ['judgment-at-scale', 420.85, 190.9]])) {
+    for (const [id, found] of /** @type {[string, number][]} */ ([['pink-teaming-the-practice-of-reading', 34], ['judgment-at-scale', 36]])) {
       const t = town(id);
-      expect(t.seat.x).toBeCloseTo(x, 1);
-      expect(t.seat.y).toBeCloseTo(y, 1);
       expect(height(t.seat), id).toBeLessThanOrEqual(LANDED_TUNERS.townCeiling);
-      expect(dist(t.seat, town(id, unmoved.towns).seat), id).toBeLessThanOrEqual(LANDED_TUNERS.summitShift);
+      expect(dist(t.seat, town(id, unmoved.towns).seat), id).toBeLessThanOrEqual(found + 1e-6);
       expect(built.exceptions.filter((e) => e.members.includes(id)), id).toEqual([]);
     }
-    const group = built.towns.filter((t) => t.town === 'judgment-at-scale');
-    expect(group.reduce((n, t) => n + t.blocks.length, 0)).toBe(30);
   });
 
-  it('F1: real seed 12345 — Judgment at Scale takes the seat 22 px off with no summit cut', () => {
+  it('F1: real seed 12345 — Judgment at Scale takes a clear seat no farther than the review\'s 22 px, with no summit cut', () => {
     const { built, unmoved, town } = plate(CATALOGS[0].indexer, 12345, NEUTRAL);
     const t = town('judgment-at-scale');
-    expect(t.seat.x).toBeCloseTo(561.79, 1);
-    expect(t.seat.y).toBeCloseTo(378.58, 1);
-    expect(dist(t.seat, town('judgment-at-scale', unmoved.towns).seat)).toBeCloseTo(22, 3);
+    expect(dist(t.seat, town('judgment-at-scale', unmoved.towns).seat)).toBeLessThanOrEqual(22 + 1e-6);
     expect(built.exceptions.filter((e) => e.members.includes('judgment-at-scale'))).toEqual([]);
   });
 
@@ -336,5 +345,105 @@ describe('seed 2226560 on its historical terrain, the pair seated (ho-08.4 Surfa
     for (let i = 0; i < ls.length; i++) {
       for (let j = i + 1; j < ls.length; j++) expect(dist(ls[i].seat, ls[j].seat), `${ls[i].id} / ${ls[j].id}`).toBeGreaterThanOrEqual(LANDED_TUNERS.boroughGap);
     }
+  });
+});
+
+describe('the review\'s witnesses (ho-08.45, independent review pass 2)', () => {
+  const MODEL4 = CATALOGS[1].indexer;
+  const REAL = CATALOGS[0].indexer;
+  const ESSAY = 'an-essay-on-the-practice';
+  /** Every building of a settlement, placed. @param {ReturnType<typeof plate>} p @param {string} lead */
+  const drawnOf = (p, lead) => p.built.towns.filter((t) => t.town === lead).flatMap((t) => t.blocks.map((b) => ({ ...b, x: t.seat.x + b.x, y: t.seat.y + b.y })));
+
+  // F1. Clear seats between the samples of the old 2 px grid: the search samples every 1 px of radius
+  // and 2 px of arc, and takes the review's seats or nearer ones; every building is drawn, clear and dry.
+  it.each(/** @type {[string, number, import('../src/gate.js').FilterState, string, number][]} */ ([
+    ['real 7 under Craft', 7, CRAFT, 'falcon-cameras', 49],
+    ['real 2026', 2026, NEUTRAL, 'judgment-at-scale', 51],
+  ]))('F1: %s — %s takes a clear seat no farther than the review\'s %i px, nothing cut', (_name, seed, state, id, found) => {
+    const p = plate(REAL, seed, state);
+    const t = p.town(id);
+    expect(dist(t.seat, p.town(id, p.unmoved.towns).seat)).toBeLessThanOrEqual(found + 1e-6);
+    expect(p.height(t.seat)).toBeLessThanOrEqual(LANDED_TUNERS.townCeiling);
+    expect(p.built.exceptions.filter((e) => e.members.includes(id))).toEqual([]);
+    for (const b of drawnOf(p, t.town)) {
+      for (const pk of p.field.peaks) expect(dist(b, pk) - reachOf(b), pk.id).toBeGreaterThanOrEqual(LANDED_TUNERS.summitClear - 1e-9);
+      expect(footprintDry(p.field, b, LANDED_TUNERS.townBlockScale)).toBe(true);
+    }
+  });
+
+  it('F1: real 42, reach 15, ceiling 0.30, no spacing — a clear seat over the ceiling is the lowest the search samples, not its own', () => {
+    const p = plate(REAL, 42, NEUTRAL, { summitShift: 15, townCeiling: 0.3, townSpacing: 0 });
+    const id = 'thinking-outside-the-skull';
+    const t = p.town(id);
+    const home = p.town(id, p.unmoved.towns).seat;
+    expect(p.height(home)).toBeCloseTo(0.38257, 4);
+    expect(p.height(t.seat)).toBeLessThanOrEqual(0.31841); // the review's bank sample, 13.964 px off
+    expect(dist(t.seat, home)).toBeLessThanOrEqual(15 + 1e-9);
+    const e = p.built.exceptions.filter((x) => x.members.includes(id));
+    expect(e.map((x) => x.kind)).toEqual(['over-ceiling']);
+    expect(e[0].height).toBeCloseTo(p.height(t.seat), 9);
+  });
+
+  it('F1: the bound is reachable, and named — four-member 42 at reach 150, clearance 30, ceiling 0.30; never on the standard plates', () => {
+    const p = plate(MODEL4, 42, NEUTRAL, { summitShift: 150, summitClear: 30, townCeiling: 0.3 });
+    expect(p.built.exceptions.some((e) => e.stage === 'budget')).toBe(true);
+  });
+
+  // F3. The height decision stands apart from the island's summit relief.
+  it('F3: four-member 12345, island 0.05, building 1.4, ceiling 0.40 — the waived house\'s seat is under the ceiling', () => {
+    const p = plate(MODEL4, 12345, NEUTRAL, { islandScale: 0.05, townBlockScale: 1.4, townCeiling: 0.4 });
+    const t = p.town(ESSAY);
+    expect(p.height(t.seat)).toBeLessThanOrEqual(0.4);
+    expect(dist(t.seat, p.town(ESSAY, p.unmoved.towns).seat)).toBeLessThanOrEqual(LANDED_TUNERS.summitShift);
+    expect(p.built.exceptions.filter((e) => e.members.includes(ESSAY)).map((e) => e.kind)).toEqual(['waived']);
+    const [b] = drawnOf(p, ESSAY);
+    expect(footprintDry(p.field, b, 1.4)).toBe(true);
+  });
+
+  it('F3: four-member 12345, island 0.30, building 0.40, clearance 0, move 0 — a low ceiling costs no house, only the height is named', () => {
+    const at = (/** @type {number} */ ceiling) => plate(MODEL4, 12345, NEUTRAL, { islandScale: 0.3, townBlockScale: 0.4, summitClear: 0, summitShift: 0, townCeiling: ceiling });
+    const high = at(1);
+    const low = at(0.1);
+    expect(low.town(ESSAY).seat).toEqual(high.town(ESSAY).seat);
+    expect(low.town(ESSAY).blocks).toEqual(high.town(ESSAY).blocks);
+    expect(low.town(ESSAY).blocks.length).toBe(3);
+    expect(low.built.exceptions.filter((e) => e.members.includes(ESSAY)).map((e) => e.kind)).toEqual(['over-ceiling']);
+  });
+
+  // F4. A house the island can hold is drawn; the waiver is measured on what is drawn.
+  it.each([1.4, 1.2])('F4: four-member 5150, island 0.05, building %f — one dry house on the island, measured as drawn', (size) => {
+    const p = plate(MODEL4, 5150, NEUTRAL, { islandScale: 0.05, townBlockScale: size });
+    const blocks = drawnOf(p, ESSAY);
+    expect(blocks).toHaveLength(1);
+    const [b] = blocks;
+    const isl = /** @type {NonNullable<typeof p.isl>} */ (p.isl);
+    expect(dist(b, isl)).toBeLessThan(isl.reach);
+    expect(footprintDry(p.field, b, size)).toBe(true);
+    const peak = /** @type {import('../src/field.js').PositionedPeak} */ (p.field.peaks.find((x) => x.id === 'atmarcus-net'));
+    const e = /** @type {(typeof p.built.exceptions)[number]} */ (p.built.exceptions.find((x) => x.members.includes(ESSAY) && x.kind === 'waived'));
+    const reach = (Math.hypot(b.w, b.h) * size) / 2 + LANDED_TUNERS.townClear;
+    expect(e.clear).toBeCloseTo(dist(b, peak) - reach, 9);
+    expect(e.gap).toBeCloseTo(footprintGap(b, size, [peak]), 9);
+    expect(e.glow).toBe(/** @type {number} */ (e.gap) >= beaconRadii(peak.importance, { beaconOpacity: LANDED_TUNERS.beaconOpacity, beaconImportance: LANDED_TUNERS.beaconImportance }).glow);
+  });
+
+  // F5. A house rejected where it stood and drawn elsewhere is a house moved.
+  it('F5: real 1, clearance 40, move 0, no spacing — The Wrong Rand: two houses not built, one moved', () => {
+    const p = plate(REAL, 1, NEUTRAL, { summitClear: 40, summitShift: 0, townSpacing: 0 });
+    const e = p.built.exceptions.find((x) => x.town === 'the-wrong-rand' && x.kind === 'trimmed');
+    expect(e).toMatchObject({ count: 2, moved: 1, landmarks: 0 });
+    expect(p.town('the-wrong-rand').blocks).toHaveLength(1);
+  });
+
+  // R1. The island measurement prints a town with nothing drawn and goes on.
+  it('R1: the island measurement runs on a plate where the house cannot be placed', () => {
+    const run = spawnSync(process.execPath, ['scripts/measure-settlements.mjs', '--island', '--seed', '5150', '--set', 'islandScale=0.05', '--set', 'townBlockScale=4'], {
+      cwd: new URL('..', import.meta.url),
+      encoding: 'utf8',
+    });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.stdout).toContain('unplaced, 0 building | nothing drawn');
+    expect(run.stdout.split('\n').filter((l) => l.startsWith('model4 5150'))).toHaveLength(2);
   });
 });

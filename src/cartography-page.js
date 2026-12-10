@@ -347,18 +347,25 @@ const renderSummitsOut = (exceptions) => {
   }
   const why = {
     fixed: 'the capital keeps its shore',
-    'no-seat': 'no clear seat within the farthest move',
+    'no-seat': 'no clear seat among those sampled within the farthest move',
     budget: 'the search ran out of tries before finding a clear seat',
+    'no-room': 'its island is too small for any building to keep the clearance',
     spacing: 'moved there by town spacing',
   };
+  /** The house as drawn against its summit. @param {import('./cartographer.js').CartographySummitException} e */
+  const measured = (e) => `${(e.clear ?? 0).toFixed(1)} px off ${e.summit} by the rule, footprint ${(e.gap ?? 0).toFixed(1)} px${e.glow ? '' : ', on the beacon glow'}`;
   const lines = exceptions.map((e) => {
-    if (e.kind === 'one-building') return `${e.town}: one building on its island, ${(e.clear ?? 0).toFixed(1)} px off ${e.summit} (PROVISIONAL)`;
-    if (e.kind === 'waived') return `${e.town}: no seat on its island within reach clears ${e.summit} — its house stands ${(e.clear ?? 0).toFixed(1)} px off the summit${e.glow ? '' : ', on the beacon glow'} (PROVISIONAL)`;
-    if (e.kind === 'no-ground') return `${e.town}: NO dry ground on its island for its house — drawn without a building`;
+    if (e.kind === 'one-building') return `${e.town}: ${e.stage === 'no-room' ? why['no-room'] : 'the bounded search found no clear seat on its island'} — one building, ${measured(e)} (PROVISIONAL)`;
+    if (e.kind === 'waived') {
+      const found = e.stage === 'no-room' ? why['no-room'] : `the bounded search found no seat on its island within reach that clears ${e.summit}${e.stage === 'budget' ? ' before it ran out of tries' : ' among those it sampled'}`;
+      return `${e.town}: ${found}, and no one-building seat off the beacon glow — one house, ${measured(e)}, summit waived (PROVISIONAL)`;
+    }
+    if (e.kind === 'unplaced') return `${e.town}: the search found no dry place on its island for a house — drawn without a building`;
     if (e.kind === 'trimmed') {
       const houses = e.count ? `${e.count} house${e.count === 1 ? '' : 's'} not built` : '';
+      const moved = e.moved ? `${e.moved} house${e.moved === 1 ? '' : 's'} moved` : '';
       const marks = e.landmarks ? `${e.landmarks} landmark${e.landmarks === 1 ? '' : 's'} moved` : '';
-      return `${e.town} (${e.hold}): ${[houses, marks].filter(Boolean).join(' and ')} off a summit — ${why[e.stage]}`;
+      return `${e.town} (${e.hold}): ${[houses, moved, marks].filter(Boolean).join(', ')} off a summit — ${why[e.stage]}`;
     }
     return `${e.town} (${e.hold}): seat at ${(e.height ?? 0).toFixed(2)} of its mountain, over the ceiling — ${why[e.stage]}`;
   });

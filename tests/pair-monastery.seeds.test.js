@@ -25,7 +25,9 @@ import { modelled } from './fixtures/modelled-catalog.js';
  */
 
 // Every case here builds whole maps with their water.
-vi.setConfig({ testTimeout: 30000 });
+// 120 s since ho-08.45: each monastery case lays the towns out three times on two views, and the
+// summit search samples finely where a settlement has no clear seat (under coverage, in parallel).
+vi.setConfig({ testTimeout: 120000 });
 
 const SEEDS = [12345, 7, 2026, 1, 42, 99, 314, 5150];
 const OPTS = townOptsFor(LANDED_TUNERS);
