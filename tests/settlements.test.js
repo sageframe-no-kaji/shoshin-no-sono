@@ -21,6 +21,8 @@ import {
   blocksOverlap,
   mountainTops,
   heightOnMountain,
+  drawnGap,
+  drawnCorners,
   SETTLEMENT_GRAMMAR,
 } from '../src/settlements.js';
 
@@ -606,5 +608,24 @@ describe('how high up its mountain (ho-08.45)', () => {
   it('flat ground with nothing above its base reads 0', () => {
     const flat = grid(5, 5, 4, () => 0);
     expect(heightOnMountain(flat, mountainTops(flat, []), { x: 8, y: 8 }, 0)).toBe(0);
+  });
+});
+
+describe('drawnGap — the paper between two buildings as drawn (ho-08.45)', () => {
+  const a = { x: 0, y: 0, w: 10, h: 4, a: 0 };
+  it('measures the gap between two drawn rectangles at the page\'s size', () => {
+    expect(drawnGap(a, { x: 12, y: 0, w: 10, h: 4, a: 0 }, 1)).toBeCloseTo(2, 12);
+    expect(drawnGap(a, { x: 0, y: 5, w: 10, h: 4, a: 0 }, 0.5)).toBeCloseTo(3, 12);
+    // Turned a quarter: 4 px long upright, so its foot is at y 8; the first's top is at y 2.
+    expect(drawnGap(a, { x: 0, y: 10, w: 4, h: 2, a: 90 }, 1)).toBeCloseTo(6, 12);
+  });
+  it('is 0 where they overlap, and where one lies inside the other, either way round', () => {
+    expect(drawnGap(a, { x: 5, y: 0, w: 10, h: 4, a: 0 }, 1)).toBe(0);
+    expect(drawnGap(a, { x: 0, y: 0, w: 2, h: 2, a: 30 }, 1)).toBe(0);
+    expect(drawnGap({ x: 0, y: 0, w: 2, h: 2, a: 30 }, a, 1)).toBe(0);
+  });
+  it('its corners are the drawn rectangle, scaled about its centre and turned', () => {
+    const c = drawnCorners({ x: 3, y: 4, w: 4, h: 2, a: 90 }, 0.5);
+    expect(c.map((p) => [Math.round(p.x * 1e9) / 1e9, Math.round(p.y * 1e9) / 1e9])).toEqual([[3.5, 3], [3.5, 5], [2.5, 5], [2.5, 3]]);
   });
 });

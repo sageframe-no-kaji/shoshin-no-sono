@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { createIndexer } from '../src/indexer.js';
 import { computeField, computeSettlements, computeTowns, CAPITAL, MONASTERIES } from '../src/cartographer.js';
-import { footprintGap, footprintPoints, mountainTops, heightOnMountain } from '../src/settlements.js';
+import { footprintGap, footprintPoints, mountainTops, heightOnMountain, drawnGap } from '../src/settlements.js';
 import { COAST_FRACTION, standsAbove, nearStandingWater } from '../src/hydrology.js';
 import { beaconRadii } from '../src/beacon-map.js';
 import { LANDED_TUNERS, townOptsFor } from '../src/landed.js';
@@ -74,6 +74,30 @@ describe.each(PLATES)('towns off the summits — $name seed $seed, $state.themes
         }
       }
     }
+  });
+
+  // Towns apart, as drawn (the practitioner's look, 2026-12-10): every building as the page writes it — the
+  // seat to 0.1 px, the building's place, size and angle to 0.01 — keeps 1 px of paper off every other town's,
+  // and no building is drawn on another of its own settlement.
+  it('no building is drawn on another: a paper\'s width between towns, none overlapping within one', () => {
+    const r1 = (/** @type {number} */ v) => Math.round(v * 10) / 10;
+    const r2 = (/** @type {number} */ v) => Math.round(v * 100) / 100;
+    const s = LANDED_TUNERS.townBlockScale;
+    const drawn = towns.flatMap((t) =>
+      t.blocks.map((b) => ({ town: t.town, id: t.id, b: { x: r1(t.seat.x) + r2(b.x), y: r1(t.seat.y) + r2(b.y), w: r2(b.w * s), h: r2(b.h * s), a: r2(b.a || 0) } })),
+    );
+    for (let i = 0; i < drawn.length; i++) {
+      for (let j = i + 1; j < drawn.length; j++) {
+        const A = drawn[i];
+        const B = drawn[j];
+        if (dist(A.b, B.b) > (Math.hypot(A.b.w, A.b.h) + Math.hypot(B.b.w, B.b.h)) / 2 + 1) continue;
+        const gap = drawnGap(A.b, B.b, 1);
+        if (A.town !== B.town && gap < 1) expect.fail(`${A.id} and ${B.id} are drawn ${gap.toFixed(3)} px apart (${tag})`);
+        if (A.town === B.town && gap === 0) expect.fail(`${A.id} and ${B.id} are drawn on one another (${tag})`);
+      }
+    }
+    // Room is found by moving towns: no house is left out for another town's sake on these plates.
+    for (const e of exceptions.filter((x) => x.kind === 'crowded')) expect(e.count, `${e.town} (${tag})`).toBe(0);
   });
 
   it('no cloister is crowded', () => {
@@ -247,13 +271,28 @@ describe('the review\'s witnesses (ho-08.45, independent review pass 1)', () => 
   // and seats over the ceiling spent its tries. Each now takes the lower, clear seat the review found.
   // The review found a clear seat under the ceiling at these distances from the unmoved seat; the search
   // takes one no farther (since pass 2 it samples more finely and can find a nearer one).
+  // The search's own choice is held to the review's distance with town spacing off. Spaced, towns are kept apart
+  // as drawn: Judgment at Scale's seat lies on the capital's buildings, and of the 1857 seats sampled (1 px)
+  // within 36 px of its rule-off seat, 1337 stand over the ceiling, 519 cut a summit, 244 are off its ground,
+  // and the one left clashes with the fixed capital — so town spacing moves it on, 12 px.
   it('F1: four-member seed 42 — The Practice of Reading and Judgment at Scale take clear seats under the ceiling, no farther than the review\'s', () => {
-    const { built, unmoved, town, height } = plate(MODEL4, 42, NEUTRAL);
-    for (const [id, found] of /** @type {[string, number][]} */ ([['pink-teaming-the-practice-of-reading', 34], ['judgment-at-scale', 36]])) {
-      const t = town(id);
-      expect(height(t.seat), id).toBeLessThanOrEqual(LANDED_TUNERS.townCeiling);
-      expect(dist(t.seat, town(id, unmoved.towns).seat), id).toBeLessThanOrEqual(found + 1e-6);
-      expect(built.exceptions.filter((e) => e.members.includes(id)), id).toEqual([]);
+    const search = plate(MODEL4, 42, NEUTRAL, { townSpacing: 0 });
+    const spaced = plate(MODEL4, 42, NEUTRAL);
+    // [writing, the review's distance (the search's own choice), the final distance at the landed settings]
+    for (const [id, found, final] of /** @type {[string, number, number][]} */ ([
+      ['pink-teaming-the-practice-of-reading', 34, 34], // end to end: spacing does not move it
+      ['judgment-at-scale', 36, 44.601], // spacing moves it 12 px off the capital: bounded at the verified distance
+    ])) {
+      const t = search.town(id);
+      const home = search.town(id, search.unmoved.towns).seat;
+      expect(search.height(t.seat), id).toBeLessThanOrEqual(LANDED_TUNERS.townCeiling);
+      expect(dist(t.seat, home), id).toBeLessThanOrEqual(found + 1e-6);
+      expect(search.built.exceptions.filter((e) => e.members.includes(id)), id).toEqual([]);
+      const end = spaced.town(id).seat;
+      expect(dist(end, home), id).toBeLessThanOrEqual(final + 1e-3);
+      expect(dist(end, t.seat), id).toBeLessThanOrEqual(LANDED_TUNERS.townShift + 1e-6); // within spacing's own reach
+      expect(spaced.height(end), id).toBeLessThanOrEqual(LANDED_TUNERS.townCeiling);
+      expect(spaced.built.exceptions.filter((e) => e.members.includes(id)), id).toEqual([]);
     }
   });
 
@@ -357,13 +396,23 @@ describe('the review\'s witnesses (ho-08.45, independent review pass 2)', () => 
 
   // F1. Clear seats between the samples of the old 2 px grid: the search samples every 1 px of radius
   // and 2 px of arc, and takes the review's seats or nearer ones; every building is drawn, clear and dry.
-  it.each(/** @type {[string, number, import('../src/gate.js').FilterState, string, number][]} */ ([
-    ['real 7 under Craft', 7, CRAFT, 'falcon-cameras', 49],
-    ['real 2026', 2026, NEUTRAL, 'judgment-at-scale', 51],
-  ]))('F1: %s — %s takes a clear seat no farther than the review\'s %i px, nothing cut', (_name, seed, state, id, found) => {
+  it.each(/** @type {[string, number, import('../src/gate.js').FilterState, string, number, number][]} */ ([
+    ['real 7 under Craft', 7, CRAFT, 'falcon-cameras', 49, 138.688], // spacing moves it 94 px off the capital: bounded
+    ['real 2026', 2026, NEUTRAL, 'judgment-at-scale', 51, 51], // end to end: spacing does not move it
+  ]))('F1: %s — the search seats it no farther than the review\'s seat; spaced, nothing is cut', (_name, seed, state, id, found, final) => {
+    // With town spacing off: the summit search's own choice, held to the review's distance.
+    const search = plate(REAL, seed, state, { townSpacing: 0 });
+    const home = search.town(id, search.unmoved.towns).seat;
+    expect(dist(search.town(id).seat, home)).toBeLessThanOrEqual(found + 1e-6);
+    expect(search.built.exceptions.filter((e) => e.members.includes(id))).toEqual([]);
+    const end = plate(REAL, seed, state).town(id).seat;
+    expect(dist(end, home)).toBeLessThanOrEqual(final + 1e-3);
+    expect(dist(end, search.town(id).seat)).toBeLessThanOrEqual(LANDED_TUNERS.townShift + 1e-6); // within spacing's own reach
+    // Spaced, the map as drawn. On real 7 under Craft the review's seat lies on the capital's buildings: of the
+    // 3788 seats sampled (1 px) within 49 px of the rule-off seat, 635 stand over the ceiling, 3152 cut a summit,
+    // 70 are off its ground, and the one left clashes with the fixed capital — so town spacing moves it on.
     const p = plate(REAL, seed, state);
     const t = p.town(id);
-    expect(dist(t.seat, p.town(id, p.unmoved.towns).seat)).toBeLessThanOrEqual(found + 1e-6);
     expect(p.height(t.seat)).toBeLessThanOrEqual(LANDED_TUNERS.townCeiling);
     expect(p.built.exceptions.filter((e) => e.members.includes(id))).toEqual([]);
     for (const b of drawnOf(p, t.town)) {
@@ -514,5 +563,33 @@ describe('the review\'s remaining defects (ho-08.45, independent review pass 3)'
     const over = run.stdout.split('\n').filter((l) => l.startsWith('    exception: over-ceiling '));
     expect(high.length).toBe(over.length);
     expect(high.some((l) => l.includes('three-hours@'))).toBe(true);
+  });
+});
+
+describe('towns apart, as drawn — the look the practitioner approved (real seed 7, no filter)', () => {
+  it('226 buildings, every writing on the map, none drawn on another and a paper\'s width between towns', () => {
+    const indexer = CATALOGS[0].indexer;
+    const field = computeField(indexer, NEUTRAL, 7, OPTS);
+    const { towns, exceptions } = computeSettlements(indexer, NEUTRAL, field, OPTS);
+    expect(towns.reduce((n, t) => n + t.blocks.length, 0)).toBe(226);
+    for (const t of towns) expect(t.blocks.length, t.id).toBeGreaterThan(0);
+    expect(exceptions.filter((e) => e.kind === 'crowded')).toEqual([]);
+    const s = LANDED_TUNERS.townBlockScale;
+    const placed = towns.flatMap((t) => t.blocks.map((b) => ({ town: t.town, b: { ...b, x: t.seat.x + b.x, y: t.seat.y + b.y } })));
+    let closest = Infinity;
+    for (let i = 0; i < placed.length; i++) {
+      for (let j = i + 1; j < placed.length; j++) {
+        if (placed[i].town !== placed[j].town && dist(placed[i].b, placed[j].b) < 40) closest = Math.min(closest, drawnGap(placed[i].b, placed[j].b, s));
+      }
+    }
+    expect(closest).toBeGreaterThanOrEqual(1);
+  });
+
+  it('with the summit rule off, towns are laid out as they were (the repair belongs to the rule)', () => {
+    const indexer = CATALOGS[0].indexer;
+    const field = computeField(indexer, NEUTRAL, 7, OPTS);
+    const off = computeSettlements(indexer, NEUTRAL, field, { ...OPTS, ...BEFORE_SUMMITS });
+    expect(off.exceptions).toEqual([]);
+    expect(off.towns.reduce((n, t) => n + t.blocks.length, 0)).toBe(284);
   });
 });

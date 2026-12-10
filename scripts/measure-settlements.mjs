@@ -236,7 +236,9 @@ for (const { name, indexer } of catalogs) {
           const what =
             e.kind === 'trimmed'
               ? `${e.count} houses not built, ${e.moved ?? 0} houses moved, ${e.landmarks ?? 0} landmarks moved`
-              : e.kind === 'over-ceiling'
+              : e.kind === 'crowded'
+                ? `${e.count ?? 0} houses not built, ${e.moved ?? 0} houses moved, for another building's room`
+                : e.kind === 'over-ceiling'
                 ? `at ${e.height?.toFixed(2)}`
                 : `${e.summit}${e.clear != null ? ` ${e.clear.toFixed(2)}px` : ''}`;
           rows.push(`    exception: ${e.kind} ${e.town} (${e.hold}, ${e.stage}) ${what}`);

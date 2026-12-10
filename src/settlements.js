@@ -70,7 +70,7 @@ export const TOWN_DEFAULTS = {
   riverBank: 9, // px the river town stands off the channel
   // ho-08.4 — the summit cloister, landed by eye on 2026-12-09.
   monasterySize: 9, // the cloister's half-width in px, on the summit (0 = no monastery)
-  // ho-08.45 — towns off the summits. PROVISIONAL until landed by eye.
+  // ho-08.45 — towns off the summits. LANDED BY EYE 2026-12-10 (practitioner).
   summitClear: 15, // px every building's drawn reach (with its clearing) keeps from every summit (0 = no rule)
   townCeiling: 0.6, // highest a settlement's seat stands, × its own mountain's summit height above the coast (1 = no ceiling)
   summitShift: 60, // px: the farthest a settlement is moved off a summit or down its mountain
@@ -990,6 +990,34 @@ export function footprintGap(b, scale, line) {
     best = Math.min(best, toBox(e), ...corners.map((c) => toSeg(c, s, e)));
   }
   return best;
+}
+
+/**
+ * The corners of a building's drawn footprint (see footprintPoints): the
+ * rectangle scaled about its centre by the building-size dial, turned by its
+ * angle, in order round it.
+ * @param {Block} b @param {number} scale @returns {Point[]}
+ */
+export function drawnCorners(b, scale) {
+  const a = (b.a || 0) * D2R;
+  const ca = Math.cos(a);
+  const sa = Math.sin(a);
+  const hw = (b.w * scale) / 2;
+  const hh = (b.h * scale) / 2;
+  return [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(([u, v]) => ({ x: b.x + u * ca - v * sa, y: b.y + u * sa + v * ca }));
+}
+
+/**
+ * The paper between two buildings as they are drawn (ho-08.45): 0 where
+ * their footprints touch or overlap — one inside the other included — else
+ * the nearest distance between them. Exact for the two turned rectangles.
+ * @param {Block} a @param {Block} b in one coordinate space @param {number} scale the building-size dial
+ * @returns {number}
+ */
+export function drawnGap(a, b, scale) {
+  const A = drawnCorners(a, scale);
+  const B = drawnCorners(b, scale);
+  return Math.min(footprintGap(a, scale, [...B, B[0]]), footprintGap(b, scale, [...A, A[0]]));
 }
 
 /**

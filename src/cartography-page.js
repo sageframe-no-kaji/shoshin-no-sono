@@ -361,6 +361,11 @@ const renderSummitsOut = (exceptions) => {
       return `${e.town}: ${found}, and no one-building seat off the beacon glow — one house, ${measured(e)}, summit waived (PROVISIONAL)`;
     }
     if (e.kind === 'unplaced') return `${e.town}: the search found no dry place on its island for a house — drawn without a building`;
+    if (e.kind === 'crowded') {
+      const lost = e.count ? `${e.count} house${e.count === 1 ? '' : 's'} not built` : '';
+      const moved = e.moved ? `${e.moved} house${e.moved === 1 ? '' : 's'} moved` : '';
+      return `${e.town} (${e.hold}): ${[lost, moved].filter(Boolean).join(', ')} so no building is drawn on another`;
+    }
     if (e.kind === 'trimmed') {
       const houses = e.count ? `${e.count} house${e.count === 1 ? '' : 's'} not built` : '';
       const moved = e.moved ? `${e.moved} house${e.moved === 1 ? '' : 's'} moved` : '';

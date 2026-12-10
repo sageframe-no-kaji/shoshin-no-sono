@@ -38,6 +38,7 @@ import {
   sampleField,
   mountainTops,
   heightOnMountain,
+  drawnGap,
   TOWN_DEFAULTS,
 } from './settlements.js';
 
@@ -763,6 +764,16 @@ const SEAT_GRIDS = Object.freeze([
 /** The most places town spacing tries for a settlement the summit rule turns down (ho-08.45) — a bound on the work. */
 const SPACED_TRIES = 12;
 
+/**
+ * The paper kept between two towns' buildings as drawn, px (ho-08.45: towns
+ * apart — about a plate pixel, enough to read as two). Not a dial: the
+ * requirement that towns do not run into each other.
+ */
+const TOWNS_APART = 1;
+
+/** The ring spacing of the seats a clashing town tries, px — a bound on the work. */
+const APART_STEP = 2;
+
 /** How many seats under the ceiling an island town whose summit is waived tries for its one house before keeping its own (ho-08.45) — a bound on the work. */
 const HOUSE_SEATS = 24;
 
@@ -1211,7 +1222,11 @@ export function computeTowns(indexer, state, field, opts = {}) {
  * @typedef {Object} CartographySummitException Where the summit rule gave way for one settlement (ho-08.45).
  * @property {string} town the settlement's lead
  * @property {string[]} members every writing in it
- * @property {'one-building' | 'waived' | 'unplaced' | 'trimmed' | 'over-ceiling'} kind `one-building`: an island's
+ * @property {'one-building' | 'waived' | 'unplaced' | 'trimmed' | 'crowded' | 'over-ceiling'} kind `crowded`: `count`
+ *   houses not built because no seat in reach keeps them a paper's width off another town's buildings as drawn,
+ *   or because they were drawn on top of another building of their own settlement; `moved` houses, each its
+ *   writing's last, moved off another of their own settlement's instead (ho-08.45: towns apart).
+ *   `one-building`: an island's
  *   town, with no clear seat on its island, stands as one building on a dry flank, off the beacon glow, as far off
  *   its island's own `summit` as reach allows (PROVISIONAL); `waived`: no such seat in reach — one house stands on
  *   the nearest dry ground of its island to its seat, and the summit is not kept clear of it (PROVISIONAL). Both
@@ -1776,21 +1791,7 @@ export function computeSettlements(indexer, state, field, opts = {}) {
     const lead = works[plans[g].lead].id;
     if (plans[g].hasCapital) return home;
     const isl = islandOf.get(lead);
-    const line = riverLineOf(g);
-    const capitalSeat = seats.get(CAPITAL);
-    const ring = besideIds.has(lead) && capitalSeat ? reach(home, capitalSeat) : 0;
-    /** Where the settlement may be seated near `p`, or null. @param {Pt} p @returns {Pt | null} */
-    const rail = (p) => {
-      if (isl) return reach(p, isl) < isl.reach && dry(p) ? p : null;
-      if (line) return bankBeside(line, p, o.riverBank, buildable);
-      if (ring > 0 && capitalSeat) {
-        const d = reach(p, capitalSeat);
-        if (d < 1e-9) return null;
-        const on = { x: capitalSeat.x + ((p.x - capitalSeat.x) * ring) / d, y: capitalSeat.y + ((p.y - capitalSeat.y) * ring) / d };
-        return buildable(on) ? on : null;
-      }
-      return buildable(p) ? p : null;
-    };
+    const rail = railFor(g, home);
     const own = isl ? summits[peaks.findIndex((pk) => pk.id === isl.id)] : null;
     // An island on which no building, wholly on it and on dry ground, can keep the clearance off its own
     // summit: every building's centre is on dry ground (it is one of its footprint's samples), so none can
@@ -1928,6 +1929,31 @@ export function computeSettlements(indexer, state, field, opts = {}) {
       }
     }
     return home;
+  };
+  /**
+   * Where a settlement may be seated near `p`, held as it is held (see
+   * offTheSummit): an island's town on its island, a river town on its bank,
+   * a town beside the capital on its ring round it (the ring through `home`),
+   * any other on buildable ground. Null where there is no such place.
+   * @param {number} g @param {Pt} home @returns {(p: Pt) => Pt | null}
+   */
+  const railFor = (g, home) => {
+    const lead = works[plans[g].lead].id;
+    const isl = islandOf.get(lead);
+    const line = riverLineOf(g);
+    const capitalSeat = seats.get(CAPITAL);
+    const ring = besideIds.has(lead) && capitalSeat ? reach(home, capitalSeat) : 0;
+    return (p) => {
+      if (isl) return reach(p, isl) < isl.reach && dry(p) ? p : null;
+      if (line) return bankBeside(line, p, o.riverBank, buildable);
+      if (ring > 0 && capitalSeat) {
+        const d = reach(p, capitalSeat);
+        if (d < 1e-9) return null;
+        const on = { x: capitalSeat.x + ((p.x - capitalSeat.x) * ring) / d, y: capitalSeat.y + ((p.y - capitalSeat.y) * ring) / d };
+        return buildable(on) ? on : null;
+      }
+      return buildable(p) ? p : null;
+    };
   };
   /**
    * Whether each settlement's search judged every sampled seat in reach
@@ -2285,9 +2311,221 @@ export function computeSettlements(indexer, state, field, opts = {}) {
     return laid;
   };
   const unmoved = layOut(homes, null);
-  const towns = stand.every((p, g) => p.x === homes[g].x && p.y === homes[g].y)
+  let towns = stand.every((p, g) => p.x === homes[g].x && p.y === homes[g].y)
     ? unmoved
     : layOut(stand, new Map(unmoved.map((t) => [t.id, t.seat])));
+
+  // ---- towns apart, as drawn (ho-08.45) ----
+  // Town spacing keeps seats apart; with the summit rule it may not move a
+  // town onto a summit or over the ceiling, and a town it cannot move stays
+  // where the summit search left it — two towns' buildings were drawn on top
+  // of one another (the practitioner's look, 2026-12-10). Every building is
+  // kept `TOWNS_APART` px of paper off every other town's, as drawn: the
+  // rectangle at the page's building size, turned. A town that clashes is
+  // moved — the lighter of the two that may move (never the capital, never
+  // an island's town), on its own rail, no farther than town spacing may take
+  // it from its unmoved seat, onto no more of a summit and not over the
+  // ceiling — and laid out again as any town is. Where no seat in reach does,
+  // its clashing houses are not built (`crowded`, named), then the other
+  // town's; never a landmark, never a writing's last building.
+  /** @type {Map<number, number>} houses each settlement does not build for another town's sake */
+  const crowded = new Map();
+  /** @type {Map<number, number>} houses moved off another building of their own settlement */
+  let shiftedHouses = new Map();
+  if (summitRule && o.townSpacing > 0) {
+    const leadOf = (/** @type {number} */ g) => works[plans[g].lead].id;
+    /** @type {CartographyTown[][]} */
+    const byG = plans.map((_, g) => towns.filter((t) => t.town === leadOf(g)));
+    const r1 = (/** @type {number} */ v) => Math.round(v * 10) / 10;
+    const r2 = (/** @type {number} */ v) => Math.round(v * 100) / 100;
+    /**
+     * Its buildings as the page writes them: the seat to 0.1 px, each
+     * building's place, size at the page's building size and angle to 0.01
+     * (settlement-map.js) — so the paper kept is there in the drawing, not
+     * only in the arithmetic. Sizes come back already scaled.
+     * @param {CartographyTown[]} list @returns {Block[]}
+     */
+    const placed = (list) =>
+      list.flatMap((t) =>
+        t.blocks.map((b) => ({ ...b, x: r1(t.seat.x) + r2(b.x), y: r1(t.seat.y) + r2(b.y), w: r2(b.w * blockScale), h: r2(b.h * blockScale), a: r2(b.a || 0) })),
+      );
+    /** At the page's size, for a building not yet so: a warped one, placed at a seat. @param {Block} b @param {Pt} at @returns {Block} */
+    const sized = (b, at) => ({ ...b, x: at.x + b.x, y: at.y + b.y, w: b.w * blockScale, h: b.h * blockScale });
+    /** @param {Block} b already at the page's size */
+    const half = (b) => Math.hypot(b.w, b.h) / 2;
+    /** @param {Block} a @param {Block} b both at the page's size */
+    const tooNear = (a, b) => reach(a, b) < half(a) + half(b) + TOWNS_APART && drawnGap(a, b, 1) < TOWNS_APART;
+    /** @param {Block[]} A @param {Block[]} B */
+    const clash = (A, B) => A.some((a) => B.some((b) => tooNear(a, b)));
+    const unmovedSeat = new Map(unmoved.map((t) => [t.id, t.seat]));
+    /** @param {string} id @param {Pt} p */
+    const within = (id, p) => reach(p, /** @type {Pt} */ (unmovedSeat.get(id))) <= o.townShift;
+    /** @param {number} g */
+    const movable = (g) => !plans[g].hasCapital && !islandOf.has(leadOf(g));
+    /**
+     * A seat near its own where settlement `g` clashes with no other town, laid out; or null.
+     * @param {number} g @returns {CartographyTown[] | null}
+     */
+    const reseat = (g) => {
+      const cur = /** @type {CartographyTown} */ (byG[g].find((t) => t.id === t.town)).seat;
+      const rail = railFor(g, cur);
+      const relief = relieved.get(g) ?? null;
+      const before = summitCost(g, cur, relief);
+      const ceiled = underCeiling(cur);
+      const others = byG.flatMap((list, k) => (k === g ? [] : placed(list)));
+      const otherLeads = byG.flatMap((list, k) => (k === g ? [] : list.filter((t) => t.id === t.town).map((t) => t.seat)));
+      const taken = byG.flatMap((list, k) => (k === g ? [] : list.map((t) => t.seat)));
+      const saved = tallies.get(g);
+      const seen = new Set();
+      for (let r = APART_STEP; r <= o.townShift; r += APART_STEP) {
+        const steps = Math.max(8, Math.round((2 * Math.PI * r) / (2 * APART_STEP)));
+        for (let q = 0; q < steps; q++) {
+          const a = (q / steps) * 2 * Math.PI;
+          const at = rail({ x: cur.x + Math.cos(a) * r, y: cur.y + Math.sin(a) * r });
+          if (!at || !within(leadOf(g), at) || otherLeads.some((p) => reach(at, p) < o.boroughGap)) continue;
+          const key = `${Math.round(at.x * 2)},${Math.round(at.y * 2)}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          if (ceiled && !underCeiling(at)) continue;
+          const warped = warpedAt(g, at);
+          // No more of a summit than where it stood (summitCost's count, on this one warp).
+          let cut = 0;
+          for (const b of warped) if (!offSummits(b, at, relief) && (b.terra || standsDry(b, at))) cut++;
+          if (cut > before) continue;
+          const reachOut = blocksExtent(warped) + 12;
+          const near = others.filter((b) => reach(b, at) < reachOut + half(b) + TOWNS_APART);
+          // A first look: a warped building that clashes and will stand (dry, or a landmark); then the settlement as laid out.
+          if (warped.some((b) => { const w = sized(b, at); return near.some((x) => tooNear(w, x)) && (b.terra || standsDry(b, at)); })) continue;
+          const laid = settlementAt(g, at, taken, within);
+          if (laid && !clash(placed(laid), near)) return laid;
+        }
+      }
+      if (saved) tallies.set(g, saved);
+      return null;
+    };
+    /**
+     * Not built for another town's sake: the houses of settlement `g` that
+     * come too near `h`'s — never a landmark, never a writing's last.
+     * @param {number} g @param {number} h
+     */
+    const prune = (g, h) => {
+      const theirs = placed(byG[h]);
+      let n = 0;
+      byG[g] = byG[g].map((t) => {
+        let keep = t.blocks;
+        for (const b of t.blocks) {
+          if (b.terra || keep.length <= 1) continue;
+          const [mine] = placed([{ ...t, blocks: [b] }]);
+          if (theirs.some((x) => tooNear(mine, x))) {
+            keep = keep.filter((k) => k !== b);
+            n++;
+          }
+        }
+        return keep === t.blocks ? t : { ...t, blocks: keep, extent: blocksExtent(keep) };
+      });
+      if (n > 0) crowded.set(g, (crowded.get(g) ?? 0) + n);
+    };
+    /** Pairs left touching: their clash is all landmarks and last buildings. @type {Set<string>} */
+    const touching = new Set();
+    for (let round = 0; round < 4 * plans.length; round++) {
+      /** @type {[number, number] | null} */
+      let pair = null;
+      for (let g = 0; g < plans.length && !pair; g++) {
+        const A = placed(byG[g]);
+        for (let h = g + 1; h < plans.length && !pair; h++) {
+          if (!touching.has(`${g}|${h}`) && clash(A, placed(byG[h]))) pair = [g, h];
+        }
+      }
+      if (!pair) break;
+      const [g, h] = pair;
+      const movers = pair.filter(movable).sort((p, q) => plans[p].weight - plans[q].weight);
+      let moved = false;
+      for (const m of movers) {
+        const laid = reseat(m);
+        if (laid) {
+          byG[m] = laid;
+          moved = true;
+          break;
+        }
+      }
+      if (moved) continue;
+      const [light, heavy] = plans[g].weight <= plans[h].weight ? [g, h] : [h, g];
+      prune(light, heavy);
+      if (clash(placed(byG[light]), placed(byG[heavy]))) prune(heavy, light);
+      if (clash(placed(byG[g]), placed(byG[h]))) touching.add(`${g}|${h}`);
+    }
+    /** @type {Map<number, number>} houses moved off another of their own settlement's buildings */
+    const shifted = new Map();
+    /**
+     * Move the `m`th drawn building of settlement `g` (see the loop below) to
+     * the nearest ground it may stand on clear of every other building of the
+     * settlement at full size — kept only where it then keeps its paper off
+     * every other town's. The drawn copy `all[m]` follows it.
+     * @param {number} g @param {Block[]} all @param {number} m
+     */
+    const moveApart = (g, all, m) => {
+      let k = 0;
+      for (const [ti, t] of byG[g].entries()) {
+        for (const [bi, b] of t.blocks.entries()) {
+          if (k++ !== m) continue;
+          const clear = byG[g].flatMap((u) => u.blocks.filter((x) => x !== b).map((x) => ({ ...x, x: u.seat.x + x.x - t.seat.x, y: u.seat.y + x.y - t.seat.y })));
+          const moved = moveDry(b, t.seat, clear, mayFor(g));
+          if (!moved) return;
+          const next = { ...t, blocks: t.blocks.map((x, n) => (n === bi ? moved : x)) };
+          const [drawn] = placed([{ ...next, blocks: [moved] }]);
+          if (byG.some((list, h) => h !== g && placed(list).some((x) => tooNear(drawn, x)))) return;
+          byG[g] = byG[g].map((u, n) => (n === ti ? { ...next, extent: blocksExtent(next.blocks) } : u));
+          all[m] = drawn;
+          shifted.set(g, (shifted.get(g) ?? 0) + 1);
+          return;
+        }
+      }
+    };
+    // Inside a settlement its streets abut and are left as laid out; but no
+    // building is drawn on top of another of its own: where two overlap as
+    // drawn, the later house is not built (`crowded`) — never a landmark,
+    // never a writing's last building.
+    for (let g = 0; g < plans.length; g++) {
+      const all = placed(byG[g]);
+      /** Which writing each drawn building belongs to, and how many each has left. */
+      const owner = byG[g].flatMap((t) => t.blocks.map(() => t.id));
+      const left = new Map(byG[g].map((t) => [t.id, t.blocks.length]));
+      /** @type {Set<Block>} the drawn copies left out */
+      const out = new Set();
+      for (let i = 0; i < all.length; i++) {
+        for (let j = i + 1; j < all.length; j++) {
+          if (out.has(all[i]) || out.has(all[j]) || reach(all[i], all[j]) >= half(all[i]) + half(all[j]) || drawnGap(all[i], all[j], 1) > 0) continue;
+          // The later of the two, unless it is a landmark or its writing's last building; then the earlier.
+          const may = (/** @type {number} */ k) => !all[k].terra && /** @type {number} */ (left.get(owner[k])) > 1;
+          const k = may(j) ? j : may(i) ? i : -1;
+          if (k >= 0) {
+            out.add(all[k]);
+            left.set(owner[k], /** @type {number} */ (left.get(owner[k])) - 1);
+          } else {
+            // Both are what keeps a writing on the map: one of them is moved instead — the later house, else the
+            // earlier — to the nearest ground it may stand on, clear of its settlement's other buildings.
+            const m = !all[j].terra ? j : !all[i].terra ? i : -1;
+            if (m >= 0) moveApart(g, all, m);
+          }
+        }
+      }
+      if (out.size === 0) continue;
+      let k = 0;
+      let n = 0;
+      byG[g] = byG[g].map((t) => {
+        const keep = t.blocks.filter(() => {
+          const drop = out.has(all[k++]);
+          return !drop;
+        });
+        const kept = keep.length > 0 ? keep : t.blocks.slice(0, 1);
+        n += t.blocks.length - kept.length;
+        return kept.length === t.blocks.length ? t : { ...t, blocks: kept, extent: blocksExtent(kept) };
+      });
+      if (n > 0) crowded.set(g, (crowded.get(g) ?? 0) + n);
+    }
+    shiftedHouses = shifted;
+    towns = byG.flat();
+  }
   // Catalog order, as before — callers index and find by id.
   const order = new Map(works.map((w, i) => [w.id, i]));
   towns.sort((a, b) => /** @type {number} */ (order.get(a.id)) - /** @type {number} */ (order.get(b.id)));
@@ -2336,6 +2574,9 @@ export function computeSettlements(indexer, state, field, opts = {}) {
           moved: tally.moved,
           stage: moved && atHome[g].n === 0 ? 'spacing' : stage,
         });
+      }
+      if (crowded.has(g) || shiftedHouses.has(g)) {
+        exceptions.push({ town: leadId, members, kind: 'crowded', hold, count: crowded.get(g) ?? 0, moved: shiftedHouses.get(g) ?? 0, stage: 'spacing' });
       }
       if (!underCeiling(lead.seat)) {
         tops ??= mountainTops(hf, summits);
