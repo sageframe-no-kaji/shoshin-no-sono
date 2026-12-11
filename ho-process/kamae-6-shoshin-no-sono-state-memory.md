@@ -13,9 +13,9 @@ This file is the build's living cross-session memory: hot, mutable, and non-cano
 ---
 
 **STATE-SUMMARY**
-- **COMPLETED** — 2026-12-10. Andrew accepted the 6.8 px bridge deck. Ho-08.7, 08.8, 08.9 and the parent ho-08 are closed. One independent review covered `99711ff`. Opus fixed its findings at `8cedbbc`, and all 1,489 tests passed. [Bridge comparisons](http://localhost:8788/design/samples/ho-08-finish/#bridges).
-- **NEXT** — Ho-08.5, the verso. Open design session 14 on the gazetteer, legend and placement of the oblique relief plate.
-- **ACTION ITEMS / BLOCKS** — none for the ho-08 close.
+- **COMPLETED** — 2026-12-11. Opened Ho-08.5 on local labs after the accepted Ho-08 close. Session 14 has a [design brief](../design/claude-design/session-14-the-verso.md) and a [layout study](../design/claude-design/session-14-layout-study.png) comparing four relief placements. Andrew accepted layout B for the key, and stated interaction preferences that are recorded, unapproved, in the [addendum](../design/claude-design/session-14-the-verso.md#addendum-2026-12-11--navigation-opens-as-a-think). Removed the two ho-08 review worktrees and the `huaraches` worktree; its branch and a named stash remain for recovery.
+- **NEXT** — Think on the overall navigation, with a full design review: panel layout, full screen, search and About placement, starting from the stated preference for map left and gazetteer right.
+- **ACTION ITEMS / BLOCKS** — BLOCKED: verso layout and navigation implementation awaits that design review; only classification is authorized for code. The gazetteer order is also open: the draft ho specifies catalog groups, the session-14 brief territory order.
 - **PROJECT LIFECYCLE** — dev
 
 ## Later work
