@@ -4,7 +4,7 @@
 
 ## The one rule that shapes everything
 
-**The served site is no-build vanilla ESM.** No bundler, no transpile, no framework. The `.js` files in `src/` are the source *and* the deployed artifact. Everything in `devDependencies` (Vitest, TypeScript, ESLint, Prettier) is verification tooling only and never touches what ships. If a change requires a build step to work in the browser, the change is wrong.
+**The served site is no-build vanilla ESM.** No bundler, no transpile, no framework. The `.js` files in `src/` are the source *and* the deployed artifact. Everything in `devDependencies` (Vitest, TypeScript, ESLint) is verification tooling only and never touches what ships. If a change requires a build step to work in the browser, the change is wrong.
 
 ## Component boundaries (from the System Design — enforce these)
 
