@@ -9,14 +9,24 @@ import { createGate } from './gate.js';
 import { renderCatalog } from './grid.js';
 
 const indexer = createIndexer(await loadWorks('./works.json'));
-const gate = createGate(window);
+const gate = createGate(window, !!indexer.portfolio);
 window.indexer = indexer;
 
 const root = /** @type {HTMLElement} */ (document.getElementById('catalog'));
 
 /** @param {import('./gate.js').FilterState} state */
 const render = (state) => {
+  const focused = document.activeElement;
+  const control = focused instanceof HTMLButtonElement && root.contains(focused) ? focused : null;
   root.innerHTML = renderCatalog(indexer, state);
+  if (control) {
+    const { category, value, action } = control.dataset;
+    const selector = category && value
+      ? `[data-category="${CSS.escape(category)}"][data-value="${CSS.escape(value)}"]`
+      : `[data-action="${CSS.escape(action ?? '')}"]`;
+    const next = root.querySelector(selector) ?? root.querySelector('[data-category]');
+    if (next instanceof HTMLButtonElement) next.focus();
+  }
 };
 
 gate.onChange(render);
@@ -29,7 +39,7 @@ root.addEventListener('click', (ev) => {
   if (!target) return;
 
   if (target.dataset.action === 'reset') {
-    gate.setState({ themes: [], media: [], status: [] });
+    gate.setState({ types: [], themes: [], buckets: [], media: [], status: [] });
     return;
   }
   if (target.dataset.action === 'share') {
@@ -41,8 +51,8 @@ root.addEventListener('click', (ev) => {
 
   const category = target.dataset.category;
   const value = target.dataset.value;
-  if ((category === 'themes' || category === 'media' || category === 'status') && value) {
-    const current = gate.currentState()[category];
+  if ((category === 'types' || category === 'buckets' || category === 'themes' || category === 'media' || category === 'status') && value) {
+    const current = gate.currentState()[category] ?? [];
     const next = current.includes(value)
       ? current.filter((v) => v !== value)
       : [...current, value];

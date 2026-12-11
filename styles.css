@@ -62,6 +62,12 @@ main {
   margin: 0.35rem 0;
 }
 
+.filter-label {
+  align-self: center;
+  min-width: 4rem;
+  font-size: 0.85rem;
+}
+
 .chip,
 .action {
   font: inherit;

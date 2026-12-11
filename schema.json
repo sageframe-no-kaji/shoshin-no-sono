@@ -46,17 +46,59 @@
     }
   ],
 
-  "theme_vocabulary": {
-    "$comment": "Controlled vocabulary for the `themes` field. Themes capture the *concern* a work addresses — the lens through which it can be read — as distinct from tags (which capture what the work *is* technically/topically). Small vocabulary on purpose: themes should cluster meaningfully when filtered. 1–3 themes per work, never more. Candidate vocabulary below; refine during data population.",
+  "type_vocabulary": {
+    "$comment": "Presence identifies a classified public catalog. Values are display labels.",
     "values": {
-      "craft": "Practice, discipline, how-to-make. Ho System, Dandori, m4Bookmaker, methodology work.",
-      "relationship": "How humans encounter AI, each other, or systems. Pink Teaming, Voice DNA, Constructive Interference essays.",
-      "attention": "Where focus goes, how it's protected, how it's directed. Reading Instrument, Resonance Field, *, Actually.",
+      "writing": "writing",
+      "reference": "reference",
+      "method": "method",
+      "utility": "utility",
+      "application": "application",
+      "instrument": "instrument",
+      "infrastructure": "infrastructure",
+      "site": "site",
+      "endeavor": "endeavor"
+    }
+  },
+
+  "theme_labels": {
+    "$comment": "Display labels keyed by theme ID.",
+    "values": {
+      "agency": "agency",
+      "attention": "attention",
+      "care": "care",
+      "continuity": "continuity",
+      "craft": "craft",
+      "human-ai-collaboration": "human/AI collaboration",
+      "knowledge": "knowledge",
+      "learning": "learning",
+      "sovereignty": "sovereignty",
+      "tending": "tending"
+    }
+  },
+
+  "theme_vocabulary": {
+    "$comment": "Theme descriptions keyed by ID. Legacy catalogs without type_vocabulary retain the original 1–3 theme contract.",
+    "values": {
       "agency": "Autonomy, authorship, control over one's own work and judgment. Sutra, Glassroom, Edelmore.",
-      "continuity": "Persistence across time — of voice, of method, of infrastructure. Hōzō, Shodo, the writing program.",
+      "attention": "Where focus goes, how it's protected, how it's directed. Reading Instrument, Resonance Field, *, Actually.",
+      "care": "Work made for a specific person or community.",
+      "continuity": "Persistence across time — of voice, of method, of infrastructure. Hōzō, Shodō, the writing program.",
+      "craft": "Practice, discipline, how-to-make. Ho System, Dandori, m4Bookmaker, methodology work.",
+      "human-ai-collaboration": "Human/AI collaboration.",
       "knowledge": "Building, organizing, transferring understanding. Sageframe knowledge system, Glassroom, case studies.",
+      "learning": "Work whose point is that someone comes to understand or be able to do something.",
       "sovereignty": "Self-determination in tools, data, and infrastructure. m4Bookmaker, Hōzō, the homelab work.",
-      "infrastructure": "Systems beneath the visible work — what makes the rest possible. SSH Actually, Hōzō, adobe-peace, pptx-builder."
+      "tending": "The ongoing care of systems a person runs themselves."
+    }
+  },
+
+  "status_bucket_vocabulary": {
+    "$comment": "Portfolio browse labels supplied by Keisaku.",
+    "values": {
+      "production-published": "Production / Published",
+      "in-development": "In development",
+      "seed": "Seed"
     }
   },
 
@@ -116,10 +158,12 @@
 
       "peak_of": "string (work id) | null. $comment: NEW v5.1. For sub-peaks only: the sibling peak this work nests against, when it is not the family's peak_id. The Kekkai range has three peer summits (sutra, shodō, interference) and four instruments clustered specifically around interference — peak_of names that anchor. Must reference a work in the same family. null = anchor to the family's peak_id as before.",
 
-      "themes": [
-        "string. $comment: Curatorial themes from theme_vocabulary. 1–3 per work. Captures the *concern* the work addresses — the lens through which it can be read, as distinct from tags (which describe topical/technical content). Drives filter behavior: filtering by theme produces a Venice where works sharing that theme are the prominent peaks."
-      ],
-
+      "source_kind": "repo | essay | catalog. Required in classified catalogs.",
+      "source_status": "Optional producer publication status for an essay whose local raw status differs. Governs default archive visibility.",
+      "source_id": "Original public producer ID, before any local alias. Together with source_kind identifies one public record.",
+      "type": ["Zero to three distinct type_vocabulary IDs in producer order. Empty means unassigned."],
+      "themes": ["Zero to three distinct theme_vocabulary IDs in producer order in classified catalogs. Empty means unassigned."],
+      "status_bucket": "A status_bucket_vocabulary ID or null when unassigned. Independent of raw status and map visibility.",
       "status": "shipped | live | in-development | scaffolded | archived | published | near-publication. $comment: Controlled vocabulary. 'shipped' = software in production. 'live' = public web piece, manifesto, or always-on demonstration. 'in-development' = active build, not yet public. 'scaffolded' = Kamae chain committed, first hos underway. 'archived' = no longer active, kept as timeline marker. 'published' = position paper, manifesto, or essay in its final form. 'near-publication' = imminent publication.",
 
       "tags": [

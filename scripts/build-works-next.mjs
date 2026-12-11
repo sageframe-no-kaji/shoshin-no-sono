@@ -25,6 +25,8 @@
  * - Relationships merge by (target, type): public refreshes note /
  *   articulated_in / strength on existing edges and appends new ones; an
  *   overlay patch with `relationships` replaces the merged set outright.
+ * - In a classified public envelope only a matched public source may contribute
+ *   a work. Its classifications and public companion links survive local patches.
  * - Injected works (overlay `include`) scaffold every schema field, take what
  *   public.json carries, then apply the overlay patch. Works public.json has
  *   no record of (overlay `new_works`) are authored wholesale in the overlay.
@@ -66,8 +68,9 @@ function chicagoWork(w) {
   if (Array.isArray(w.substantive_description)) {
     w.substantive_description = w.substantive_description.map((/** @type {string} */ p) => chicago(p));
   }
-  for (const r of w.relationships ?? []) {
-    if (typeof r.note === 'string') r.note = chicago(r.note);
+  if (w.relationships) {
+    w.relationships = w.relationships.map((/** @type {any} */ r) =>
+      typeof r.note === 'string' ? { ...r, note: chicago(r.note) } : r);
   }
 }
 
@@ -109,7 +112,7 @@ export function mergeDeployments(base, incoming) {
   for (const d of incoming ?? []) {
     if (!d.url || seen.has(d.url)) continue;
     seen.add(d.url);
-    out.push({ label: d.label ?? 'Link', url: d.url });
+    out.push({ label: d.label ?? 'Link', url: d.url, ...(d.role && { role: d.role }) });
   }
   return out;
 }
@@ -276,56 +279,80 @@ export function buildWorksNext(local, pub, overlay) {
   const report = [];
   const idMap = overlay.id_map ?? {};
 
-  // Public records grouped by (mapped) id — the pink-teaming duplicate means
-  // one id can hold several views.
+  const classified = Object.hasOwn(pub, 'type_vocabulary');
+  // The catalog ID can outlive a producer rename. Retain the original public
+  // identity through alias lookup and resolve it before interpreting any media.
+  /** @type {Map<string, any[]>} */
   const pubById = new Map();
   for (const rec of pub.works ?? []) {
     const mapped = applyIdMap(rec, idMap);
+    mapped.source_id = rec.id;
     const list = pubById.get(mapped.id) ?? [];
     list.push(mapped);
     pubById.set(mapped.id, list);
   }
 
-  // 1. Existing works, refreshed.
   const works = [];
-  for (const w of local.works ?? []) {
-    let merged = { ...w };
-    for (const rec of pubById.get(w.id) ?? []) {
-      merged = mergeSharedWork(merged, rec);
+  /** @type {Map<string, any>} */
+  const sources = new Map();
+  const omitted = new Set();
+
+  /** @param {string} id @param {any} [localWork] */
+  function selectSources(id, localWork) {
+    const records = pubById.get(id) ?? [];
+    if (!classified) return records;
+    const kind = localWork?.source_kind ?? overlay.source_kinds?.[id];
+    const matches = records.filter((r) => (!kind || r.source_kind === kind) &&
+      (!localWork?.source_id || localWork.source_id === r.source_id));
+    if (matches.length > 1) {
+      throw new Error(`Ambiguous public identity for ${id}: ${matches.map(r => r.source_kind + '/' + r.source_id).join(', ')}`);
     }
+    if (!matches.length) {
+      omitted.add(id);
+      report.push(`omitted (no matching public source): ${kind ?? '?'}/${id}`);
+    } else {
+      sources.set(id, matches[0]);
+      if (records.length > 1) report.push(`resolved ${id} to ${matches[0].source_kind}/${matches[0].source_id}; other sources excluded`);
+    }
+    return matches;
+  }
+
+  for (const w of local.works ?? []) {
+    const records = selectSources(w.id, w);
+    if (classified && !records.length) continue;
+    const merged = records.reduce(mergeSharedWork, { ...w });
+    if (classified) merged.status = w.status;
     works.push(merged);
   }
-  const localIds = new Set(works.map((w) => w.id));
-
-  // 2. Overlay-authored new works (no public record exists). Skipped once they
-  //    live in the local corpus — the merge is idempotent after landing.
+  const localIds = new Set((local.works ?? []).map((/** @type {any} */ w) => w.id));
   for (const w of overlay.new_works ?? []) {
-    if (works.some((existing) => existing.id === w.id)) {
+    if (localIds.has(w.id)) {
       report.push(`skip (already local): authored ${w.id}`);
       continue;
     }
+    if (classified && !selectSources(w.id, w).length) continue;
     works.push({ ...w });
     report.push(`authored: ${w.id}`);
   }
 
-  // 3. Injected works from the public corpus.
+  const byId = new Map(works.map((w) => [w.id, w]));
   for (const rawId of overlay.include ?? []) {
     const id = idMap[rawId] ?? rawId;
-    if (localIds.has(id)) {
+    if (localIds.has(id) || byId.has(id)) {
       report.push(`skip (already local): ${rawId} -> ${id}`);
       continue;
     }
-    const recs = pubById.get(id) ?? [];
-    if (recs.length === 0) {
+    const [record] = selectSources(id);
+    if (!record) {
       report.push(`MISSING in public.json: ${rawId}`);
       continue;
     }
-    works.push(scaffoldWork(recs[0]));
+    const w = scaffoldWork(record);
+    works.push(w);
+    byId.set(id, w);
     report.push(`injected: ${id}`);
   }
 
-  // 4. Editorial patches, last — judgment wins over both sources.
-  const byId = new Map(works.map((w) => [w.id, w]));
   for (const [id, patch] of Object.entries(overlay.patch ?? {})) {
     const w = byId.get(id);
     if (!w) {
@@ -336,6 +363,37 @@ export function buildWorksNext(local, pub, overlay) {
     report.push(`patched: ${id} (${Object.keys(patch).join(', ')})`);
   }
 
+  for (const [id, rec] of sources) {
+    const w = byId.get(id);
+    for (const field of ['type', 'themes', 'status_bucket']) {
+      if (overlay.patch?.[id]?.[field] !== undefined &&
+          JSON.stringify(w[field]) !== JSON.stringify(rec[field])) {
+        report.push(`overrode stale overlay ${field}: ${id}`);
+      }
+      w[field] = rec[field];
+    }
+    w.source_kind = rec.source_kind;
+    w.source_id = rec.source_id;
+    // A local editorial status can differ from the publication source.
+    // Keep the archive decision reproducible without overwriting either.
+    if (rec.source_kind === 'essay' && rec.status !== w.status) w.source_status = rec.status;
+    else delete w.source_status;
+    if (!rec.type?.length || !rec.themes?.length || rec.status_bucket == null) {
+      report.push(`unassigned: ${rec.source_kind}/${rec.source_id} type=${JSON.stringify(rec.type)} themes=${JSON.stringify(rec.themes)} bucket=${rec.status_bucket}`);
+    }
+    if (omitted.has(w.peak_of)) {
+      report.push(`omitted map anchor: ${id} -> ${w.peak_of}`);
+      w.peak_of = null;
+    }
+    if (typeof rec.plot === 'boolean') w.plot = rec.plot;
+    // Retain the editorial primary CTA and merge the producer's typed links.
+    const links = (rec.deployment ?? []).filter((/** @type {any} */ d) => d.role && d.url);
+    w.deployment = mergeDeployments(w.deployment, links).map(d => {
+      const link = links.find((/** @type {any} */ l) => l.url === d.url);
+      return link ? { ...d, role: link.role } : d;
+    });
+  }
+
   // House style pass — prose surfaces only.
   for (const w of works) chicagoWork(w);
   // The overlay owns the families block when it carries one; otherwise the
@@ -344,6 +402,8 @@ export function buildWorksNext(local, pub, overlay) {
   const families = (overlay.families ?? local.families ?? []).map((/** @type {any} */ f) => ({
     ...f,
     description: chicago(f.description),
+    ...(classified && { deployment: mergeDeployments(f.deployment,
+      pub.families?.find((/** @type {any} */ family) => family.id === f.id)?.deployment) }),
   }));
   const workGroups = (local.work_groups ?? []).map((/** @type {any} */ g) => ({
     ...g,
@@ -357,6 +417,12 @@ export function buildWorksNext(local, pub, overlay) {
       purpose: chicago(local.document?.purpose),
       last_updated: new Date().toISOString().slice(0, 10),
     },
+    ...(classified && {
+      type_vocabulary: pub.type_vocabulary,
+      theme_vocabulary: pub.theme_vocabulary,
+      theme_labels: pub.theme_labels,
+      status_bucket_vocabulary: pub.status_bucket_vocabulary,
+    }),
     work_groups: workGroups,
     families,
     works,
@@ -378,7 +444,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
 
   const { data, report } = buildWorksNext(local, pub, overlay);
   const outPath = join(ROOT, 'works.next.json');
-  writeFileSync(outPath, `${JSON.stringify(data, null, 2)}\n`);
 
   for (const line of report) console.log(line);
   console.log(`\n${data.works.length} works, ${data.families.length} families -> ${outPath}`);
@@ -389,6 +454,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     for (const e of errors) console.error(`  ${e}`);
     process.exit(1);
   }
+  writeFileSync(outPath, `${JSON.stringify(data, null, 2)}\n`);
   console.log('✓ works.next.json valid against the schema contract');
 }
 /* v8 ignore stop */

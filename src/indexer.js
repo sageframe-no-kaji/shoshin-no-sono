@@ -37,6 +37,7 @@
 /**
  * @typedef {Object} Deployment
  * @property {string} label
+ * @property {string} [role]
  * @property {string | null} url
  */
 
@@ -53,6 +54,11 @@
  * @property {boolean} featured
  * @property {string[]} media
  * @property {string} group
+ * @property {string[]} [type]
+ * @property {string} [source_kind]
+ * @property {string} [source_status] Essay status when the local catalog uses a different raw status.
+ * @property {string} [source_id]
+ * @property {string | null} [status_bucket]
  * @property {string[]} themes
  * @property {string} status
  * @property {string[]} tags
@@ -84,6 +90,7 @@
  * @typedef {Object} Family A named range — schema v5/v5.1 `families` entry.
  * @property {string} id
  * @property {string} name
+ * @property {Deployment[]} [deployment]
  * @property {'bonded' | 'shared-code' | 'suite' | 'kindred'} closeness
  * @property {string | null} peak_id The family's summit work; null for peer families.
  * @property {string | null} parent A range within a range — one level deep.
@@ -103,6 +110,9 @@
  * @typedef {Object} CatalogData
  * @property {Work[]} works
  * @property {WorkGroup[]} work_groups
+ * @property {Record<string, string>} [type_vocabulary]
+ * @property {Record<string, string>} [theme_labels]
+ * @property {Record<string, string>} [status_bucket_vocabulary]
  * @property {Record<string, string>} theme_vocabulary
  * @property {Family[]} [families] Schema v5 ranges — optional so pre-v5 fixtures stand.
  */
@@ -322,7 +332,14 @@ export function createIndexer(data) {
     return [...pairs.keys()].sort().map((key) => /** @type {[string, string]} */ (pairs.get(key)));
   };
 
+  const portfolio = data.type_vocabulary ? {
+    types: { ...data.type_vocabulary },
+    themes: { ...data.theme_labels },
+    buckets: { ...data.status_bucket_vocabulary },
+  } : null;
+
   const api = {
+    portfolio,
     /** @param {string} id @returns {Work | undefined} */
     getWork(id) {
       return byId.get(id);

@@ -40,7 +40,7 @@ import { contourMapSvg } from './contour-map.js';
 import { hachureMapSvg } from './hachure-map.js';
 import { settlementSvg, settlementClearingSvg, townInkColor, monasteryInkColor } from './settlement-map.js';
 import { revealedBlocks } from './settlements.js';
-import { chipVocabulary } from './grid.js';
+import { chipVocabulary, escapeHtml } from './grid.js';
 import { buildEmergenceTimeline, emergencePlan, scaleFn } from './emergence.js';
 import { risingWater, fillPlan, fillProgress } from './opening-water.js';
 import { computeRoadRoutes, computeTrailRoutes, roadsSvgFromRoutes, roadDrawnPts, trailsSvg } from './feature-map.js';
@@ -97,7 +97,7 @@ const indexer = createIndexer(
     ? catalogData
     : (await import('../tests/fixtures/modelled-catalog.js')).modelled(catalogData, { members: Number(modelChoice) }),
 );
-const gate = createGate(window);
+const gate = createGate(window, !!indexer.portfolio);
 /** The works that stand as islands when there is a sea (ho-08.3) — their names are set small. */
 const ISLAND_WORKS = new Set(indexer.familyMembers(ARCHIPELAGO).map((w) => w.id));
 const carto = createCartographer(indexer, gate);
@@ -827,7 +827,7 @@ const themes = chipVocabulary(indexer).themes;
 const renderChips = () => {
   const active = new Set(gate.currentState().themes);
   chipsEl.innerHTML = themes
-    .map((t) => `<button data-theme="${t}" class="chip${active.has(t) ? ' on' : ''}">${t}</button>`)
+    .map((t) => `<button data-theme="${escapeHtml(t)}" class="chip${active.has(t) ? ' on' : ''}">${escapeHtml(indexer.portfolio?.themes[t] ?? t)}</button>`)
     .join('');
 };
 

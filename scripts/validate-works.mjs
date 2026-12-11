@@ -12,6 +12,15 @@
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
+const contract = JSON.parse(readFileSync(new URL('../schema.json', import.meta.url), 'utf8'));
+const SOURCE_KINDS = new Set(['repo', 'essay', 'catalog']);
+
+/** @param {any} values @param {Set<string>} vocabulary */
+function validSelection(values, vocabulary) {
+  return Array.isArray(values) && values.length <= 3 &&
+    new Set(values).size === values.length && values.every(v => vocabulary.has(v));
+}
+
 const MEDIA = new Set(['software', 'writing', 'website', 'image', 'talk', 'methodology']);
 
 const STATUS = new Set([
@@ -95,6 +104,24 @@ export function validateWorks(data) {
   const works = Array.isArray(data?.works) ? data.works : [];
   const groups = new Set((data?.work_groups ?? []).map((/** @type {any} */ g) => g.id));
   const themes = new Set(Object.keys(data?.theme_vocabulary ?? {}));
+
+  const classified = Object.hasOwn(data ?? {}, 'type_vocabulary');
+  const types = new Set(Object.keys(data?.type_vocabulary ?? {}));
+  const buckets = new Set(Object.keys(data?.status_bucket_vocabulary ?? {}));
+  const sources = new Set();
+  if (classified) {
+    for (const key of ['type_vocabulary', 'theme_labels', 'theme_vocabulary', 'status_bucket_vocabulary']) {
+      const actual = data[key] ?? {};
+      const expected = contract[key].values;
+      // Descriptions can evolve independently of the ruled IDs and labels.
+      if (Object.keys(actual).length !== Object.keys(expected).length ||
+          Object.keys(expected).some(id => key === 'theme_vocabulary'
+            ? typeof actual[id] !== 'string' || !actual[id].trim()
+            : actual[id] !== expected[id])) {
+        errors.push(`invalid portfolio vocabulary: ${key}`);
+      }
+    }
+  }
 
   const numbers = (data?.work_groups ?? [])
     .map((/** @type {any} */ g) => g.number)
@@ -202,7 +229,23 @@ export function validateWorks(data) {
       }
     }
     const wThemes = Array.isArray(w.themes) ? w.themes : [];
-    if (
+    if (classified) {
+      const source = `${w.source_kind}/${w.source_id}`;
+      if (!SOURCE_KINDS.has(w.source_kind) || typeof w.source_id !== 'string' || !SLUG_RE.test(w.source_id)) {
+        errors.push(`${id}: invalid producer identity ${source}`);
+      }
+      if (w.source_status !== undefined && (w.source_kind !== 'essay' || !STATUS.has(w.source_status))) {
+        errors.push(`${id}: invalid source_status`);
+      }
+      if (w.source_kind === 'essay' && (w.source_status ?? w.status) === 'archived' && w.status_bucket !== null) {
+        errors.push(`${id}: an archived essay cannot carry a status bucket`);
+      }
+      if (sources.has(source)) errors.push(`${id}: duplicate producer identity ${source}`);
+      sources.add(source);
+      if (!validSelection(w.type, types)) errors.push(`${id}: invalid portfolio type selection`);
+      if (!validSelection(w.themes, themes)) errors.push(`${id}: invalid portfolio theme selection`);
+      if (w.status_bucket !== null && !buckets.has(w.status_bucket)) errors.push(`${id}: invalid status_bucket`);
+    } else if (
       wThemes.length < 1 ||
       wThemes.length > 3 ||
       !wThemes.every((/** @type {string} */ t) => themes.has(t))

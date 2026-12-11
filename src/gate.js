@@ -18,11 +18,13 @@
  * writes a seed into the URL (exposing/locking the seed is deferred polish).
  */
 
-/** @typedef {{ themes: string[], media: string[], status: string[] }} FilterState */
+/** @typedef {{ themes: string[], media: string[], status: string[], types?: string[], buckets?: string[] }} FilterState */
 
-/** State key ↔ URL param. @type {ReadonlyArray<readonly ['themes' | 'media' | 'status', string]>} */
+/** State key ↔ URL param. @type {ReadonlyArray<readonly [keyof FilterState, string]>} */
 const CATEGORY_PARAMS = [
+  ['types', 'type'],
   ['themes', 'theme'],
+  ['buckets', 'bucket'],
   ['media', 'media'],
   ['status', 'status'],
 ];
@@ -30,9 +32,10 @@ const CATEGORY_PARAMS = [
 /**
  * Parse a query string (with or without leading '?') into filter state.
  * @param {string} search
+ * @param {boolean} [portfolio] Translate retired theme IDs for a classified catalog.
  * @returns {FilterState}
  */
-export function parseState(search) {
+export function parseState(search, portfolio = false) {
   const params = new URLSearchParams(search);
   /** @type {FilterState} */
   const state = { themes: [], media: [], status: [] };
@@ -44,6 +47,11 @@ export function parseState(search) {
         .map((v) => v.trim())
         .filter(Boolean);
     }
+  }
+  if (portfolio) {
+    /** @type {Record<string, string>} */
+    const aliases = { infrastructure: 'tending', relationship: 'human-ai-collaboration' };
+    state.themes = [...new Set(state.themes.map(t => Object.hasOwn(aliases, t) ? aliases[t] : t))];
   }
   return state;
 }
@@ -59,8 +67,9 @@ export function serializeState(state) {
   /** @type {string[]} */
   const parts = [];
   for (const [key, param] of CATEGORY_PARAMS) {
-    if (state[key].length > 0) {
-      parts.push(`${param}=${state[key].map(encodeURIComponent).join(',')}`);
+    const values = state[key];
+    if (values?.length) {
+      parts.push(`${param}=${values.map(encodeURIComponent).join(',')}`);
     }
   }
   return parts.length > 0 ? `?${parts.join('&')}` : '';
@@ -169,8 +178,9 @@ function serializeURL(state, seed, layers) {
 
 /**
  * @param {GateWindow} win
+ * @param {boolean} [portfolio]
  */
-export function createGate(win) {
+export function createGate(win, portfolio = false) {
   /** @type {Array<(s: FilterState) => void>} */
   const listeners = [];
   const notify = () => {
@@ -180,7 +190,7 @@ export function createGate(win) {
 
   /** @returns {FilterState} */
   function currentState() {
-    return parseState(win.location.search);
+    return parseState(win.location.search, portfolio);
   }
 
   /** The active layout seed, or null when the URL carries none. @returns {number | null} */
