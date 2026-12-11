@@ -29,6 +29,8 @@ function categoryMatches(values, selected) {
  */
 export function matchesFilter(work, state) {
   return (
+    categoryMatches(work.type ?? [], state.types ?? []) &&
+    categoryMatches(work.status_bucket ? [work.status_bucket] : [], state.buckets ?? []) &&
     categoryMatches(work.themes, state.themes) &&
     categoryMatches(work.media, state.media) &&
     categoryMatches([work.status], state.status)

@@ -29,7 +29,10 @@ export function escapeHtml(value) {
  * @returns {Work[]}
  */
 export function filterWorks(indexer, state) {
-  return indexer.works().filter((w) => matchesFilter(w, state));
+  return indexer.works().filter(w => {
+    const archivedEssay = w.source_kind === 'essay' && (w.source_status ?? w.status) === 'archived';
+    return (!archivedEssay || state.status.includes(w.status)) && matchesFilter(w, state);
+  });
 }
 
 /**
@@ -48,24 +51,27 @@ export function chipVocabulary(indexer) {
     status.add(w.status);
   }
   const sorted = (/** @type {Set<string>} */ s) => [...s].sort();
-  return { themes: sorted(themes), media: sorted(media), status: sorted(status) };
+  return { themes: indexer.portfolio ? Object.keys(indexer.portfolio.themes) : sorted(themes), media: sorted(media), status: sorted(status) };
 }
 
 /** @param {string} text @param {number} max @returns {string} */
 const truncate = (text, max) => (text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`);
 
-/** @param {Work} w @returns {string} */
-function cardHtml(w) {
+/** @param {Work} w @param {Indexer['portfolio']} portfolio @returns {string} */
+function cardHtml(w, portfolio) {
   const native = w.native_script
     ? `<span class="card-native" lang="ja" title="${escapeHtml(w.native_translation ?? '')}">${escapeHtml(w.native_script)}</span>`
     : '';
   const line = w.hero ?? truncate(w.short_description, 140);
-  const badges = [...w.media, w.status]
+  const status = w.status_bucket && portfolio ? portfolio.buckets[w.status_bucket] : w.status;
+  const badges = [...(w.type?.map(t => portfolio?.types[t] ?? t) ?? w.media), status]
     .map((b) => `<span class="badge">${escapeHtml(b)}</span>`)
     .join('');
   const primary = w.deployment[0]?.url
     ? `<a class="card-cta" href="${escapeHtml(w.deployment[0].url)}">${escapeHtml(w.deployment[0].label)}</a>`
     : '';
+  const companions = w.deployment.slice(1).filter(d => d.role && d.url && d.url !== w.repo)
+    .map(d => `<a href="${escapeHtml(d.url)}">${escapeHtml(d.label)}</a>`).join('');
   const repo = w.repo
     ? `<a class="card-repo" href="${escapeHtml(w.repo)}">repo</a>`
     : '';
@@ -73,24 +79,27 @@ function cardHtml(w) {
     <h3 class="card-name">${escapeHtml(w.name)} ${native}</h3>
     <p class="card-line">${escapeHtml(line)}</p>
     <p class="card-badges">${badges}</p>
-    <p class="card-links">${primary}${repo}</p>
+    <p class="card-links">${primary}${companions}${repo}</p>
   </article>`;
 }
 
 /**
+ * @param {string} title
  * @param {string} category
  * @param {string[]} values
  * @param {string[]} active
+ * @param {Record<string, string>} [labels]
+ * @param {Map<string, number>} [counts]
  * @returns {string}
  */
-function chipRow(category, values, active) {
+function chipRow(title, category, values, active, labels = {}, counts) {
   const chips = values
     .map(
       (v) =>
-        `<button class="chip${active.includes(v) ? ' chip-active' : ''}" data-category="${category}" data-value="${escapeHtml(v)}">${escapeHtml(v)}</button>`,
+        `<button class="chip${active.includes(v) ? ' chip-active' : ''}" aria-pressed="${active.includes(v)}" data-category="${category}" data-value="${escapeHtml(v)}">${escapeHtml(labels[v] ?? v)}${counts ? ` (${counts.get(v) ?? 0})` : ''}</button>`,
     )
     .join('');
-  return `<div class="chip-row" data-chip-row="${category}">${chips}</div>`;
+  return `<div class="chip-row" role="group" aria-label="${title}" data-chip-row="${category}"><span class="filter-label">${title}</span>${chips}</div>`;
 }
 
 /**
@@ -102,12 +111,26 @@ function chipRow(category, values, active) {
 export function renderCatalog(indexer, state) {
   const vocab = chipVocabulary(indexer);
   const matched = new Set(filterWorks(indexer, state).map((w) => w.id));
-  const anyFilter = state.themes.length + state.media.length + state.status.length > 0;
-
+  const anyFilter = Object.values(state).some(values => values.length > 0);
+  const portfolio = indexer.portfolio;
+  const rows = [];
+  if (portfolio) {
+    const counts = new Map();
+    for (const w of filterWorks(indexer, { ...state, buckets: [] })) {
+      if (w.status_bucket) counts.set(w.status_bucket, (counts.get(w.status_bucket) ?? 0) + 1);
+    }
+    rows.push(chipRow('Type', 'types', Object.keys(portfolio.types), state.types ?? [], portfolio.types));
+    rows.push(chipRow('Theme', 'themes', vocab.themes, state.themes, portfolio.themes));
+    rows.push(chipRow('Status', 'buckets', Object.keys(portfolio.buckets), state.buckets ?? [], portfolio.buckets, counts));
+    if (state.media.length) rows.push(chipRow('Media', 'media', state.media, state.media));
+    if (state.status.length) rows.push(chipRow('Catalog status', 'status', state.status, state.status));
+  } else {
+    rows.push(chipRow('Theme', 'themes', vocab.themes, state.themes));
+    rows.push(chipRow('Media', 'media', vocab.media, state.media));
+    rows.push(chipRow('Status', 'status', vocab.status, state.status));
+  }
   const controls = `<div class="controls">
-    ${chipRow('themes', vocab.themes, state.themes)}
-    ${chipRow('media', vocab.media, state.media)}
-    ${chipRow('status', vocab.status, state.status)}
+    ${rows.join('')}
     <div class="actions">
       <button class="action" data-action="share">share this view</button>
       ${anyFilter ? '<button class="action" data-action="reset">reset filters</button>' : ''}
@@ -122,7 +145,7 @@ export function renderCatalog(indexer, state) {
       return `<section class="group" data-group="${escapeHtml(g.id)}">
         <h2 class="group-name">${escapeHtml(g.name)}</h2>
         <p class="group-intro">${escapeHtml(g.intro)}</p>
-        <div class="cards">${members.map(cardHtml).join('')}</div>
+        <div class="cards">${members.map(w => cardHtml(w, portfolio)).join('')}</div>
       </section>`;
     })
     .join('');
@@ -132,5 +155,10 @@ export function renderCatalog(indexer, state) {
       ? sections
       : `<p class="no-matches">No works match the active filters. <button class="action" data-action="reset">reset filters</button></p>`;
 
-  return `${controls}<p class="count">${matched.size} of ${indexer.works().length} works</p>${body}`;
+  const familyLinks = indexer.families().filter(f => f.deployment?.length &&
+    indexer.familyMembers(f.id).some(w => matched.has(w.id))).map(f =>
+    `<p class="card-links">${escapeHtml(f.name)} · ${f.deployment?.filter(d => d.url).map(d =>
+      `<a href="${escapeHtml(d.url)}">${escapeHtml(d.label)}</a>`).join(' ')}</p>`).join('');
+
+  return `${controls}<p class="count">${matched.size} of ${indexer.works().length} works</p>${familyLinks}${body}`;
 }
