@@ -78,6 +78,9 @@ export const ARCHIPELAGO = 'endeavors';
 /** The archipelago's name on the recto. The verso keeps the range's catalog name. */
 export const ARCHIPELAGO_NAME = 'the Endeavor Archipelago';
 
+/** The lake's name (practitioner-ruled 2026-12-03): waves that agree are coherent, and the capital stands on its shore. */
+export const LAKE_NAME = 'Lake Coherence';
+
 /**
  * The mountains that carry a monastery (ho-08.4): a cloister on the summit
  * itself, round the mountain's beacon. Pink Teaming is a peak that is also a
@@ -177,8 +180,13 @@ export function relevance(work, state, floor) {
  *   emergenceScale?: (id: string) => number,
  *   seaFraction?: number,
  *   coastRuggedness?: number,
- *   reserves?: { x: number, y: number, w: number, h: number }[]
+ *   reserves?: { x: number, y: number, w: number, h: number }[],
+ *   lakeHold?: number
  * }} CartographyOpts
+ * `lakeHold` (ho-08.7): above 0, a filtered field holds the unfiltered map's
+ * lake exactly — its shoreline, its level and the ground round it; 0 (the
+ * default) takes only its site, as before, and forms the lake on the filtered
+ * ground.
  * `reserves` (ho-08): the furniture footprints in field coordinates — the
  * cartouche, then the face key (furniture is plural now, so the singular
  * `cartoucheReserve` became a list). The terrain generates FREELY beneath
@@ -812,7 +820,13 @@ function rawHeightfield(peaks, seed, opts) {
   return { ...hit.hf, field: Float64Array.from(hit.hf.field) };
 }
 
-/** @type {WeakMap<object, Map<string, { x: number, y: number } | null>>} */
+/**
+ * What a filtered field takes from the reference field: the lake site, and the
+ * lake itself when one stands there (ho-08.7).
+ * @typedef {{ site: { x: number, y: number } | null, lake: import('./hydrology.js').FixedLake | null }} ReferenceWater
+ */
+
+/** @type {WeakMap<object, Map<string, ReferenceWater>>} */
 const siteMemo = new WeakMap();
 
 /** How many reference sites are remembered per catalog; the least recently used goes first. */
@@ -837,8 +851,10 @@ const SITE_KEYS = [
 ];
 
 /**
- * The lake site of the reference field — the same seed and dials with no
- * filter active. Building that field is as costly as building the visible
+ * The lake of the reference field — the same seed and dials with no filter
+ * active: its site, and, where a lake stands there, the lake and the finished
+ * ground it lies in, so a filtered field holds it exactly (ho-08.7: Lake
+ * Coherence keeps its unfiltered shoreline under every filter). Building that field is as costly as building the visible
  * one, and a filter toggle would otherwise pay for it every time, so the
  * answer is remembered per catalog, seed and the dials that decide it
  * (SITE_KEYS). It used to be remembered against the whole options object, so
@@ -847,25 +863,41 @@ const SITE_KEYS = [
  * finding F8); now a display dial is a hit, and only the last
  * REFERENCE_SITES_KEPT settings are kept.
  * @param {Indexer} indexer @param {number} seed @param {CartographyOpts} opts
- * @returns {{ x: number, y: number } | null}
+ * @returns {ReferenceWater}
  */
-function referenceSite(indexer, seed, opts) {
+function referenceWater(indexer, seed, opts) {
   const dials = /** @type {Record<string, unknown>} — read by name: the keys are spelled out in SITE_KEYS */ (opts);
   const key = JSON.stringify([seed, ...SITE_KEYS.map((k) => dials[k] ?? null)]);
-  /** @type {Map<string, { x: number, y: number } | null>} */
+  /** @type {Map<string, ReferenceWater>} */
   const memo = siteMemo.get(indexer) ?? new Map();
   siteMemo.set(indexer, memo);
-  if (memo.has(key)) {
+  const kept = memo.get(key);
+  if (kept) {
     // Used again: move it to the young end.
-    const site = memo.get(key) ?? null;
     memo.delete(key);
-    memo.set(key, site);
-    return site;
+    memo.set(key, kept);
+    return kept;
   }
-  const site = computeField(indexer, { themes: [], media: [], status: [] }, seed, opts).water.site;
-  memo.set(key, site);
+  const ref = computeField(indexer, { themes: [], media: [], status: [] }, seed, opts);
+  const { water } = ref;
+  const body = water.bodies.find((b) => b.kind === 'lake') ?? null;
+  /** @type {ReferenceWater} */
+  const found = {
+    site: water.site,
+    lake:
+      body && water.site
+        ? {
+            body,
+            ground: Float64Array.from(ref.heightfield.field),
+            site: water.site,
+            depth: water.basinDepth ?? 0,
+            basinRadius: water.basinRadius ?? 0,
+          }
+        : null,
+  };
+  memo.set(key, found);
   if (memo.size > REFERENCE_SITES_KEPT) memo.delete(/** @type {string} */ (memo.keys().next().value));
-  return site;
+  return found;
 }
 
 /**
@@ -906,7 +938,11 @@ function fieldWater(indexer, state, seed, opts, works, active, heightfield, refM
     }
   }
   const filtered = works.some((w) => !matchesFilter(w, state));
-  const site = filtered ? referenceSite(indexer, seed, opts) : undefined;
+  // Under a filter the lake is the reference field's lake, held exactly: its
+  // shoreline, its name and the capital on it stand where the unfiltered map
+  // has them (ho-08.7). The rivers still run on the ground as it stands.
+  const ref = filtered ? referenceWater(indexer, seed, opts) : null;
+  const hold = (opts.lakeHold ?? 0) > 0;
   return computeWater(
     heightfield,
     {
@@ -915,7 +951,7 @@ function fieldWater(indexer, state, seed, opts, works, active, heightfield, refM
       springs,
       seed,
       refMax,
-      ...(filtered ? { site } : {}),
+      ...(ref ? { site: ref.site, lake: hold ? ref.lake : null } : {}),
     },
     opts,
   ).water;

@@ -621,3 +621,137 @@ export const elevationLabelsSvg = (hf, opts) => {
   }
   return svg;
 };
+
+/** The lake's name is set at most this size (× its dial), in px, and never under LAKE_NAME_MIN inside the water. */
+const LAKE_NAME_FONT = 9;
+const LAKE_NAME_MIN = 6;
+/** Its tracking, in em, and the measure an italic Spectral letter runs to with it (≈ 0.47 em + the tracking). */
+const LAKE_NAME_TRACK = 0.12;
+const LAKE_NAME_EM = 0.47 + LAKE_NAME_TRACK;
+/** The steepest the name is turned to follow the lake, in degrees — past it the name reads tipped. */
+const LAKE_NAME_TILT = 30;
+
+/**
+ * Where a lake's name is set (ho-08.7): along the lake's long axis through its
+ * middle, sized to the water it crosses, in the authorial italic of water
+ * names. Where the lake is too narrow for the name at its least size, the name
+ * is set level beneath the lake's lowest shore. Null where there is no water
+ * to name or the dial is 0.
+ * @param {{ mask: Uint8Array, cells: number }} body
+ * @param {{ cols: number, rows: number, cell: number }} grid
+ * @param {string} name
+ * @param {number} scale the name's size dial (0 hides it)
+ * @returns {{ x: number, y: number, angle: number, size: number, inside: boolean, length: number } | null}
+ */
+export const lakeNameLayout = (body, grid, name, scale) => {
+  if (!name || scale <= 0 || body.cells < 2) return null;
+  const { cols, rows, cell } = grid;
+  let n = 0;
+  let sx = 0;
+  let sy = 0;
+  let maxY = -Infinity;
+  for (let k = 0; k < body.mask.length; k++) {
+    if (!body.mask[k]) continue;
+    const i = k % cols;
+    const j = (k - i) / cols;
+    n++;
+    sx += i;
+    sy += j;
+    if (j > maxY) maxY = j;
+  }
+  const ci = sx / n;
+  const cj = sy / n;
+  let xx = 0;
+  let yy = 0;
+  let xy = 0;
+  for (let k = 0; k < body.mask.length; k++) {
+    if (!body.mask[k]) continue;
+    const i = k % cols;
+    const j = (k - i) / cols;
+    xx += (i - ci) ** 2;
+    yy += (j - cj) ** 2;
+    xy += (i - ci) * (j - cj);
+  }
+  // The long axis (principal component), turned to read left to right and held within the tilt.
+  let angle = (0.5 * Math.atan2(2 * xy, xx - yy) * 180) / Math.PI;
+  if (angle > 90) angle -= 180;
+  if (angle < -90) angle += 180;
+  angle = Math.max(-LAKE_NAME_TILT, Math.min(LAKE_NAME_TILT, angle));
+  const ux = Math.cos((angle * Math.PI) / 180);
+  const uy = Math.sin((angle * Math.PI) / 180);
+  const wet = (/** @type {number} */ x, /** @type {number} */ y) => {
+    const i = Math.round(x / cell);
+    const j = Math.round(y / cell);
+    return i >= 0 && j >= 0 && i < cols && j < rows && body.mask[j * cols + i] === 1;
+  };
+  // The chord of water along that axis through the middle, half a cell at a step.
+  const cx = ci * cell;
+  const cy = cj * cell;
+  let lo = 0;
+  let hi = 0;
+  const step = cell / 2;
+  while (wet(cx + ux * (lo - step), cy + uy * (lo - step))) lo -= step;
+  while (wet(cx + ux * (hi + step), cy + uy * (hi + step))) hi += step;
+  const chord = hi - lo;
+  const fits = (0.84 * chord) / (name.length * LAKE_NAME_EM);
+  const size = Math.min(LAKE_NAME_FONT * scale, fits);
+  if (size >= LAKE_NAME_MIN * Math.min(1, scale) && wet(cx, cy)) {
+    const mid = (lo + hi) / 2;
+    return {
+      x: cx + ux * mid,
+      y: cy + uy * mid,
+      angle,
+      size,
+      inside: true,
+      length: name.length * size * LAKE_NAME_EM,
+    };
+  }
+  const level = LAKE_NAME_FONT * scale * 0.85;
+  return {
+    x: cx,
+    y: (maxY + 0.5) * cell + level + 3,
+    angle: 0,
+    size: level,
+    inside: false,
+    length: name.length * level * LAKE_NAME_EM,
+  };
+};
+
+/**
+ * The lake's name, set as lakeNameLayout places it: italic Spectral in the
+ * water ink, haloed in the lake's own pale fill inside the water and in paper
+ * outside it.
+ * @param {ReturnType<typeof lakeNameLayout>} at
+ * @param {string} name
+ * @param {number} [ink] 0–1 (the water's master dial)
+ * @returns {string}
+ */
+export const lakeNameSvg = (at, name, ink = 1) => {
+  if (!at || ink <= 0) return '';
+  const halo = at.inside ? REGISTER.freshWaterFill : REGISTER.paper;
+  // The text is set on its middle, a third of its size below the axis, so it sits centred on the water.
+  return (
+    `<text class="lake-name" x="0" y="${(at.size * 0.33).toFixed(2)}" text-anchor="middle" ` +
+    `transform="translate(${at.x.toFixed(1)},${at.y.toFixed(1)}) rotate(${at.angle.toFixed(1)})" ` +
+    `font-family="Spectral, Georgia, serif" font-style="italic" font-size="${at.size.toFixed(2)}" ` +
+    `fill="${REGISTER.waterInk}" opacity="${Math.min(1, ink).toFixed(2)}" style="letter-spacing:${LAKE_NAME_TRACK}em;" ` +
+    `paint-order="stroke" stroke="${halo}" stroke-width="${(at.size * 0.3).toFixed(2)}" stroke-linejoin="round">` +
+    `${name}</text>`
+  );
+};
+
+/**
+ * The box the lake's name occupies (its turned text's bounds) — an obstacle
+ * for the place-name layer. Null where no name is set.
+ * @param {ReturnType<typeof lakeNameLayout>} at
+ * @returns {{ x1: number, y1: number, x2: number, y2: number } | null}
+ */
+export const lakeNameBox = (at) => {
+  if (!at) return null;
+  const a = (at.angle * Math.PI) / 180;
+  const hw = at.length / 2;
+  const hh = at.size * 0.6;
+  const ex = Math.abs(Math.cos(a)) * hw + Math.abs(Math.sin(a)) * hh;
+  const ey = Math.abs(Math.sin(a)) * hw + Math.abs(Math.cos(a)) * hh;
+  return { x1: at.x - ex, y1: at.y - ey, x2: at.x + ex, y2: at.y + ey };
+};

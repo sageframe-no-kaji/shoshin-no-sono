@@ -99,6 +99,8 @@ export const WATER_DEFAULTS = {
  * @property {number} seed
  * @property {number} refMax the tallest single summit — the depth dials' unit
  * @property {Point | null} [site] a fixed lake site (from the reference field); absent = choose one
+ * @property {FixedLake | null} [lake] the reference field's lake, held exactly under a filter (ho-08.7);
+ *   absent or null = the lake is formed here (at `site` when that is given)
  */
 
 /**
@@ -141,10 +143,99 @@ export const WATER_DEFAULTS = {
  *   drains, or there is no lake, or the dial is off.
  * @property {number} [basinRadius] the radius (Gaussian sigma, px) the lake's basin was carved at —
  *   the dialed one, or the wider one tried for a lake with a size target. 0 or absent = no basin was carved.
+ * @property {number} [basinDepth] the absolute depth the lake's basin was carved to (0 or absent = none).
  * @property {Point | null} site the lake site — chosen under the anchor, or the fixed one passed in.
  *   Null when there is none. A fixed site is reported even where no lake could
  *   form on it (a filter can sink the ground it stands on to the waterline).
  */
+
+/**
+ * @typedef {Object} FixedLake The lake of the reference field (the same seed and dials, nothing
+ *   filtered), carried onto a filtered field so its shoreline is the reference shoreline exactly
+ *   (ho-08.7, Lake Coherence under every filter).
+ * @property {WaterBody} body the reference lake: its mask, level and outline are used as they stand
+ * @property {Float64Array} ground the reference field's finished ground, cols × rows
+ * @property {Point} site the reference lake site
+ * @property {number} depth the absolute depth the reference basin was carved to
+ * @property {number} basinRadius the radius the reference basin was carved at
+ */
+
+/**
+ * How far round a held lake the reference ground is laid exactly, and how far
+ * beyond that it blends into the filtered ground, in px (ho-08.7). The exact
+ * collar is wider than the capital's standoff and the shore seat's search, so
+ * the shore, and the capital's seat on it, read the same under every filter;
+ * the blend keeps the filtered terrain from stepping at the collar's edge.
+ */
+export const LAKE_COLLAR = Object.freeze({ exact: 20, blend: 28 });
+
+/**
+ * Lay a held lake's reference ground round it, in place (ho-08.7): exact
+ * within `LAKE_COLLAR.exact` of the water, then blended linearly into the
+ * ground that was there over `LAKE_COLLAR.blend`. Returns the exact collar as
+ * a mask (the water included), so the caller can keep it out of the sea.
+ * @param {Heightfield} hf mutated
+ * @param {FixedLake} lake
+ * @returns {Uint8Array}
+ */
+export function layLakeGround(hf, lake) {
+  const { field: F, cols, rows, cell } = hf;
+  const { mask } = lake.body;
+  const exactR = LAKE_COLLAR.exact;
+  const reach = exactR + LAKE_COLLAR.blend;
+  const span = Math.ceil(reach / cell);
+  // Distance to the nearest water cell, in px, within reach (a bounded brute-force sweep over
+  // the water's edge cells: the lake is a few hundred cells, its edge a few dozen).
+  /** @type {number[]} */
+  const edge = [];
+  for (let k = 0; k < mask.length; k++) {
+    if (!mask[k]) continue;
+    const i = k % cols;
+    const j = (k - i) / cols;
+    if (i === 0 || j === 0 || i === cols - 1 || j === rows - 1 || !mask[k - 1] || !mask[k + 1] || !mask[k - cols] || !mask[k + cols]) {
+      edge.push(k);
+    }
+  }
+  const dist = new Float64Array(cols * rows).fill(Infinity);
+  for (const k of edge) {
+    const i = k % cols;
+    const j = (k - i) / cols;
+    for (let jj = Math.max(0, j - span); jj <= Math.min(rows - 1, j + span); jj++) {
+      for (let ii = Math.max(0, i - span); ii <= Math.min(cols - 1, i + span); ii++) {
+        const m = jj * cols + ii;
+        const d = Math.hypot(ii - i, jj - j) * cell;
+        if (d < dist[m]) dist[m] = d;
+      }
+    }
+  }
+  const collar = new Uint8Array(cols * rows);
+  for (let k = 0; k < F.length; k++) {
+    const d = mask[k] ? 0 : dist[k];
+    if (d > reach) continue;
+    const w = d <= exactR ? 1 : 1 - (d - exactR) / LAKE_COLLAR.blend;
+    F[k] = w * lake.ground[k] + (1 - w) * F[k];
+    if (d <= exactR) collar[k] = 1;
+  }
+  return collar;
+}
+
+/**
+ * The ground a held lake stands in, before any water is built on it (ho-08.7):
+ * the reference ground laid round the water (layLakeGround), which already
+ * holds the reference basin's shape where the water and its shore are. The
+ * basin is not carved again into the filtered ground beyond: where a filter
+ * sank that ground, the carve's wide reach dug a closed moat round the laid
+ * collar that the outlet could not climb out of inside its budget (modelled
+ * seed 314 under Agency). Mutates `hf`; returns the exact collar. computeWater
+ * does this first on a filtered field; the seed proofs do it to a dry field to
+ * get the ground the water's cuts are measured from.
+ * @param {Heightfield} hf
+ * @param {FixedLake} lake
+ * @returns {Uint8Array}
+ */
+export function layHeldLake(hf, lake) {
+  return layLakeGround(hf, lake);
+}
 
 /** The empty water — master off, or nothing to draw. @returns {Water} */
 export function noWater() {
@@ -906,7 +997,20 @@ function stage(hf, site, input, o, sea, summits, springCells, withOutlet = false
   /** @type {WaterBody | null} */
   let lake = null;
   let spill = 0; // the level at which the lake's hollow would overflow
-  if (site) {
+  const held = input.lake && o.basinDepth > 0 ? input.lake : null;
+  if (site && held) {
+    // The reference lake, as it stands (ho-08.7): its ground is already laid
+    // (buildWater), so it is flattened to its level and becomes the sink.
+    const body = held.body;
+    lake = { ...body, mask: Uint8Array.from(body.mask) };
+    for (let k = 0; k < lake.mask.length; k++) {
+      if (!lake.mask[k]) continue;
+      F[k] = lake.level;
+      sink[k] = LAKE;
+    }
+    const bottom = Math.round(lake.y / cell) * cols + Math.round(lake.x / cell);
+    spill = Math.max(lake.level, flood(F, cols, rows, sea).filled[bottom]);
+  } else if (site) {
     carveBasin(hf, site, o.basinDepth * unit, o.basinRadius, sea, BASIN_FLOOR * hf.max);
     const start = Math.round(site.y / cell) * cols + Math.round(site.x / cell);
     const fall = descend(F, cols, rows, start, sea);
@@ -916,8 +1020,9 @@ function stage(hf, site, input, o, sea, summits, springCells, withOutlet = false
     if (sea[bottom] || strayed) return null;
     spill = flood(F, cols, rows, sea).filled[bottom];
     if (spill - F[bottom] <= 1e-9) return null;
-    lake = fillHollow(hf, 'lake', bottom, spill, o.lakeFill, sea, summits, o.lakeArea);
-    for (let k = 0; k < sink.length; k++) if (lake.mask[k]) sink[k] = LAKE;
+    const formed = fillHollow(hf, 'lake', bottom, spill, o.lakeFill, sea, summits, o.lakeArea);
+    lake = formed;
+    for (let k = 0; k < sink.length; k++) if (formed.mask[k]) sink[k] = LAKE;
   }
   // The outlet: the lake drains to the sea the way the basin would overflow —
   // along the sea-only drainage, out over the lowest point of the rim. The
@@ -1494,7 +1599,19 @@ function buildWater(hf, input, opts, cornerOutlet) {
   const cellOf = (/** @type {Point} */ p) =>
     Math.max(0, Math.min(rows - 1, Math.round(p.y / cell))) * cols +
     Math.max(0, Math.min(cols - 1, Math.round(p.x / cell)));
+  // A held lake (ho-08.7): the reference basin is carved where it was, and the
+  // reference ground laid round the reference water, before anything else
+  // reads the ground — so the sea, the rivers and the towns all meet the
+  // shoreline the unfiltered map has.
+  const held = input.lake && o.basinDepth > 0 ? input.lake : null;
+  /** @type {Uint8Array | null} */
+  let collar = null;
+  if (held) collar = layHeldLake(hf, held);
   const sea = seaCells(hf.field, cols, rows, COAST_FRACTION * hf.max);
+  // The held lake and its exact collar are never sea: where a filter sank the
+  // ground beyond the collar to the coast level, the shelf the hydrology counts
+  // as sea would otherwise reach in over the collar's own low ground.
+  if (collar) for (let k = 0; k < sea.length; k++) if (collar[k]) sea[k] = 0;
   // Where the land runs off the sheet, the sheet's edge is where a river
   // leaves the map: every boundary cell is a mouth. (Without this a river
   // reaching the edge on land would crawl along the frame to find the sea.)
@@ -1515,8 +1632,8 @@ function buildWater(hf, input, opts, cornerOutlet) {
   // run the stage for real.
   const original = Float64Array.from(hf.field);
   /** @type {Point | null} */
-  let site = null;
-  if (o.basinDepth > 0 && input.anchor) {
+  let site = held ? held.site : null;
+  if (o.basinDepth > 0 && input.anchor && !held) {
     let bestCells = -1;
     let bestRadius = o.basinRadius;
     for (const radius of radii) {
@@ -1637,7 +1754,7 @@ function buildWater(hf, input, opts, cornerOutlet) {
   });
   for (const k of summits) if (!fixed[k]) fixed[k] = 255;
   const uncut = Float64Array.from(original);
-  if (site) carveBasin({ ...hf, field: uncut }, site, o.basinDepth * input.refMax, o.basinRadius, sea, BASIN_FLOOR * hf.max);
+  if (site && !held) carveBasin({ ...hf, field: uncut }, site, o.basinDepth * input.refMax, o.basinRadius, sea, BASIN_FLOOR * hf.max);
   const beside = cell < o.notchWidth ? o.notchBudget * input.refMax : 0;
   const nearRim = new Uint8Array(cols * rows);
   const reach = Math.max(0, Math.floor(o.notchWidth / cell));
@@ -1670,7 +1787,8 @@ function buildWater(hf, input, opts, cornerOutlet) {
       climbs,
       site: site ?? input.site ?? null,
       outletCut: staged.outletCut,
-      basinRadius: site ? o.basinRadius : 0,
+      basinRadius: held ? held.basinRadius : site ? o.basinRadius : 0,
+      basinDepth: held ? held.depth : site ? o.basinDepth * input.refMax : 0,
       outletBlock: staged.outletBlock,
       spillCut: staged.spillCut,
     },

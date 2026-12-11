@@ -25,9 +25,12 @@ import { BEACON_AMBER } from './beacon-map.js';
 
 /**
  * The muted earth palette (session 10, variant B's hexes extended to ten in
- * the same register — never saturated UI color). Assigned to families in
- * catalog order when `families[].color` is null; a real color pass writes
- * values into works.json and wins automatically.
+ * the same register — never saturated UI color), and an eleventh since
+ * ho-08.7: the modelled catalog has eleven ranges, and the eleventh
+ * (Endeavors) wrapped round to Kanyō's umber gold, where the standing ruling
+ * gives each range its own subtle colour. Assigned to families in catalog
+ * order when `families[].color` is null; a real color pass writes values into
+ * works.json and wins automatically.
  */
 export const RANGE_HUES = Object.freeze([
   '#8A6D3B', // umber gold (Kanyō in the session)
@@ -40,6 +43,7 @@ export const RANGE_HUES = Object.freeze([
   '#5E7266', // cedar
   '#8A5F55', // clay
   '#6E6A58', // lichen
+  '#5A607A', // dusk indigo (ho-08.7) — at least ΔE 10 from every hue above, in their lightness and chroma
 ]);
 
 /** @param {string} hex @returns {[number, number, number]} */

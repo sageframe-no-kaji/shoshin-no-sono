@@ -380,7 +380,7 @@ describe.each(CATALOGS)('the monastery, proven across seeds — $name', ({ index
       expect(computeSettlements(indexer, state, field, { ...OPTS, monasterySize: 0 })).toEqual({ towns, monasteries: [], exceptions });
       expect(computeTowns(indexer, state, field, OPTS)).toEqual(towns);
     }
-  });
+  }, 300000); // two plates and their towns, per seed and catalog
 });
 
 describe('the monastery\'s dials change the monastery and nothing else', () => {

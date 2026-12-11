@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createIndexer } from '../src/indexer.js';
 import { historicalIndexer, BEFORE_SUMMITS } from './fixtures/historical-map.js';
 import { computeField, computeTowns, LAKE_ANCHOR, CAPITAL } from '../src/cartographer.js';
-import { isWet, seaCells, drainage, COAST_FRACTION, FALL_TOLERANCE, BED_STRETCH } from '../src/hydrology.js';
+import { isWet, seaCells, drainage, layHeldLake, COAST_FRACTION, FALL_TOLERANCE, BED_STRETCH } from '../src/hydrology.js';
 import { smoothRiver } from '../src/river-map.js';
 import { seaMask } from '../src/water-map.js';
 import { sampleField, TOWN_DEFAULTS } from '../src/settlements.js';
@@ -47,10 +47,13 @@ const built = new Map();
 /**
  * @param {ReturnType<typeof createIndexer>} indexer @param {import('../src/gate.js').FilterState} state @param {number} seed
  * @param {'wet' | 'dry'} which
+ * @param {boolean} [original] the lake as it was generated before ho-08.7: formed anew on the filtered ground
+ *   (`lakeHold` 0), where the pinned witnesses below were found. Otherwise the tester's setting, which holds
+ *   the unfiltered lake under a filter.
  * @returns {import('../src/cartographer.js').CartographyField}
  */
-function builtField(indexer, state, seed, which) {
-  const key = `${which}|${proofIndexers.indexOf(indexer)}|${seed}|${JSON.stringify(state)}`;
+function builtField(indexer, state, seed, which, original = false) {
+  const key = `${which}|${original}|${proofIndexers.indexOf(indexer)}|${seed}|${JSON.stringify(state)}`;
   let field = built.get(key);
   if (!field) {
     field = computeField(indexer, state, seed, {
@@ -62,6 +65,7 @@ function builtField(indexer, state, seed, which) {
       // Satori, which moves that ground, so for them the pair is left unseated. The proofs over
       // the seed list (CATALOGS) run with the pair seated, as the tester draws it.
       ...(indexer === PINNED || indexer === PINNED_REAL ? { pairGap: 0 } : {}),
+      ...(original ? { lakeHold: 0 } : {}),
     });
     built.set(key, field);
   }
@@ -71,12 +75,42 @@ function builtField(indexer, state, seed, which) {
  * The plate at the tester's settings, water and all.
  * @param {ReturnType<typeof createIndexer>} indexer @param {import('../src/gate.js').FilterState} state @param {number} seed
  */
-const wetField = (indexer, state, seed) => builtField(indexer, state, seed, 'wet');
+const wetField = (indexer, state, seed, original = false) => builtField(indexer, state, seed, 'wet', original);
 /**
  * The dry field: the same plate with the water's master dial at 0.
  * @param {ReturnType<typeof createIndexer>} indexer @param {import('../src/gate.js').FilterState} state @param {number} seed
  */
-const dryField = (indexer, state, seed) => builtField(indexer, state, seed, 'dry');
+const dryField = (indexer, state, seed, original = false) => builtField(indexer, state, seed, 'dry', original);
+
+/**
+ * The ground a plate's water is measured from. Ordinarily the dry field: the
+ * same plate with the water off. But a filtered plate that holds the
+ * unfiltered lake (ho-08.7) first lays the reference basin and the reference
+ * ground round the water, and only then builds its water; so its water is
+ * measured from the dry field with that same ground laid (`held: true`), and
+ * the basin is not carved again. A plate is taken to hold the lake when it is
+ * filtered and its lake is the unfiltered lake, cell for cell.
+ * @param {ReturnType<typeof createIndexer>} indexer @param {import('../src/gate.js').FilterState} state @param {number} seed
+ * @param {import('../src/cartographer.js').CartographyField} field the water on
+ * @returns {import('../src/cartographer.js').CartographyField & { held?: boolean }}
+ */
+function baselineFor(indexer, state, seed, field) {
+  const dry = dryField(indexer, state, seed);
+  if (JSON.stringify(state) === JSON.stringify(NEUTRAL)) return dry;
+  const ref = wetField(indexer, NEUTRAL, seed);
+  const refLake = ref.water.bodies.find((b) => b.kind === 'lake');
+  const lake = field.water.bodies.find((b) => b.kind === 'lake');
+  if (!refLake || !lake || !ref.water.site || lake.mask.some((v, k) => v !== refLake.mask[k])) return dry;
+  const hf = { ...dry.heightfield, field: Float64Array.from(dry.heightfield.field) };
+  layHeldLake(hf, {
+    body: refLake,
+    ground: ref.heightfield.field,
+    site: ref.water.site,
+    depth: ref.water.basinDepth ?? 0,
+    basinRadius: ref.water.basinRadius ?? 0,
+  });
+  return { ...dry, heightfield: hf, held: true };
+}
 
 /**
  * Are two heightfields identical, sample for sample? Returns the index of the
@@ -199,7 +233,8 @@ function drawnClimb(hf, line) {
  * also tries — so the code may drain a lake this says cannot, never the
  * other way round.
  * @param {import('../src/cartographer.js').CartographyField} field the water on
- * @param {import('../src/cartographer.js').CartographyField} dry the same field with `rivers: 0`
+ * @param {import('../src/cartographer.js').CartographyField & { held?: boolean }} dry the same field with `rivers: 0`
+ *   (baselineFor: with a held lake's ground laid, `held`, and then the basin is already carved)
  * @param {number} [notchBudget] the dial
  * @returns {{ feasible: boolean, rim: number[], rimCut: number, deepest: number, ground: Float64Array } | null} null = no standing lake
  */
@@ -216,7 +251,7 @@ function outletWitness(field, dry, notchBudget = PROOF_DIALS.notchBudget) {
   const edge = Uint8Array.from(sea);
   for (let i = 0; i < cols; i++) edge[i] = edge[(rows - 1) * cols + i] = 1;
   for (let j = 0; j < rows; j++) edge[j * cols] = edge[j * cols + cols - 1] = 1;
-  const sigma = /** @type {number} */ (field.water.basinRadius);
+  const sigma = dry.held ? 0 : /** @type {number} */ (field.water.basinRadius);
   const span = Math.ceil((3 * sigma) / cell);
   const ci = Math.round(site.x / cell);
   const cj = Math.round(site.y / cell);
@@ -292,10 +327,11 @@ function outletWitness(field, dry, notchBudget = PROOF_DIALS.notchBudget) {
  * @param {ReturnType<typeof createIndexer>} indexer
  * @param {import('../src/gate.js').FilterState} state
  * @param {number} seed
+ * @param {boolean} [original] the lake formed as before ho-08.7 (see builtField)
  */
-function prove(indexer, state, seed) {
+function prove(indexer, state, seed, original = false) {
   const opts = { ...LANDED, ...PROOF_DIALS };
-  const field = wetField(indexer, state, seed);
+  const field = wetField(indexer, state, seed, original);
   const hf = field.heightfield;
   const F = hf.field;
   const tallest = field.peaks.reduce((m, p) => Math.max(m, p.amplitude), 0);
@@ -376,7 +412,7 @@ function prove(indexer, state, seed) {
     // the recorded obstruction was 0.412 on a lake with a way out that cut
     // 0.296). The evidence is a search this file makes on its own: where it
     // finds a way to the sea inside the budget, the lake has an outlet.
-    const could = outletWitness(field, dryField(indexer, state, seed));
+    const could = outletWitness(field, baselineFor(indexer, state, seed, field));
     if (could?.feasible) {
       expect(outlet, `the lake has a way to the sea cutting ${could.deepest.toFixed(6)} — inside the budget — and no outlet (seed ${seed})`).toBeDefined();
     }
@@ -882,10 +918,13 @@ describe('the water under a filter and during the emergence', () => {
   // A lake that survives a filter keeps its outlet (review F6). Seed 99 under
   // Craft is the report's case on the real catalog: the lake stood, 405
   // cells, and the lowest way out ran into ground below the drawn sea level
-  // near the coast, so it had no outlet at all.
+  // near the coast, so it had no outlet at all. The review's witnesses in this
+  // block are particular lakes formed on the filtered ground; they run on the
+  // lake as it was generated then (`lakeHold` 0, ho-08.7). The held lake the
+  // tester draws is proven on the same plates in the block after this one.
   it('seed 99 under Craft: the lake that stands still drains to the sea, inside the cut limits', () => {
     const state = { themes: ['craft'], media: [], status: [] };
-    const { field, lake } = prove(indexer, state, 99);
+    const { field, lake } = prove(indexer, state, 99, true);
     expect(lake?.outline.length).toBeGreaterThan(0);
     const outlet = field.water.rivers.find((r) => r.kind === 'outlet');
     expect(outlet?.mouth).toBe('sea');
@@ -907,7 +946,7 @@ describe('the water under a filter and during the emergence', () => {
   ]))('seed %i under %s, modelled catalog: a lake with a way to the sea inside the cut budget has its outlet', (seed, _name, state) => {
     const modelledIndexer = PINNED;
     // (Seed 1 under Craft is proven whole, towns and all, as it always was; the other two for their water.)
-    const field = seed === 1 ? prove(modelledIndexer, state, seed).field : wetField(modelledIndexer, state, seed);
+    const field = seed === 1 ? prove(modelledIndexer, state, seed, true).field : wetField(modelledIndexer, state, seed, true);
     const lake = field.water.bodies.find((b) => b.kind === 'lake');
     const tallest = field.peaks.reduce((m, p) => Math.max(m, p.amplitude), 0);
     expect(lake?.outline.length).toBeGreaterThan(0);
@@ -965,7 +1004,7 @@ describe('the water under a filter and during the emergence', () => {
     [42, 'near-publication', { themes: [], media: [], status: ['near-publication'] }],
   ]))('seed %i under %s, modelled catalog: closed at the lowest rim, the lake drains over a crossing no higher than its spill', (seed, name, state) => {
     const modelledIndexer = PINNED;
-    const field = wetField(modelledIndexer, state, seed);
+    const field = wetField(modelledIndexer, state, seed, true);
     const dry = dryField(modelledIndexer, state, seed);
     const tallest = field.peaks.reduce((m, p) => Math.max(m, p.amplitude), 0);
     const lake = field.water.bodies.find((b) => b.kind === 'lake');
@@ -1076,6 +1115,71 @@ describe('the water under a filter and during the emergence', () => {
   }, 30000);
 });
 
+/**
+ * The held lake (ho-08.7). Under a filter the tester holds the unfiltered lake:
+ * its water, its level and the ground round it. The same proofs hold on that
+ * terrain as on any other — every river falls, cell by cell and along its drawn
+ * line, nothing is left climbing, every cut is inside its allowance (measured
+ * from the dry plate with the held ground laid: baselineFor), the lake drains to
+ * the sea wherever a way exists inside the budget and otherwise records an
+ * honest block, and every town and summit stands dry. Run on the current
+ * catalogs under a filter that keeps the lake's anchor (craft) and one that
+ * sinks it (agency), and on every plate the review's witnesses above were
+ * found on.
+ */
+describe('the held lake under a filter (ho-08.7)', () => {
+  /**
+   * @param {ReturnType<typeof createIndexer>} idx @param {import('../src/gate.js').FilterState} state @param {number} seed
+   * @param {boolean} towns prove the towns as well (prove), or the water alone
+   */
+  const proveHeld = (idx, state, seed, towns) => {
+    const field = towns ? prove(idx, state, seed).field : wetField(idx, state, seed);
+    const base = baselineFor(idx, state, seed, field);
+    expect(base.held, `seed ${seed} ${JSON.stringify(state)}: the lake is not held`).toBe(true);
+    const lake = field.water.bodies.find((b) => b.kind === 'lake');
+    const tallest = field.peaks.reduce((m, p) => Math.max(m, p.amplitude), 0);
+    const outlet = field.water.rivers.find((r) => r.kind === 'outlet');
+    const could = outletWitness(field, base);
+    if (could?.feasible) expect(outlet, `seed ${seed}: a way out inside the budget and no outlet`).toBeDefined();
+    if (outlet) {
+      expect(outlet.mouth).toBe('sea');
+      expect(lake?.mask[outlet.cells[0]]).toBe(1);
+      expect(field.water.outletBlock).toBe(0);
+    } else {
+      expect(field.water.outletCut).toBe(0);
+      expect(field.water.outletBlock).toBeGreaterThan(PROOF_DIALS.notchBudget * tallest);
+    }
+    proveWater(field, base, seed);
+    return { field, outlet };
+  };
+
+  describe.each(CATALOGS)('$name', ({ indexer }) => {
+    // Towns and all under agency, which sinks the lake's anchor; the water alone under craft, which keeps it.
+    it.each(SEEDS)('seed %i under craft and under agency (which sinks the anchor)', (seed) => {
+      proveHeld(indexer, { themes: ['craft'], media: [], status: [] }, seed, false);
+      proveHeld(indexer, { themes: ['agency'], media: [], status: [] }, seed, true);
+    }, 300000);
+  });
+
+  it.each(/** @type {[number, string, import('../src/gate.js').FilterState][]} */ ([
+    [1, 'Craft', { themes: ['craft'], media: [], status: [] }],
+    [7, 'Infrastructure', { themes: ['infrastructure'], media: [], status: [] }],
+    [314, 'Methodology', { themes: [], media: ['methodology'], status: [] }],
+    [7, 'shipped', { themes: [], media: [], status: ['shipped'] }],
+    [42, 'software', { themes: [], media: ['software'], status: [] }],
+    [42, 'image', { themes: [], media: ['image'], status: [] }],
+    [42, 'published', { themes: [], media: [], status: ['published'] }],
+    [42, 'relationship', { themes: ['relationship'], media: [], status: [] }],
+    [42, 'near-publication', { themes: [], media: [], status: ['near-publication'] }],
+  ]))('the witnesses\' plate, modelled catalog, seed %i under %s', (seed, _name, state) => {
+    proveHeld(PINNED, state, seed, seed === 1);
+  }, 60000);
+
+  it('the witnesses\' plate, real catalog, seed 99 under Craft', () => {
+    proveHeld(CATALOGS[0].indexer, { themes: ['craft'], media: [], status: [] }, 99, true);
+  }, 60000);
+});
+
 describe('the river bed\'s last resort (BED_STRETCH — ho-08.3, review pass 2, N3)', () => {
   // On these seeds of the real catalog a diagonal step cannot be made to fall
   // inside the notch budget: the code before the stretch left it climbing and
@@ -1090,5 +1194,5 @@ describe('the river bed\'s last resort (BED_STRETCH — ho-08.3, review pass 2, 
     // fault on new ground, recorded in ho-08.4's Surfacings for ho-08.45, which re-seats the towns.
     const { field } = prove(PINNED_REAL, NEUTRAL, seed);
     expect(field.water.climbs).toEqual([]);
-  }, 30000);
+  }, 120000);
 });

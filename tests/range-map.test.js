@@ -61,6 +61,24 @@ describe('familyBeaconColors — the range color channel', () => {
     expect(Object.keys(colors)).toHaveLength(3); // memberless ranges color nothing
   });
 
+  it('keeps the first ten swatches and gives eleven ranges eleven distinct colours (ho-08.7)', () => {
+    expect(RANGE_HUES.slice(0, 10)).toEqual([
+      '#8A6D3B', '#5F6E52', '#6B6470', '#9A6B4B', '#566A70', '#7A5A6E', '#77704F', '#5E7266', '#8A5F55', '#6E6A58',
+    ]);
+    expect(RANGE_HUES[10]).toBe('#5A607A');
+    expect(new Set(RANGE_HUES).size).toBe(RANGE_HUES.length);
+    /** @type {import('../src/cartographer.js').CartographyRange[]} */
+    const eleven = Array.from({ length: 11 }, (_, i) => ({
+      id: `r${i}`, name: `R${i}`, closeness: /** @type {const} */ ('suite'), parent: null, color: null, memberIds: [`w${i}`],
+    }));
+    const colors = familyBeaconColors(eleven, 1);
+    expect(new Set(Object.values(colors)).size).toBe(11);
+    expect(colors.w10).toBe('#5A607A');
+    // A catalog colour still wins over the palette, the eleventh range included.
+    eleven[10].color = '#706050';
+    expect(familyBeaconColors(eleven, 1).w10).toBe('#706050');
+  });
+
   it('mid-mix lerps between amber and the hue', () => {
     const half = familyBeaconColors(ranges, 0.5).kanyo;
     expect(half).not.toBe(RANGE_HUES[0]);

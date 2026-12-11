@@ -1,0 +1,143 @@
+import { describe, it, expect, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { createIndexer } from '../src/indexer.js';
+import { computeField, computeTowns, computeSettlements, CAPITAL, LAKE_NAME, LAKE_ANCHOR } from '../src/cartographer.js';
+import { nearStandingWater, standsAbove } from '../src/hydrology.js';
+import { footprintPoints } from '../src/settlements.js';
+import { familyBeaconColors } from '../src/range-map.js';
+import { LANDED_TUNERS, townOptsFor } from '../src/landed.js';
+import { lakeNameLayout } from '../src/label-map.js';
+import { modelled } from './fixtures/modelled-catalog.js';
+
+/**
+ * Ho-08.7: Lake Coherence under every filter. The lake is a property of the
+ * seed: a filter sinks the works it does not match and the rivers run on the
+ * ground as it then stands, but the lake keeps the shoreline the unfiltered map
+ * draws, keeps its name, and keeps the capital on that shore. Proven on the
+ * eight standard seeds, the real catalog and the modelled one (Interference and
+ * the four-member archipelago), at the tester's own settings, under every theme.
+ */
+vi.setConfig({ testTimeout: 240000 });
+
+const SEEDS = [12345, 7, 2026, 1, 42, 99, 314, 5150];
+const THEMES = ['craft', 'agency', 'attention', 'sovereignty', 'continuity', 'infrastructure', 'knowledge', 'relationship'];
+const OPTS = townOptsFor(LANDED_TUNERS);
+const data = JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 'utf8'));
+const CATALOGS = /** @type {const} */ ([
+  ['real', createIndexer(data)],
+  ['modelled', createIndexer(modelled(data, { members: 4 }))],
+]);
+const NEUTRAL = { themes: [], media: [], status: [] };
+/** @param {string} theme */
+const only = (theme) => ({ themes: [theme], media: [], status: [] });
+
+/** @param {import('../src/cartographer.js').CartographyField} f */
+const lakeOf = (f) => f.water.bodies.find((b) => b.kind === 'lake');
+
+describe('Lake Coherence keeps its unfiltered shoreline under every filter (ho-08.7)', () => {
+  for (const [name, indexer] of CATALOGS) {
+    it(`${name}: on every seed the lake stands unfiltered, is named, and stands unchanged under each theme`, () => {
+      for (const seed of SEEDS) {
+        const base = computeField(indexer, NEUTRAL, seed, OPTS);
+        const lake = lakeOf(base);
+        expect(lake, `${name} seed ${seed}: no lake unfiltered`).toBeDefined();
+        if (!lake) continue;
+        expect(lakeNameLayout(lake, base.heightfield, LAKE_NAME, 1), `seed ${seed}`).not.toBeNull();
+        for (const theme of THEMES) {
+          const f = computeField(indexer, only(theme), seed, OPTS);
+          const held = lakeOf(f);
+          const where = `${name} seed ${seed} under ${theme}`;
+          expect(held, where).toBeDefined();
+          if (!held) continue;
+          expect(held.cells, where).toBe(lake.cells);
+          expect(held.level, where).toBe(lake.level);
+          expect(Array.from(held.mask), where).toEqual(Array.from(lake.mask));
+          expect(held.outline, where).toEqual(lake.outline);
+          expect(f.water.site, where).toEqual(base.water.site);
+          // The ground under the water and the exact collar round it is the unfiltered ground.
+          for (let k = 0; k < lake.mask.length; k++) {
+            if (lake.mask[k]) expect(f.heightfield.field[k], where).toBe(base.heightfield.field[k]);
+          }
+          // Its name is set where the unfiltered map sets it.
+          expect(lakeNameLayout(held, f.heightfield, LAKE_NAME, 1), where).toEqual(
+            lakeNameLayout(lake, base.heightfield, LAKE_NAME, 1),
+          );
+          // No summit stands in it.
+          const { cols, cell } = f.heightfield;
+          for (const p of f.peaks) {
+            expect(held.mask[Math.round(p.y / cell) * cols + Math.round(p.x / cell)], `${where}: ${p.id}`).toBe(0);
+          }
+        }
+      }
+    });
+
+    it(`${name}: the capital keeps its seat on the shore under the themes that sank it before`, () => {
+      for (const seed of SEEDS) {
+        const base = computeField(indexer, NEUTRAL, seed, OPTS);
+        const seat = computeTowns(indexer, NEUTRAL, base, OPTS).find((t) => t.id === CAPITAL)?.seat;
+        expect(seat, `${name} seed ${seed}`).toBeDefined();
+        for (const theme of ['craft', 'continuity', 'knowledge']) {
+          const f = computeField(indexer, only(theme), seed, OPTS);
+          const held = computeTowns(indexer, only(theme), f, OPTS).find((t) => t.id === CAPITAL)?.seat;
+          expect(held, `${name} seed ${seed} under ${theme}`).toEqual(seat);
+        }
+      }
+    });
+  }
+
+  it('under a filter that sinks the lake\'s anchor, no building stands in the held lake or the sea, and the ranges keep their colours', () => {
+    // Destructive Interference carries craft and relationship; agency sinks it.
+    const state = only('agency');
+    for (const [name, indexer] of CATALOGS) {
+      expect(indexer.getWork(LAKE_ANCHOR)?.themes.includes('agency')).toBe(false);
+      for (const seed of SEEDS) {
+        const f = computeField(indexer, state, seed, OPTS);
+        const { towns } = computeSettlements(indexer, state, f, OPTS);
+        const hf = f.heightfield;
+        const scale = OPTS.townBlockScale ?? 1;
+        for (const t of towns) {
+          t.blocks.forEach((b, k) => {
+            const at = { ...b, x: t.seat.x + b.x, y: t.seat.y + b.y };
+            for (const p of footprintPoints(at, scale, 1)) {
+              const where = `${name} seed ${seed}: ${t.id} #${k}`;
+              expect(nearStandingWater(f.water, hf, p.x, p.y), `${where} in standing water`).toBe(false);
+              expect(standsAbove(hf, p.x, p.y, 0), `${where} in the sea`).toBe(true);
+            }
+          });
+        }
+        const base = computeField(indexer, NEUTRAL, seed, OPTS);
+        expect(familyBeaconColors(f.ranges, 1), `${name} seed ${seed}`).toEqual(familyBeaconColors(base.ranges, 1));
+      }
+    }
+  });
+
+  it('the filters keep their meaning: the works they do not match still sink, and the rivers re-run', () => {
+    const [, indexer] = CATALOGS[0];
+    const base = computeField(indexer, NEUTRAL, 7, OPTS);
+    const f = computeField(indexer, only('craft'), 7, OPTS);
+    const amp = (/** @type {typeof base} */ fl, /** @type {string} */ id) => fl.peaks.find((p) => p.id === id)?.amplitude ?? 0;
+    const sunk = base.peaks.filter((p) => amp(f, p.id) < p.amplitude - 1e-9);
+    expect(sunk.length).toBeGreaterThan(0);
+    let differs = 0;
+    for (let k = 0; k < base.heightfield.field.length; k++) if (f.heightfield.field[k] !== base.heightfield.field[k]) differs++;
+    expect(differs).toBeGreaterThan(base.heightfield.field.length / 4);
+  });
+
+  it('with the hold at 0 the lake forms anew on the filtered ground, as before ho-08.7', () => {
+    const [, indexer] = CATALOGS[0];
+    const base = lakeOf(computeField(indexer, NEUTRAL, 7, OPTS));
+    const loose = lakeOf(computeField(indexer, only('craft'), 7, { ...OPTS, lakeHold: 0 }));
+    expect(base && loose).toBeTruthy();
+    let differ = 0;
+    for (let k = 0; k < (base?.mask.length ?? 0); k++) if (base?.mask[k] !== loose?.mask[k]) differ++;
+    expect(differ).toBeGreaterThan(0);
+  });
+
+  it('with the water off there is no lake and no name, filtered or not', () => {
+    const [, indexer] = CATALOGS[0];
+    for (const state of [NEUTRAL, only('craft')]) {
+      const f = computeField(indexer, state, 7, { ...OPTS, rivers: 0 });
+      expect(f.water.bodies).toEqual([]);
+    }
+  });
+});

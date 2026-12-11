@@ -347,9 +347,10 @@ describe('the review\'s witnesses (ho-08.45, independent review pass 1)', () => 
     expect(e?.glow).toBe(false); // no dry ground on this island keeps a house this size off the glow
   });
 
-  // F5. What the readout counts is what the drawing lost.
+  // F5. What the readout counts is what the drawing lost. Found on the lake as it formed under a filter
+  // before ho-08.7, and run on that lake (`lakeHold` 0); the summit proofs over the 32 plates hold on the held lake.
   it('F5: real 1 under Craft — the capital: 13 houses not built and 1 landmark moved; 12 buildings drawn against 24', () => {
-    const { built, off } = plate(CATALOGS[0].indexer, 1, CRAFT);
+    const { built, off } = plate(CATALOGS[0].indexer, 1, CRAFT, { lakeHold: 0 });
     const e = built.exceptions.find((x) => x.town === CAPITAL && x.kind === 'trimmed');
     expect(e).toMatchObject({ count: 13, landmarks: 1, stage: 'fixed' });
     const drawn = (/** @type {typeof built.towns} */ ts) => ts.filter((t) => t.town === CAPITAL).flatMap((t) => t.blocks);
@@ -400,18 +401,20 @@ describe('the review\'s witnesses (ho-08.45, independent review pass 2)', () => 
     ['real 7 under Craft', 7, CRAFT, 'falcon-cameras', 49, 138.688], // spacing moves it 94 px off the capital: bounded
     ['real 2026', 2026, NEUTRAL, 'judgment-at-scale', 51, 51], // end to end: spacing does not move it
   ]))('F1: %s — the search seats it no farther than the review\'s seat; spaced, nothing is cut', (_name, seed, state, id, found, final) => {
-    // With town spacing off: the summit search's own choice, held to the review's distance.
-    const search = plate(REAL, seed, state, { townSpacing: 0 });
+    // With town spacing off: the summit search's own choice, held to the review's distance. Each was found on
+    // the lake as it formed under a filter before ho-08.7, and runs on that lake (`lakeHold` 0).
+    const original = { lakeHold: 0 };
+    const search = plate(REAL, seed, state, { townSpacing: 0, ...original });
     const home = search.town(id, search.unmoved.towns).seat;
     expect(dist(search.town(id).seat, home)).toBeLessThanOrEqual(found + 1e-6);
     expect(search.built.exceptions.filter((e) => e.members.includes(id))).toEqual([]);
-    const end = plate(REAL, seed, state).town(id).seat;
+    const end = plate(REAL, seed, state, original).town(id).seat;
     expect(dist(end, home)).toBeLessThanOrEqual(final + 1e-3);
     expect(dist(end, search.town(id).seat)).toBeLessThanOrEqual(LANDED_TUNERS.townShift + 1e-6); // within spacing's own reach
     // Spaced, the map as drawn. On real 7 under Craft the review's seat lies on the capital's buildings: of the
     // 3788 seats sampled (1 px) within 49 px of the rule-off seat, 635 stand over the ceiling, 3152 cut a summit,
     // 70 are off its ground, and the one left clashes with the fixed capital — so town spacing moves it on.
-    const p = plate(REAL, seed, state);
+    const p = plate(REAL, seed, state, original);
     const t = p.town(id);
     expect(p.height(t.seat)).toBeLessThanOrEqual(LANDED_TUNERS.townCeiling);
     expect(p.built.exceptions.filter((e) => e.members.includes(id))).toEqual([]);
@@ -494,7 +497,7 @@ describe('the review\'s witnesses (ho-08.45, independent review pass 2)', () => 
     expect(run.status, run.stderr).toBe(0);
     expect(run.stdout).toContain('unplaced, 0 building | nothing drawn');
     expect(run.stdout.split('\n').filter((l) => l.startsWith('model4 5150'))).toHaveLength(2);
-  });
+  }, 300000); // a child node process measuring a plate: slow when the whole suite runs under coverage
 });
 
 describe('the review\'s remaining defects (ho-08.45, independent review pass 3)', () => {

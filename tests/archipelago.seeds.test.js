@@ -276,7 +276,8 @@ describe('the real catalog on its historical terrain, before ho-08.3', () => {
     // And with the towns as they stood before ho-08.45 (BEFORE_SUMMITS): the town seats
     // hashed here are the old ones, so the hashes prove the summit dials' zero too.
     const dials = Object.fromEntries(Object.entries(LANDED_TUNERS).filter(([k]) => !k.startsWith('island')));
-    const opts = { ...townOptsFor(dials), pairGap: 0, ...BEFORE_SUMMITS };
+    // And with the lake formed on the filtered ground, as before ho-08.7 (`lakeHold` 0).
+    const opts = { ...townOptsFor(dials), pairGap: 0, ...BEFORE_SUMMITS, lakeHold: 0 };
     const field = computeField(pinned, state, seed, opts);
     expect(field.archipelago).toBeNull();
     const towns = computeTowns(pinned, state, field, opts);
@@ -291,7 +292,7 @@ describe('the real catalog on its historical terrain, before ho-08.3', () => {
     const current = computeField(realIndexer, state, seed, opts);
     expect(current.archipelago).toBeNull();
     expect(current.peaks.some((p) => p.id === 'reading-instrument')).toBe(false);
-    expect(computeField(realIndexer, state, seed, { ...OPTS, pairGap: 0 }).heightfield.field).toEqual(current.heightfield.field);
+    expect(computeField(realIndexer, state, seed, { ...OPTS, pairGap: 0, lakeHold: 0 }).heightfield.field).toEqual(current.heightfield.field);
   });
 });
 

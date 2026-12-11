@@ -33,6 +33,7 @@ import {
   computeTrailEdges,
   archipelagoReport,
   ARCHIPELAGO,
+  LAKE_NAME,
 } from './cartographer.js';
 import { contourMapSvg } from './contour-map.js';
 import { hachureMapSvg } from './hachure-map.js';
@@ -54,6 +55,9 @@ import {
   rangeNameLayer,
   archipelagoNameSvg,
   archipelagoNameBox,
+  lakeNameLayout,
+  lakeNameSvg,
+  lakeNameBox,
 } from './label-map.js';
 import { beaconSvg, corpusFloorSvg, BEACON_AMBER } from './beacon-map.js';
 import { rangeCrestSvg, familyBeaconColors } from './range-map.js';
@@ -269,6 +273,20 @@ const lakesLayerSvg = (field) =>
     rings: tuners.lakeRings,
     ink: tuners.rivers,
   });
+
+/**
+ * Where Lake Coherence's name is set (ho-08.7): on the lake, whenever the
+ * water is on and a lake stands. Null otherwise.
+ * @param {import('./cartographer.js').CartographyField} field
+ */
+const lakeNameAt = (field) => {
+  if (tuners.rivers <= 0) return null;
+  const lake = field.water.bodies.find((b) => b.kind === 'lake');
+  return lake ? lakeNameLayout(lake, field.heightfield, LAKE_NAME, tuners.lakeName) : null;
+};
+
+/** Lake Coherence's name, set on its water. @param {import('./cartographer.js').CartographyField} field */
+const lakeNameLayerSvg = (field) => lakeNameSvg(lakeNameAt(field), LAKE_NAME, tuners.rivers);
 
 /** Where each river ends on the current seed — the ho-08.1 tester readout. @param {import('./cartographer.js').CartographyField} field */
 const renderRiversOut = (field) => {
@@ -630,6 +648,8 @@ const WATER_TUNER_SPECS = [
   { key: 'riverDelta', label: 'river delta (0 = none)', min: 0, max: 30, step: 1, tip: 'Where a river meets the sea its last reach fans into three mouths. This is the length of the fan in px.' },
   { key: 'lakeWeight', label: 'lake shoreline weight', min: 0.2, max: 2.5, step: 0.05, tip: 'Ink weight of a lake shore.' },
   { key: 'lakeRings', label: 'lake rings (count)', min: 0, max: 5, step: 1, tip: 'Quiet waterline rings inside a lake shore.' },
+  { key: 'lakeHold', label: 'lake keeps its shoreline under a filter (0/1)', min: 0, max: 1, step: 1, tip: 'Lake Coherence under a filter. 1 = the lake keeps the shoreline, level and shore ground of the unfiltered map, so it, its name and the capital on it stand where they always do; the rivers still re-run on the filtered ground. 0 = only the site is kept and the lake forms anew on the filtered ground, as before ho-08.7.' },
+  { key: 'lakeName', label: 'Lake Coherence name size (0 = none)', min: 0, max: 2, step: 0.05, tip: 'The lake is named in italic on its water, along its long axis. This is its largest size (× 9 px); it is set smaller where the water is narrower, and level beneath the lake where even the least size does not fit. Under any filter the lake keeps its unfiltered shoreline, so the name stands in the same place.' },
 ];
 
 /** Map furniture — the cartouche and the face key. @type {TunerSpec[]} */
@@ -873,6 +893,9 @@ const placeNamesSvg = (field, towns) => {
     rangeNameInk: tuners.rangeNameInk,
   });
   if (nameBox) obstacles.push(nameBox);
+  // And the lake's name (ho-08.7).
+  const lakeBox = lakeNameBox(lakeNameAt(field));
+  if (lakeBox) obstacles.push(lakeBox);
   return placeNameLayer(peakInputs, townInputs, { ...nameLayerOpts(), obstacles });
 };
 
@@ -1062,6 +1085,7 @@ const render = () => {
     colors: beaconColors(field),
   });
   if (showPeaks) svg += peakDotsSvg(field.peaks); // debug id dots, on toggle
+  svg += lakeNameLayerSvg(field); // Lake Coherence, named on its water (ho-08.7)
   svg += rangeNamesSvg(field); // range names — read second, under the work labels
   svg += placeNamesSvg(field, towns); // ALL place names, above everything, collision-checked
   svg += keyG(field); // the face key — junior furniture, under the title block
@@ -1199,6 +1223,7 @@ const playWriting = (writeSteps, token, layers) => {
       pulse: true,
       colors: beaconColors(field),
     }) +
+    lakeNameLayerSvg(field) +
     rangeNamesSvg(field) +
     (showPeaks ? peakDotsSvg(field.peaks) : '') +
     keyG(field) +

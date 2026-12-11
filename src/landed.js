@@ -164,6 +164,8 @@ export const LANDED_TUNERS = Object.freeze({
   riverDelta: 9, // length in px of the fan a river spreads into at the sea (0 = none)
   lakeWeight: 1.55, // lake shoreline stroke weight
   lakeRings: 5, // quiet waterline rings inside a lake's shore
+  lakeHold: 1, // ho-08.7 — 1 = under a filter the lake keeps its unfiltered shoreline exactly; 0 = only its site, as before
+  lakeName: 1, // ho-08.7 — Lake Coherence's name, its size × 9 px at most, fitted to the water (0 hides). PROVISIONAL
   seaBlue: 0.2, // strength of the pale-blue tint over the sea (0 = the cream sea)
 
   roadFollow: 0.7, // road terrain-following strength — least-resistance routing
