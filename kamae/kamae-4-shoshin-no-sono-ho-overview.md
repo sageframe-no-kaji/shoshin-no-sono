@@ -755,3 +755,7 @@ Andrew rescinded the pending removal of Reading Instrument. It stays shipped wit
 - **NEXT** — Ho-08.7, Lake Coherence under every filter, its name and the range colours.
 - **ACTION ITEMS / BLOCKS** — none for ho-08.45.
 - **PROJECT LIFECYCLE** — dev
+
+## Build record — 2026-12-10 · ho-08.7, 08.8, 08.9 and ho-08
+
+Lake Coherence holds its shore under filters. Roads and trails bridge crossings of rivers, lakes and the sea. The opening raises rivers with their source peaks and fills the lake before towns appear. Andrew accepted the slimmer 6.8 px road deck with piers spaced at 28 px. The joint independent review covered `99711ff`. Opus repaired its findings at `8cedbbc`, and all 1,489 tests passed. The three hos and their parent are closed. The verso (08.5) starts with design session 14. [Review and repair record](../ho-process/reviews/shoshin-ho-08-finish/ledger.md).

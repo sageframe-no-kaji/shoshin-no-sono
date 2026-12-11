@@ -1,6 +1,6 @@
 ---
 created: 2026-07-11
-status: draft
+status: complete
 type: ho-document
 project: shoshin-no-sono
 ho: "08"
@@ -21,7 +21,7 @@ Relationship edges become marks on the map face — roads, trails — and the ma
 
 **Out of scope.** Interaction (ho-09). The verso (ho-08.5, authored, blocked on this ho's close). Any change to the emergence player.
 
-**Still open — this ho does NOT close until:** the succession-carrier decision is made (session 4 parked four candidates: placement pull, the tapered-spur field primitive, roads/trails, rivers — `descends_from`/`succeeded_by` currently render as nothing), and `paired_with` twin peaks get their call (build, or explicitly defer past v1).
+**Closed December 10, 2026.** The verso carries succession in text. Ho-08.4 seated the paired peaks. Andrew’s acceptance of the slimmer bridges settled the last visual decision on the map face.
 
 ---
 
@@ -90,21 +90,8 @@ Executed as a live practitioner-on-the-plate session against `:8788`, 2026-07-11
 
 ## Phase 3 — Reflect
 
-*Partial — the banking-pass record; final Reflect at close. Prompts for the remainder: which succession carrier, and why; did the sea's parked items bite; what did ho-09's authoring inherit from the feature grammar?*
-
 **Landing to date (2026-07-11).** The feature grammar reads: roads between writings, trails up to documented peaks and between validating peaks, all terrain-routed. The map gained a sea with a physical datum — the single strongest structural decision of the arc: one field-level clamp made every "nothing renders in the sea" rule a law of physics instead of a renderer convention. Session 7 proved the design-process note's own thesis at speed: three procedural guesses failed where one bounded design session landed the register in an evening. Two locks were revised on corpus ground (trail casing, trail dimensions) — recorded in SURFACINGS as amendments, not silently.
 
-### Closing this ho
+**Final landing (2026-12-10).** The completed face gives crossings their own mark. A substantial dry island separates two bridges, and a narrow dry sliver can share a deck while its piers stay in water. Andrew accepted the 6.8 px road deck with piers at 28 px intervals. Roads, trails, bridges, the shore capital, range beacons and the summit cloister now form the vocabulary for the verso legend. Succession belongs with the gazetteer entries on the back. Ho-08.7–08.9 closed together after one independent review and the tested Opus repairs at `8cedbbc`. [Review and repair ledger](../reviews/shoshin-ho-08-finish/ledger.md).
 
-Closing = fill this Reflect + flip `status: complete` + write the state-summary block to the project's K6 (`ho-process/kamae-6-shoshin-no-sono-state-memory.md`) + append a build-record entry to K4 (`kamae/kamae-4-shoshin-no-sono-ho-overview.md`). The block, verbatim labels and order:
-
-**STATE-SUMMARY**
-- **COMPLETED** — <what this ho finished>
-- **NEXT** — <the single pointer to what comes next>
-- **ACTION ITEMS / BLOCKS** — <open items; blocks loudly, or `none`>
-- **PROJECT LIFECYCLE** — <kamae | dev | beta | production>
-
----
-
-_Authored: 2026-07-11 at the banking pass, mid-ho (the ho opened informally from the K4 entry)._
-_Execution: feature + sea arc landed 2026-07-11; succession carrier and twin peaks remain before close._
+**Deferred items.** Ho-09’s filter design takes up what the reader sees when a peak sinks below the waterline. Island wave seams, concave-inlet trimming and road weight by settlement size remain cartographic polish. The next session is ho-08.5, the verso.

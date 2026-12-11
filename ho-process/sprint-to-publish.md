@@ -26,7 +26,7 @@ before the cutover and add them in v1.1. Proposed but NOT ruled: the Survey Offi
 trail the launch. Required path, in order: close ho-08 (§1) → the verso (§2)
 → interaction (§3) → chrome (§4) → mobile (§5) → the cutover → publish (§7).
 
-## 1. The Range (closes ho-08) — IN PROGRESS
+## 1. The Range (ho-08) — closed December 10, 2026
 
 - [x] **Succession-carrier Think** — RULED 2026-07-17. (1) Descent/succession
       gets **no field mark**: the ranges replaced lineage as the structural
@@ -226,12 +226,11 @@ trail the launch. Required path, in order: close ho-08 (§1) → the verso (§2)
       by the practitioner; both hos CLOSED. Records:
       `ho-process/reviews/shoshin-ho-08.1-08.2/`.
 - [x] **Towns off the summits (ho-08.45).** Andrew accepted the lakeshore spacing on December 10. All 32 standard maps clear the summit cloister. The 48-map spacing check found no overlapping buildings.
-- [ ] **Land ho-08.7, 08.8 and 08.9 together.** The fixed lake and range
+- [x] **Land ho-08.7, 08.8 and 08.9 together.** The fixed lake and range
       colours, the slimmer bridges and the water-before-towns opening are on
       local `labs`. The independent review of `99711ff` returned six findings
       and a copy correction. Opus repaired them at `8cedbbc`, and all 1,489
-      tests passed. Andrew’s visual ruling on bridge width precedes the parent
-      close. [Local inspection page](http://localhost:8788/design/samples/ho-08-finish/#bridges).
+      tests passed. Andrew accepted the slimmer bridge width and the parent closed. [Local inspection page](http://localhost:8788/design/samples/ho-08-finish/#bridges).
 - [x] **`paired_with` twin peaks.** Glassroom stands beside Satori. The two
       in-range pairs keep their range seats. Rangeless companion peaks follow
       the same seating rule. Gap landed at 0.65.
@@ -241,9 +240,7 @@ trail the launch. Required path, in order: close ho-08 (§1) → the verso (§2)
       date fallback, with tied ranks on the same beat. The range placement,
       capital, lake and rivers are built. Range beacons use Shoshin’s muted
       colours until Keisaku supplies a catalog colour for the family.
-- [ ] **ho-08 close** — sweep the parked edge cases (route-over-islet,
-      drowned-works-under-filter, road weight × settlement size) into the close
-      or explicitly park them further.
+- [x] **Ho-08 closed December 10.** Bridges account for dry islands. Visibility of filter-sunk peaks carries to ho-09. Wave seams, concave-inlet trimming and road weight by settlement size remain polish.
 
 ## Side — the relief sketch (instrument, off the punch-list path)
 
@@ -281,12 +278,12 @@ trail the launch. Required path, in order: close ho-08 (§1) → the verso (§2)
       verso is a text page with a rendered oblique DEM on it, and the prompt
       must say so — size, position in the vertical order, one plate vs
       per-range detail, and how the type register holds beside it.
-- [ ] **Author the ho-08.5 per-ho doc** — content spec is the practitioner's draft:
+- [x] **Author the ho-08.5 per-ho doc** — content spec is the practitioner's draft:
       top-to-bottom the way the territory is organized. *The Ranges* (all ten:
       closeness, portfolio-register description, member roll — summit with amber
       beacon, peaks, sub-peaks with anchors; nesting shown; every name links to
       its canonical home; bar = height; left number = emergence position) →
-      *Standing Alone* (the rangeless mountains, Pink Teaming at 8 leading) →
+      *Standing Alone* (the rangeless mountains, Pink Teaming at 10 leading) →
       *The Towns* (every essay with its roads: documents with strength-graded
       amber dots, argues_for).
 - [ ] **Build** — gazetteer + legend + survey notes/colophon, all from Indexer

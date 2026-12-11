@@ -13,14 +13,14 @@ This file is the build's living cross-session memory: hot, mutable, and non-cano
 ---
 
 **STATE-SUMMARY**
-- **COMPLETED** — 2026-12-10. Lake Coherence, the slimmer bridges and the water-before-towns opening are built on local `labs`. One independent review returned six findings plus a copy correction at `99711ff`. Opus repaired all seven at `8cedbbc`. All 1,489 tests, coverage thresholds, catalog validation, lint and strict types passed. The [same-seed comparisons](http://localhost:8788/design/samples/ho-08-finish/#bridges) show the slimmer bridges first at normal scale.
-- **NEXT** — Andrew decides whether to keep the revised bridge width. On acceptance, close 08.7, 08.8, 08.9 and their parent and advance to 08.5, the verso.
-- **ACTION ITEMS / BLOCKS** — Awaiting Andrew’s visual ruling. The revised road deck is 6.8 map pixels wide, down from 13. The repair evidence is in the joint review ledger. The independent pass covered the preceding revision.
+- **COMPLETED** — 2026-12-10. Andrew accepted the 6.8 px bridge deck. Ho-08.7, 08.8, 08.9 and the parent ho-08 are closed. One independent review covered `99711ff`. Opus fixed its findings at `8cedbbc`, and all 1,489 tests passed. [Bridge comparisons](http://localhost:8788/design/samples/ho-08-finish/#bridges).
+- **NEXT** — Ho-08.5, the verso. Open design session 14 on the gazetteer, legend and placement of the oblique relief plate.
+- **ACTION ITEMS / BLOCKS** — none for the ho-08 close.
 - **PROJECT LIFECYCLE** — dev
 
 ## Later work
 
-The three December 10 ho documents carry the rulings on Lake Coherence, range colours, bridges and the opening order. The parent ho closes after these children and the disposition of its parked items. The verso follows.
+The parent ho’s final reflection records the filter question for ho-09 and the remaining cartographic polish.
 
 ## Earlier working notes
 
