@@ -13,9 +13,9 @@ This file is the build's living cross-session memory: hot, mutable, and non-cano
 ---
 
 **STATE-SUMMARY**
-- **COMPLETED** — 2026-12-10. Andrew accepted the right-hand map on real seed 7. All 226 buildings remain, and the eight overlapping pairs are clear. Opus committed the placement and measurement repairs at `1b7f041` and the building spacing at `732a6ab`. All 1,334 tests passed.
-- **NEXT** — Build 08.7, 08.8 and 08.9 together from `11e057d`, then review the three on one working map.
-- **ACTION ITEMS / BLOCKS** — Opus owns the local implementation. Andrew approved the stable lake outline and water-before-towns opening. Roads and trails bridge rivers and larger water crossings, with widely spaced supports on the long spans. One joint independent review and a visual landing remain.
+- **COMPLETED** — 2026-12-10. Opus built the fixed shore and range colours at `13e3126`, the bridges at `03608cd`, and the opening order, slimmer bridges and filtered outlet repair at `99711ff` on local `labs`. Catalog validation, lint, strict types and the full coverage suite passed. The same-seed bridge comparisons show normal scale first at [the local inspection page](http://localhost:8788/design/samples/ho-08-finish/#bridges).
+- **NEXT** — Verify the Opus repairs for F1–F6 and D1 from the joint independent review of `99711ff`.
+- **ACTION ITEMS / BLOCKS** — Andrew found the first bridges too wide. The revised road deck is 6.8 map pixels wide, down from 13. His visual ruling on the revised plate is pending. The independent pass returned six findings. The Opus builders are correcting them.
 - **PROJECT LIFECYCLE** — dev
 
 ## Later work

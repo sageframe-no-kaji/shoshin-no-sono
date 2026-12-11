@@ -226,19 +226,19 @@ trail the launch. Required path, in order: close ho-08 (§1) → the verso (§2)
       by the practitioner; both hos CLOSED. Records:
       `ho-process/reviews/shoshin-ho-08.1-08.2/`.
 - [x] **Towns off the summits (ho-08.45).** Andrew accepted the lakeshore spacing on December 10. All 32 standard maps clear the summit cloister. The 48-map spacing check found no overlapping buildings.
-- [ ] **The ho-08 remainder.** Next is ho-08.7 (Lake Coherence under every filter,
-      its name and the range colours), ho-08.8 (bridges), ho-08.9 (the opening
-      order), and the parent ho's close.
+- [ ] **Land ho-08.7, 08.8 and 08.9 together.** The fixed lake and range
+      colours, the slimmer bridges and the water-before-towns opening are on
+      local `labs` at `99711ff`. The joint review and Andrew’s visual ruling
+      precede the parent close. [Local inspection page](http://localhost:8788/design/samples/ho-08-finish/).
 - [x] **`paired_with` twin peaks.** Glassroom stands beside Satori. The two
       in-range pairs keep their range seats. Rangeless companion peaks follow
       the same seating rule. Gap landed at 0.65.
 - [x] **Monastery on Pink Teaming.** The cloister surrounds the summit beacon.
       Half-width 9 px, pink 0.95. Andrew accepted ho-08.4 on 2026-12-09.
-- [ ] **Implementation** — `src/emergence.js` consumes ordinal-else-conceived
-      (still keys on `conceived`); range grouping and placement pull (LANDED
-      with the session-10 wiring above — dials await the by-feel pass); the
-      capital + lake and the `argues_for` rivers (their own ho, above); beacon color per range (`families[].color` still null —
-      the plumbing is in, a color value lights a range's beacons).
+- [x] **Implementation.** The opening uses catalog ordinal, then the
+      date fallback, with tied ranks on the same beat. The range placement,
+      capital, lake and rivers are built. Range beacons use Shoshin’s muted
+      colours until Keisaku supplies a catalog colour for the family.
 - [ ] **ho-08 close** — sweep the parked edge cases (route-over-islet,
       drowned-works-under-filter, road weight × settlement size) into the close
       or explicitly park them further.
