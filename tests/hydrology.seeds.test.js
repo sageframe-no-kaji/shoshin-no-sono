@@ -816,7 +816,7 @@ describe.each(CATALOGS)('the water, proven across seeds — $name', ({ indexer }
       expect(field.water.rivers.some((r) => r.kind === 'outlet'), `the lake does not drain on seed ${seed}`).toBe(true);
       // Bounded, cell by cell, against the same field with the water off.
       proveBounds(field, dryField(indexer, NEUTRAL, seed), seed);
-    }, 30000);
+    }, 120000); // the first case of a seed builds its terrain; under the full suite with coverage that ran past 30 s
 
     // ho-08.45 moves towns off the summits on both views it is proven on; the town proofs
     // (dry ground, boroughs, the capital's shore and Medium's ring, river banks, the farthest

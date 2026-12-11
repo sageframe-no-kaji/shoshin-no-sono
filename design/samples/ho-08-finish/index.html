@@ -284,47 +284,81 @@
         (doc.head || doc.documentElement).appendChild(s);
       };
 
+      /** The tester's own inputs, once a document has finished starting (window.shoshin). */
+      const inputsOf = (win) => {
+        try {
+          return win?.shoshin?.inputs?.() ?? null;
+        } catch {
+          return null;
+        }
+      };
+      const sameList = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+
+      /** Per frame, the latest request: an older one still loading never marks the panel ready. */
+      const latest = new WeakMap();
+
       /**
-       * Load the real tester into a frame and wait until it has a map; with
-       * `snap`, show the finished map (the tester's skip) rather than the opening.
+       * Load the real tester into a frame and wait until the NEW document has
+       * started with the seed, catalog and filter asked for — read from the
+       * tester's own inputs, never from its URL — then until it has a map; with
+       * `snap`, show the finished map (the tester's skip) rather than the
+       * opening. The catalog setting is borrowed until that document has read
+       * it, and only the latest request for a frame may mark it ready.
        */
       const loadTester = (frame, { seed, theme = '', mode = '0', snap = false }) => {
         const box = frame.parentElement;
         const status = box.querySelector('.status');
+        const ticket = (latest.get(frame) ?? 0) + 1;
+        latest.set(frame, ticket);
+        const current = () => latest.get(frame) === ticket;
         box.classList.remove('ready');
         status.textContent = 'loading…';
+        const wanted = { seed: Number(seed), themes: theme ? [theme] : [], catalog: String(mode) };
         const run = queue.then(async () => {
+          if (!current()) return null; // superseded before its turn
+          const before = frame.contentDocument;
           borrowCatalog(mode);
           frame.src = `${TESTER}?seed=${seed}${theme ? `&theme=${theme}` : ''}`;
-          // wait for the new document, strip it, and wait for its indexer
-          // (the point at which its module has read the catalog key)
           let win = null;
-          for (let i = 0; i < 400; i++) {
+          let got = null;
+          for (let i = 0; i < 600; i++) {
             await pause(50);
-            const w = frame.contentWindow;
             const doc = frame.contentDocument;
-            if (!w || !doc || !doc.body || !w.location.href.includes(`seed=${seed}`)) continue;
-            strip(doc);
-            if (w.indexer) {
-              win = w;
+            if (!doc || doc === before) continue; // still the previous document
+            if (doc.body) strip(doc);
+            got = inputsOf(frame.contentWindow);
+            if (got) {
+              win = frame.contentWindow;
               break;
             }
           }
-          restoreCatalog();
-          if (!win) {
+          restoreCatalog(); // the new document has read it (or never will)
+          if (!win || !got) {
             status.textContent = 'The tester did not start. Is npm run serve running?';
             throw new Error('tester did not start');
+          }
+          const matches =
+            got.seed === wanted.seed &&
+            got.catalog === wanted.catalog &&
+            sameList(got.themes, wanted.themes) &&
+            got.media.length === 0 &&
+            got.status.length === 0;
+          if (!matches) {
+            status.textContent = 'The tester started with other settings than asked for. Reload the page.';
+            throw new Error(`tester inputs ${JSON.stringify(got)} ≠ ${JSON.stringify(wanted)}`);
           }
           return win;
         });
         queue = run.catch(() => {});
         return run.then(async (win) => {
+          if (!win || !current()) return null;
           for (let i = 0; i < 600 && !win.document.querySelector('#map path'); i++) await pause(50);
           if (snap) {
             const h = handle(win);
             if (h) h.skip();
             else for (let i = 0; i < 1200 && win.document.getElementById('emgTerr'); i++) await pause(100);
           }
+          if (!current()) return null;
           box.classList.add('ready');
           return win;
         });
@@ -333,14 +367,13 @@
       for (const sel of [$('lakeSeed'), $('openSeed')])
         sel.innerHTML = SEEDS.map((s) => `<option value="${s}">${s}</option>`).join('');
 
-      // The filter list is the catalog's own theme vocabulary.
-      fetch('../../../works.json')
-        .then((r) => r.json())
-        .then((d) => {
-          for (const t of Object.keys(d.theme_vocabulary ?? {}))
-            $('lakeTheme').insertAdjacentHTML('beforeend', `<option value="${t}">${t}</option>`);
-        })
-        .catch(() => {});
+      /** The filter list: the themes the tester's own chips offer, from its Indexer, filled once. */
+      const fillThemes = (win) => {
+        const sel = $('lakeTheme');
+        if (sel.options.length > 1) return;
+        for (const t of inputsOf(win)?.vocabulary.themes ?? [])
+          sel.insertAdjacentHTML('beforeend', `<option value="${t}">${t}</option>`);
+      };
 
       // ── Lake Coherence ──────────────────────────────────────────────────
       const lakeFrame = $('lakePlate').querySelector('iframe');
@@ -350,6 +383,9 @@
           theme: $('lakeTheme').value,
           mode: $('lakeMode').value,
           snap: true,
+        }).then((win) => {
+          if (win) fillThemes(win);
+          return win;
         });
       for (const id of ['lakeSeed', 'lakeTheme', 'lakeMode']) $(id).addEventListener('change', showLake);
 
@@ -434,7 +470,9 @@
         $('replay').disabled = true;
         $('skip').disabled = true;
         // stopped at the finished map; the opening plays only on Replay
-        openWin = await loadTester(openFrame, { seed: $('openSeed').value, mode: $('openMode').value, snap: true });
+        const win = await loadTester(openFrame, { seed: $('openSeed').value, mode: $('openMode').value, snap: true });
+        if (!win) return; // a newer request for this panel owns it
+        openWin = win;
         const h = handle(openWin);
         $('replay').disabled = false;
         $('skip').disabled = !h;

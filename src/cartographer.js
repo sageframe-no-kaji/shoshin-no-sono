@@ -304,6 +304,9 @@ export function rangeMeta(indexer) {
  *   catalog has no ARCHIPELAGO works, or there is no sea for them to stand in
  * @property {CartographyPair[]} pairs every `paired_with` and `companion_to` edge between main-land peaks, and how it
  *   was seated (ho-08.4)
+ * @property {{ x: number, y: number } | null} [lakeAnchor] where LAKE_ANCHOR's summit is seated (ho-08.7). A seat
+ *   is a property of the seed, so this is known even when a filter has sunk the summit out of `peaks`: the capital
+ *   keeps the shore nearest it. Null when the catalog has no such peak.
  */
 
 /**
@@ -527,7 +530,9 @@ export function computeField(indexer, state, seed, opts = {}) {
     region && seating
       ? { name: ARCHIPELAGO_NAME, region, islands: seating.islands, shrink: seating.shrink, overflow: seating.overflow }
       : null;
-  return { peaks, heightfield, seed, ranges: rangeMeta(indexer), crests, water, archipelago, pairs };
+  const anchorSeat = positioned.find((p) => p.id === LAKE_ANCHOR);
+  const lakeAnchor = anchorSeat ? { x: anchorSeat.x, y: anchorSeat.y } : null;
+  return { peaks, heightfield, seed, ranges: rangeMeta(indexer), crests, water, archipelago, pairs, lakeAnchor };
 }
 
 /**
@@ -1044,7 +1049,10 @@ function shoreSeat(field, dry, standoff) {
   if (!site) return null;
   const lake = water.bodies.find((b) => b.kind === 'lake' && b.outline.length > 0);
   if (!lake) return site;
-  const anchor = field.peaks.find((p) => p.id === LAKE_ANCHOR) ?? site;
+  // The shore nearest the anchor summit's seat — where it stands or not. A filter that sinks the summit
+  // altogether (a relevance floor of 0) drops it from `peaks`, but the held lake is the same lake, and the
+  // capital keeps the same shore (joint review of ho-08.7–08.9, F1: real seed 7 under Agency had moved it 83 px).
+  const anchor = field.peaks.find((p) => p.id === LAKE_ANCHOR) ?? field.lakeAnchor ?? site;
   const { cols, rows, cell } = hf;
   /** @type {Pt | null} */
   let best = null;

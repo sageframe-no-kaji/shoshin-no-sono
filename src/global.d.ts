@@ -14,6 +14,15 @@ interface Window {
     skip: () => void;
     render: () => void;
     phase: () => 'rise' | 'fill' | 'writing' | 'rest';
+    inputs: () => {
+      seed: number;
+      themes: string[];
+      media: string[];
+      status: string[];
+      catalog: string;
+      members: number;
+      vocabulary: { themes: string[]; media: string[]; status: string[] };
+    };
     state: () => {
       seed: number;
       themes: string[];

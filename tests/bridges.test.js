@@ -10,6 +10,7 @@ import {
   CASING_RUN,
   casingFor,
   casingMask,
+  deltaBranches,
   drawnRivers,
   drawnWet,
   deckBare,
@@ -23,7 +24,7 @@ import {
   offsetPolyline,
 } from '../src/bridges.js';
 import { REGISTER } from '../src/register.js';
-import { smoothRiver } from '../src/river-map.js';
+import { smoothRiver, deltaPath } from '../src/river-map.js';
 import { LANDED_TUNERS } from '../src/landed.js';
 
 /** @typedef {import('../src/bridges.js').BridgeRoute} BridgeRoute */
@@ -105,11 +106,61 @@ describe('findBridges — river crossings', () => {
     expect(skew.length).toBeGreaterThan(square.length);
   });
 
-  it('refuses a route running nearly along the river (parallel)', () => {
+  it('refuses a road that drifts across the river under its own casing (parallel)', () => {
+    // 10 px across in 100 px of road: the river stays under the road's casing (4.8 px + its ink)
+    // for some 56 px — more than CASING_RUN casing widths — so the drawn road hides it.
     const rejects = log();
     const out = findBridges([line('p', 45, 0, 55, 100)], { rivers: [river()] }, { rejects });
     expect(out).toHaveLength(0);
-    expect(rejects.map((r) => r.reason)).toContain('parallel');
+    expect(rejects.map((r) => r.reason)).toEqual(['parallel']);
+  });
+
+  it('bridges a shallow crossing from bank to bank — no angle veto (joint review, F3)', () => {
+    // A trail across the river at about 15 degrees: it leaves the ink on both sides, on opposite banks.
+    const rejects = log();
+    const out = findBridges(
+      [line('s', 40, 0, 60, 75, { kind: 'trail' })],
+      { rivers: [river()] },
+      { rejects },
+    );
+    expect(rejects).toEqual([]);
+    expect(out).toHaveLength(1);
+    expect(out[0].kind).toBe('river');
+    // The wet run is the ink crossed slantwise: 1.6 px of ink over sin(15 degrees).
+    const sin = 75 / Math.hypot(20, 75) === 0 ? 0 : 20 / Math.hypot(20, 75);
+    expect(out[0].length).toBeCloseTo(1.6 / sin, 0);
+    expect(out[0].deckLength).toBeGreaterThanOrEqual(BRIDGE_DEFAULTS.riverDeck);
+    // The same crossing as a road: its wide casing still lets the river show beside it, and it bridges too.
+    expect(findBridges([line('s', 40, 0, 60, 75)], { rivers: [river()] })).toHaveLength(1);
+  });
+
+  it("refuses a route that runs inside the river's ink for a long way (parallel)", () => {
+    const rejects = log();
+    const out = findBridges(
+      [line('i', 49.7, 0, 50.3, 100, { kind: 'trail' })],
+      { rivers: [river()] },
+      { rejects, casing: { trail: 0 } },
+    );
+    expect(out).toHaveLength(0);
+    expect(rejects.map((r) => r.reason)).toEqual(['parallel']);
+  });
+
+  it('refuses a dip across the centreline that never reaches the far bank (tangent)', () => {
+    // Real seed 21's Ho System–Hōzō trail did this: 0.26 px past the centreline of a 0.6 px half-width river, and back.
+    const rejects = log();
+    const route = {
+      id: 'd',
+      kind: /** @type {const} */ ('trail'),
+      pts: [
+        { x: 0, y: 30 },
+        { x: 49, y: 48 },
+        { x: 50.4, y: 50 },
+        { x: 49, y: 52 },
+        { x: 0, y: 70 },
+      ],
+    };
+    expect(findBridges([route], { rivers: [river()] }, { rejects })).toHaveLength(0);
+    expect(rejects.map((r) => r.reason)).toEqual(['tangent', 'tangent']);
   });
 
   it('refuses a route that touches the river and turns back (tangent)', () => {
@@ -685,6 +736,54 @@ describe("the page's side (ho-08.8 integration)", () => {
     expect(out).toEqual([{ id: 'a', pts: smoothRiver(raw[0].pts), spring: 1.2, mouth: 1.05 }]);
   });
 
+  it("drawnRivers: a sea mouth's painted delta branches count, as riversSvg draws them (joint review, F4)", () => {
+    const pts = Array.from({ length: 30 }, (_, i) => ({ x: 20 + i * 2, y: 50 }));
+    const sea = [{ id: 'm', pts, mouth: 'sea' }];
+    const o = { ink: 1, spring: 1.2, mouth: 1.05 };
+    // Off: the single main channel, as before.
+    expect(drawnRivers(sea, { ...o, delta: 0 })).toHaveLength(1);
+    expect(drawnRivers(sea, o)).toHaveLength(1);
+    // On: the main channel and its two side channels, at the fan's weight.
+    const fan = drawnRivers(sea, { ...o, delta: 20, sheet: { width: 200, height: 100 } });
+    expect(fan.map((r) => r.id)).toEqual(['m', 'm:delta-0', 'm:delta-1']);
+    expect(fan[1].spring).toBeCloseTo(1.05 * 0.6, 9);
+    const main = smoothRiver(pts);
+    expect(fan[1].pts).toEqual(deltaBranches(deltaPath(main, 20))[0]);
+    // Each branch runs from the split back up the channel to the coast beside the mouth.
+    const end = main[main.length - 1];
+    for (const b of fan.slice(1)) {
+      expect(b.pts[0].y).toBeCloseTo(50, 1);
+      expect(b.pts[b.pts.length - 1].x).toBeCloseTo(end.x, 0);
+      expect(Math.abs(b.pts[b.pts.length - 1].y - 50)).toBeGreaterThan(5);
+    }
+    // No fan at a lake mouth, nor where the river leaves the sheet at its edge.
+    expect(drawnRivers([{ ...sea[0], mouth: 'lake' }], { ...o, delta: 20 })).toHaveLength(1);
+    expect(
+      drawnRivers(sea, { ...o, delta: 20, sheet: { width: end.x + 0.5, height: 100 } }),
+    ).toHaveLength(1);
+    // A short route across a branch, clear of the main channel, gets its bridge; with the fan off
+    // it crosses nothing.
+    const at = fan[1].pts[18];
+    expect(Math.abs(at.y - 50)).toBeGreaterThan(4);
+    const across = line('x', at.x, at.y - 8, at.x, 50 - Math.sign(50 - at.y) * 2.5, {
+      kind: 'trail',
+      every: 0.5,
+    });
+    expect(findBridges([across], { rivers: fan }).map((b) => b.kind)).toEqual(['river']);
+    expect(findBridges([across], { rivers: drawnRivers(sea, o) })).toEqual([]);
+  });
+
+  it('deltaBranches: reads the two quadratics of a deltaPath, and nothing from no fan', () => {
+    expect(deltaBranches('')).toEqual([]);
+    const [a, b] = deltaBranches('M0 0Q10 0 10 10M0 0Q10 0 10 -10');
+    expect(a).toHaveLength(25);
+    expect(a[0]).toEqual({ x: 0, y: 0 });
+    expect(a[24]).toEqual({ x: 10, y: 10 });
+    expect(b[24]).toEqual({ x: 10, y: -10 });
+    expect(a[12].x).toBeCloseTo(7.5, 9);
+    expect(a[12].y).toBeCloseTo(2.5, 9);
+  });
+
   it('drawnWet: the sea below the drawn coast, the lakes when their ink is on, else dry', () => {
     const cols = 10;
     const rows = 10;
@@ -718,6 +817,20 @@ describe("the page's side (ho-08.8 integration)", () => {
     expect(both(50, 50)).toBeNull();
     expect(drawnWet(water, hf, { lakes: false, sea: true })(70, 70)).toBeNull();
     expect(drawnWet(water, hf, { lakes: true, sea: false })(5, 50)).toBeNull();
+    // Low ground the painted sea never reaches — an enclosed pocket — is dry (joint review, F2).
+    const pocket = Float64Array.from(field);
+    pocket[4 * cols + 5] = 0;
+    pocket[4 * cols + 6] = 0;
+    pocket[5 * cols + 5] = 0;
+    pocket[5 * cols + 6] = 0;
+    const hfp = { ...hf, field: pocket };
+    const wetp = drawnWet(water, hfp, { lakes: false, sea: true });
+    expect(wetp(55, 45)).toBeNull();
+    expect(wetp(5, 50)).toBe('sea');
+    // So a route across the pocket gets no span, while one across the edge-connected sea does.
+    const rejects = log();
+    expect(findBridges([line('p', 30, 45, 90, 45)], { wet: wetp }, { rejects })).toEqual([]);
+    expect(rejects).toEqual([]);
   });
 
   it("deckBare: inside a deck's half-width along its length, never past its ends; a trail deck is narrower", () => {

@@ -111,6 +111,55 @@ describe('Lake Coherence keeps its unfiltered shoreline under every filter (ho-0
     }
   });
 
+  // Joint review of ho-08.7–08.9, F1: with the tester's sink floor at 0, a filter that does not match the
+  // lake's anchor sinks Destructive Interference out of the peaks altogether. The held lake stood, but the
+  // capital measured its shore from the lake's site instead, and moved: 82.94 px on real seed 7 under
+  // Agency, 22.54 px on the four-member model. It keeps the shore nearest the anchor's seat now.
+  it('with a sink floor of 0, a filter that sinks the anchor away keeps the lake, the capital\'s seat and every building dry', () => {
+    const floor0 = { ...OPTS, relevanceFloor: 0 };
+    const state = only('agency');
+    for (const [name, indexer] of CATALOGS) {
+      for (const seed of SEEDS) {
+        const where = `${name} seed ${seed}`;
+        const base = computeField(indexer, NEUTRAL, seed, floor0);
+        const f = computeField(indexer, state, seed, floor0);
+        expect(f.peaks.some((p) => p.id === LAKE_ANCHOR), `${where}: the anchor still stands`).toBe(false);
+        const lake = lakeOf(base);
+        const held = lakeOf(f);
+        expect(held, where).toBeDefined();
+        expect(Array.from(held?.mask ?? []), where).toEqual(Array.from(lake?.mask ?? []));
+        const capitalOf = (/** @type {typeof f} */ fl, /** @type {typeof state} */ st) =>
+          computeTowns(indexer, st, fl, floor0).find((t) => t.id === CAPITAL)?.seat;
+        expect(capitalOf(f, state), where).toEqual(capitalOf(base, NEUTRAL));
+        const hf = f.heightfield;
+        const scale = floor0.townBlockScale ?? 1;
+        for (const t of computeSettlements(indexer, state, f, floor0).towns) {
+          t.blocks.forEach((b, k) => {
+            const at = { ...b, x: t.seat.x + b.x, y: t.seat.y + b.y };
+            for (const p of footprintPoints(at, scale, 1)) {
+              expect(nearStandingWater(f.water, hf, p.x, p.y), `${where}: ${t.id} #${k} in standing water`).toBe(false);
+              expect(standsAbove(hf, p.x, p.y, 0), `${where}: ${t.id} #${k} in the sea`).toBe(true);
+            }
+          });
+        }
+      }
+    }
+  }, 300000);
+
+  it('F1 witnesses: real seed 7 and the four-member model at seed 7, under Agency at a sink floor of 0', () => {
+    const floor0 = { ...OPTS, relevanceFloor: 0 };
+    const expected = /** @type {const} */ ([
+      ['real', { x: 586.7352414269765, y: 380.50190079733795 }],
+      ['modelled', { x: 639.785293674117, y: 426.93157948777394 }],
+    ]);
+    for (const [name, seat] of expected) {
+      const indexer = /** @type {(typeof CATALOGS)[number][1]} */ (CATALOGS.find(([n]) => n === name)?.[1]);
+      const f = computeField(indexer, only('agency'), 7, floor0);
+      expect(computeTowns(indexer, only('agency'), f, floor0).find((t) => t.id === CAPITAL)?.seat, name).toEqual(seat);
+      expect(f.lakeAnchor, name).not.toBeNull();
+    }
+  }, 120000);
+
   it('the filters keep their meaning: the works they do not match still sink, and the rivers re-run', () => {
     const [, indexer] = CATALOGS[0];
     const base = computeField(indexer, NEUTRAL, 7, OPTS);

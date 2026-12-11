@@ -28,7 +28,8 @@
 
 import { REGISTER } from './register.js';
 import { isWet, isAbove, COAST_FRACTION } from './hydrology.js';
-import { smoothRiver } from './river-map.js';
+import { smoothRiver, deltaPath } from './river-map.js';
+import { seaMask } from './water-map.js';
 
 /** @typedef {{ x: number, y: number }} Pt */
 /** @typedef {{ id: string, kind: 'road' | 'trail', pts: Pt[] }} BridgeRoute */
@@ -115,8 +116,6 @@ export const BRIDGE_DEFAULTS = Object.freeze({
 
 /** Trails are finer than roads: their deck is this fraction of the road deck's width. */
 export const TRAIL_OFFSET = 0.65;
-/** A crossing at less than this angle to the river (degrees) is a route running along it. */
-export const MIN_CROSSING_DEG = 25;
 /**
  * The routes' drawn half-widths on the landed dials, px: a road's casing,
  * (4.5 + 2 × roadClear 3) × 0.917 / 2 at strength 2, and a trail's halo,
@@ -360,8 +359,10 @@ function findSpans(route, cum, wet, o, reject) {
 
 /**
  * The river crossings of one route: the route polyline crossing a river's
- * centreline with a change of side, at a real angle, where the river is
- * drawn. The plate paints the sea and the lakes over the rivers, so a river
+ * centreline from one dry bank to the other, at any angle, where the river
+ * is drawn. Refused: a touch that turns back (`tangent`), a route that stays
+ * in the river's ink or under its own casing along the river (`parallel`),
+ * and a bank off the route's end (`open-end`). The plate paints the sea and the lakes over the rivers, so a river
  * line running on under standing water or the sea is not a river there: a
  * crossing where `wet` finds water is refused (`under-water`) — a span, if
  * any, is the standing water's.
@@ -374,7 +375,6 @@ function findSpans(route, cum, wet, o, reject) {
 function findRiverCrossings(route, cum, rivers, wet, casing, reject) {
   const { pts } = route;
   const L = cum[cum.length - 1];
-  const sinMin = Math.sin((MIN_CROSSING_DEG * Math.PI) / 180);
   /** @type {Crossing[]} */
   const out = [];
   const rb = bbox(pts);
@@ -399,55 +399,62 @@ function findRiverCrossings(route, cum, rivers, wet, casing, reject) {
         const frac = rL > 0 ? sr / rL : 0;
         const width = river.spring + (river.mouth - river.spring) * Math.pow(frac, 0.85);
         const hw = Math.max(width / 2, 0.05);
-        const rl = rcum[j] - rcum[j - 1];
         const rt = pointAt(pts, cum, s);
         if (wet && wet(rt.x, rt.y)) {
           reject('under-water', s);
           continue;
         }
-        const ux = (q2.x - q.x) / rl;
-        const uy = (q2.y - q.y) / rl;
-        const sin = Math.abs(rt.tx * uy - rt.ty * ux);
-        if (sin < sinMin) {
+        // The banks: walk out from the crossing, both ways, until the route
+        // leaves the river's ink. How shallow the crossing is does not decide
+        // it (joint review, F3): a route that leaves the ink at all is judged
+        // by its banks, and one that never leaves it within the walk is
+        // running along the river.
+        const st = Math.min(0.1, hw / 2);
+        const walk = Math.max(CASING_RUN * 2 * Math.max(casing, hw), 8 * hw);
+        const bank = (/** @type {number} */ dir) => {
+          for (let d = st; d <= walk; d += st) {
+            const at = s + dir * d;
+            if (at < 0 || at > L) return { d, open: true };
+            const v = pointAt(pts, cum, at);
+            // The bank: the last step still in the ink (the wet run's own end).
+            if (lineDist(v.x, v.y, river.pts) > hw) return { d: d - st, open: false };
+          }
+          return { d: walk, open: false, along: true };
+        };
+        const b0 = bank(-1);
+        const b1 = bank(1);
+        if (b0.along || b1.along) {
           reject('parallel', s);
           continue;
         }
-        // The side change: the route a little before and after the hit, on
-        // opposite sides of the river's line. A route that only touches the
-        // line and turns back is a tangent.
-        const probe = hw / sin + 0.25;
-        if (s - probe <= 0 || s + probe >= L) {
+        if (b0.open || b1.open) {
           reject('open-end', s);
           continue;
         }
-        const before = pointAt(pts, cum, s - probe);
-        const after = pointAt(pts, cum, s + probe);
-        const side = (/** @type {Pt} */ v) => Math.sign(ux * (v.y - q.y) - uy * (v.x - q.x));
-        if (side(before) * side(after) >= 0) {
+        // The side change: the route's two banks on opposite sides of the
+        // river, each judged against the stretch of river nearest it. A route
+        // that touches the ink and turns back is a tangent.
+        const side = (/** @type {number} */ at) => {
+          const v = pointAt(pts, cum, at);
+          let best = Infinity;
+          let sign = 0;
+          for (let m = 1; m < river.pts.length; m++) {
+            const a = river.pts[m - 1];
+            const z = river.pts[m];
+            const dd = segDist(v.x, v.y, a, z);
+            if (dd < best) {
+              best = dd;
+              sign = Math.sign((z.x - a.x) * (v.y - a.y) - (z.y - a.y) * (v.x - a.x));
+            }
+          }
+          return sign;
+        };
+        if (side(s - b0.d) * side(s + b1.d) >= 0) {
           reject('tangent', s);
           continue;
         }
-        // The wet extent along the route: walk out from the crossing until
-        // the route leaves the river's ink. A route that stays in the ink
-        // far longer than a crossing at the minimum angle would is running
-        // along the river.
-        const limit = hw / sinMin + 1;
-        const extent = (/** @type {number} */ dir) => {
-          const st = Math.min(0.1, hw / 2);
-          let d = 0;
-          while (d < limit) {
-            const v = pointAt(pts, cum, s + dir * (d + st));
-            if (lineDist(v.x, v.y, river.pts) > hw) break;
-            d += st;
-          }
-          return d;
-        };
-        const e0 = extent(-1);
-        const e1 = extent(1);
-        if (e0 >= limit || e1 >= limit) {
-          reject('parallel', s);
-          continue;
-        }
+        const e0 = b0.d;
+        const e1 = b1.d;
         // A route running along a river under its own casing and crossing it
         // there: the river stays within the casing for more than CASING_RUN
         // casing widths on one side of the crossing. Drawn, the river vanishes
@@ -804,27 +811,81 @@ export function casingFor(t) {
 /**
  * The rivers as the plate draws them: none when the water's ink is off;
  * otherwise every river of two points or more on its smoothed line, with the
- * plate's stroke widths at the spring and the mouth.
- * @param {{ id: string, pts: import('./hydrology.js').RoutePoint[] }[]} rivers
- * @param {{ ink: number, spring: number, mouth: number }} o
+ * plate's stroke widths at the spring and the mouth — and, with the delta
+ * dial on, a sea mouth's two painted side channels (`id:delta-0`, `-1`).
+ * @param {{ id: string, pts: import('./hydrology.js').RoutePoint[], mouth?: string }[]} rivers
+ * @param {{ ink: number, spring: number, mouth: number, delta?: number, sheet?: { width: number, height: number } }} o
  * @returns {BridgeRiver[]}
  */
 export function drawnRivers(rivers, o) {
   if (o.ink <= 0) return [];
-  return rivers
-    .filter((r) => r.pts.length >= 2)
-    .map((r) => ({
-      id: r.id,
-      pts: smoothRiver(r.pts),
-      spring: o.spring,
-      mouth: o.mouth,
-    }));
+  /** @type {BridgeRiver[]} */
+  const out = [];
+  for (const r of rivers) {
+    if (r.pts.length < 2) continue;
+    const pts = smoothRiver(r.pts);
+    out.push({ id: r.id, pts, spring: o.spring, mouth: o.mouth });
+    // The delta's two side channels, exactly as riversSvg paints them: at a
+    // sea mouth that is not on the sheet's edge, with the fan dial on, the
+    // quadratic branches of deltaPath at 0.6 of the mouth's weight (joint
+    // review, F4).
+    const delta = o.delta ?? 0;
+    if (delta <= 0 || r.mouth !== 'sea') continue;
+    const end = pts[pts.length - 1];
+    const sheet = o.sheet;
+    const offSheet =
+      sheet != null &&
+      (end.x <= 1 || end.y <= 1 || end.x >= sheet.width - 1 || end.y >= sheet.height - 1);
+    if (offSheet) continue;
+    deltaBranches(deltaPath(pts, delta)).forEach((branch, k) =>
+      out.push({
+        id: `${r.id}:delta-${k}`,
+        pts: branch,
+        spring: o.mouth * 0.6,
+        mouth: o.mouth * 0.6,
+      }),
+    );
+  }
+  return out;
+}
+
+/** Points per delta branch when its quadratic is sampled into a polyline. */
+const DELTA_SAMPLES = 24;
+
+/**
+ * The delta's branches as polylines, read from the path river-map draws
+ * (`M x y Q cx cy ex ey`, once per branch) and sampled along each quadratic.
+ * @param {string} d deltaPath's output ('' = no fan)
+ * @returns {Pt[][]}
+ */
+export function deltaBranches(d) {
+  /** @type {Pt[][]} */
+  const out = [];
+  const num = '(-?[\\d.]+)';
+  const re = new RegExp(`M${num} ${num}Q${num} ${num} ${num} ${num}`, 'g');
+  for (const m of d.matchAll(re)) {
+    const [x0, y0, cx, cy, x1, y1] = m.slice(1, 7).map(Number);
+    /** @type {Pt[]} */
+    const pts = [];
+    for (let i = 0; i <= DELTA_SAMPLES; i++) {
+      const t = i / DELTA_SAMPLES;
+      const u = 1 - t;
+      pts.push({
+        x: u * u * x0 + 2 * u * t * cx + t * t * x1,
+        y: u * u * y0 + 2 * u * t * cy + t * t * y1,
+      });
+    }
+    out.push(pts);
+  }
+  return out;
 }
 
 /**
  * Standing water and sea at a point, as the plate draws them: a lake, mountain
- * lake or pond (isWet) when the water's ink is on; the sea below the drawn
- * coast (isAbove at COAST_FRACTION of the field's height) when there is a sea.
+ * lake or pond (isWet) when the water's ink is on; the sea when there is one —
+ * below the drawn coast (isAbove at COAST_FRACTION of the field's height) and
+ * inside the painted sea, the coast-level flood from the sheet's edge
+ * (water-map seaMask), so an enclosed low pocket is dry.
  * @param {import('./hydrology.js').Water} water
  * @param {import('./field.js').Heightfield} hf
  * @param {{ lakes: boolean, sea: boolean }} o
@@ -832,8 +893,27 @@ export function drawnRivers(rivers, o) {
  */
 export function drawnWet(water, hf, o) {
   const coast = COAST_FRACTION * hf.max;
+  const { cols, rows, cell } = hf;
+  // The sea as the plate paints it: ground at or below the coast connected to
+  // the sheet's edge (water-map's flood). Low ground the flood never reaches —
+  // a pocket a filter sank inland — is dry land on the map (joint review, F2).
+  const painted = o.sea ? seaMask(hf, coast) : null;
+  /** Does the sea's flood reach a corner of the grid square the point lies in? @param {number} x @param {number} y */
+  const flooded = (x, y) => {
+    const i0 = Math.max(0, Math.min(cols - 1, Math.floor(x / cell)));
+    const j0 = Math.max(0, Math.min(rows - 1, Math.floor(y / cell)));
+    const i1 = Math.min(cols - 1, i0 + 1);
+    const j1 = Math.min(rows - 1, j0 + 1);
+    const m = /** @type {Uint8Array} */ (painted);
+    return (
+      m[j0 * cols + i0] === 1 ||
+      m[j0 * cols + i1] === 1 ||
+      m[j1 * cols + i0] === 1 ||
+      m[j1 * cols + i1] === 1
+    );
+  };
   return (x, y) => {
-    if (o.sea && !isAbove(hf, x, y, coast)) return 'sea';
+    if (painted && !isAbove(hf, x, y, coast) && flooded(x, y)) return 'sea';
     if (o.lakes && isWet(water, hf, x, y)) return 'lake';
     return null;
   };

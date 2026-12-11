@@ -1114,7 +1114,14 @@ const featuresSvg = (field, towns) => {
             ...computeTrailRoutes(trailEdges, hf, trailOpts).map((r) => ({ id: r.id, kind: /** @type {const} */ ('trail'), pts: r.pts })),
           ],
           {
-            rivers: drawnRivers(field.water.rivers, { ink: tuners.rivers, spring: tuners.riverSpring, mouth: tuners.riverMouth }),
+            // The delta's painted side channels count as river (joint review, F4).
+            rivers: drawnRivers(field.water.rivers, {
+              ink: tuners.rivers,
+              spring: tuners.riverSpring,
+              mouth: tuners.riverMouth,
+              delta: tuners.riverDelta,
+              sheet: { width: hf.width, height: hf.height },
+            }),
             wet: drawnWet(field.water, hf, { lakes: tuners.rivers > 0, sea: tuners.waveThreshold > 0 }),
           },
           {
@@ -1564,6 +1571,23 @@ window.shoshin = {
     phase = 'rest';
   },
   phase: () => phase,
+  // What this document loaded — cheap, no field computed: the seed and filter
+  // as the Gate holds them, the catalog choice it read at start (as it stands,
+  // '0', or the modelled member count), and the filter vocabulary the chips
+  // offer, from the Indexer. The inspection page waits on this to know a frame
+  // shows what it asked for, instead of reading the frame's URL (review F5/F6).
+  inputs: () => {
+    const state = gate.currentState();
+    return {
+      seed: carto.activeSeed(),
+      themes: [...state.themes],
+      media: [...state.media],
+      status: [...state.status],
+      catalog: modelChoice,
+      members: ISLAND_WORKS.size,
+      vocabulary: chipVocabulary(indexer),
+    };
+  },
   state: () => {
     const seed = carto.activeSeed();
     const state = gate.currentState();

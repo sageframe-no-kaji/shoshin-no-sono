@@ -17,8 +17,8 @@
         "cells": 418,
         "level": 1.3060943330701915
       },
-      "build": "final labs working tree 2026-12-10 (03608cd + slender bridges + 08.9 opening + chronology + held-outlet repair; src/tests sha256 9afff13efbd7)",
-      "captured": "2026-12-11 04:07 UTC"
+      "build": "labs 8369416 + F1-F6/D1 repairs",
+      "captured": "2026-12-11 04:39 UTC"
     },
     {
       "file": "lake-real-7-craft.png",
@@ -37,7 +37,7 @@
         "cells": 418,
         "level": 1.3060943330701915
       },
-      "build": "final labs working tree 2026-12-10 (03608cd + slender bridges + 08.9 opening + chronology + held-outlet repair; src/tests sha256 9afff13efbd7)",
+      "build": "labs 8369416 + F1-F6/D1 repairs (finished-map SVG verified identical; pixels captured from final labs working tree 2026-12-10 (03608cd + slender bridges + 08.9 opening + chronology + held-outlet repair; src/tests sha256 9afff13efbd7))",
       "captured": "2026-12-11 04:07 UTC"
     },
     {
@@ -57,7 +57,7 @@
         "cells": 283,
         "level": 0.7976663934319683
       },
-      "build": "final labs working tree 2026-12-10 (03608cd + slender bridges + 08.9 opening + chronology + held-outlet repair; src/tests sha256 9afff13efbd7)",
+      "build": "labs 8369416 + F1-F6/D1 repairs (finished-map SVG verified identical; pixels captured from final labs working tree 2026-12-10 (03608cd + slender bridges + 08.9 opening + chronology + held-outlet repair; src/tests sha256 9afff13efbd7))",
       "captured": "2026-12-11 04:07 UTC"
     },
     {
@@ -77,8 +77,8 @@
         "cells": 283,
         "level": 0.7976663934319683
       },
-      "build": "final labs working tree 2026-12-10 (03608cd + slender bridges + 08.9 opening + chronology + held-outlet repair; src/tests sha256 9afff13efbd7)",
-      "captured": "2026-12-11 04:07 UTC"
+      "build": "labs 8369416 + F1-F6/D1 repairs",
+      "captured": "2026-12-11 04:39 UTC"
     }
   ]
 }
