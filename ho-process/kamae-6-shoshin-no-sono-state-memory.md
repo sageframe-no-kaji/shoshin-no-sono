@@ -14,13 +14,13 @@ This file is the build's living cross-session memory: hot, mutable, and non-cano
 
 **STATE-SUMMARY**
 - **COMPLETED** — 2026-12-10. Andrew accepted the right-hand map on real seed 7. All 226 buildings remain, and the eight overlapping pairs are clear. Opus committed the placement and measurement repairs at `1b7f041` and the building spacing at `732a6ab`. All 1,334 tests passed.
-- **NEXT** — Ho-08.7, Lake Coherence under every filter, its name and the range colours.
-- **ACTION ITEMS / BLOCKS** — none for ho-08.45.
+- **NEXT** — Build 08.7, 08.8 and 08.9 together from `11e057d`, then review the three on one working map.
+- **ACTION ITEMS / BLOCKS** — Opus owns the local implementation. Andrew approved the stable lake outline and water-before-towns opening. Roads and trails bridge rivers and larger water crossings, with widely spaced supports on the long spans. One joint independent review and a visual landing remain.
 - **PROJECT LIFECYCLE** — dev
 
 ## Later work
 
-After ho-08.45 come ho-08.7 (Lake Coherence and the range colours), ho-08.8 (bridges), ho-08.9 (opening order), and the parent ho's close. Open design questions include whether the lake keeps its unfiltered outline, where the colours land, which water the bridges cross, and whether water appears before towns.
+The three December 10 ho documents carry the rulings on Lake Coherence, range colours, bridges and the opening order. The parent ho closes after these children and the disposition of its parked items. The verso follows.
 
 ## Earlier working notes
 
