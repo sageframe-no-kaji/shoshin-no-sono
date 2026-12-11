@@ -13,10 +13,22 @@ This file is the build's living cross-session memory: hot, mutable, and non-cano
 ---
 
 **STATE-SUMMARY**
-- **COMPLETED** — 2026-12-11. Opened Ho-08.5 on local labs after the accepted Ho-08 close. Session 14 has a [design brief](../design/claude-design/session-14-the-verso.md) and a [layout study](../design/claude-design/session-14-layout-study.png) comparing four relief placements. Andrew accepted layout B for the key, and stated interaction preferences that are recorded, unapproved, in the [addendum](../design/claude-design/session-14-the-verso.md#addendum-2026-12-11--navigation-opens-as-a-think). Removed the two ho-08 review worktrees and the `huaraches` worktree; its branch and a named stash remain for recovery.
+- **COMPLETED** — 2026-12-11. Closed the portfolio-classification assignment on `labs` (implementation `6d10972`, merge `a768735`). The importer reads Keisaku’s public type, theme and status assignments. The existing grid supports all three filters. The map keeps its theme controls. The local candidate and browser preview passed verification.
 - **NEXT** — Think on the overall navigation, with a full design review: panel layout, full screen, search and About placement, starting from the stated preference for map left and gazetteer right.
-- **ACTION ITEMS / BLOCKS** — BLOCKED: verso layout and navigation implementation awaits that design review; only classification is authorized for code. The gazetteer order is also open: the draft ho specifies catalog groups, the session-14 brief territory order.
+- **ACTION ITEMS / BLOCKS** — BLOCKED: verso layout and navigation implementation awaits the design review. The draft ho orders the gazetteer by catalog group and the session-14 brief orders it by territory. Catalog cutover and publication remain separate decisions.
 - **PROJECT LIFECYCLE** — dev
+
+## Ho-08.5 classification handoff
+
+The [filtered grid](http://127.0.0.1:8885/?type=reference&theme=learning&bucket=production-published) returns SSH, Actually alone. The [map](http://127.0.0.1:8885/cartography.html?theme=learning&seed=42&hachure=1) opens on learning at seed 42. Both use the same 61-work candidate. The verified Keisaku public export from producer `8f787e45` contains 123 records. The assignment table contains 137 rows. The candidate includes only public identities, and its 61 ordered classifications matched the export across two builds. The full suite passed 1,509 tests with 97.34% line coverage.
+
+The tracked catalog still contains 62 works. Interference now links through its family in the candidate. Destructive Interference, Kiku, Voice DNA and Superposition have a null `peak_of` after removal of that standalone anchor. Four archived essays are hidden from default browsing, leaving 57 results. Five catalog registrations have no type or status bucket. Reading Instrument remains shipped, with two outgoing relationships and `plot: false`. Pink Teaming retains importance 10. Sharibako’s companion link refused HTTPS during verification. Hitoiki’s site responded, but its parent is outside the curated set.
+
+The local [verification report](pre-work/ho-08.5-portfolio-classification/preview.md) includes browser screenshots, matched IDs and companion destinations. The [generated candidate](pre-work/ho-08.5-portfolio-classification/works.next.json) and report live under the canonical checkout’s ignored pre-work directory. Herdr runs the isolated loopback preview as `shoshin-085-preview`.
+
+## Session 14 design context
+
+2026-12-11. Opened Ho-08.5 on local labs after the accepted Ho-08 close. Session 14 has a [design brief](../design/claude-design/session-14-the-verso.md) and a [layout study](../design/claude-design/session-14-layout-study.png) comparing four relief placements. Andrew accepted layout B for the key, and stated interaction preferences that are recorded, unapproved, in the [addendum](../design/claude-design/session-14-the-verso.md#addendum-2026-12-11--navigation-opens-as-a-think). Removed the two ho-08 review worktrees and the `huaraches` worktree; its branch and a named stash remain for recovery.
 
 ## Later work
 
