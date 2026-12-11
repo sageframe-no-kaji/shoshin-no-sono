@@ -32,7 +32,7 @@
       ],
       "tech_stack": "JavaScript",
       "created": "2026-05-18",
-      "last_updated": "2026-12-01",
+      "last_updated": "2026-12-10",
       "conceived": "2026-05-18",
       "short_description": "The public catalog of the Sageframe body of work — a procedurally generated interference cartography at sageframe.net that renders every project as one navigable territory and routes visitors to each work's canonical home.",
       "substantive_description": [
@@ -45,7 +45,7 @@
       "availability": "published",
       "usage": "me",
       "_keisaku": {
-        "generated_at": "2026-12-02T07:15:11",
+        "generated_at": "2026-12-11T05:15:12",
         "generator_version": "1",
         "sources": {
           "readme": "README.md",
