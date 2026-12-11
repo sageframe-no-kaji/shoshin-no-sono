@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ho-08 finish — Lake Coherence, bridges, opening</title>
+    <!--
+      The local inspection page for ho-08.7 (Lake Coherence), ho-08.8 (bridges)
+      and ho-08.9 (the opening). It draws nothing itself: every map is the real
+      tester (/cartography.html) in a same-origin frame, its dials hidden and
+      its plate at the native drawing scale (1 map unit = 1 CSS px). Replay and
+      Skip call the tester's own handle, window.shoshin. Serve the repo root
+      (npm run serve) and open http://localhost:8788/design/samples/ho-08-finish/
+    -->
+    <style>
+      :root {
+        --paper: #fdfcf9;
+        --ink: #2b2b2b;
+        --quiet: #8a8578;
+        --rule: #e7e3da;
+      }
+      html,
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: Spectral, Georgia, 'Times New Roman', serif;
+      }
+      .wrap {
+        max-width: 1040px;
+        margin: 0 auto;
+        padding: 2rem 1.25rem 4rem;
+      }
+      h1 {
+        font-weight: 300;
+        font-size: 1.35rem;
+        margin: 0 0 1.2rem;
+      }
+      h2 {
+        font-weight: 400;
+        font-size: 1.1rem;
+        margin: 2.4rem 0 0.6rem;
+      }
+      .bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem 1rem;
+        align-items: center;
+        font-size: 0.8rem;
+        color: #55524a;
+        margin: 0 0 0.5rem;
+      }
+      .bar select,
+      .bar button {
+        font: inherit;
+        font-size: 0.8rem;
+        padding: 0.15rem 0.5rem;
+        background: var(--paper);
+        border: 1px solid #cfc9bb;
+        border-radius: 3px;
+        color: var(--ink);
+        cursor: pointer;
+      }
+      .bar button:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+      .plate {
+        position: relative;
+        width: 1000px;
+        height: 620px;
+        border: 1px solid var(--rule);
+        overflow: hidden;
+        background: var(--paper);
+      }
+      .plate iframe {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 1000px;
+        height: 620px;
+        border: 0;
+        transform-origin: 0 0;
+        visibility: hidden;
+      }
+      .ready > iframe {
+        visibility: visible;
+      }
+      .status {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.8rem;
+        color: var(--quiet);
+        pointer-events: none;
+      }
+      .ready > .status {
+        display: none;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1.25rem;
+        align-items: flex-start;
+      }
+      figure {
+        margin: 0;
+      }
+      figcaption {
+        font-size: 0.8rem;
+        color: #55524a;
+        margin-top: 0.3rem;
+      }
+      .bridge {
+        display: block;
+        border: 1px solid var(--rule);
+      }
+      .bridgeset {
+        margin: 0 0 1.6rem;
+      }
+      .bridgeset h3 {
+        font-weight: 400;
+        font-size: 0.9rem;
+        margin: 0 0 0.4rem;
+      }
+      .bridgeset .row {
+        margin-bottom: 0.6rem;
+      }
+      .still {
+        display: block;
+        width: 480px;
+        height: auto;
+        border: 1px solid var(--rule);
+      }
+      details {
+        margin-top: 0.8rem;
+        font-size: 0.78rem;
+        color: #55524a;
+      }
+      summary {
+        cursor: pointer;
+        color: var(--quiet);
+      }
+      details p,
+      details li {
+        line-height: 1.5;
+      }
+      a {
+        color: #7a5a2b;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>
+        Lake Coherence, bridges and the opening ·
+        <a href="../../../cartography.html?seed=7" target="_blank">full tester</a>
+      </h1>
+
+      <h2>Lake Coherence</h2>
+      <div class="bar">
+        <label>seed <select id="lakeSeed"></select></label>
+        <label>filter <select id="lakeTheme"><option value="">none</option></select></label>
+        <label
+          >catalog
+          <select id="lakeMode">
+            <option value="0">as it stands</option>
+            <option value="4">modelled — 4 Endeavors</option>
+          </select>
+        </label>
+      </div>
+      <div class="plate" id="lakePlate">
+        <iframe title="Lake Coherence"></iframe>
+        <div class="status">loading…</div>
+      </div>
+      <details>
+        <summary>Captures of the final build</summary>
+        <p>
+          The lake in the finished map at 3×, landed dials, the window centred on the lake the
+          tester reports. Under a filter the lake keeps its unfiltered shore; on the modelled catalog
+          under <em>continuity</em> it used to vanish.
+        </p>
+        <div class="row" id="lakeStills"></div>
+        <ul id="lakeMeasured"></ul>
+      </details>
+
+      <h2 id="bridges">Bridges</h2>
+      <div id="crops"></div>
+      <details>
+        <summary>Measured</summary>
+        <ul id="measured"></ul>
+        <p>
+          Each picture is a capture of the tester's finished map, real catalog, no filter, landed
+          dials. The first row is the map at its own scale; the second enlarges a window on the same
+          bridge (strokes thicken with it). Before and after share the seed and the window. Nothing
+          is drawn over the captures; the figures are the tester's own record of each bridge.
+        </p>
+      </details>
+
+      <h2>Opening</h2>
+      <div class="bar">
+        <label>seed <select id="openSeed"></select></label>
+        <label
+          >catalog
+          <select id="openMode">
+            <option value="0">as it stands</option>
+            <option value="4">modelled — 4 Endeavors</option>
+          </select>
+        </label>
+        <button id="replay">Replay</button>
+        <button id="skip">Skip to the finished map</button>
+        <span id="phase"></span>
+      </div>
+      <div class="plate" id="openPlate">
+        <iframe title="The opening"></iframe>
+        <div class="status">loading…</div>
+      </div>
+      <details>
+        <summary>Notes</summary>
+        <ul>
+          <li>
+            Peaks rise in the catalog's ruled order; each river appears as its source rises. Lake
+            Coherence fills before the first town, and its name arrives with its water.
+          </li>
+          <li>Replay should end on exactly the map Skip shows.</li>
+          <li>A system set to reduce motion shows the finished map at once.</li>
+          <li id="dialNote"></li>
+          <li>
+            The catalog choice is shared with the full tester; this page borrows it while a frame
+            loads and puts back what it found.
+          </li>
+        </ul>
+      </details>
+    </div>
+
+    <script type="module">
+      // A thin shell: frames of the real tester, driven through the tester's
+      // own handle (window.shoshin). No src/ module is imported here.
+      const TESTER = '../../../cartography.html';
+      const MODEL_KEY = 'shoshin.tester.modelled.v1';
+      const SEEDS = [7, 12345, 2026, 99];
+
+      const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+      const $ = (id) => document.getElementById(id);
+      const handle = (win) => (win && win.shoshin ? win.shoshin : null);
+
+      // The frames are the tester, so they honour its saved dials; this page never writes them.
+      $('dialNote').textContent = localStorage.getItem('shoshin.tester.state.v1')
+        ? 'Your saved tester settings (the tester’s “Save state”) apply in every frame; clear them in the full tester to see the landed dials.'
+        : 'The frames show the landed dials (no saved tester settings in this browser).';
+
+      // The tester reads the catalog choice from localStorage once, as its
+      // module starts. Frames load one at a time so each reads its own choice;
+      // the value found just before each borrow is put back as soon as the
+      // frame has read it (and on leaving the page mid-load).
+      let queue = Promise.resolve();
+      let borrowed = null;
+      const borrowCatalog = (mode) => {
+        if (!borrowed) borrowed = { value: localStorage.getItem(MODEL_KEY) };
+        localStorage.setItem(MODEL_KEY, mode);
+      };
+      const restoreCatalog = () => {
+        if (!borrowed) return;
+        if (borrowed.value === null) localStorage.removeItem(MODEL_KEY);
+        else localStorage.setItem(MODEL_KEY, borrowed.value);
+        borrowed = null;
+      };
+      addEventListener('pagehide', restoreCatalog);
+
+      /** Hide everything in the tester but the map plate, and pin the plate to 1000×620. */
+      const STRIP_CSS = `
+        .wrap > :not(:has(#map)) { display: none !important; }
+        .wrap { max-width: none !important; margin: 0 !important; padding: 0 !important; }
+        .plate { border: 0 !important; }
+        #map { width: 1000px !important; height: 620px !important; }
+        html, body { overflow: hidden !important; }`;
+      const strip = (doc) => {
+        if (doc.getElementById('inspectStrip')) return;
+        const s = doc.createElement('style');
+        s.id = 'inspectStrip';
+        s.textContent = STRIP_CSS;
+        (doc.head || doc.documentElement).appendChild(s);
+      };
+
+      /**
+       * Load the real tester into a frame and wait until it has a map; with
+       * `snap`, show the finished map (the tester's skip) rather than the opening.
+       */
+      const loadTester = (frame, { seed, theme = '', mode = '0', snap = false }) => {
+        const box = frame.parentElement;
+        const status = box.querySelector('.status');
+        box.classList.remove('ready');
+        status.textContent = 'loading…';
+        const run = queue.then(async () => {
+          borrowCatalog(mode);
+          frame.src = `${TESTER}?seed=${seed}${theme ? `&theme=${theme}` : ''}`;
+          // wait for the new document, strip it, and wait for its indexer
+          // (the point at which its module has read the catalog key)
+          let win = null;
+          for (let i = 0; i < 400; i++) {
+            await pause(50);
+            const w = frame.contentWindow;
+            const doc = frame.contentDocument;
+            if (!w || !doc || !doc.body || !w.location.href.includes(`seed=${seed}`)) continue;
+            strip(doc);
+            if (w.indexer) {
+              win = w;
+              break;
+            }
+          }
+          restoreCatalog();
+          if (!win) {
+            status.textContent = 'The tester did not start. Is npm run serve running?';
+            throw new Error('tester did not start');
+          }
+          return win;
+        });
+        queue = run.catch(() => {});
+        return run.then(async (win) => {
+          for (let i = 0; i < 600 && !win.document.querySelector('#map path'); i++) await pause(50);
+          if (snap) {
+            const h = handle(win);
+            if (h) h.skip();
+            else for (let i = 0; i < 1200 && win.document.getElementById('emgTerr'); i++) await pause(100);
+          }
+          box.classList.add('ready');
+          return win;
+        });
+      };
+
+      for (const sel of [$('lakeSeed'), $('openSeed')])
+        sel.innerHTML = SEEDS.map((s) => `<option value="${s}">${s}</option>`).join('');
+
+      // The filter list is the catalog's own theme vocabulary.
+      fetch('../../../works.json')
+        .then((r) => r.json())
+        .then((d) => {
+          for (const t of Object.keys(d.theme_vocabulary ?? {}))
+            $('lakeTheme').insertAdjacentHTML('beforeend', `<option value="${t}">${t}</option>`);
+        })
+        .catch(() => {});
+
+      // ── Lake Coherence ──────────────────────────────────────────────────
+      const lakeFrame = $('lakePlate').querySelector('iframe');
+      const showLake = () =>
+        loadTester(lakeFrame, {
+          seed: $('lakeSeed').value,
+          theme: $('lakeTheme').value,
+          mode: $('lakeMode').value,
+          snap: true,
+        });
+      for (const id of ['lakeSeed', 'lakeTheme', 'lakeMode']) $(id).addEventListener('change', showLake);
+
+      // ── Lake stills ─────────────────────────────────────────────────────
+      // Captures of the real tester (captures/lakes.json, written by the same
+      // capture run as the pictures), each recorded with the tree it came from.
+      fetch('captures/lakes.json', { cache: 'no-store' })
+        .then((r) => r.json())
+        .then(({ stills }) => {
+          $('lakeStills').innerHTML = stills
+            .map(
+              (l) => `<figure>
+                <img class="still" src="captures/${l.file}" alt="Lake Coherence, ${l.label}" />
+                <figcaption>${l.label}</figcaption>
+              </figure>`,
+            )
+            .join('');
+          $('lakeMeasured').innerHTML = stills
+            .map((l) => `<li>${l.label}: lake ${l.lake.cells} cells at level ${l.lake.level.toFixed(4)} (${l.build}, ${l.captured})</li>`)
+            .join('');
+        })
+        .catch(() => {
+          $('lakeStills').textContent = 'The lake captures are missing (captures/lakes.json).';
+        });
+
+      // ── Bridges ─────────────────────────────────────────────────────────
+      // Captures of the real tester at pinned seeds (captures/bridges.json,
+      // written by the same capture runs as the pictures): no live frames, so
+      // the page opens promptly. Per bridge: the map at its own scale, then an
+      // enlarged window; "before" and "after" on the same seed and window.
+      const testerLink = (seed) => `<a href="${TESTER}?seed=${seed}" target="_blank">full tester</a>`;
+      const pierText = (n) => (n ? `${n} pier${n === 1 ? '' : 's'}` : 'no piers');
+      const STATE_LABEL = {
+        before: 'Before — the bridge as committed in ho-08.8',
+        after: 'After — the slimmer bridge',
+      };
+      const figure = (s) => `<figure>
+          <img class="bridge" src="captures/${s.file}" width="${s.region.w * s.zoom}" height="${s.region.h * s.zoom}"
+            alt="${STATE_LABEL[s.state] ?? s.state}, ${s.zoom}×" />
+          <figcaption>${STATE_LABEL[s.state] ?? s.state} · ${s.zoom === 1 ? 'map scale (1×)' : `enlarged ${s.zoom}×`}</figcaption>
+        </figure>`;
+      const order = (shots, view) =>
+        ['after', 'before', ...new Set(shots.map((s) => s.state))]
+          .filter((st, i, all) => all.indexOf(st) === i)
+          .flatMap((st) => shots.filter((s) => s.view === view && s.state === st));
+      fetch('captures/bridges.json', { cache: 'no-store' })
+        .then((r) => r.json())
+        .then(({ crops }) => {
+          $('crops').innerHTML = crops
+            .map((c) => {
+              const latest = c.shots.find((s) => s.state === 'after') ?? c.shots[0];
+              return `<section class="bridgeset">
+                <h3>${c.label} · ${pierText(latest.record.piers)} · seed ${c.seed} · ${testerLink(c.seed)}</h3>
+                <div class="row">${order(c.shots, 'map').map(figure).join('')}</div>
+                <div class="row">${order(c.shots, 'detail').map(figure).join('')}</div>
+              </section>`;
+            })
+            .join('');
+          $('measured').innerHTML = crops
+            .flatMap((c) =>
+              [...new Set(c.shots.map((s) => s.state))].map((st) => {
+                const s = c.shots.find((x) => x.state === st);
+                const r = s.record;
+                return (
+                  `<li>${c.label}, seed ${c.seed}, ${st}: ${r.routeKind} over the ${r.water}, ${r.length.toFixed(1)} px of water, ` +
+                  `deck ${r.deckLength.toFixed(1)} px, ${pierText(r.piers)} (${r.id}; ${s.build}, ${s.captured})</li>`
+                );
+              }),
+            )
+            .join('');
+        })
+        .catch(() => {
+          $('crops').textContent = 'The bridge captures are missing (captures/bridges.json).';
+        });
+
+      // ── Opening ─────────────────────────────────────────────────────────
+      const PHASE_WORDS = { rise: 'peaks rising', fill: 'lake filling', writing: 'towns founded', rest: 'finished' };
+      const openFrame = $('openPlate').querySelector('iframe');
+      let openWin = null;
+      let phaseTimer = null;
+      const showOpening = async () => {
+        $('replay').disabled = true;
+        $('skip').disabled = true;
+        // stopped at the finished map; the opening plays only on Replay
+        openWin = await loadTester(openFrame, { seed: $('openSeed').value, mode: $('openMode').value, snap: true });
+        const h = handle(openWin);
+        $('replay').disabled = false;
+        $('skip').disabled = !h;
+        clearInterval(phaseTimer);
+        phaseTimer = setInterval(() => {
+          const p = handle(openWin)?.phase?.();
+          $('phase').textContent = p ? PHASE_WORDS[p] ?? p : '';
+        }, 200);
+      };
+      $('replay').addEventListener('click', () => {
+        const h = handle(openWin);
+        if (h) h.replay();
+        else showOpening(); // the opening plays on every load
+      });
+      $('skip').addEventListener('click', () => handle(openWin)?.skip());
+      $('openSeed').addEventListener('change', showOpening);
+      $('openMode').addEventListener('change', showOpening);
+
+      // Two live testers only: the lake first (it is what is inspected first), then the opening.
+      showLake()
+        .then(showOpening)
+        .catch(() => {});
+    </script>
+  </body>
+</html>

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createIndexer } from '../src/indexer.js';
 import { historicalIndexer, BEFORE_SUMMITS } from './fixtures/historical-map.js';
 import { computeField, computeTowns, LAKE_ANCHOR, CAPITAL } from '../src/cartographer.js';
-import { isWet, seaCells, drainage, layHeldLake, COAST_FRACTION, FALL_TOLERANCE, BED_STRETCH } from '../src/hydrology.js';
+import { isWet, isAbove, seaCells, drainage, layHeldLake, COAST_FRACTION, FALL_TOLERANCE, BED_STRETCH } from '../src/hydrology.js';
 import { smoothRiver } from '../src/river-map.js';
 import { seaMask } from '../src/water-map.js';
 import { sampleField, TOWN_DEFAULTS } from '../src/settlements.js';
@@ -1177,6 +1177,37 @@ describe('the held lake under a filter (ho-08.7)', () => {
 
   it('the witnesses\' plate, real catalog, seed 99 under Craft', () => {
     proveHeld(CATALOGS[0].indexer, { themes: ['craft'], media: [], status: [] }, 99, true);
+  }, 60000);
+
+  // The held outlet's drainage ran down into ground continuity sinks below the
+  // drawn sea level, out of the sea's reach, and left it by a notch cut to that
+  // level: a channel the sea floods on the finished ground — about 90 px of the
+  // drawn outlet ran over painted sea — and its last step climbed over the
+  // shelf (lake-outlet 7392 → 7140). Such a way is closed; the outlet goes
+  // round, above the coast (src/hydrology.js stage; t146's review).
+  it('the witness plate, real catalog, seed 314 under Continuity: the held outlet is drawn over land to its mouth', () => {
+    const { field, outlet } = proveHeld(CATALOGS[0].indexer, { themes: ['continuity'], media: [], status: [] }, 314, false);
+    expect(field.water.climbs).toEqual([]);
+    expect(outlet?.mouth).toBe('sea');
+    // The line the plate draws, sampled every half pixel: no point before the mouth on or below the drawn coast.
+    const hf = field.heightfield;
+    const coast = COAST_FRACTION * hf.max;
+    const line = smoothRiver(/** @type {NonNullable<typeof outlet>} */ (outlet).pts);
+    const mouth = line[line.length - 1];
+    /** @type {string[]} */
+    const overSea = [];
+    for (let i = 1; i < line.length; i++) {
+      const a = line[i - 1];
+      const b = line[i];
+      const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 0.5));
+      for (let t = 0; t < n; t++) {
+        const x = a.x + ((b.x - a.x) * t) / n;
+        const y = a.y + ((b.y - a.y) * t) / n;
+        if (Math.hypot(x - mouth.x, y - mouth.y) < 1e-6) continue; // the mouth itself, on the coastline
+        if (!isAbove(hf, x, y, coast)) overSea.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+      }
+    }
+    expect(overSea).toEqual([]);
   }, 60000);
 });
 

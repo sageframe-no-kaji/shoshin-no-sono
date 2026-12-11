@@ -68,6 +68,7 @@ export const LANDED_TUNERS = Object.freeze({
   // settlement layer (ho-07.6 Decision 1).
   beatMs: 240, // rise beat dwell before the next
   holdMs: 350, // the world→writing breath (ho-07.6 Decision 7 — shrunk from a seam)
+  fillMs: 1400, // the lake's fill on the held beat, before the first town (ho-08.9 — by-feel tuner)
   fadeMs: 320, // terrain cross-fade between beats (the rise gesture)
   nameDelayMs: 580, // WHEN a peak name starts fading in, after its peak rises (ho-07.6)
   nameFadeMs: 2000, // HOW LONG the peak name takes to fade in (ho-07.6)
@@ -178,11 +179,11 @@ export const LANDED_TUNERS = Object.freeze({
   trailClear: 1.6, // cream halo width — 0 is the session-5 uncased lock; >0 is the legibility dial
   // ho-08.8 bridges — the same numbers as BRIDGE_DEFAULTS (src/bridges.js); tests/landed.test.js holds the two together
   bridges: 1, // 0 draws no bridges — the routes cross the water as before
-  bridgeWeight: 0.45, // deck edge and wing line weight
-  bridgeOffset: 6.5, // deck half-width: the edges stand ~1.7 px outside a road's casing (roadClear 3); trails take 0.65 of it
+  bridgeWeight: 0.3, // deck edge and wing line weight — a fine line
+  bridgeOffset: 3.4, // deck half-width: edges ~1 px outside a road's rails; over the deck the casing gives way (Andrew, 2026-12-10: 6.5 was WAY too wide); trails take 0.65 of it
   pierSpacing: 28, // pier interval, px along the deck — about three deck widths (Andrew: far sparser than the plate)
-  pierReach: 3, // how far a support stands out from each deck edge
-  pierWidth: 1.8, // a support's thickness along the route
+  pierReach: 1.4, // how far a support stands out from each deck edge
+  pierWidth: 1.2, // a support's thickness along the route
   minSpan: 4, // a wet run shorter than this is not a span
   bank: 3, // deck beyond the wet edge at each end
   riverDeck: 12, // the shortest river bridge deck, px — a narrow river's bridge still reads at map scale

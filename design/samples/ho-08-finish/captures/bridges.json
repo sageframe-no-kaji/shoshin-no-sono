@@ -1,0 +1,304 @@
+{
+  "crops": [
+    {
+      "key": "river",
+      "label": "River bridge",
+      "seed": 19,
+      "bridge": "the-fourth-boundary→destructive-interference#0",
+      "shots": [
+        {
+          "state": "before",
+          "view": "map",
+          "zoom": 1,
+          "region": {
+            "x": 238,
+            "y": 442,
+            "w": 240,
+            "h": 160
+          },
+          "file": "bridge-river-before-map.png",
+          "record": {
+            "id": "the-fourth-boundary→destructive-interference#0",
+            "kind": "river",
+            "routeKind": "trail",
+            "water": "river",
+            "length": 1.0734202253524359,
+            "deckLength": 12,
+            "piers": 0
+          },
+          "build": "labs 03608cd — bridges as committed in 08.8",
+          "captured": "2026-12-11 03:58 UTC"
+        },
+        {
+          "state": "before",
+          "view": "detail",
+          "zoom": 6,
+          "region": {
+            "x": 332,
+            "y": 505,
+            "w": 56,
+            "h": 42
+          },
+          "file": "bridge-river-before-detail.png",
+          "record": {
+            "id": "the-fourth-boundary→destructive-interference#0",
+            "kind": "river",
+            "routeKind": "trail",
+            "water": "river",
+            "length": 1.0734202253524359,
+            "deckLength": 12,
+            "piers": 0
+          },
+          "build": "labs 03608cd — bridges as committed in 08.8",
+          "captured": "2026-12-11 03:58 UTC"
+        },
+        {
+          "state": "after",
+          "view": "map",
+          "zoom": 1,
+          "region": {
+            "x": 238,
+            "y": 442,
+            "w": 240,
+            "h": 160
+          },
+          "file": "bridge-river-after-map.png",
+          "record": {
+            "id": "the-fourth-boundary→destructive-interference#0",
+            "kind": "river",
+            "routeKind": "trail",
+            "water": "river",
+            "length": 1.0734202253524359,
+            "deckLength": 12,
+            "piers": 0
+          },
+          "build": "final labs working tree 2026-12-10 (03608cd + slender bridges + 08.9 opening + chronology + held-outlet repair; src/tests sha256 9afff13efbd7)",
+          "captured": "2026-12-11 04:07 UTC"
+        },
+        {
+          "state": "after",
+          "view": "detail",
+          "zoom": 6,
+          "region": {
+            "x": 332,
+            "y": 505,
+            "w": 56,
+            "h": 42
+          },
+          "file": "bridge-river-after-detail.png",
+          "record": {
+            "id": "the-fourth-boundary→destructive-interference#0",
+            "kind": "river",
+            "routeKind": "trail",
+            "water": "river",
+            "length": 1.0734202253524359,
+            "deckLength": 12,
+            "piers": 0
+          },
+          "build": "final labs working tree 2026-12-10 (03608cd + slender bridges + 08.9 opening + chronology + held-outlet repair; src/tests sha256 9afff13efbd7)",
+          "captured": "2026-12-11 04:07 UTC"
+        }
+      ]
+    },
+    {
+      "key": "road-span",
+      "label": "Long span, road",
+      "seed": 21,
+      "bridge": "the-empty-container|the-same-lever#0",
+      "shots": [
+        {
+          "state": "before",
+          "view": "map",
+          "zoom": 1,
+          "region": {
+            "x": 205,
+            "y": 130,
+            "w": 240,
+            "h": 160
+          },
+          "file": "bridge-road-span-before-map.png",
+          "record": {
+            "id": "the-empty-container|the-same-lever#0",
+            "kind": "span",
+            "routeKind": "road",
+            "water": "lake",
+            "length": 97.512362403104,
+            "deckLength": 103.512362403104,
+            "piers": 3
+          },
+          "build": "labs 03608cd — bridges as committed in 08.8",
+          "captured": "2026-12-11 03:58 UTC"
+        },
+        {
+          "state": "before",
+          "view": "detail",
+          "zoom": 3,
+          "region": {
+            "x": 250,
+            "y": 150,
+            "w": 140,
+            "h": 110
+          },
+          "file": "bridge-road-span-before-detail.png",
+          "record": {
+            "id": "the-empty-container|the-same-lever#0",
+            "kind": "span",
+            "routeKind": "road",
+            "water": "lake",
+            "length": 97.512362403104,
+            "deckLength": 103.512362403104,
+            "piers": 3
+          },
+          "build": "labs 03608cd — bridges as committed in 08.8",
+          "captured": "2026-12-11 03:58 UTC"
+        },
+        {
+          "state": "after",
+          "view": "map",
+          "zoom": 1,
+          "region": {
+            "x": 205,
+            "y": 130,
+            "w": 240,
+            "h": 160
+          },
+          "file": "bridge-road-span-after-map.png",
+          "record": {
+            "id": "the-empty-container|the-same-lever#0",
+            "kind": "span",
+            "routeKind": "road",
+            "water": "lake",
+            "length": 97.512362403104,
+            "deckLength": 103.512362403104,
+            "piers": 3
+          },
+          "build": "final labs working tree 2026-12-10 (03608cd + slender bridges + 08.9 opening + chronology + held-outlet repair; src/tests sha256 9afff13efbd7)",
+          "captured": "2026-12-11 04:07 UTC"
+        },
+        {
+          "state": "after",
+          "view": "detail",
+          "zoom": 3,
+          "region": {
+            "x": 250,
+            "y": 150,
+            "w": 140,
+            "h": 110
+          },
+          "file": "bridge-road-span-after-detail.png",
+          "record": {
+            "id": "the-empty-container|the-same-lever#0",
+            "kind": "span",
+            "routeKind": "road",
+            "water": "lake",
+            "length": 97.512362403104,
+            "deckLength": 103.512362403104,
+            "piers": 3
+          },
+          "build": "final labs working tree 2026-12-10 (03608cd + slender bridges + 08.9 opening + chronology + held-outlet repair; src/tests sha256 9afff13efbd7)",
+          "captured": "2026-12-11 04:07 UTC"
+        }
+      ]
+    },
+    {
+      "key": "trail-span",
+      "label": "Long span, trail",
+      "seed": 2026,
+      "bridge": "the-fourth-boundary→destructive-interference#0",
+      "shots": [
+        {
+          "state": "before",
+          "view": "map",
+          "zoom": 1,
+          "region": {
+            "x": 194,
+            "y": 171,
+            "w": 240,
+            "h": 160
+          },
+          "file": "bridge-trail-span-before-map.png",
+          "record": {
+            "id": "the-fourth-boundary→destructive-interference#0",
+            "kind": "span",
+            "routeKind": "trail",
+            "water": "lake",
+            "length": 98.55258093291695,
+            "deckLength": 104.55258093291695,
+            "piers": 3
+          },
+          "build": "labs 03608cd — bridges as committed in 08.8",
+          "captured": "2026-12-11 03:58 UTC"
+        },
+        {
+          "state": "before",
+          "view": "detail",
+          "zoom": 3,
+          "region": {
+            "x": 255,
+            "y": 195,
+            "w": 120,
+            "h": 100
+          },
+          "file": "bridge-trail-span-before-detail.png",
+          "record": {
+            "id": "the-fourth-boundary→destructive-interference#0",
+            "kind": "span",
+            "routeKind": "trail",
+            "water": "lake",
+            "length": 98.55258093291695,
+            "deckLength": 104.55258093291695,
+            "piers": 3
+          },
+          "build": "labs 03608cd — bridges as committed in 08.8",
+          "captured": "2026-12-11 03:58 UTC"
+        },
+        {
+          "state": "after",
+          "view": "map",
+          "zoom": 1,
+          "region": {
+            "x": 194,
+            "y": 171,
+            "w": 240,
+            "h": 160
+          },
+          "file": "bridge-trail-span-after-map.png",
+          "record": {
+            "id": "the-fourth-boundary→destructive-interference#0",
+            "kind": "span",
+            "routeKind": "trail",
+            "water": "lake",
+            "length": 98.55258093291695,
+            "deckLength": 104.55258093291695,
+            "piers": 3
+          },
+          "build": "final labs working tree 2026-12-10 (03608cd + slender bridges + 08.9 opening + chronology + held-outlet repair; src/tests sha256 9afff13efbd7)",
+          "captured": "2026-12-11 04:07 UTC"
+        },
+        {
+          "state": "after",
+          "view": "detail",
+          "zoom": 3,
+          "region": {
+            "x": 255,
+            "y": 195,
+            "w": 120,
+            "h": 100
+          },
+          "file": "bridge-trail-span-after-detail.png",
+          "record": {
+            "id": "the-fourth-boundary→destructive-interference#0",
+            "kind": "span",
+            "routeKind": "trail",
+            "water": "lake",
+            "length": 98.55258093291695,
+            "deckLength": 104.55258093291695,
+            "piers": 3
+          },
+          "build": "final labs working tree 2026-12-10 (03608cd + slender bridges + 08.9 opening + chronology + held-outlet repair; src/tests sha256 9afff13efbd7)",
+          "captured": "2026-12-11 04:07 UTC"
+        }
+      ]
+    }
+  ]
+}

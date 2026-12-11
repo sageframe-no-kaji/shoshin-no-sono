@@ -34,6 +34,7 @@ import {
   archipelagoReport,
   ARCHIPELAGO,
   LAKE_NAME,
+  CAPITAL,
 } from './cartographer.js';
 import { contourMapSvg } from './contour-map.js';
 import { hachureMapSvg } from './hachure-map.js';
@@ -41,8 +42,9 @@ import { settlementSvg, settlementClearingSvg, townInkColor, monasteryInkColor }
 import { revealedBlocks } from './settlements.js';
 import { chipVocabulary } from './grid.js';
 import { buildEmergenceTimeline, emergencePlan, scaleFn } from './emergence.js';
+import { risingWater, fillPlan, fillProgress } from './opening-water.js';
 import { computeRoadRoutes, computeTrailRoutes, roadsSvgFromRoutes, roadDrawnPts, trailsSvg } from './feature-map.js';
-import { findBridges, bridgesLayers, deckBare, drawnRivers, drawnWet, casingFor, bridgesReadout } from './bridges.js';
+import { findBridges, bridgesLayers, deckBare, drawnRivers, drawnWet, casingFor, casingMask, bridgesReadout } from './bridges.js';
 import { waterSvg, coastlineOverlaySvg, lakesSvg } from './water-map.js';
 import { riversSvg } from './river-map.js';
 import { REGISTER } from './register.js';
@@ -253,12 +255,14 @@ const reliefBeacons = (field) => {
  * The rivers (ho-08.1). Drawn BEFORE the sea, so the sea's wash and the
  * coastline close over a river's mouth and it stops at the coast; and before
  * the lakes, so it stops at a lake's shore. Empty while the rivers dial is 0
- * or the world is still rising.
+ * or the world is still rising. The opening (ho-08.9) passes a subset of
+ * the finished map's rivers: those whose source has risen.
  * @param {import('./cartographer.js').CartographyField} field
+ * @param {import('./hydrology.js').River[]} [rivers]
  * @returns {string}
  */
-const riversLayerSvg = (field) =>
-  riversSvg(field.water.rivers, {
+const riversLayerSvg = (field, rivers = field.water.rivers) =>
+  riversSvg(rivers, {
     ink: tuners.rivers,
     springWeight: tuners.riverSpring,
     mouthWeight: tuners.riverMouth,
@@ -267,9 +271,15 @@ const riversLayerSvg = (field) =>
     sheet: { width: field.heightfield.width, height: field.heightfield.height },
   });
 
-/** The lakes and mountain lakes (ho-08.1) — over the rivers. @param {import('./cartographer.js').CartographyField} field */
-const lakesLayerSvg = (field) =>
-  lakesSvg(field.heightfield, field.water.bodies, {
+/**
+ * The lakes and mountain lakes (ho-08.1) — over the rivers. The opening
+ * (ho-08.9) passes a subset: a mountain lake with its river, the lake and
+ * ponds on their fill.
+ * @param {import('./cartographer.js').CartographyField} field
+ * @param {import('./hydrology.js').WaterBody[]} [bodies]
+ */
+const lakesLayerSvg = (field, bodies = field.water.bodies) =>
+  lakesSvg(field.heightfield, bodies, {
     weight: tuners.lakeWeight,
     rings: tuners.lakeRings,
     ink: tuners.rivers,
@@ -288,6 +298,29 @@ const lakeNameAt = (field) => {
 
 /** Lake Coherence's name, set on its water. @param {import('./cartographer.js').CartographyField} field */
 const lakeNameLayerSvg = (field) => lakeNameSvg(lakeNameAt(field), LAKE_NAME, tuners.rivers);
+
+/**
+ * The sea at the current dials — the same call render() and the writing
+ * phase make, for the opening's fill beat (ho-08.9), where the finished
+ * world first meets its sea.
+ * @param {import('./field.js').Heightfield} hf
+ */
+const seaLayerSvg = (hf) =>
+  waterSvg(hf, {
+    coastWeight: tuners.coastWeight,
+    waterlines: tuners.waterlineCount,
+    opacity: tuners.waveOpacity,
+    seed: carto.activeSeed(),
+    waveWl: tuners.waveWl,
+    waveAmp: tuners.waveAmp,
+    waveBand: tuners.waveBand,
+    waveComb: tuners.waveComb,
+    waveCombLen: tuners.waveCombLen,
+    waveWeight: tuners.waveWeight,
+    waveInk: tuners.waveInk,
+    waveWild: tuners.waveWild,
+    seaTint: tuners.seaBlue,
+  });
 
 /** Where each river ends on the current seed — the ho-08.1 tester readout. @param {import('./cartographer.js').CartographyField} field */
 const renderRiversOut = (field) => {
@@ -560,7 +593,8 @@ const EMERGENCE_TUNER_SPECS = [
   { key: 'fadeMs', label: 'terrain cross-fade (ms)', min: 0, max: 900, step: 20, reseed: true, locked: true, tip: 'Cross-fade between one rise beat and the next.' },
   { key: 'nameDelayMs', label: 'name: when (ms)', min: 0, max: 1200, step: 20, reseed: true, locked: true, tip: 'Delay before a risen peak begins fading its name in.' },
   { key: 'nameFadeMs', label: 'name: fade (ms)', min: 40, max: 4000, step: 20, reseed: true, locked: true, tip: 'How long a peak name takes to fade in.' },
-  { key: 'holdMs', label: 'world→writing breath (ms)', min: 0, max: 2000, step: 50, reseed: true, locked: true, tip: 'The pause between the world finishing its rise and the writing starting to build.' },
+  { key: 'holdMs', label: 'world→writing breath (ms)', min: 0, max: 2000, step: 50, reseed: true, locked: true, tip: 'The pause between the world finishing its rise and the writing starting to build. Lake Coherence\'s name fades in over this breath, once the lake has filled.' },
+  { key: 'fillMs', label: 'lake fill (ms)', min: 0, max: 4000, step: 50, reseed: true, tip: 'How long Lake Coherence, its outlet and the ponds take to fill on the held beat, each spreading from its deepest point, before the first town is founded. 0 = the water stands at once. The rivers need no dial: each appears as its source peak rises.' },
   { key: 'perHouseMs', label: 'build: ms / house', min: 4, max: 120, step: 2, reseed: true, locked: true, tip: 'Build time per house — hamlets appear quickly, cities take longer.' },
 ];
 
@@ -603,11 +637,11 @@ const ROUTE_TUNER_SPECS = [
 /** Bridges (ho-08.8) — where a drawn road or trail crosses water from bank to bank. @type {TunerSpec[]} */
 const BRIDGE_TUNER_SPECS = [
   { key: 'bridges', label: 'bridges (0 hides)', min: 0, max: 1, step: 1, tip: 'Draw a bridge wherever a road or trail crosses a river, a lake or the sea from bank to bank. 0 draws the routes over the water as before.' },
-  { key: 'bridgeWeight', label: 'deck line weight', min: 0.1, max: 1.5, step: 0.05, tip: 'Ink weight of the two deck edges and the wing ticks at the abutments.' },
-  { key: 'bridgeOffset', label: 'deck offset (half-width), px', min: 1, max: 10, step: 0.1, tip: 'How far each deck edge stands from the route. At 6.5 the edges stand about 1.7 px outside a road\'s casing, so a road bridge reads as wider than its road; trails take 0.65 of it.' },
+  { key: 'bridgeWeight', label: 'deck line weight', min: 0.1, max: 1.5, step: 0.05, tip: 'Ink weight of the two deck edges and the wing ticks at the abutments — a fine line (0.3).' },
+  { key: 'bridgeOffset', label: 'deck offset (half-width), px', min: 1, max: 10, step: 0.1, tip: 'How far each deck edge stands from the route. At 3.4 a road deck\'s edges stand about 1 px outside its rails, and over the deck the road\'s casing stops at the edges, so the bridge, not the road\'s paper, sets the width; trails take 0.65 of it. Andrew ruled the first, wider bridges (6.5) way too wide.' },
   { key: 'riverDeck', label: 'shortest river deck, px', min: 0, max: 30, step: 1, tip: 'A bridge over a narrow river is at least this long along its route, centred on the crossing, so it reads at the map\'s ordinary scale. Spans over a lake or the sea are as long as the water.' },
   { key: 'pierSpacing', label: 'pier interval, px along the deck', min: 8, max: 80, step: 1, tip: 'Map distance between supports, measured along the deck — the spacing holds however the route is sampled. A crossing shorter than one interval is deck and wings only.' },
-  { key: 'pierReach', label: 'pier reach beyond the deck, px', min: 0, max: 8, step: 0.1, tip: 'How far each support stands out from each deck edge.' },
+  { key: 'pierReach', label: 'pier reach beyond the deck, px', min: 0, max: 8, step: 0.1, tip: 'How far each support stands out from each deck edge — short stubs, so a long span never reads as a ladder.' },
   { key: 'pierWidth', label: 'pier thickness, px', min: 0.4, max: 4, step: 0.1, tip: 'A support\'s thickness along the route.' },
 ];
 
@@ -972,17 +1006,25 @@ const terrainSvg = (heightfield) => {
  * peak names (those live in the persistent overlay so their fades can outlast a
  * beat) and NO towns (the writing phase owns those). Returns the SVG and the
  * step's risen peaks, so the caller can place names for the newly-risen ones.
+ * The water is the FINISHED map's (ho-08.9), passed in as `final`: each river
+ * appears as its source rises, drawn where it runs on the finished map rather
+ * than re-routed over partly risen ground, and a mountain lake comes with the
+ * river that ends in it. The lake, its outlet and the ponds wait for the fill.
  * @param {import('./emergence.js').EmergenceStep} step
+ * @param {import('./cartographer.js').CartographyField | null} [final]
  * @returns {{ svg: string, peaks: import('./field.js').PositionedPeak[] }}
  */
-const stepTerrain = (step) => {
+const stepTerrain = (step, final = null) => {
   const field = computeField(indexer, gate.currentState(), carto.activeSeed(), {
     ...fieldOpts(),
     emergenceScale: scaleFn(step),
   });
   let svg = corpusFloorSvg({ floorMarkerOpacity: tuners.floorMarkerOpacity });
   svg += terrainSvg(field.heightfield);
-  svg += riversLayerSvg(field) + lakesLayerSvg(field); // the water arrives with the last riser (empty until then)
+  if (final) {
+    const rising = risingWater(final.water, step.peakScale);
+    svg += riversLayerSvg(final, rising.rivers) + lakesLayerSvg(final, rising.tarns);
+  }
   svg += crestsSvg(field); // a crest appears with the later of its two risers
   // steady during the cross-fade (no reset)
   svg += beaconSvg(field.peaks, {
@@ -1086,10 +1128,17 @@ const featuresSvg = (field, towns) => {
       : [];
   const { under, over } = bridgesLayers(lastBridges, marks);
   const bare = lastBridges.length > 0 ? deckBare(lastBridges, marks) : undefined;
+  // Over a deck the routes' casings give way to the deck, so the bridge — not
+  // the road's paper — sets its width (Andrew's ruling, 2026-12-10).
+  const mask = casingMask(lastBridges, {
+    ...marks,
+    id: 'bridge-casing',
+    casing: casingFor({ roadClear: tuners.roadClear, trailClear: tuners.trailClear, trailWeight: tuners.trailWeight }),
+  });
+  const masked = (/** @type {string} */ svg) => (mask ? `<defs>${mask}</defs><g mask="url(#bridge-casing)">${svg}</g>` : svg);
   return (
     under +
-    trailsSvg(trailEdges, hf, { ...trailOpts, ...(bare ? { bare } : {}) }) +
-    roadsSvgFromRoutes(roadRoutes, { clear: tuners.roadClear }) +
+    masked(trailsSvg(trailEdges, hf, { ...trailOpts, ...(bare ? { bare } : {}) }) + roadsSvgFromRoutes(roadRoutes, { clear: tuners.roadClear })) +
     over
   );
 };
@@ -1181,6 +1230,12 @@ const reduceMotion = () =>
 
 /** Bumped on every (re)start or cancel so stale timers from a prior run no-op. */
 let playToken = 0;
+/**
+ * Where the opening stands (ho-08.9), for window.shoshin.phase(): the world
+ * rising, the lake filling, the writing building, or the map at rest.
+ * @type {'rise' | 'fill' | 'writing' | 'rest'}
+ */
+let phase = 'rest';
 /** @type {ReturnType<typeof setTimeout> | null} */
 let beatTimer = null;
 
@@ -1214,6 +1269,7 @@ const cancelEmergence = () => {
 const staticRender = () => {
   cancelEmergence();
   render();
+  phase = 'rest';
 };
 
 /**
@@ -1243,11 +1299,14 @@ const makeLayers = () => {
  * layer is left untouched — the peak names placed during the rise stay put.
  * @param {import('./emergence.js').EmergenceStep[]} writeSteps @param {number} token
  * @param {{ terr: Element, towns: Element }} layers
+ * @param {import('./cartographer.js').CartographyField | null} [final] the finished field the
+ *   opening already computed (ho-08.9); computed here when absent
  */
-const playWriting = (writeSteps, token, layers) => {
+const playWriting = (writeSteps, token, layers, final = null) => {
+  phase = 'writing';
   const seed = carto.activeSeed();
   const state = gate.currentState();
-  const field = computeField(indexer, state, seed, fieldOpts()); // full terrain, once
+  const field = final ?? computeField(indexer, state, seed, fieldOpts()); // full terrain, once
   const { towns: allTowns, monasteries } = showWriting
     ? computeSettlements(indexer, state, field, townOptsFor(tuners))
     : NO_SETTLEMENTS;
@@ -1348,8 +1407,9 @@ const playWriting = (writeSteps, token, layers) => {
  * Play the world-then-writing emergence from the floor (load and reseed; Decision
  * 6). The world walks beat-by-beat: the `terr` layer cross-fades the new terrain
  * while each newly-risen peak's name is appended to the persistent `names` layer to
- * fade in on its own schedule. After the held breath, the writing phase builds the
- * towns over the frozen terrain.
+ * fade in on its own schedule. Each river appears as its source rises (ho-08.9).
+ * On the held beat the lake fills, then its name fades in over the breath, and
+ * only then does the writing phase build the towns over the frozen terrain.
  */
 const playEmergence = () => {
   cancelEmergence();
@@ -1359,8 +1419,13 @@ const playEmergence = () => {
   const layers = reduceMotion() || plan.length === 0 ? null : makeLayers();
   if (!layers) {
     render();
+    phase = 'rest';
     return;
   }
+  phase = 'rise';
+  // The finished map, once (ho-08.9): its water is what the opening reveals —
+  // never water routed on partly risen ground — and the writing phase reuses it.
+  const final = computeField(indexer, gate.currentState(), carto.activeSeed(), fieldOpts());
   // The rename pulse is retired (ho-07.6 Decision 2 — it never read); pulse beats
   // are simply not played, so renamed peaks rise once and stay like the rest.
   const worldSteps = plan.filter((s) => s.kind === 'rise' || s.kind === 'hold');
@@ -1381,35 +1446,154 @@ const playEmergence = () => {
   };
 
   let prevTerr = '';
-  const showTerrain = (/** @type {import('./emergence.js').EmergenceStep} */ step, /** @type {boolean} */ animate) => {
-    const { svg, peaks } = stepTerrain(step);
+  /** Cross-fade a new terrain frame in over the last one. @param {string} svg @param {boolean} animate */
+  const showFrame = (svg, animate) => {
     layers.terr.innerHTML = animate
       ? `<g>${prevTerr}</g><g style="animation:emgIn ${tuners.fadeMs}ms ease-out;">${svg}</g>`
       : svg;
     prevTerr = svg;
+  };
+  const showTerrain = (/** @type {import('./emergence.js').EmergenceStep} */ step, /** @type {boolean} */ animate) => {
+    const { svg, peaks } = stepTerrain(step, final);
+    showFrame(svg, animate);
     placeNames(peaks);
+  };
+
+  /**
+   * The fill beat (ho-08.9): the finished world meets its sea, and the lake,
+   * its outlet and the ponds spread from each one's deepest point over
+   * `fillMs`, each inside a growing clip circle. When the water stands, Lake
+   * Coherence's name fades in over the breath; then `done`.
+   * @param {import('./emergence.js').EmergenceStep} step @param {() => void} done
+   */
+  const fillLake = (step, done) => {
+    phase = 'fill';
+    const fills = fillPlan(final.water, final.heightfield);
+    const rising = risingWater(final.water, step.peakScale);
+    const clip = (/** @type {number} */ k) => `emgFill${token}-${k}`;
+    const clipped = (/** @type {number} */ k, /** @type {string} */ inner) =>
+      inner ? `<g clip-path="url(#${clip(k)})">${inner}</g>` : '';
+    const frame =
+      `<defs>${fills.map((f, k) => `<clipPath id="${clip(k)}"><circle cx="${f.cx.toFixed(1)}" cy="${f.cy.toFixed(1)}" r="0"/></clipPath>`).join('')}</defs>` +
+      terrainSvg(final.heightfield) +
+      riversLayerSvg(final, rising.rivers) +
+      fills.map((f, k) => clipped(k, f.outlet ? riversLayerSvg(final, [f.outlet]) : '')).join('') + // under the sea, as in render()
+      seaLayerSvg(final.heightfield) +
+      lakesLayerSvg(final, rising.tarns) +
+      fills.map((f, k) => clipped(k, lakesLayerSvg(final, [f.body]))).join('') +
+      corpusFloorSvg({ floorMarkerOpacity: tuners.floorMarkerOpacity }) +
+      crestsSvg(final) +
+      beaconSvg(final.peaks, {
+        beaconOpacity: tuners.beaconOpacity,
+        beaconImportance: tuners.beaconImportance,
+        colors: beaconColors(final),
+      }) +
+      (showPeaks ? peakDotsSvg(final.peaks) : '');
+    showFrame(frame, true);
+    placeNames(final.peaks); // a last riser that carries the lake (no writing) still gets its name
+    const circles = fills.map((_, k) => layers.terr.querySelector(`#${clip(k)} circle`));
+    const duration = fills.length > 0 ? tuners.fillMs : 0;
+    const start = performance.now();
+    const spread = () => {
+      if (token !== playToken) return;
+      const p = fillProgress(performance.now() - start, duration);
+      fills.forEach((f, k) => circles[k]?.setAttribute('r', (f.radius * p).toFixed(1)));
+      if (p < 1) {
+        requestAnimationFrame(spread);
+        return;
+      }
+      const name = lakeNameLayerSvg(final);
+      if (name) {
+        const fade = Math.max(1, tuners.holdMs);
+        layers.terr.insertAdjacentHTML(
+          'beforeend',
+          `<g style="opacity:0;animation:emgIn ${fade}ms ease-in-out forwards;">${name}</g>`,
+        );
+      }
+      done();
+    };
+    requestAnimationFrame(spread);
   };
 
   // Baseline: the floor terrain + the floor name(s), present from frame 0.
   showTerrain(floorStep(), false);
 
   let i = 0;
-  const worldTick = () => {
-    if (token !== playToken) return; // a newer run (or a cancel) superseded this one
-    showTerrain(worldSteps[i], true);
-    const dwell = worldSteps[i].kind === 'hold' ? tuners.holdMs : tuners.beatMs;
+  let filled = false;
+  /** Advance past the current world step after `dwell`: the next beat, or the writing. @param {number} dwell */
+  const advance = (dwell) => {
     i += 1;
     if (i < worldSteps.length) {
       beatTimer = setTimeout(worldTick, dwell);
     } else {
       // The world is up; after the breath, build the writing.
       beatTimer = setTimeout(() => {
-        if (token === playToken) playWriting(writeSteps, token, layers);
+        if (token === playToken) playWriting(writeSteps, token, layers, final);
       }, dwell);
     }
   };
-  if (worldSteps.length === 0) playWriting(writeSteps, token, layers);
+  const worldTick = () => {
+    if (token !== playToken) return; // a newer run (or a cancel) superseded this one
+    const step = worldSteps[i];
+    // The first step standing with the lake is the fill beat — the hold, or the
+    // last riser when there is no writing. Water off: no fill, the hold as before.
+    if (step.lake && !filled && tuners.rivers > 0) {
+      filled = true;
+      fillLake(step, () => advance(tuners.holdMs));
+      return;
+    }
+    showTerrain(step, true);
+    advance(step.kind === 'hold' ? tuners.holdMs : tuners.beatMs);
+  };
+  if (worldSteps.length === 0) playWriting(writeSteps, token, layers, final);
   else worldTick();
+};
+
+/**
+ * The debugging handle (ho-08.9) — for the console and the local inspection
+ * page (design/samples/ho-08-finish/). Replay plays the opening from the floor
+ * on the same seed; skip snaps to the finished map; state() reports the
+ * finished map as the tester draws it now. Diagnostic only: nothing in the
+ * product reads it.
+ */
+window.shoshin = {
+  replay: () => playEmergence(),
+  skip: () => staticRender(),
+  render: () => {
+    render();
+    phase = 'rest';
+  },
+  phase: () => phase,
+  state: () => {
+    const seed = carto.activeSeed();
+    const state = gate.currentState();
+    const field = computeField(indexer, state, seed, fieldOpts());
+    const lake = field.water.bodies.find((b) => b.kind === 'lake');
+    const { towns } = showWriting ? computeSettlements(indexer, state, field, townOptsFor(tuners)) : NO_SETTLEMENTS;
+    const capital = towns.find((t) => t.id === CAPITAL);
+    return {
+      seed,
+      themes: [...state.themes],
+      catalog: indexer.familyMembers(ARCHIPELAGO).length,
+      lake: lake ? { cells: lake.cells, level: lake.level, x: lake.x, y: lake.y } : null,
+      capital: capital ? { x: capital.seat.x, y: capital.seat.y } : null,
+      rivers: field.water.rivers.map((r) => ({ id: r.id, kind: r.kind, peakId: r.peakId, mouth: r.mouth })),
+      // the bridges the plate last drew (ho-08.8) — the static render's, or the
+      // writing phase's frozen terrain mid-opening
+      bridges: lastBridges.map((b) => ({
+        id: b.id,
+        kind: b.kind,
+        routeId: b.routeId,
+        routeKind: b.routeKind,
+        water: b.water,
+        a: { x: b.a.x, y: b.a.y },
+        b: { x: b.b.x, y: b.b.y },
+        length: b.length,
+        deckLength: b.deckLength,
+        piers: b.piers.map((p) => ({ x: p.x, y: p.y })),
+      })),
+    };
+  },
 };
 
 /**

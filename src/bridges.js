@@ -85,22 +85,29 @@ import { smoothRiver } from './river-map.js';
 /**
  * Tuners, not commitments (they land in LANDED_TUNERS). `pierSpacing` is about
  * three deck widths — Andrew asked for substantially more room between the
- * supports than the plate's (about 1.3 deck widths). `bridgeOffset` stands
- * the deck edges about 1.7 px outside the road casing on the landed dials
- * (roadClear 3: a casing half-width of about 4.8 px at strength 2), so they
- * read as the bridge's and not as the road's own edge; trails take
+ * supports than the plate's (about 1.3 deck widths).
+ *
+ * The widths are a slender map mark (Andrew, 2026-12-10: the first bridges
+ * were "WAY too wide" — 19.9 px of ink across a road span, 22.3 px with their
+ * paper halo). `bridgeOffset` 3.4 stands a road deck's edges about 1 px outside its
+ * rails (the outer rail reaches 2.25 px at strength 3), inside the road's
+ * casing — and over the deck the casing gives way to the deck (casingMask), so
+ * the road's paper never stands wider than the bridge. Trails take
  * TRAIL_OFFSET of it, outside the trail halo. A pier is a solid ink block
  * `pierWidth` thick along the route, standing `pierReach` out from each deck
- * edge. `riverDeck` is the shortest deck a river bridge has — a river's ink is
+ * edge: a road span is 9.8 px of ink across and 11.0 px with its paper, a
+ * trail span 7.4 and 8.6 — half what they were (the measured
+ * test in tests/bridges.test.js). `riverDeck` is the shortest deck a river
+ * bridge has — a river's ink is
  * a px or two wide, and a deck that short reads as a hachure stroke, not a
  * bridge (the real tester, seed 2026).
  */
 export const BRIDGE_DEFAULTS = Object.freeze({
-  bridgeWeight: 0.45,
-  bridgeOffset: 6.5,
+  bridgeWeight: 0.3,
+  bridgeOffset: 3.4,
   pierSpacing: 28,
-  pierReach: 3,
-  pierWidth: 1.8,
+  pierReach: 1.4,
+  pierWidth: 1.2,
   minSpan: 4,
   bank: 3,
   riverDeck: 12,
@@ -123,13 +130,13 @@ const CASING_STEP = 0.25;
 /** A dry gap along the route shorter than this (px) is a sliver inside one crossing, not an island. */
 export const ISLET_MERGE = 3;
 /** Wing tick length as a fraction of the deck half-width (never under 1.6 px). */
-const WING_FRACTION = 0.7;
+const WING_FRACTION = 0.55;
 /**
  * The paper halo round each mark drawn over the routes (edges, wings, piers),
  * px beyond its stroke per side, so hachures and rails stop short of the
  * symbol instead of running into it.
  */
-export const MARK_HALO = 1.2;
+export const MARK_HALO = 0.6;
 /** Ink opacity of the deck lines and piers — the routes' own. */
 const LINE_OPACITY = 0.8;
 /** Bisection rounds when refining a wet edge (step / 2^12 — well under a hundredth of a px). */
@@ -898,4 +905,38 @@ export function bridgeCounts(bridges) {
 export function bridgesReadout(bridges) {
   const c = bridgeCounts(bridges);
   return `bridges: ${c.bridges} (${c.river} river, ${c.spans} spans, ${c.piers} piers)`;
+}
+
+/**
+ * The mask that lets a deck, not the route's casing, set a bridge's width
+ * (Andrew's ruling, 2026-12-10). A road's casing is paper 4.8 px each side of
+ * its line on the landed dials; drawn over the water it would stand wider
+ * than a slender deck. Inside this mask the routes drawn over a deck keep
+ * everything within the deck's half-width — rails, infill, the paper between
+ * the edges — and lose what lies beyond it, out to their casing and a px more;
+ * off the decks nothing changes. Wrap the roads (and trails) in
+ * `<g mask="url(#id)">` with this in a `<defs>`. '' when there is no deck.
+ * @param {Bridge[]} bridges
+ * @param {{ id: string, offset?: number, trailOffset?: number, casing?: { road?: number, trail?: number } }} o
+ * @returns {string}
+ */
+export function casingMask(bridges, o) {
+  const offset = o.offset ?? BRIDGE_DEFAULTS.bridgeOffset;
+  const trailOffset = o.trailOffset ?? offset * TRAIL_OFFSET;
+  const road = o.casing?.road ?? ROUTE_CASING.road;
+  const trail = o.casing?.trail ?? ROUTE_CASING.trail;
+  let cut = '';
+  let keep = '';
+  for (const b of bridges) {
+    if (b.pts.length < 2) continue;
+    const trailing = b.routeKind === 'trail';
+    const off = trailing ? trailOffset : offset;
+    const band = Math.max(off, trailing ? trail : road) + 1;
+    const d = pathD(b.pts);
+    cut += `<path d="${d}" fill="none" stroke="#000" stroke-width="${(2 * band).toFixed(2)}" stroke-linecap="butt" stroke-linejoin="round"/>`;
+    keep += `<path d="${d}" fill="none" stroke="#fff" stroke-width="${(2 * off).toFixed(2)}" stroke-linecap="butt" stroke-linejoin="round"/>`;
+  }
+  if (!cut) return '';
+  const box = 'x="-10000" y="-10000" width="20000" height="20000"';
+  return `<mask id="${o.id}" maskUnits="userSpaceOnUse" ${box}><rect ${box} fill="#fff"/>${cut}${keep}</mask>`;
 }

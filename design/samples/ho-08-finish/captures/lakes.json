@@ -1,0 +1,84 @@
+{
+  "stills": [
+    {
+      "file": "lake-real-7-unfiltered.png",
+      "label": "Real catalog · seed 7 · no filter",
+      "mode": "0",
+      "seed": 7,
+      "theme": "",
+      "region": {
+        "x": 490,
+        "y": 229,
+        "w": 228,
+        "h": 166
+      },
+      "zoom": 3,
+      "lake": {
+        "cells": 418,
+        "level": 1.3060943330701915
+      },
+      "build": "final labs working tree 2026-12-10 (03608cd + slender bridges + 08.9 opening + chronology + held-outlet repair; src/tests sha256 9afff13efbd7)",
+      "captured": "2026-12-11 04:07 UTC"
+    },
+    {
+      "file": "lake-real-7-craft.png",
+      "label": "Real catalog · seed 7 · craft",
+      "mode": "0",
+      "seed": 7,
+      "theme": "craft",
+      "region": {
+        "x": 490,
+        "y": 229,
+        "w": 228,
+        "h": 166
+      },
+      "zoom": 3,
+      "lake": {
+        "cells": 418,
+        "level": 1.3060943330701915
+      },
+      "build": "final labs working tree 2026-12-10 (03608cd + slender bridges + 08.9 opening + chronology + held-outlet repair; src/tests sha256 9afff13efbd7)",
+      "captured": "2026-12-11 04:07 UTC"
+    },
+    {
+      "file": "lake-modelled-7-unfiltered.png",
+      "label": "Modelled catalog · seed 7 · no filter",
+      "mode": "4",
+      "seed": 7,
+      "theme": "",
+      "region": {
+        "x": 538,
+        "y": 369,
+        "w": 228,
+        "h": 166
+      },
+      "zoom": 3,
+      "lake": {
+        "cells": 283,
+        "level": 0.7976663934319683
+      },
+      "build": "final labs working tree 2026-12-10 (03608cd + slender bridges + 08.9 opening + chronology + held-outlet repair; src/tests sha256 9afff13efbd7)",
+      "captured": "2026-12-11 04:07 UTC"
+    },
+    {
+      "file": "lake-modelled-7-continuity.png",
+      "label": "Modelled catalog · seed 7 · continuity",
+      "mode": "4",
+      "seed": 7,
+      "theme": "continuity",
+      "region": {
+        "x": 538,
+        "y": 369,
+        "w": 228,
+        "h": 166
+      },
+      "zoom": 3,
+      "lake": {
+        "cells": 283,
+        "level": 0.7976663934319683
+      },
+      "build": "final labs working tree 2026-12-10 (03608cd + slender bridges + 08.9 opening + chronology + held-outlet repair; src/tests sha256 9afff13efbd7)",
+      "captured": "2026-12-11 04:07 UTC"
+    }
+  ]
+}

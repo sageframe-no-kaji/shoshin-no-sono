@@ -4,12 +4,14 @@
  * `conceived` / `named` (ho-07.1's fields) and produces an ordered beat
  * timeline the player in src/cartography-page.js walks.
  *
- * The map remembers how it was made. Peaks rise in `conceived` order, a renamed
+ * The map remembers how it was made. Peaks rise in the catalog's ruled order —
+ * `ordinal` where supplied, else `conceived` (ho-08.9) — a renamed
  * work pulses a second time at its `named` date, and once the world has finished
- * rising the writing towns arrive over it in their own dated order. The rhythm is
- * even beats: dates are read only to *sort* and to detect *simultaneity* (same-day
- * conceptions share one beat), never to space by absolute time — so the 2022
- * outlier and the fuzzy early months never distort the pacing.
+ * rising the writing towns arrive over it in their own order. The rhythm is even
+ * beats: ordinals and dates are read only to *sort* and to detect *simultaneity*
+ * (a tied ordinal, or same-day unranked conceptions, share one beat), never to
+ * space by absolute time — so the 2022 outlier and the fuzzy early months never
+ * distort the pacing.
  *
  * The pre-history floor is here too (Decision 5): the archived 2022 work is
  * present from the first frame (it never rises — it is the ground the emergence
@@ -49,32 +51,36 @@ function isFloor(work) {
  * @property {number} index Global step index — world beats first, then writing.
  * @property {'rise' | 'pulse' | 'arrive'} kind
  * @property {string[]} ids The work ids active on this beat, in catalog order.
- * @property {string} date The ISO date that ordered and grouped the beat.
+ * @property {string} date The ISO date that ordered and grouped the beat. For a
+ *   ranked beat it is the earliest `conceived` among its works — the historical
+ *   record, carried for reading, not used to place the beat.
+ * @property {number | null} ordinal The shared `ordinal` of a ranked beat (ho-08.9);
+ *   null for a date-ordered beat and for every pulse.
  */
 
 /**
  * @typedef {Object} EmergenceTimeline
  * @property {string[]} floorIds Peaks present from frame 0 (archived) — never rise.
  * @property {{ date: string, label: string }} corpusFloor The injected landmark.
- * @property {EmergenceBeat[]} world Rise + pulse beats, date-ordered (peaks).
- * @property {EmergenceBeat[]} writing Arrive beats, date-ordered (towns).
+ * @property {EmergenceBeat[]} world Rise + pulse beats: ranked rises in ordinal
+ *   order, then unranked rises by date, pulses at their named-date slot (peaks).
+ * @property {EmergenceBeat[]} writing Arrive beats: ranked towns in ordinal order,
+ *   then unranked towns by date.
  */
 
 /** @typedef {{ date: string, kind: 'rise' | 'pulse' | 'arrive', id: string }} EmergenceEvent */
-
-/** Stable kind order when two events share a date: rises settle before pulses. */
-const KIND_ORDER = { rise: 0, pulse: 1, arrive: 2 };
+/** @typedef {EmergenceEvent & { ord: number }} CatalogEvent An event carrying its catalog position. */
 
 /**
- * Sort events by date, then by kind (rise before pulse), preserving the input
- * (catalog) order within an equal (date, kind) group via the carried ordinal.
- * @param {Array<EmergenceEvent & { ord: number }>} events
- * @returns {Array<EmergenceEvent & { ord: number }>}
+ * Sort one kind's events by date, preserving the input (catalog) order within a
+ * date via the carried position. Each stream is a single kind — rises, pulses or
+ * arrivals — so kind never needs to break a tie.
+ * @param {CatalogEvent[]} events
+ * @returns {CatalogEvent[]}
  */
 function sortEvents(events) {
   return [...events].sort((a, b) => {
     if (a.date !== b.date) return a.date < b.date ? -1 : 1;
-    if (a.kind !== b.kind) return KIND_ORDER[a.kind] - KIND_ORDER[b.kind];
     return a.ord - b.ord;
   });
 }
@@ -82,14 +88,12 @@ function sortEvents(events) {
 /**
  * Collapse a sorted event stream into beats: consecutive events sharing the same
  * (date, kind) become one beat. Same-day conceptions thus share a single rise
- * beat (ho-system + kanyo; shodō + sutra), and a same-day rename would share a
- * pulse beat. Indices are assigned from `startIndex` so world and writing form
- * one continuous sequence.
- * @param {Array<EmergenceEvent & { ord: number }>} sorted
- * @param {number} startIndex
+ * beat, and a same-day rename shares a pulse beat. Indices are left at 0 here;
+ * `numberBeats` assigns them once the partition's final order is known.
+ * @param {CatalogEvent[]} sorted
  * @returns {EmergenceBeat[]}
  */
-function collapseToBeats(sorted, startIndex) {
+function collapseToBeats(sorted) {
   /** @type {EmergenceBeat[]} */
   const beats = [];
   for (const ev of sorted) {
@@ -97,19 +101,106 @@ function collapseToBeats(sorted, startIndex) {
     if (last && last.date === ev.date && last.kind === ev.kind) {
       last.ids.push(ev.id);
     } else {
-      beats.push({ index: startIndex + beats.length, kind: ev.kind, ids: [ev.id], date: ev.date });
+      beats.push({ index: 0, kind: ev.kind, ids: [ev.id], date: ev.date, ordinal: null });
     }
   }
   return beats;
 }
 
 /**
- * Build the emergence timeline from the catalog (Decisions 1, 2, 5). Pure and
- * deterministic from the Indexer's works. Peaks (non-`writing`, non-floor)
- * contribute a `rise` at `conceived` and, if renamed, a `pulse` at `named`;
- * these merge-sort into the date-ordered world sequence. Writing-group towns
- * contribute an `arrive` at `conceived`, forming the writing sequence. The
- * archived floor and the injected corpus floor sit outside both.
+ * Order one partition's works (ho-08.9, the July ordinal ruling). Ranked works —
+ * those carrying an `ordinal` — come first in ordinal order, and works sharing an
+ * ordinal share one beat (ids in catalog order). Unranked works follow, in the
+ * date fallback: by `conceived`, same-day works sharing a beat. With nothing
+ * ranked this is exactly the ho-07.2 date order.
+ * @param {Array<{ work: Work, ord: number }>} entries Catalog-ordered works.
+ * @param {'rise' | 'arrive'} kind
+ * @returns {EmergenceBeat[]}
+ */
+function orderPartition(entries, kind) {
+  /** @type {Map<number, Array<{ work: Work, ord: number }>>} */
+  const ranks = new Map();
+  /** @type {CatalogEvent[]} */
+  const unranked = [];
+  for (const e of entries) {
+    const rank = e.work.ordinal;
+    if (rank != null) {
+      const tier = ranks.get(rank);
+      if (tier) tier.push(e);
+      else ranks.set(rank, [e]);
+    } else {
+      unranked.push({ date: e.work.conceived, kind, id: e.work.id, ord: e.ord });
+    }
+  }
+  /** @type {EmergenceBeat[]} */
+  const ranked = [...ranks.keys()]
+    .sort((a, b) => a - b)
+    .map((rank) => {
+      const tier = /** @type {Array<{ work: Work, ord: number }>} */ (ranks.get(rank));
+      const date = tier.map((e) => e.work.conceived).reduce((a, b) => (b < a ? b : a));
+      return { index: 0, kind, ids: tier.map((e) => e.work.id), date, ordinal: rank };
+    });
+  return [...ranked, ...collapseToBeats(sortEvents(unranked))];
+}
+
+/**
+ * Slot the rename pulses into an ordered rise sequence. Pulses group by `named`
+ * date (one beat per date, ids in catalog order). Each pulse beat waits until
+ * every one of its works has risen, then sits before the first following rise
+ * dated after the naming — so in a date-ordered sequence it lands exactly where
+ * the ho-07.2 merge-sort put it, and in a ranked sequence it can never precede
+ * its own peaks.
+ * @param {EmergenceBeat[]} rises
+ * @param {CatalogEvent[]} pulseEvents
+ * @returns {EmergenceBeat[]}
+ */
+function slotPulses(rises, pulseEvents) {
+  /** @type {Map<string, number>} */
+  const riseAt = new Map();
+  rises.forEach((beat, i) => {
+    for (const id of beat.ids) riseAt.set(id, i);
+  });
+  /** @type {EmergenceBeat[][]} */
+  const before = rises.map(() => []);
+  /** @type {EmergenceBeat[]} */
+  const tail = [];
+  let floor = 0; // pulses keep their own date order: a later naming never jumps an earlier one
+  for (const pulse of collapseToBeats(sortEvents(pulseEvents))) {
+    // every pulse id is a peak, so riseAt holds it — the cast records that invariant
+    let slot = Math.max(
+      floor,
+      ...pulse.ids.map((id) => /** @type {number} */ (riseAt.get(id)) + 1),
+    );
+    while (slot < rises.length && rises[slot].date <= pulse.date) slot += 1;
+    floor = slot;
+    (slot < rises.length ? before[slot] : tail).push(pulse);
+  }
+  return [...rises.flatMap((beat, i) => [...before[i], beat]), ...tail];
+}
+
+/**
+ * Assign contiguous step indices from `startIndex`, so world and writing form
+ * one continuous sequence.
+ * @param {EmergenceBeat[]} beats
+ * @param {number} startIndex
+ * @returns {EmergenceBeat[]}
+ */
+function numberBeats(beats, startIndex) {
+  beats.forEach((beat, i) => {
+    beat.index = startIndex + i;
+  });
+  return beats;
+}
+
+/**
+ * Build the emergence timeline from the catalog (ho-07.2 Decisions 1, 2, 5;
+ * ho-08.9 opening order). Pure and deterministic from the Indexer's works.
+ * Peaks (non-`writing`, non-floor) each contribute a `rise` — ranked by
+ * `ordinal` where the catalog supplies one, else by `conceived` — and, if
+ * renamed, a `pulse` at `named`. Writing-group towns contribute an `arrive`,
+ * ordered the same way. The archived floor (whatever its ordinal) and the
+ * injected corpus floor sit outside both. Dates stay the historical record:
+ * an ordinal reorders the opening, it never rewrites a beat's date.
  * @param {Indexer} indexer
  * @returns {EmergenceTimeline}
  */
@@ -117,27 +208,29 @@ export function buildEmergenceTimeline(indexer) {
   const works = indexer.works();
   /** @type {string[]} */
   const floorIds = [];
-  /** @type {Array<EmergenceEvent & { ord: number }>} */
-  const worldEvents = [];
-  /** @type {Array<EmergenceEvent & { ord: number }>} */
-  const writingEvents = [];
+  /** @type {Array<{ work: Work, ord: number }>} */
+  const peaks = [];
+  /** @type {Array<{ work: Work, ord: number }>} */
+  const towns = [];
+  /** @type {CatalogEvent[]} */
+  const pulseEvents = [];
 
   works.forEach((w, ord) => {
     if (isFloor(w)) {
       floorIds.push(w.id);
-      return; // the ground — never an event
+      return; // the ground — never an event, an ordinal notwithstanding
     }
     if (!sampled(w)) return;
     if (isPeak(w)) {
-      worldEvents.push({ date: w.conceived, kind: 'rise', id: w.id, ord });
-      if (w.named) worldEvents.push({ date: w.named, kind: 'pulse', id: w.id, ord });
+      peaks.push({ work: w, ord });
+      if (w.named) pulseEvents.push({ date: w.named, kind: 'pulse', id: w.id, ord });
     } else {
-      writingEvents.push({ date: w.conceived, kind: 'arrive', id: w.id, ord });
+      towns.push({ work: w, ord });
     }
   });
 
-  const world = collapseToBeats(sortEvents(worldEvents), 0);
-  const writing = collapseToBeats(sortEvents(writingEvents), world.length);
+  const world = numberBeats(slotPulses(orderPartition(peaks, 'rise'), pulseEvents), 0);
+  const writing = numberBeats(orderPartition(towns, 'arrive'), world.length);
 
   return { floorIds, corpusFloor: CORPUS_FLOOR, world, writing };
 }
@@ -150,6 +243,10 @@ export function buildEmergenceTimeline(indexer) {
  * @property {string[]} ids The ids activated or flashed this step (empty for hold).
  * @property {Set<string>} peakScale Cumulative risen + floor peak ids (scale 1).
  * @property {Set<string>} towns Cumulative revealed town ids.
+ * @property {boolean} [lake] Whether Lake Coherence (and the standing water) has
+ *   filled by this step (ho-08.9). False while the world rises; true from the
+ *   held seam on, so the lake fills before the first town is founded. Always set
+ *   by emergencePlan; an absent flag (a hand-made step) means no lake yet.
  */
 
 /**
@@ -159,10 +256,14 @@ export function buildEmergenceTimeline(indexer) {
  * frame 0, then each rise adds its ids; a pulse leaves the set unchanged because
  * the peak already stands), and which towns have arrived (`towns`). A single
  * `hold` step sits between the finished world and the first town — the deliberate
- * seam where the risen terrain rests before the writing arrives.
+ * seam where the risen terrain rests before the writing arrives, and the beat on
+ * which the lake fills (ho-08.9): every step from the hold on carries `lake`.
+ * Rivers need no flag of their own — a river shows once its source is in
+ * `peakScale`.
  *
- * The final step's `peakScale` is every peak and `towns` every town, so rendering
- * it reproduces the static map exactly — which is what cancellation and
+ * The final step's `peakScale` is every peak, `towns` every town and `lake` true
+ * (a catalog with no writing has no seam, so its last world step fills the lake),
+ * so rendering it reproduces the static map exactly — which is what cancellation and
  * `prefers-reduced-motion` snap to (Decision 6).
  * @param {EmergenceTimeline} timeline
  * @returns {EmergenceStep[]}
@@ -184,6 +285,7 @@ export function emergencePlan(timeline) {
       ids: [...beat.ids],
       peakScale: new Set(peakScale),
       towns: new Set(towns),
+      lake: false,
     });
   }
 
@@ -197,6 +299,7 @@ export function emergencePlan(timeline) {
       ids: [],
       peakScale: new Set(peakScale),
       towns: new Set(towns),
+      lake: true,
     });
   }
 
@@ -209,8 +312,13 @@ export function emergencePlan(timeline) {
       ids: [...beat.ids],
       peakScale: new Set(peakScale),
       towns: new Set(towns),
+      lake: true,
     });
   }
+
+  // The final step always stands with the lake. With writing it already does (the
+  // seam set it); with none there is no seam, so the last of the world fills it.
+  if (steps.length > 0) steps[steps.length - 1].lake = true;
 
   return steps;
 }

@@ -1077,7 +1077,33 @@ function stage(hf, site, input, o, sea, summits, springCells, withOutlet = false
     const lowest = route(drainage(F, cols, rows, sea).down);
     /** @type {{ trace: Trace, rimCut: number, rim: number[] }} */
     let way = lowest;
-    if (way.trace.end !== 'sea') {
+    const coast = COAST_FRACTION * hf.max;
+    // A held lake (ho-08.7) stands where the unfiltered map put it, not where
+    // this ground would: its outlet's drainage can run down into ground the
+    // filter sank below the drawn sea level without the sea reaching it, and
+    // climb out again only by a notch cut to that sunken level. A notch below
+    // the coast is no river bed — on the finished ground the sea floods in
+    // along it, and the outlet's line climbs out of its own channel over the
+    // shelf to the sea (real seed 314 under continuity). That way is closed
+    // as if it had not reached the sea, and the outlet is sought again below
+    // — on ground where it cannot be taken again.
+    const sunk = held != null && way.trace.cuts.some((c) => c.target < coast);
+    let closed = way.trace.end !== 'sea' || sunk;
+    /**
+     * The ground with the land below the drawn sea level that the sea does
+     * not reach walled off (finding F6), made when first needed.
+     * @type {Float64Array | null}
+     */
+    let dryLand = null;
+    const walled = () => {
+      if (dryLand) return dryLand;
+      const wall = 2 * hf.max + 1; // finite: the flood marks unvisited cells with Infinity
+      const ground = Float64Array.from(F);
+      for (let k = 0; k < ground.length; k++) if (!sea[k] && F[k] <= coast) ground[k] = wall;
+      dryLand = ground;
+      return ground;
+    };
+    if (closed) {
       // The lowest way out is closed. Under a filter the ground between the
       // lake and the coast can sink below the drawn sea level without the sea
       // reaching it, and a river that runs down into such ground cannot leave
@@ -1085,14 +1111,13 @@ function stage(hf, site, input, o, sea, summits, springCells, withOutlet = false
       // with that ground closed to it — the outlet goes round, over land that
       // stands above the sea (joint review, finding F6). The cut limits are
       // the same on either way.
-      const coast = COAST_FRACTION * hf.max;
-      const wall = 2 * hf.max + 1; // finite: the flood marks unvisited cells with Infinity
-      const dryLand = Float64Array.from(F);
-      for (let k = 0; k < dryLand.length; k++) if (!sea[k] && F[k] <= coast) dryLand[k] = wall;
-      const round = route(drainage(dryLand, cols, rows, sea).down);
-      if (round.trace.end === 'sea') way = round;
+      const round = route(drainage(walled(), cols, rows, sea).down);
+      if (round.trace.end === 'sea') {
+        way = round;
+        closed = false;
+      }
     }
-    if (way.trace.end !== 'sea') {
+    if (closed) {
       // Both of those follow one line of drainage and stop at the first climb
       // over the budget. Before the lake is left undrained the way is
       // searched for in earnest — every route from the rim, and from the
@@ -1107,14 +1132,21 @@ function stage(hf, site, input, o, sea, summits, springCells, withOutlet = false
       // where `cornerOutlet` allows, corner to corner as well, which finds a
       // way at the spill where the grid alone found one only above it
       // (modelled seed 42 under Software).
-      const seek = (/** @type {number} */ b, diagonal = cornerOutlet) => seekOutlet(F, cols, rows, sea, mask, level, b, spill, lowest, diagonal);
+      // A held lake's search runs on the walled ground as well, so it cannot
+      // take a sunken way again: where no other way is left, the lake keeps
+      // no outlet and the budget a way would take is recorded.
+      const ground = held ? walled() : F;
+      const seek = (/** @type {number} */ b, diagonal = cornerOutlet) =>
+        seekOutlet(ground, cols, rows, sea, mask, level, b, spill, lowest, diagonal);
       let found = seek(budget, false);
       if (!found && cornerOutlet) {
         found = seek(budget, true);
         corner = found != null;
       }
-      if (found) way = found;
-      else {
+      if (found) {
+        way = found;
+        closed = false;
+      } else {
         // No way inside the budget. What is recorded is how much budget a
         // way would take: the least that lets the search through, to a
         // millionth of the tallest summit — or Infinity where none would.
@@ -1135,7 +1167,7 @@ function stage(hf, site, input, o, sea, summits, springCells, withOutlet = false
         }
       }
     }
-    if (way.trace.end === 'sea') {
+    if (!closed && way.trace.end === 'sea') {
       outlet = way.trace;
       outletCut = way.rimCut;
       rim = way.rim;

@@ -219,3 +219,215 @@ describe('emergencePlan — degenerate catalogs', () => {
     expect(finalStep(steps)).toBe(null);
   });
 });
+
+describe('the date-ordered catalog carries no ordinal (ho-08.9 preserves old inputs)', () => {
+  it('marks every beat unranked when no work carries an ordinal', () => {
+    const t = buildEmergenceTimeline(indexer);
+    expect([...t.world, ...t.writing].every((b) => b.ordinal === null)).toBe(true);
+  });
+});
+
+/**
+ * Build a minimal work for the ranked fixtures — only the fields emergence and
+ * the Indexer read.
+ * @param {string} id @param {string} group @param {string} conceived
+ * @param {Record<string, unknown>} [extra]
+ * @returns {any}
+ */
+const work = (id, group, conceived, extra = {}) => ({
+  id,
+  name: id,
+  group,
+  status: group === 'archived' ? 'archived' : 'shipped',
+  importance: 5,
+  conceived,
+  themes: [],
+  media: [],
+  sort_order_within_group: 0,
+  relationships: [],
+  ...extra,
+});
+
+/** @param {any[]} works */
+const catalog = (works) => createIndexer(/** @type {any} */ ({ work_groups: [], theme_vocabulary: {}, works }));
+
+/**
+ * The ho-08.9 opening order: ranked works rise in ordinal order against their
+ * conceived dates, ties share one beat, unranked works follow by date, the
+ * archived floor ignores its ordinal, renamed works still pulse, and ranked
+ * towns are founded before the dated essays.
+ */
+const ranked = catalog([
+  work('old', 'archived', '2022-11-04', { ordinal: 3 }), // floor: its ordinal is ignored
+  work('unplotted', 'methodology', '2025-01-05', { ordinal: 5, plot: false }), // off the map
+  work('alpha', 'methodology', '2025-09-01', { ordinal: 1 }),
+  work('beta', 'production-systems', '2025-01-01', { ordinal: 2, named: '2025-02-01' }),
+  work('gamma-a', 'infrastructure', '2025-06-01', { ordinal: 4, named: '2025-12-01' }),
+  work('gamma-b', 'infrastructure', '2025-03-01', { ordinal: 4 }),
+  work('delta', 'methodology', '2025-11-01', { ordinal: 6, named: '2026-06-01' }),
+  work('u1', 'personal-utilities', '2025-02-01'),
+  work('u3', 'personal-utilities', '2026-01-01'),
+  work('u2', 'personal-utilities', '2025-02-01'),
+  work('e2', 'writing', '2026-03-03'),
+  work('cap', 'writing', '2026-01-15', { ordinal: 8 }),
+  work('e1', 'writing', '2026-02-10'),
+  work('med', 'writing', '2026-03-01', { ordinal: 9 }),
+]);
+
+describe('buildEmergenceTimeline — ranked order (ho-08.9)', () => {
+  const t = buildEmergenceTimeline(ranked);
+  const rises = t.world.filter((b) => b.kind === 'rise');
+
+  it('raises ranked works in ordinal order, then unranked works by date', () => {
+    expect(rises.map((b) => b.ids)).toEqual([
+      ['alpha'],
+      ['beta'],
+      ['gamma-a', 'gamma-b'],
+      ['delta'],
+      ['u1', 'u2'],
+      ['u3'],
+    ]);
+  });
+
+  it('records the shared ordinal on ranked beats and null on date-ordered ones', () => {
+    expect(rises.map((b) => b.ordinal)).toEqual([1, 2, 4, 6, null, null]);
+  });
+
+  it('keeps the historical date on a ranked beat — the earliest conception among its works', () => {
+    expect(rises.map((b) => b.date)).toEqual([
+      '2025-09-01',
+      '2025-01-01',
+      '2025-03-01',
+      '2025-11-01',
+      '2025-02-01',
+      '2026-01-01',
+    ]);
+  });
+
+  it('leaves the archived floor out of the order whatever its ordinal, and skips unplotted works', () => {
+    expect(t.floorIds).toEqual(['old']);
+    const ids = [...t.world, ...t.writing].flatMap((b) => b.ids);
+    expect(ids).not.toContain('old');
+    expect(ids).not.toContain('unplotted');
+  });
+
+  it('founds ranked towns first, then the essays by date', () => {
+    expect(t.writing.map((b) => b.ids)).toEqual([['cap'], ['med'], ['e1'], ['e2']]);
+    expect(t.writing.map((b) => b.ordinal)).toEqual([8, 9, null, null]);
+    expect(t.writing[0].index).toBe(t.world.length);
+  });
+
+  it('numbers the whole sequence contiguously', () => {
+    const all = [...t.world, ...t.writing];
+    expect(all.map((b) => b.index)).toEqual(all.map((_, i) => i));
+  });
+});
+
+describe('buildEmergenceTimeline — rename pulses in a ranked world', () => {
+  const t = buildEmergenceTimeline(ranked);
+  const order = t.world.map((b) => `${b.kind}:${b.ids.join('+')}`);
+
+  it('never pulses a work before it has risen, even where its naming date falls earlier', () => {
+    // beta is named 2025-02-01, before alpha's 2025-09-01 conception — by date alone
+    // the pulse would open the world; it waits for beta's own rise.
+    expect(order.indexOf('pulse:beta')).toBe(order.indexOf('rise:beta') + 1);
+  });
+
+  it('slots a pulse before the first following rise dated after its naming', () => {
+    // gamma-a, named 2025-12-01: delta (2025-11-01) and u1+u2 (2025-02-01) are
+    // dated earlier and pass; u3 (2026-01-01) is the first rise dated after.
+    expect(order.indexOf('pulse:gamma-a')).toBe(order.indexOf('rise:u3') - 1);
+    expect(order.indexOf('rise:u1+u2')).toBeLessThan(order.indexOf('pulse:gamma-a'));
+  });
+
+  it('ends the world on a pulse named after every rise', () => {
+    expect(order[order.length - 1]).toBe('pulse:delta');
+    expect(t.world[t.world.length - 1].ordinal).toBe(null);
+  });
+
+  it('keeps pulses in naming-date order among themselves', () => {
+    // p-early is named after p-late, but its own rise comes first and the next rise
+    // (mid, 2025-07-01) is dated after its naming — without the date floor it
+    // would jump ahead of p-late's earlier pulse.
+    const tt = buildEmergenceTimeline(
+      catalog([
+        work('p-early', 'methodology', '2025-01-02', { ordinal: 1, named: '2025-06-01' }),
+        work('mid', 'methodology', '2025-07-01', { ordinal: 2 }),
+        work('p-late', 'methodology', '2025-01-01', { ordinal: 3, named: '2025-05-01' }),
+        work('end', 'methodology', '2025-12-01', { ordinal: 4 }),
+      ]),
+    );
+    expect(tt.world.map((b) => `${b.kind}:${b.ids.join('+')}`)).toEqual([
+      'rise:p-early',
+      'rise:mid',
+      'rise:p-late',
+      'pulse:p-late',
+      'pulse:p-early',
+      'rise:end',
+    ]);
+  });
+
+  it('shares one pulse beat for works named on the same day across different rise beats', () => {
+    const tt = buildEmergenceTimeline(
+      catalog([
+        work('pa', 'infrastructure', '2025-08-01', { ordinal: 5, named: '2026-03-21' }),
+        work('fo', 'infrastructure', '2025-08-01', { ordinal: 6, named: '2026-03-21' }),
+        work('after', 'methodology', '2026-04-09', { ordinal: 7 }),
+      ]),
+    );
+    expect(tt.world.map((b) => `${b.kind}:${b.ids.join('+')}`)).toEqual([
+      'rise:pa',
+      'rise:fo',
+      'pulse:pa+fo',
+      'rise:after',
+    ]);
+  });
+});
+
+describe('emergencePlan — the lake fills on the seam (ho-08.9)', () => {
+  it('keeps the lake dry while the world rises and fills it from the hold on', () => {
+    const steps = emergencePlan(buildEmergenceTimeline(ranked));
+    const holdAt = steps.findIndex((s) => s.kind === 'hold');
+    expect(holdAt).toBeGreaterThan(0);
+    expect(steps.slice(0, holdAt).every((s) => s.lake === false)).toBe(true);
+    expect(steps.slice(holdAt).every((s) => s.lake === true)).toBe(true);
+    // the lake stands before the first town is founded
+    expect(steps[holdAt].towns.size).toBe(0);
+  });
+
+  it('applies the same staging to the date-ordered catalog', () => {
+    const steps = emergencePlan(buildEmergenceTimeline(indexer));
+    expect(steps.map((s) => s.lake)).toEqual(steps.map((s) => s.kind === 'hold' || s.kind === 'arrive'));
+  });
+
+  it('fills the lake with the last rise when the catalog has no writing', () => {
+    const steps = emergencePlan(
+      buildEmergenceTimeline(
+        catalog([work('p', 'methodology', '2025-01-01', { ordinal: 1 }), work('q', 'methodology', '2025-02-01')]),
+      ),
+    );
+    expect(steps.map((s) => [s.kind, s.lake])).toEqual([
+      ['rise', false],
+      ['rise', true],
+    ]);
+  });
+
+  it('stands every town beside water when there is no world to rise', () => {
+    const steps = emergencePlan(buildEmergenceTimeline(catalog([work('t', 'writing', '2026-01-01')])));
+    expect(steps.map((s) => [s.kind, s.lake])).toEqual([['arrive', true]]);
+  });
+});
+
+describe('the snap target holds under the ranked order', () => {
+  it('reaches every peak, every town and the lake, and renders the static field', () => {
+    const steps = emergencePlan(buildEmergenceTimeline(ranked));
+    const last = finalStep(steps);
+    if (!last) throw new Error('expected a final step');
+    expect(last.lake).toBe(true);
+    expect([...last.towns].sort()).toEqual(['cap', 'e1', 'e2', 'med']);
+    const state = { themes: [], media: [], status: [] };
+    expect(computeField(ranked, state, 7, { emergenceScale: scaleFn(last) })).toEqual(
+      computeField(ranked, state, 7),
+    );
+  });
+});

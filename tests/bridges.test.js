@@ -9,6 +9,7 @@ import {
   ROUTE_CASING,
   CASING_RUN,
   casingFor,
+  casingMask,
   drawnRivers,
   drawnWet,
   deckBare,
@@ -594,11 +595,7 @@ describe('bridgesSvg', () => {
     expect(bridgesLayers([])).toEqual({ under: '', over: '' });
   });
 
-  it('piers stand clear of the landed road casing and are as thick as the width dial', () => {
-    // The landed road casing: (4.5 + 2 × roadClear 3) × 0.917 / 2 ≈ 4.8 px at strength 2.
-    expect(BRIDGE_DEFAULTS.bridgeOffset + BRIDGE_DEFAULTS.pierReach - 4.8).toBeGreaterThanOrEqual(
-      3,
-    );
+  it('piers are as thick as the width dial', () => {
     const pd = (/** @type {string} */ svg) =>
       /class="bridge-piers" d="([^"]+)"/.exec(svg)?.[1] ?? '';
     const xs = [
@@ -763,5 +760,125 @@ describe("the page's side (ho-08.8 integration)", () => {
     });
     expect(bridgesReadout(out)).toBe('bridges: 2 (1 river, 1 spans, 3 piers)');
     expect(bridgesReadout([])).toBe('bridges: 0 (0 river, 0 spans, 0 piers)');
+  });
+});
+
+/**
+ * The mark's measured width across its route (Andrew's ruling, 2026-12-10:
+ * "bridges are WAY too wide"). Read off the SVG the page draws, for a straight
+ * crossing along y = 50: how far the ink reaches either side of the route —
+ * every coordinate of the edges, wings and piers, plus half its stroke — and
+ * how far the paper does, the halo stroke round the same marks.
+ * @param {import('../src/bridges.js').Bridge[]} bridges @param {import('../src/bridges.js').BridgeMarkOpts} [opts]
+ */
+function across(bridges, opts) {
+  const { over } = bridgesLayers(bridges, opts);
+  let ink = 0;
+  let paper = 0;
+  for (const m of over.matchAll(
+    /<path class="(bridge-[a-z]+)" d="([^"]+)"[^>]*stroke-width="([\d.]+)"/g,
+  )) {
+    const half = Number(m[3]) / 2;
+    // Absolute points, and the relative wing ticks added to the point before them.
+    let y = 0;
+    for (const p of m[2].matchAll(/([MLl])(-?[\d.]+),(-?[\d.]+)/g)) {
+      y = p[1] === 'l' ? y + Number(p[3]) : Number(p[3]);
+      const reach = Math.abs(y - 50) + half;
+      if (m[1] === 'bridge-halo') paper = Math.max(paper, reach);
+      else ink = Math.max(ink, reach);
+    }
+  }
+  return { ink: 2 * ink, paper: 2 * paper };
+}
+
+describe('a slender mark (Andrew, 2026-12-10)', () => {
+  const road = findBridges([line('r', 0, 50, 160, 50)], { wet: band(30, 130) });
+  const trail = findBridges([line('t', 0, 50, 160, 50, { kind: 'trail' })], { wet: band(30, 130) });
+  const river = findBridges([line('v', 0, 50, 100, 50)], {
+    rivers: [
+      {
+        id: 'r',
+        pts: [
+          { x: 50, y: 0 },
+          { x: 50, y: 100 },
+        ],
+        spring: 1.2,
+        mouth: 1.05,
+      },
+    ],
+  });
+  // The ruled-too-wide mark, for the record: bridgeOffset 6.5, pierReach 3, pierWidth 1.8,
+  // bridgeWeight 0.45, a 1.2 px halo, wings 0.7 of the half-width.
+  const OLD = { bridgeWeight: 0.45, bridgeOffset: 6.5, pierReach: 3, pierWidth: 1.8 };
+  const old = (/** @type {typeof road} */ b) =>
+    across(b, {
+      weight: OLD.bridgeWeight,
+      offset: OLD.bridgeOffset,
+      pierReach: OLD.pierReach,
+      pierWidth: OLD.pierWidth,
+    });
+
+  it('a road span is about half as wide as the ruled-too-wide mark, ink and paper alike', () => {
+    const now = across(road);
+    // (By dial only: the old wings and halo were wider still — 19.9 ink, 22.3 with paper, measured.)
+    expect(old(road).ink).toBeGreaterThan(19);
+    expect(now.ink).toBeLessThanOrEqual(10);
+    expect(now.paper).toBeLessThanOrEqual(11.1);
+    expect(now.ink).toBeCloseTo(9.82, 1);
+    expect(now.paper).toBeCloseTo(11.02, 1);
+  });
+
+  it('a trail span likewise, and the river mark keeps its length', () => {
+    const now = across(trail);
+    expect(old(trail).ink).toBeGreaterThan(14);
+    expect(now.ink).toBeLessThanOrEqual(7.5);
+    expect(now.paper).toBeLessThanOrEqual(8.7);
+    expect(across(river).ink).toBeLessThanOrEqual(10);
+    expect(river[0].deckLength).toBeCloseTo(BRIDGE_DEFAULTS.riverDeck, 1);
+  });
+
+  it('still legible: a road deck edge stands clear of the road rails, a trail deck outside the trail halo', () => {
+    // A road's outer rail reaches (4.5 × 1) / 2 = 2.25 px at strength 3 (roadPathSvg); the edge's ink starts a px beyond.
+    expect(
+      BRIDGE_DEFAULTS.bridgeOffset - BRIDGE_DEFAULTS.bridgeWeight / 2 - 2.25,
+    ).toBeGreaterThanOrEqual(0.95);
+    expect(BRIDGE_DEFAULTS.bridgeOffset * TRAIL_OFFSET).toBeGreaterThan(ROUTE_CASING.trail);
+    // The spans and the pier interval are untouched: the piers stay 28 px apart, by map distance.
+    const xs = road[0].piers.map((p) => p.x);
+    expect(xs).toHaveLength(3);
+    for (let k = 1; k < xs.length; k++)
+      expect(xs[k] - xs[k - 1]).toBeCloseTo(BRIDGE_DEFAULTS.pierSpacing, 6);
+  });
+
+  it('casingMask: over a deck the casing gives way to the deck; nothing to mask without a deck', () => {
+    expect(casingMask([], { id: 'm' })).toBe('');
+    expect(casingMask([{ ...road[0], pts: [road[0].a] }], { id: 'm' })).toBe('');
+    const m = casingMask([...road, ...trail], { id: 'bridge-casing' });
+    expect(m).toMatch(/^<mask id="bridge-casing" maskUnits="userSpaceOnUse"/);
+    expect(m).toContain('<rect x="-10000" y="-10000" width="20000" height="20000" fill="#fff"/>');
+    const widths = (/** @type {string} */ colour) =>
+      [...m.matchAll(new RegExp(`stroke="${colour}" stroke-width="([\\d.]+)"`, 'g'))].map((x) =>
+        Number(x[1]),
+      );
+    // Cut: the casing and a px more, each side; keep: the deck between its edges.
+    expect(widths('#000')).toEqual([
+      2 * (ROUTE_CASING.road + 1),
+      Number(
+        (
+          2 *
+          (Math.max(BRIDGE_DEFAULTS.bridgeOffset * TRAIL_OFFSET, ROUTE_CASING.trail) + 1)
+        ).toFixed(2),
+      ),
+    ]);
+    expect(widths('#fff')).toEqual([
+      2 * BRIDGE_DEFAULTS.bridgeOffset,
+      Number((2 * BRIDGE_DEFAULTS.bridgeOffset * TRAIL_OFFSET).toFixed(2)),
+    ]);
+    // Dials: a wider deck than its casing cuts at the deck; casings and offsets pass through.
+    const wide = casingMask(road, { id: 'w', offset: 8, casing: { road: 2 } });
+    expect(wide).toContain('stroke="#000" stroke-width="18.00"');
+    expect(casingMask(trail, { id: 't', trailOffset: 1, casing: { trail: 3 } })).toContain(
+      'stroke="#000" stroke-width="8.00"',
+    );
   });
 });
