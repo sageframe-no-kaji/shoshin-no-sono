@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { LANDED_TUNERS, furnitureReserves, keyRect, roseRect, fieldOptsFor, townOptsFor } from '../src/landed.js';
 import { TOWN_DEFAULTS } from '../src/settlements.js';
 import { ARCHIPELAGO_DEFAULTS } from '../src/archipelago.js';
+import { BRIDGE_DEFAULTS } from '../src/bridges.js';
 
 describe('the landed plate (src/landed.js)', () => {
   it('reserves the cartouche, the face key and the wind rose at the landed scales', () => {
@@ -39,5 +40,10 @@ describe('the landed plate (src/landed.js)', () => {
 
   it('the archipelago\'s dials are the same numbers as ARCHIPELAGO_DEFAULTS — the two move together', () => {
     for (const [k, v] of Object.entries(ARCHIPELAGO_DEFAULTS)) expect(LANDED_TUNERS[k], k).toBe(v);
+  });
+
+  it('the bridge dials are the same numbers as BRIDGE_DEFAULTS — the two move together (ho-08.8)', () => {
+    for (const [k, v] of Object.entries(BRIDGE_DEFAULTS)) expect(LANDED_TUNERS[k], k).toBe(v);
+    expect(LANDED_TUNERS.bridges).toBe(1);
   });
 });

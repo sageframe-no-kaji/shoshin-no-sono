@@ -116,7 +116,7 @@ function nearestOnPolylines(x, y, lines) {
  * @param {{ x: number, y: number }[]} pts @param {number} passes
  * @returns {{ x: number, y: number }[]}
  */
-function chaikin(pts, passes) {
+export function chaikin(pts, passes) {
   let p = pts;
   for (let k = 0; k < passes; k++) {
     if (p.length < 3) return p;
@@ -375,6 +375,8 @@ export function roadPathSvg(d, strength = 1, clear = 1.25) {
  * @property {number} [tickHalf]    Rung half-length in px.
  * @property {number} [weight]      Single stroke weight — rail and rungs alike.
  * @property {number} [clear]       Cream clearing stroke width under the ladder (0 = uncased).
+ * @property {(x: number, y: number) => boolean} [bare] Where a rung is not drawn: true over a bridge's deck
+ *   (ho-08.8), where the deck's own marks say how the trail crosses. Absent = a rung everywhere.
  */
 const TRAIL_DEFAULTS = { tickSpacing: 9, tickHalf: 1.8, weight: 0.6, clear: 0 };
 
@@ -463,6 +465,10 @@ function railAndRungsSvg(pts, opts = {}) {
     while (along < seg) {
       const bx = ax + ux * along;
       const by = ay + uy * along;
+      if (o.bare?.(bx, by)) {
+        along += o.tickSpacing;
+        continue;
+      }
       rungs +=
         `M${(bx - nx * o.tickHalf).toFixed(1)},${(by - ny * o.tickHalf).toFixed(1)} ` +
         `L${(bx + nx * o.tickHalf).toFixed(1)},${(by + ny * o.tickHalf).toFixed(1)} `;
@@ -534,9 +540,18 @@ export function computeRoadRoutes(edges, hf, opts = {}) {
  * @returns {string}
  */
 export function roadsSvgFromRoutes(routes, opts = {}) {
-  return routes
-    .map((r) => roadPathSvg(pointsToPath(chaikin(r.pts, 3)), r.strength, opts.clear))
-    .join('');
+  return routes.map((r) => roadPathSvg(pointsToPath(roadDrawnPts(r)), r.strength, opts.clear)).join('');
+}
+
+/**
+ * The line a road is drawn along — its routed waypoints, Chaikin-smoothed the
+ * way roadsSvgFromRoutes draws them. Exposed so a bridge (ho-08.8) is found on
+ * the road as drawn, never on its unsmoothed route.
+ * @param {RoadRoute} route
+ * @returns {{ x: number, y: number }[]}
+ */
+export function roadDrawnPts(route) {
+  return chaikin(route.pts, 3);
 }
 
 /**

@@ -176,6 +176,16 @@ export const LANDED_TUNERS = Object.freeze({
   trailWeight: 0.7, // single stroke weight, rail and rungs alike
   trailTick: 2.2, // rung half-length in px
   trailClear: 1.6, // cream halo width — 0 is the session-5 uncased lock; >0 is the legibility dial
+  // ho-08.8 bridges — the same numbers as BRIDGE_DEFAULTS (src/bridges.js); tests/landed.test.js holds the two together
+  bridges: 1, // 0 draws no bridges — the routes cross the water as before
+  bridgeWeight: 0.45, // deck edge and wing line weight
+  bridgeOffset: 6.5, // deck half-width: the edges stand ~1.7 px outside a road's casing (roadClear 3); trails take 0.65 of it
+  pierSpacing: 28, // pier interval, px along the deck — about three deck widths (Andrew: far sparser than the plate)
+  pierReach: 3, // how far a support stands out from each deck edge
+  pierWidth: 1.8, // a support's thickness along the route
+  minSpan: 4, // a wet run shorter than this is not a span
+  bank: 3, // deck beyond the wet edge at each end
+  riverDeck: 12, // the shortest river bridge deck, px — a narrow river's bridge still reads at map scale
   cartoucheScale: 0.75, // session-8 cartouche, top-right corner (0 hides; corner selection parked; landed 2026-07-12)
   cartoucheBorder: 0.45, // hairline on the reserve edge — 0 is the unframed session-8 lock (open-water premise)
   cartoucheChop: 60, // chop edge length in cartouche-local px (0 hides; the seal signs large at right)

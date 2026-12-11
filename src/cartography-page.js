@@ -41,7 +41,8 @@ import { settlementSvg, settlementClearingSvg, townInkColor, monasteryInkColor }
 import { revealedBlocks } from './settlements.js';
 import { chipVocabulary } from './grid.js';
 import { buildEmergenceTimeline, emergencePlan, scaleFn } from './emergence.js';
-import { computeRoadRoutes, computeTrailRoutes, roadsSvgFromRoutes, trailsSvg } from './feature-map.js';
+import { computeRoadRoutes, computeTrailRoutes, roadsSvgFromRoutes, roadDrawnPts, trailsSvg } from './feature-map.js';
+import { findBridges, bridgesLayers, deckBare, drawnRivers, drawnWet, casingFor, bridgesReadout } from './bridges.js';
 import { waterSvg, coastlineOverlaySvg, lakesSvg } from './water-map.js';
 import { riversSvg } from './river-map.js';
 import { REGISTER } from './register.js';
@@ -599,6 +600,17 @@ const ROUTE_TUNER_SPECS = [
   { key: 'trailClear', label: 'trail clearing', min: 0, max: 6, step: 0.1, locked: true, tip: 'Cream halo around trails. 0 is the uncased session-5 lock; raise for legibility.' },
 ];
 
+/** Bridges (ho-08.8) — where a drawn road or trail crosses water from bank to bank. @type {TunerSpec[]} */
+const BRIDGE_TUNER_SPECS = [
+  { key: 'bridges', label: 'bridges (0 hides)', min: 0, max: 1, step: 1, tip: 'Draw a bridge wherever a road or trail crosses a river, a lake or the sea from bank to bank. 0 draws the routes over the water as before.' },
+  { key: 'bridgeWeight', label: 'deck line weight', min: 0.1, max: 1.5, step: 0.05, tip: 'Ink weight of the two deck edges and the wing ticks at the abutments.' },
+  { key: 'bridgeOffset', label: 'deck offset (half-width), px', min: 1, max: 10, step: 0.1, tip: 'How far each deck edge stands from the route. At 6.5 the edges stand about 1.7 px outside a road\'s casing, so a road bridge reads as wider than its road; trails take 0.65 of it.' },
+  { key: 'riverDeck', label: 'shortest river deck, px', min: 0, max: 30, step: 1, tip: 'A bridge over a narrow river is at least this long along its route, centred on the crossing, so it reads at the map\'s ordinary scale. Spans over a lake or the sea are as long as the water.' },
+  { key: 'pierSpacing', label: 'pier interval, px along the deck', min: 8, max: 80, step: 1, tip: 'Map distance between supports, measured along the deck — the spacing holds however the route is sampled. A crossing shorter than one interval is deck and wings only.' },
+  { key: 'pierReach', label: 'pier reach beyond the deck, px', min: 0, max: 8, step: 0.1, tip: 'How far each support stands out from each deck edge.' },
+  { key: 'pierWidth', label: 'pier thickness, px', min: 0.4, max: 4, step: 0.1, tip: 'A support\'s thickness along the route.' },
+];
+
 /** The archipelago (ho-08.3) — only a catalog with Endeavors works has one (the `catalog` switch). @type {TunerSpec[]} */
 const ARCHIPELAGO_TUNER_SPECS = [
   { key: 'islandScale', label: 'island scale', min: 0.05, max: 0.4, step: 0.01, tip: 'An island\'s footprint: the ordinary mountain radius × this. The chain stands in a strip of fixed size, so past what fits, all the islands are shrunk together and this dial stops growing them.' },
@@ -999,17 +1011,39 @@ const nameEl = (p) => {
 };
 
 /**
- * Roads and trails for the current field + towns. Edge assembly (Indexer
- * queries, road dedup, trail construction) is the Cartographer's job
- * (src/cartographer.js); src/feature-map.js renders the edges.
+ * The bridges of the last static render (ho-08.8): what the plate drew, for
+ * the readout and the inspection hook (window.shoshin.state().bridges).
+ * @type {import('./bridges.js').Bridge[]}
+ */
+let lastBridges = [];
+
+/** The bridges readout (ho-08.8): 'bridges: N (r river, s spans, p piers)'. */
+const renderBridgesOut = () => {
+  const el = document.getElementById('bridges-out');
+  if (el) el.textContent = tuners.bridges > 0 ? bridgesReadout(lastBridges) : 'bridges: off';
+};
+
+/**
+ * Roads and trails for the current field + towns, and their bridges (ho-08.8).
+ * Edge assembly (Indexer queries, road dedup, trail construction) is the
+ * Cartographer's job (src/cartographer.js); src/feature-map.js renders the
+ * edges. The bridges are found on the routes AS DRAWN (a road's smoothed
+ * line, a trail's routed one) over the water as drawn: the rivers when their
+ * ink is on, the lakes likewise, the sea below the drawn coast. Layers, bottom
+ * to top: the bridges' paper decks (over the water), the trails — bare of
+ * rungs on a deck — the roads, then the supports, deck edges and wings, so no
+ * road casing or trail halo paints over them. Writing off leaves no towns, so
+ * no roads or climbs and none of their bridges; hiking trails keep theirs.
+ * Sets `lastBridges`.
  * @param {import('./cartographer.js').CartographyField} field
  * @param {import('./cartographer.js').CartographyTown[]} towns
  * @returns {string}
  */
 const featuresSvg = (field, towns) => {
-  const floor = tuners.waveThreshold > 0 ? 0.02 * field.heightfield.max : undefined;
+  const hf = field.heightfield;
+  const floor = tuners.waveThreshold > 0 ? 0.02 * hf.max : undefined;
   const keepOuts = furnitureReserves();
-  const roadRoutes = computeRoadRoutes(computeRoadEdges(indexer, towns), field.heightfield, {
+  const roadRoutes = computeRoadRoutes(computeRoadEdges(indexer, towns), hf, {
     follow: tuners.roadFollow,
     floor,
     keepOuts,
@@ -1017,18 +1051,46 @@ const featuresSvg = (field, towns) => {
   // Trails draw FIRST and roads paint over them — roads eat trails; the trail
   // router also keeps a minimal separation from the road corridors, so a trail
   // may run alongside a road but never on it.
+  const trailEdges = computeTrailEdges(indexer, towns, field.peaks);
+  const trailOpts = {
+    follow: tuners.trailFollow,
+    switchback: tuners.trailSwitchback,
+    switchbackTight: tuners.trailSwitchTight,
+    weight: tuners.trailWeight,
+    tickHalf: tuners.trailTick,
+    clear: tuners.trailClear,
+    avoid: roadRoutes.map((r) => r.pts),
+    floor,
+    keepOuts,
+  };
+  const marks = { weight: tuners.bridgeWeight, offset: tuners.bridgeOffset, pierReach: tuners.pierReach, pierWidth: tuners.pierWidth };
+  lastBridges =
+    tuners.bridges > 0
+      ? findBridges(
+          [
+            ...roadRoutes.map((r) => ({ id: r.id, kind: /** @type {const} */ ('road'), pts: roadDrawnPts(r) })),
+            ...computeTrailRoutes(trailEdges, hf, trailOpts).map((r) => ({ id: r.id, kind: /** @type {const} */ ('trail'), pts: r.pts })),
+          ],
+          {
+            rivers: drawnRivers(field.water.rivers, { ink: tuners.rivers, spring: tuners.riverSpring, mouth: tuners.riverMouth }),
+            wet: drawnWet(field.water, hf, { lakes: tuners.rivers > 0, sea: tuners.waveThreshold > 0 }),
+          },
+          {
+            pierSpacing: tuners.pierSpacing,
+            minSpan: tuners.minSpan,
+            bank: tuners.bank,
+            riverDeck: tuners.riverDeck,
+            casing: casingFor({ roadClear: tuners.roadClear, trailClear: tuners.trailClear, trailWeight: tuners.trailWeight }),
+          },
+        )
+      : [];
+  const { under, over } = bridgesLayers(lastBridges, marks);
+  const bare = lastBridges.length > 0 ? deckBare(lastBridges, marks) : undefined;
   return (
-    trailsSvg(computeTrailEdges(indexer, towns, field.peaks), field.heightfield, {
-      follow: tuners.trailFollow,
-      switchback: tuners.trailSwitchback,
-      switchbackTight: tuners.trailSwitchTight,
-      weight: tuners.trailWeight,
-      tickHalf: tuners.trailTick,
-      clear: tuners.trailClear,
-      avoid: roadRoutes.map((r) => r.pts),
-      floor,
-      keepOuts,
-    }) + roadsSvgFromRoutes(roadRoutes, { clear: tuners.roadClear })
+    under +
+    trailsSvg(trailEdges, hf, { ...trailOpts, ...(bare ? { bare } : {}) }) +
+    roadsSvgFromRoutes(roadRoutes, { clear: tuners.roadClear }) +
+    over
   );
 };
 
@@ -1097,6 +1159,7 @@ const render = () => {
   renderIslandsOut(field);
   renderPairsOut(field, monasteries);
   renderSummitsOut(exceptions);
+  renderBridgesOut();
   seedOut.textContent = String(seed);
   pinned.textContent = gate.currentSeed() == null ? '(ephemeral — reload reseeds)' : '(pinned by ?seed)';
   renderChips();
@@ -1233,6 +1296,7 @@ const playWriting = (writeSteps, token, layers) => {
   // current NOW instead of waiting out the whole house-by-house build (it
   // used to sit empty for the duration on a first visit).
   renderRelief(field, allTowns, monasteries);
+  renderBridgesOut(); // the frozen terrain's bridges (featuresSvg above)
 
   /** @type {import('./cartographer.js').CartographyTown[]} */
   const built = [];
@@ -1394,6 +1458,7 @@ const TUNER_SECTIONS = [
   { title: 'coast & sea', specs: COAST_TUNER_SPECS },
   { title: 'waves', specs: WAVE_TUNER_SPECS },
   { title: 'roads & trails', specs: ROUTE_TUNER_SPECS },
+  { title: 'bridges (ho-08.8)', specs: BRIDGE_TUNER_SPECS },
   { title: 'furniture', specs: FURNITURE_TUNER_SPECS },
 ];
 

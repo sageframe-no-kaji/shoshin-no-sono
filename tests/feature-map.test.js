@@ -8,6 +8,8 @@ import {
   terrainRoutedPath,
   roadsSvg,
   trailsSvg,
+  roadDrawnPts,
+  roadsSvgFromRoutes,
 } from '../src/feature-map.js';
 
 // ── strHash ──────────────────────────────────────────────────────────────────
@@ -448,3 +450,29 @@ describe('switchbackPts — grade-earned zigzags (the ho-08 field question)', ()
   });
 });
 
+
+describe('trails over a bridge deck, and the road as drawn (ho-08.8)', () => {
+  /** A flat cell-4 field, 60 × 30. */
+  const flat = { field: new Float64Array(60 * 30).fill(1), cols: 60, rows: 30, cell: 4, width: 236, height: 116, max: 1 };
+  const edge = { from: { x: 20, y: 60 }, to: { x: 220, y: 60 }, id: 'a→b' };
+  /** @param {string} svg */
+  const rungCount = (svg) => (svg.match(/ L/g) ?? []).length;
+
+  it('draws no rung where the trail is bare, and every rung elsewhere', () => {
+    const all = trailsSvg([edge], flat, { follow: 0, switchback: 0 });
+    const bare = trailsSvg([edge], flat, { follow: 0, switchback: 0, bare: (x) => x > 100 && x < 140 });
+    expect(rungCount(bare)).toBeLessThan(rungCount(all));
+    const cut = rungCount(all) - rungCount(bare);
+    expect(cut).toBeGreaterThanOrEqual(3);
+    expect(cut).toBeLessThanOrEqual(6);
+  });
+
+  it('finds the road on the line it is drawn along', () => {
+    const route = { pts: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }], strength: 1, id: 'r' };
+    const drawn = roadDrawnPts(route);
+    expect(drawn[0]).toEqual({ x: 0, y: 0 });
+    expect(drawn[drawn.length - 1]).toEqual({ x: 100, y: 100 });
+    expect(drawn.length).toBeGreaterThan(3);
+    expect(roadsSvgFromRoutes([route])).toContain(`M0.0,0.0 L${drawn[1].x.toFixed(1)},${drawn[1].y.toFixed(1)}`);
+  });
+});
