@@ -228,8 +228,10 @@ trail the launch. Required path, in order: close ho-08 (§1) → the verso (§2)
 - [x] **Towns off the summits (ho-08.45).** Andrew accepted the lakeshore spacing on December 10. All 32 standard maps clear the summit cloister. The 48-map spacing check found no overlapping buildings.
 - [ ] **Land ho-08.7, 08.8 and 08.9 together.** The fixed lake and range
       colours, the slimmer bridges and the water-before-towns opening are on
-      local `labs` at `99711ff`. The joint review and Andrew’s visual ruling
-      precede the parent close. [Local inspection page](http://localhost:8788/design/samples/ho-08-finish/).
+      local `labs`. The independent review of `99711ff` returned six findings
+      and a copy correction. Opus repaired them at `8cedbbc`, and all 1,489
+      tests passed. Andrew’s visual ruling on bridge width precedes the parent
+      close. [Local inspection page](http://localhost:8788/design/samples/ho-08-finish/#bridges).
 - [x] **`paired_with` twin peaks.** Glassroom stands beside Satori. The two
       in-range pairs keep their range seats. Rangeless companion peaks follow
       the same seating rule. Gap landed at 0.65.
