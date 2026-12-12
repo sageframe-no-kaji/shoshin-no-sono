@@ -13,10 +13,47 @@ This file is the build's living cross-session memory: hot, mutable, and non-cano
 ---
 
 **STATE-SUMMARY**
-- **COMPLETED** — 2026-12-11. Closed the portfolio-classification assignment on `labs` (implementation `6d10972`, merge `a768735`). The importer reads Keisaku’s public type, theme and status assignments. The existing grid supports all three filters. The map keeps its theme controls. The local candidate and browser preview passed verification.
-- **NEXT** — Think on the overall navigation, with a full design review: panel layout, full screen, search and About placement, starting from the stated preference for map left and gazetteer right.
-- **ACTION ITEMS / BLOCKS** — BLOCKED: verso layout and navigation implementation awaits the design review. The draft ho orders the gazetteer by catalog group and the session-14 brief orders it by territory. Catalog cutover and publication remain separate decisions.
+- **COMPLETED** — 2026-12-12. Session 14 navigation Think closed. Decided: the map-left, column-right split; the windowshade column headed Five Roads In; five doors with their features; door replacing group; `featured` as the door feature; type and theme as filters; the cartouche header with the Sageframe seal; Spectral; and the scaling plan. Keisaku's groups-to-doors work has returned a verified export of 122 public works.
+- **NEXT** — Session 15, a Fable orchestrator, started from `ho-process/pre-work/session-14-portfolio-review/session-15-orchestrator-prompt.md`. Its order: Andrew's map-inclusion review and completion threshold; then the door-integration ho, built by Opus; then the design discussion from the Fable brief.
+- **ACTION ITEMS / BLOCKS** — BLOCKED: importing Keisaku's 122-work export waits on Andrew's review of what belongs on the map and at what level of completion. The column and Five Roads In interface waits on the design discussion. Shoshin's importer fails against the new export until the door ho lands; the live catalog is unaffected. `.keisaku.json` has an uncommitted regeneration from Keisaku that this session did not author.
 - **PROJECT LIFECYCLE** — dev
+
+## Session 14 navigation decisions
+
+The full record is `ho-process/pre-work/session-14-portfolio-review/decisions.md`. `ho-process/pre-work` is gitignored, so this section is the tracked summary.
+
+- **Layout.**
+  - The map is on the left and the column holds about 460 px on the right. The map is the half that flexes.
+  - The column is a windowshade headed Five Roads In: one road per door, then search, then one index sorted by door. Roads jump, they don't filter, and the column folds to one line, on the phone as well.
+- **Doors and their features.**
+  - Software: Pālana.
+  - Human/AI Collaboration: Shodō.
+  - Method: Ho System.
+  - Writing: Constructive Interference on Substack.
+  - Endeavors: Blueprint for Creativity.
+- **Classification.**
+  - The door replaces group in Keisaku, and Shoshin stops reading group.
+  - `featured` means the door feature. The highest-importance feature leads, and the rest head their door's section.
+  - Type and theme are the filters. Media is ignored.
+  - Writing-door works are drawn as towns.
+- **Look.**
+  - The cartouche is broken across the header: the Sageframe seal as a major mark on the left, the masthead on the right, and the tagline above the map.
+  - Spectral, with Noto Serif JP for the Japanese.
+  - Type and Theme filters sit at the foot of the map column, with a count line that becomes "N of M · Show all" when a filter is on.
+  - Index rows show type.
+  - Everything is typeset in the map's register: no cards.
+- **Scaling.** The 1280 × 800 composition is the reference, scaling proportionally between about 1100 and 1600 wide. Below that the column holds its minimum, and the phone has its own composition.
+- **Open,** for the Fable discussion. The order and framing are in `ho-process/pre-work/session-14-portfolio-review/fable-design-brief.md`.
+  1. Reading the map, which Andrew leads.
+  2. Labels at each scale.
+  3. What clicking a work's name does.
+  4. Roads in the column against roads on the map.
+  5. Where status appears.
+  6. How to read at column width.
+  7. Whether the map sheet should take its frame.
+  8. The phone composition.
+  9. The paper and the map's edge.
+- **Drawings:** the review canvas at https://claude.ai/artifact/EKvB3gwC5naqfzo9aLs6TM.
 
 ## Ho-08.5 classification handoff
 
