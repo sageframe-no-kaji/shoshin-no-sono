@@ -61,7 +61,7 @@ const BANDS = ['hamlet', 'village', 'town', 'city'];
 
 const real = JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 'utf8'));
 // The modelled plates model the cutover over the July catalog it was modelled against
-// (ho-08.55): on the imported catalog the model has nothing left to add.
+// (ho-08.55): the imported catalog already carries what the model adds.
 const july = JSON.parse(readFileSync(new URL('../tests/fixtures/catalog-2026-07.json', import.meta.url), 'utf8'));
 const catalogs = pinned
   ? [{ name: 'real', indexer: createIndexer(real) }]

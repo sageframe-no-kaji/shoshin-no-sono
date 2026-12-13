@@ -48,7 +48,7 @@ function fixture() {
   /** @type {any} */
   const overlay = {
     // The essay shares its producer id with the repo; the catalog keeps the repo on the bare id.
-    id_map: { 'old-essay': 'local-essay', 'essay/same-id': 'same-id-essay' }, source_kinds: { 'same-id': 'repo', private: 'repo' },
+    id_map: { 'old-essay': 'local-essay', 'essay/same-id': 'same-id-essay' }, source_kinds: { 'same-id': 'repo', private: 'repo', tool: 'repo', retired: 'repo', archived: 'essay', catalog: 'catalog' },
     new_works: [work('catalog'), work('unlisted')],
     patch: {
       tool: { hero: 'Editorial', themes: ['infrastructure'], type: ['site'], deployment: [], status_bucket: 'seed',
@@ -85,7 +85,7 @@ describe('classification at the catalog boundary', () => {
     expect(report.join('\n')).toContain('overrode stale overlay themes: tool');
     expect(report.join('\n')).toContain('unassigned: catalog/catalog');
     expect(report.join('\n')).toContain('cleared peak_of retired: tool (its anchor is not in the catalog)');
-    expect(report).toEqual(expect.arrayContaining(['dropped (not in the export): repo/private', 'dropped (not in the export): ?/retired']));
+    expect(report).toEqual(expect.arrayContaining(['dropped (not in the export): repo/private', 'dropped (not in the export): repo/retired']));
     expect(data.theme_vocabulary).toEqual(vocab.theme_vocabulary);
     expect(data.theme_labels).toEqual(vocab.theme_labels);
     expect(candidate().data.works).toEqual(data.works);

@@ -300,7 +300,8 @@ export function validateWorks(data) {
     if (w.ordinal != null && (!Number.isInteger(w.ordinal) || w.ordinal < 1)) {
       errors.push(`${id}: ordinal must be an integer >= 1 or null`);
     }
-    if (media.includes('writing') && !UNPUBLISHED.has(w.status) && !w.publication_date) {
+    // Published by its own status, or by its producer's (an essay whose local status lags): either needs its date.
+    if (media.includes('writing') && (!UNPUBLISHED.has(w.status) || w.source_status === 'published') && !w.publication_date) {
       errors.push(`${id}: published writing requires publication_date`);
     }
     if (!media.includes('software') && !media.includes('website') && w.tech_stack != null) {

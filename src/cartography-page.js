@@ -77,26 +77,10 @@ import {
   roseRect as landedRoseRect,
 } from './landed.js';
 
-// The tester's catalog switch (ho-08.3): the catalog as it stands, or the
-// catalog as the keisaku cutover is expected to leave it (the Interference
-// range, and the Endeavors works that stand as the archipelago), modelled in
-// memory by the same fixture the seed proofs run on. A tester convenience —
-// the choice lives in localStorage, never the URL, and the fixture is loaded
-// only when asked for. Gone at the cutover, when the works are in works.json.
-const MODEL_KEY = 'shoshin.tester.modelled.v1';
-const modelChoice = (() => {
-  try {
-    return window.localStorage.getItem(MODEL_KEY) ?? '0';
-  } catch {
-    return '0';
-  }
-})();
+// The catalog as it stands. The tester's catalog switch (ho-08.3), which modelled
+// the Keisaku cutover in memory, was retired at the cutover itself (ho-08.55).
 const catalogData = await loadWorks('./works.json');
-const indexer = createIndexer(
-  modelChoice === '0'
-    ? catalogData
-    : (await import('../tests/fixtures/modelled-catalog.js')).modelled(catalogData, { members: Number(modelChoice) }),
-);
+const indexer = createIndexer(catalogData);
 const gate = createGate(window, !!indexer.portfolio);
 /** The works that stand as islands when there is a sea (ho-08.3) — their names are set small. */
 const ISLAND_WORKS = new Set(indexer.familyMembers(ARCHIPELAGO).map((w) => w.id));
@@ -1572,8 +1556,7 @@ window.shoshin = {
   },
   phase: () => phase,
   // What this document loaded — cheap, no field computed: the seed and filter
-  // as the Gate holds them, the catalog choice it read at start (as it stands,
-  // '0', or the modelled member count), and the filter vocabulary the chips
+  // as the Gate holds them, and the filter vocabulary the chips
   // offer, from the Indexer. The inspection page waits on this to know a frame
   // shows what it asked for, instead of reading the frame's URL (review F5/F6).
   inputs: () => {
@@ -1583,7 +1566,6 @@ window.shoshin = {
       themes: [...state.themes],
       media: [...state.media],
       status: [...state.status],
-      catalog: modelChoice,
       members: ISLAND_WORKS.size,
       vocabulary: chipVocabulary(indexer),
     };
@@ -1900,21 +1882,6 @@ document.getElementById('togglePencilStyle')?.addEventListener('change', (ev) =>
   pencilStyle = ev.target instanceof HTMLInputElement ? ev.target.checked : false;
   staticRender();
 });
-
-// The catalog switch: store the choice and load the page again on it (the
-// Indexer is built once, at the top). A reload — the URL is not touched.
-const modelSelect = /** @type {HTMLSelectElement | null} */ (document.getElementById('modelCatalog'));
-if (modelSelect) {
-  modelSelect.value = modelChoice;
-  modelSelect.addEventListener('change', () => {
-    try {
-      window.localStorage.setItem(MODEL_KEY, modelSelect.value);
-    } catch {
-      /* storage unavailable — the switch cannot hold */
-    }
-    window.location.reload();
-  });
-}
 
 document.getElementById('toggleWriting')?.addEventListener('change', (ev) => {
   showWriting = ev.target instanceof HTMLInputElement ? ev.target.checked : true;

@@ -129,7 +129,8 @@ function orderPartition(entries, kind) {
       if (tier) tier.push(e);
       else ranks.set(rank, [e]);
     } else {
-      unranked.push({ date: e.work.conceived, kind, id: e.work.id, ord: e.ord });
+      // An archived work may carry no `conceived` (the validator allows it); its `created` stands in.
+      unranked.push({ date: e.work.conceived ?? e.work.created, kind, id: e.work.id, ord: e.ord });
     }
   }
   /** @type {EmergenceBeat[]} */
@@ -216,7 +217,9 @@ export function buildEmergenceTimeline(indexer) {
   const pulseEvents = [];
 
   works.forEach((w, ord) => {
-    if (isFloor(w)) {
+    // An archived writing Keisaku places on the map (`plot: true`) is a town
+    // and arrives like one (ho-08.55 review F5); the archived floor is otherwise unchanged.
+    if (isFloor(w) && !(w.plot === true && !isPeak(w))) {
       floorIds.push(w.id);
       return; // the ground — never an event, an ordinal notwithstanding
     }

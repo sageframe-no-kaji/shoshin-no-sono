@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { julyCatalog } from './fixtures/historical-map.js';
 import { createIndexer } from '../src/indexer.js';
 import {
@@ -25,25 +26,28 @@ vi.setConfig({ testTimeout: 120000 });
 // The July catalog (tests/fixtures/catalog-2026-07.json): every witness here was found on its terrain
 // and is held there (ho-08.55).
 const real = createIndexer(julyCatalog());
+/** The imported catalog (ho-08.55): the bridges are proven where its crossings now are. */
+const imported = createIndexer(JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 'utf8')));
 
 /**
  * The tester's bridges for one real plate.
  * @param {number} seed @param {string | null} theme @param {Record<string, number>} [dials]
+ * @param {ReturnType<typeof createIndexer>} [catalog] the July catalog unless named
  */
-function plate(seed, theme, dials = {}) {
+function plate(seed, theme, dials = {}, catalog = real) {
   const t = { ...LANDED_TUNERS, ...dials };
   const state = { themes: theme ? [theme] : [], media: [], status: [] };
-  const field = computeField(real, state, seed, townOptsFor(t));
-  const { towns } = computeSettlements(real, state, field, townOptsFor(t));
+  const field = computeField(catalog, state, seed, townOptsFor(t));
+  const { towns } = computeSettlements(catalog, state, field, townOptsFor(t));
   const hf = field.heightfield;
   const floor = t.waveThreshold > 0 ? 0.02 * hf.max : undefined;
   const keepOuts = furnitureReserves(t);
-  const roads = computeRoadRoutes(computeRoadEdges(real, towns), hf, {
+  const roads = computeRoadRoutes(computeRoadEdges(catalog, towns), hf, {
     follow: t.roadFollow,
     floor,
     keepOuts,
   });
-  const trails = computeTrailRoutes(computeTrailEdges(real, towns, field.peaks), hf, {
+  const trails = computeTrailRoutes(computeTrailEdges(catalog, towns, field.peaks), hf, {
     follow: t.trailFollow,
     switchback: t.trailSwitchback,
     switchbackTight: t.trailSwitchTight,
@@ -83,7 +87,7 @@ function plate(seed, theme, dials = {}) {
       }),
     },
   );
-  return { bridges, wet };
+  return { bridges, wet, field };
 }
 
 /** How near a deck's centreline comes to a point, px. @param {import('../src/bridges.js').Bridge} b @param {number} x @param {number} y */
@@ -202,5 +206,58 @@ describe("the gallery's three examples, unmoved (Andrew's slender-mark ruling, 2
         [339.95, 244.59],
       ],
     });
+  });
+});
+
+// ── the imported catalog (ho-08.55, review F6) ───────────────────────────────
+// The July witnesses above stay on the terrain they were found on. On the imported catalog the bridges
+// are proven on every standing seed, unfiltered and under Craft, and four crossings are witnessed where
+// they now stand: a river under a short deck, a trail over a lake on three piers, a road over a lake, and
+// a span over the sea (the imported map has sea spans; the July map had none at rest).
+describe('the imported catalog\'s bridges, across seeds (ho-08.55)', () => {
+  const SEEDS = [12345, 7, 2026, 1, 42, 99, 314, 5150];
+  const d = (/** @type {{x:number,y:number}} */ p, /** @type {{x:number,y:number}} */ q) => Math.hypot(p.x - q.x, p.y - q.y);
+
+  describe.each(SEEDS)('seed %i', (seed) => {
+    it.each([null, 'craft'])('under %s: the crossings are bridged, every pier stands in the water its span crosses, a pier interval apart', (theme) => {
+      const { bridges, wet } = plate(seed, theme, {}, imported);
+      expect(bridges.length, `no bridge at all (seed ${seed})`).toBeGreaterThan(0);
+      for (const b of bridges) {
+        for (const p of b.piers) expect(wet(p.x, p.y), `${b.id}: a pier at ${p.x},${p.y} (seed ${seed})`).toBe(b.water);
+        for (let i = 1; i < b.piers.length; i++) expect(d(b.piers[i], b.piers[i - 1]), `${b.id} (seed ${seed})`).toBeLessThanOrEqual(LANDED_TUNERS.pierSpacing + 0.5);
+        if (b.kind === 'river') expect(b.piers, `${b.id}: a river deck needs no pier (seed ${seed})`).toEqual([]);
+        expect(b.deckLength, b.id).toBeGreaterThanOrEqual(b.length);
+      }
+    });
+  });
+
+  /** @param {import('../src/bridges.js').Bridge | undefined} b */
+  const seen = (b) => b && ({
+    kind: b.kind,
+    water: b.water,
+    length: Number(b.length.toFixed(2)),
+    deckLength: Number(b.deckLength.toFixed(2)),
+    a: [Number(b.a.x.toFixed(2)), Number(b.a.y.toFixed(2))],
+    piers: b.piers.map((p) => [Number(p.x.toFixed(2)), Number(p.y.toFixed(2))]),
+  });
+  const find = (/** @type {number} */ seed, /** @type {string} */ id) => plate(seed, null, {}, imported).bridges.find((x) => x.id === id);
+
+  it('seed 12345, unfiltered: the Judgment at Scale–Glassroom trail over a river — 12 px deck, no pier', () => {
+    expect(seen(find(12345, 'judgment-at-scale→glassroom#0'))).toEqual({ kind: 'river', water: 'river', length: 1.6, deckLength: 12, a: [462.29, 412.17], piers: [] });
+  });
+
+  it('seed 314, unfiltered: the Three Hours–Ho System trail over a lake — three piers a pier interval apart', () => {
+    expect(seen(find(314, 'three-hours→ho-system#1'))).toEqual({
+      kind: 'span', water: 'lake', length: 99.61, deckLength: 105.61, a: [606.08, 388.18],
+      piers: [[588.53, 370.68], [564.95, 355.69], [538.81, 345.74]],
+    });
+  });
+
+  it('seed 5150, unfiltered: the road between The Empty Container and The Same Lever over a lake', () => {
+    expect(seen(find(5150, 'the-empty-container|the-same-lever#0'))).toEqual({ kind: 'span', water: 'lake', length: 23, deckLength: 29, a: [119.53, 439.02], piers: [] });
+  });
+
+  it('seed 314, unfiltered: the Ho System–Hōzō trail over the sea — one pier, in the painted sea', () => {
+    expect(seen(find(314, 'ho-system|hozo#0'))).toEqual({ kind: 'span', water: 'sea', length: 32.03, deckLength: 38.03, a: [764.26, 491.44], piers: [[749.6, 479.35]] });
   });
 });

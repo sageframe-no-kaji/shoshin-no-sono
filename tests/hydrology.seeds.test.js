@@ -864,9 +864,8 @@ describe.each(CATALOGS)('the water, proven across seeds — $name', ({ indexer }
   });
 });
 
-describe('the water at zero — the towns', () => {
-  const indexer = CATALOGS[0].indexer;
-
+// On the July catalog, where it was proven first, and on the imported catalog (ho-08.55 review F6).
+describe.each([CATALOGS[0], CATALOGS[2]])('the water at zero — the towns, $name', ({ indexer }) => {
   // With the master off the towns stand exactly where they stand today. (The
   // ground under them is proven identical on every seed above; the seats are
   // compared on the two seeds they always were.)
@@ -1110,12 +1109,13 @@ describe('the water under a filter and during the emergence', () => {
     }
   }
 
-  it('no water while any peak is still rising; the water arrives when the last one stands', () => {
+  // On the July catalog and on the imported one (ho-08.55 review F6): six essays argue for a peak in each.
+  it.each([CATALOGS[0], CATALOGS[2]])('$name: no water while any peak is still rising; the water arrives when the last one stands', ({ indexer: idx }) => {
     const opts = { ...LANDED, ...PROOF_DIALS };
-    const rising = computeField(indexer, NEUTRAL, 7, { ...opts, emergenceScale: (id) => (id === 'kanyo' ? 0.5 : 1) });
+    const rising = computeField(idx, NEUTRAL, 7, { ...opts, emergenceScale: (id) => (id === 'kanyo' ? 0.5 : 1) });
     expect(rising.water.rivers).toEqual([]);
     expect(rising.water.bodies).toEqual([]);
-    const risen = computeField(indexer, NEUTRAL, 7, { ...opts, emergenceScale: () => 1 });
+    const risen = computeField(idx, NEUTRAL, 7, { ...opts, emergenceScale: () => 1 });
     expect(risen.water.rivers.filter((r) => r.kind === 'river')).toHaveLength(6);
   }, 30000);
 });

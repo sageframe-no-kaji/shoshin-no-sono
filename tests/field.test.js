@@ -204,6 +204,13 @@ describe('applySeaDatum — the refMax reference (range pass)', () => {
     expect(byMax.max).toBeCloseTo(mk().max * 0.5, 5);
     expect(byRef.max).toBeCloseTo(mk().max - 2, 5);
   });
+
+  it('keeps ground finite with no risen summit, where the coast band has no width (ho-08.55 review F10)', () => {
+    const hf = buildHeightfield([{ id: 'a', importance: 8, amplitude: 8, x: 500, y: 300 }], 5, { noiseWeight: 0 });
+    hf.field.fill(0, 0, 50); // ground sunk to exactly the datum, as the archipelago sinks it
+    const out = applySeaDatum(hf, 0.3, { refMax: 0, ruggedness: 0.5, seed: 7 });
+    expect(out.field.every(Number.isFinite)).toBe(true);
+  });
 });
 
 describe('heightAt — peak composition (blendExp, the range-pass re-land)', () => {

@@ -12,6 +12,7 @@ import {
   createCartographer,
   TOWN_DOOR,
   sampled,
+  isPublished,
   CAPITAL,
 } from '../src/cartographer.js';
 import { isWet, nearStandingWater } from '../src/hydrology.js';
@@ -540,7 +541,7 @@ describe('computeTowns — the capital and the towns (ho-08.2)', () => {
   /** @param {string} id @param {number} importance @returns {any} */
   const peak = (id, importance) => ({ id, name: id, door: 'tools', status_bucket: 'production-published', importance, themes: [], media: ['software'], status: 'shipped', sort_order_within_door: 1, relationships: [] });
   /** @param {string} id @param {string | null} outlet @param {any[]} [relationships] @returns {any} */
-  const essay = (id, outlet, relationships = []) => ({ id, name: id, door: 'writing', status_bucket: 'production-published', importance: 3, themes: [], media: ['writing'], status: 'published', sort_order_within_door: 1, outlet, relationships });
+  const essay = (id, outlet, relationships = []) => ({ id, name: id, door: 'writing', status_bucket: 'production-published', importance: 3, themes: [], media: ['writing'], status: 'published', publication_date: '2026-01-01', sort_order_within_door: 1, outlet, relationships });
   const doc = (/** @type {string} */ target, strength = 3) => ({ target, type: 'documents', strength });
   /** @param {any[]} writings @returns {any} */
   const catalog = (writings) => ({
@@ -575,6 +576,18 @@ describe('computeTowns — the capital and the towns (ho-08.2)', () => {
     expect(town(CAPITAL).level).toBe(3);
     expect(town('medium-outlet').weight).toBeCloseTo(Math.log(3));
     expect(town('medium-outlet').level).toBe(1);
+  });
+
+  it('a venue counts what it has published, whatever the map draws: placement off still counts, a placed draft does not (ho-08.55 review F9)', () => {
+    const hidden = { ...essay('hidden-published', SUBSTACK), plot: false };
+    const draft = { ...essay('placed-draft', SUBSTACK), status: 'in-development', publication_date: null, status_bucket: 'in-development', plot: true };
+    const ix = createIndexer(catalog([...base, hidden, draft]));
+    const f = computeField(ix, empty, 42);
+    const capital = town(CAPITAL, computeTowns(ix, empty, f));
+    expect(capital.weight).toBeCloseTo(Math.log(7)); // the five, and the hidden published essay
+    expect(isPublished(/** @type {any} */ (hidden))).toBe(true);
+    expect(isPublished(/** @type {any} */ (draft))).toBe(false);
+    expect(isPublished(/** @type {any} */ ({ ...essay('undated', SUBSTACK), publication_date: null }))).toBe(false);
   });
 
   it('essays with a venue and nothing they write about live in the capital, as its boroughs, solid', () => {

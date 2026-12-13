@@ -171,6 +171,17 @@ export const sampled = (work) => {
   return DRAWN_BUCKETS[work.door === TOWN_DOOR ? TOWN_DOOR : 'other'].includes(work.status_bucket);
 };
 
+/** Statuses of a work not yet published (the validator's list). */
+const UNPUBLISHED = new Set(['in-development', 'scaffolded', 'near-publication']);
+
+/**
+ * Whether a writing is published: a published status and a publication date.
+ * What a venue is sized by (ho-08.2); independent of whether it is drawn.
+ * @param {Work} work
+ * @returns {boolean}
+ */
+export const isPublished = (work) => !UNPUBLISHED.has(work.status) && work.publication_date != null;
+
 /** Peak works the recto samples (the completion rule's). @param {Indexer} indexer @returns {Work[]} */
 export function peakWorks(indexer) {
   return indexer.works().filter((w) => isPeak(w) && sampled(w));
@@ -1243,8 +1254,9 @@ function besideSeats(center, n, dist, minSep, away, phase, ok) {
  * the abstract and deforms it to the slope. ho-08.2 adds, in this order:
  *
  * 1. The capital (CAPITAL) seats on the lake shore under LAKE_ANCHOR and is
- *    sized — like any venue — by what it publishes on the map: ln(1 + the
- *    venue's works the completion rule draws; ho-08.55).
+ *    sized — like any venue — by what it publishes: ln(1 + the essays it has
+ *    published). A draft carried by the venue is not a publication; whether a
+ *    work is drawn is `sampled`'s and plays no part (ho-08.55 review F9).
  * 2. An essay that argues for a peak and documents nothing seats on the bank
  *    of its own river.
  * 3. A venue that is not the capital, and an essay with no venue and no
@@ -1429,11 +1441,11 @@ export function computeSettlements(indexer, state, field, opts = {}) {
   /** The ho-07 rule. @param {import('./settlements.js').Anchor[]} anchors */
   const anchored = (anchors) => settle(seatDownhill(townSeat(anchors, centroid, opts), hf, o.footOffset, floor));
 
-  /** A venue's publications on the map: an essay the completion rule leaves off is not counted (ho-08.55). @param {string} id */
-  const drawnVenueWorks = (id) => indexer.venueWorks(id).filter(sampled);
+  /** The essays a venue has published (ho-08.2), drafts excluded (ho-08.55 review F9). @param {string} id */
+  const publishedBy = (id) => indexer.venueWorks(id).filter(isPublished);
   /** @param {Work} w what the town is sized by */
   const weightOf = (w) => {
-    const published = drawnVenueWorks(w.id).length;
+    const published = publishedBy(w.id).length;
     return published > 0 ? Math.log(1 + published) : indexer.settlementWeight(w.id);
   };
 
@@ -1479,7 +1491,7 @@ export function computeSettlements(indexer, state, field, opts = {}) {
       seats.set(w.id, onBank ?? settle(bankPoint(line, o.riverSeat * lineLength(line), 0, 1)));
     } else if (indexer.getOutgoing(w.id).some((e) => peakPos.has(e.target))) {
       later.push(w); // leans on any edge to a peak (the ho-07 fallback)
-    } else if (capital && drawnVenueWorks(w.id).length === 0 && isTown.has(indexer.venue(w.id) ?? '')) {
+    } else if (capital && publishedBy(w.id).length === 0 && isTown.has(indexer.venue(w.id) ?? '')) {
       residents.push(w);
     } else if (capital) {
       beside.push(w);

@@ -19,7 +19,6 @@ interface Window {
       themes: string[];
       media: string[];
       status: string[];
-      catalog: string;
       members: number;
       vocabulary: { themes: string[]; media: string[]; status: string[] };
     };

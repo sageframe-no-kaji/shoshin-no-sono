@@ -386,7 +386,7 @@ const miniPublic = () => ({
 /** @returns {any} */
 const miniOverlay = () => ({
   id_map: { 'essay/shared': 'shared-essay' },
-  source_kinds: { kept: 'repo', sub: 'repo', gone: 'repo', 'essay-local': 'essay' },
+  source_kinds: { kept: 'repo', sub: 'repo', gone: 'repo', 'essay-local': 'essay', 'from-overlay': 'catalog' },
   patch: {
     kept: { name: 'Kept, renamed', importance: 3, group: 'stale' },
     'no-such-work': { importance: 1 },
@@ -431,19 +431,52 @@ describe('buildWorksNext — membership', () => {
     expect(work(data, 'shared').source_kind).toBe('repo'); // matched by kind: the repo record, not the essay
   });
 
-  it('drops a local work whose kind the export holds under another kind', () => {
+  it('stops when another producer\'s record resolves to a published catalog id, naming both (review F1)', () => {
     const local = miniLocal();
     local.works[0].source_kind = 'essay';
-    const { report } = buildWorksNext(local, miniPublic(), miniOverlay(), { date: DATE });
-    expect(report).toContain('dropped (not in the export): essay/kept');
+    expect(() => buildWorksNext(local, miniPublic(), miniOverlay(), { date: DATE }))
+      .toThrow(/catalog id kept belongs to essay\/kept in works\.json, but the export's repo\/kept resolves to it/);
   });
 
-  it('matches a local work of unknown kind by id alone', () => {
+  it('stops on a work of unknown kind rather than matching it by id alone (review F1)', () => {
     const overlay = miniOverlay();
     delete overlay.source_kinds;
+    expect(() => buildWorksNext(miniLocal(), miniPublic(), overlay, { date: DATE })).toThrow(/belongs to \?\/kept/);
+  });
+
+  it('on a repeat import, keeps a work only for its own producer id: an alias cannot hand it to a newcomer (review F1)', () => {
+    const local = miniLocal();
+    local.works[0].source_id = 'kept';
+    const pub = miniPublic();
+    pub.works[0] = { ...pub.works[0], id: 'kept-renamed-upstream', name: 'A different essay' };
+    const overlay = { ...miniOverlay(), id_map: { ...miniOverlay().id_map, 'kept-renamed-upstream': 'kept' } };
+    expect(() => buildWorksNext(local, pub, overlay, { date: DATE }))
+      .toThrow(/catalog id kept belongs to repo\/kept in works\.json, but the export's repo\/kept-renamed-upstream resolves to it/);
+  });
+
+  it('on a first import, accepts the legacy producer id a plain alias records', () => {
+    const pub = miniPublic();
+    pub.works[0] = { ...pub.works[0], id: 'kept-legacy-id' };
+    const overlay = { ...miniOverlay(), id_map: { ...miniOverlay().id_map, 'kept-legacy-id': 'kept' } };
+    const { data } = buildWorksNext(miniLocal(), pub, overlay, { date: DATE });
+    expect(work(data, 'kept')).toMatchObject({ name: 'Kept, renamed', source_id: 'kept-legacy-id', color: '#123456' });
+  });
+
+  it('stops when an alias moves a published work to a new catalog id', () => {
+    const local = miniLocal();
+    local.works[0].source_id = 'kept';
+    const overlay = { ...miniOverlay(), id_map: { ...miniOverlay().id_map, 'repo/kept': 'kept-moved' } };
+    expect(() => buildWorksNext(local, miniPublic(), overlay, { date: DATE }))
+      .toThrow(/repo\/kept is in the export, but an alias now gives it the catalog id kept-moved in place of kept/);
+  });
+
+  it('does not take an overlay-authored work as the base for a different producer', () => {
+    const overlay = miniOverlay();
+    overlay.new_works[0].source_kind = 'essay';
     const { data, report } = buildWorksNext(miniLocal(), miniPublic(), overlay, { date: DATE });
-    expect(work(data, 'kept')).toBeDefined();
-    expect(report).toContain('dropped (not in the export): ?/gone');
+    expect(report).toContain('overlay-authored from-overlay is not catalog/from-overlay: not used');
+    expect(report).toContain('scaffolded: catalog/from-overlay');
+    expect(work(data, 'from-overlay').conceived).not.toBe('2026-01-15');
   });
 
   it('scaffolds a record Shoshin has never seen, under its kind-qualified alias where it has one', () => {
@@ -554,6 +587,85 @@ describe('buildWorksNext — classification is Keisaku\'s', () => {
     pub.works[1].family = 'range';
     expect(buildWorksNext(local, pub, miniOverlay(), { date: DATE }).report)
       .toContain('cleared peak_of gone: sub (its anchor is not in the catalog)');
+  });
+});
+
+describe('buildWorksNext — references (review F2, F3)', () => {
+  /** The miniature export with an essay and a repo sharing `twin`, and references to it. @returns {any} */
+  const withTwins = () => {
+    const pub = miniPublic();
+    pub.works.push(
+      { id: 'twin', name: 'Twin repo', source_kind: 'repo', media: ['software'], status: 'shipped', door: 'software', family: null },
+      { id: 'twin', name: 'Twin essay', source_kind: 'essay', media: ['writing'], status: 'published', door: 'writing', family: 'fresh-range', publication_date: '2026-01-01' },
+    );
+    pub.works[5].relationships = [
+      { target: 'twin', type: 'validates', articulated_in: 'twin' },
+      { target: 'legacy-kept', type: 'companion_to' },
+    ];
+    pub.families[1].peak_id = 'twin';
+    const overlay = miniOverlay();
+    overlay.id_map = { ...overlay.id_map, 'essay/twin': 'twin-essay', 'legacy-kept': 'kept' };
+    return { pub, overlay };
+  };
+
+  it('resolves an articulating essay to the writing, a summit to the range\'s member, and an edge to the record that kept the bare id', () => {
+    const { pub, overlay } = withTwins();
+    const { data } = buildWorksNext(miniLocal(), pub, overlay, { date: DATE });
+    expect(work(data, 'brand-new').relationships).toEqual([
+      { target: 'twin', type: 'validates', strength: null, articulated_in: 'twin-essay', note: null },
+      { target: 'kept', type: 'companion_to', strength: null, articulated_in: null, note: null },
+    ]);
+    expect(data.families.find((/** @type {any} */ f) => f.id === 'fresh-range').peak_id).toBe('twin-essay');
+  });
+
+  it('stops on a reference that two records could mean when no alias settles it', () => {
+    const { pub, overlay } = withTwins();
+    overlay.id_map['repo/twin'] = 'twin-repo';
+    expect(() => buildWorksNext(miniLocal(), pub, overlay, { date: DATE }))
+      .toThrow(/The reference twin \(an edge of repo\/brand-new\) can mean repo\/twin as twin-repo or essay\/twin as twin-essay/);
+  });
+
+  it('drops an edge whose target left, and clears an annotation whose essay left or is not a writing, naming each', () => {
+    const local = miniLocal();
+    local.works[0].relationships = [
+      { target: 'gone', type: 'validates', strength: null, articulated_in: null, note: null },
+      { target: 'sub', type: 'validates', strength: null, articulated_in: 'gone', note: null },
+      { target: 'shared', type: 'validates', strength: null, articulated_in: 'sub', note: null },
+    ];
+    const { data, report } = buildWorksNext(local, miniPublic(), miniOverlay(), { date: DATE });
+    expect(work(data, 'kept').relationships).toEqual([
+      { target: 'sub', type: 'validates', strength: null, articulated_in: null, note: null },
+      { target: 'shared', type: 'validates', strength: null, articulated_in: null, note: null },
+    ]);
+    expect(report).toContain('dropped edge (target not in the catalog): kept -> gone (validates)');
+    expect(report).toContain('cleared articulated_in gone (not in the catalog): kept -> sub (validates)');
+    expect(report).toContain('cleared articulated_in sub (not a writing): kept -> shared (validates)');
+  });
+
+  it('clears a range summit that is not in the catalog or not a member of the range', () => {
+    const pub = miniPublic();
+    pub.families[1].peak_id = 'nowhere';
+    pub.families[0].peak_id = 'brand-new';
+    const { data, report } = buildWorksNext(miniLocal(), pub, miniOverlay(), { date: DATE });
+    expect(data.families.map((/** @type {any} */ f) => f.peak_id)).toEqual([null, null]);
+    expect(report).toContain('cleared the summit of fresh-range: nowhere is not in the catalog');
+    expect(report).toContain('cleared the summit of range: brand-new is not a member');
+  });
+});
+
+describe('buildWorksNext — a draft the producer has published (review F4)', () => {
+  it('takes the producer\'s status and its publication date', () => {
+    const local = miniLocal();
+    Object.assign(local.works[4], { status: 'in-development', publication_date: null });
+    const pub = miniPublic();
+    Object.assign(pub.works[4], { status: 'published', status_bucket: 'production-published', publication_date: '2026-12-13' });
+    const { data, report } = buildWorksNext(local, pub, miniOverlay(), { date: DATE });
+    expect(work(data, 'essay-local')).toMatchObject({ status: 'published', publication_date: '2026-12-13' });
+    expect(work(data, 'essay-local')).not.toHaveProperty('source_status');
+    expect(report).toContain('published since the last import: essay/essay-local (2026-12-13)');
+    delete pub.works[4].publication_date;
+    expect(buildWorksNext(local, pub, miniOverlay(), { date: DATE }).report)
+      .toContain('published since the last import: essay/essay-local (no date)');
   });
 });
 

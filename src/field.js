@@ -436,7 +436,11 @@ export function applySeaDatum(hf, fraction, opts = {}) {
     for (let i = 0; i < cols; i++) {
       const k = j * cols + i;
       let v = hf.field[k] - sl;
-      if (noise) {
+      // With no risen summit (the emergence's floor frame) the coast band has no
+      // width, and ground sunk to exactly the datum would read 0/0. The band's
+      // noise is zero there in any case (its amplitude scales with the datum),
+      // so it is skipped: finite ground, and no field at rest changes (ho-08.55 review F10).
+      if (noise && w > 0) {
         const env = Math.exp(-(v * v) / (2 * w * w));
         v += amp * noise(i / (cols - 1), j / (rows - 1)) * env;
       }

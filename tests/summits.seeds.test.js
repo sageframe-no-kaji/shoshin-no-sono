@@ -49,20 +49,32 @@ const dist = (/** @type {{x:number,y:number}} */ a, /** @type {{x:number,y:numbe
 /** A building's drawn reach: the circle round its footprint at the page's size, with its clearing. @param {import('../src/settlements.js').Block} b */
 const reachOf = (b) => (Math.hypot(b.w, b.h) * LANDED_TUNERS.townBlockScale) / 2 + LANDED_TUNERS.townClear;
 /**
- * Held at ho-08.55 (Decision 4): on these plates of the imported catalog the towns are not apart as drawn.
- * Found by this proof on 2026-12-13, with the first assertion each plate fails; not repaired here — the
- * case is skipped by name and waits for the practitioner's ruling.
- * @type {Map<string, string>}
+ * Held at ho-08.55 (Decision 4): on these plates of the imported catalog some towns are not apart as
+ * drawn. Each hold names only what fails — the town pairs drawn under a paper's width apart and the
+ * towns whose houses were left out as crowded — found by this proof and the independent review on
+ * 2026-12-13. Every other pair and town on these plates is still checked. Not repaired here; the
+ * named cases wait for the practitioner's ruling.
+ * @type {Map<string, { pairs: [string, string][], crowded: string[] }>}
  */
 const HELD_APART = new Map([
-  ['imported seed 7, no filter', 'judgment-at-scale and everybody-is-making-out-with-ai-in-the-back-of-the-bus are drawn 0.000 px apart'],
-  ['imported seed 7, craft', 'three-hours and everybody-is-making-out-with-ai-in-the-back-of-the-bus are drawn 0.307 px apart'],
-  ['imported seed 1, no filter', 'falcon-cameras: 7 houses left out as crowded (expected 0)'],
-  ['imported seed 1, craft', 'falcon-cameras: 17 houses left out as crowded (expected 0)'],
-  ['imported seed 314, no filter', 'falcon-cameras: 16 houses left out as crowded (expected 0)'],
-  ['imported seed 314, craft', 'falcon-cameras: 19 houses left out as crowded (expected 0)'],
-  ['imported seed 12345, craft', 'constructive-interference: 2 houses left out as crowded (expected 0)'],
+  ['imported seed 12345, craft', { pairs: [], crowded: ['constructive-interference', 'pink-teaming-how-the-page-reads'] }],
+  ['imported seed 7, no filter', {
+    pairs: [
+      ['everybody-is-making-out-with-ai-in-the-back-of-the-bus', 'judgment-at-scale'],
+      ['judgment-at-scale', 'the-notebook-remembers'],
+      ['constructive-interference', 'everybody-is-lying'],
+      ['you-don-t-see-yourself-in-a-lathe', 'your-machines-are-not-strangers'],
+    ],
+    crowded: ['falcon-cameras', 'judgment-at-scale', 'constructive-interference'],
+  }],
+  ['imported seed 7, craft', { pairs: [['everybody-is-making-out-with-ai-in-the-back-of-the-bus', 'three-hours']], crowded: ['three-hours', 'judgment-at-scale'] }],
+  ['imported seed 1, no filter', { pairs: [], crowded: ['falcon-cameras', 'constructive-interference'] }],
+  ['imported seed 1, craft', { pairs: [], crowded: ['falcon-cameras', 'three-hours', 'medium-outlet'] }],
+  ['imported seed 314, no filter', { pairs: [], crowded: ['falcon-cameras', 'constructive-interference'] }],
+  ['imported seed 314, craft', { pairs: [], crowded: ['falcon-cameras', 'constructive-interference'] }],
 ]);
+/** @param {[string, string][]} pairs @param {string} a @param {string} b */
+const heldPair = (pairs, a, b) => pairs.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
 
 describe('the dials', () => {
   it('the cloister\'s corner is inside the summit clearance, so no town can crowd it', () => {
@@ -99,27 +111,51 @@ describe.each(PLATES)('towns off the summits — $name seed $seed, $state.themes
   // Towns apart, as drawn (the practitioner's look, 2026-12-10): every building as the page writes it — the
   // seat to 0.1 px, the building's place, size and angle to 0.01 — keeps 1 px of paper off every other town's,
   // and no building is drawn on another of its own settlement.
-  const held = HELD_APART.get(tag);
-  (held ? it.skip : it)(held ? `HELD at ho-08.55 — ${held}` : 'no building is drawn on another: a paper\'s width between towns, none overlapping within one', () => {
+  const held = HELD_APART.get(tag) ?? { pairs: [], crowded: [] };
+  /** Every drawn building as the page writes it. */
+  const drawnBuildings = () => {
     const r1 = (/** @type {number} */ v) => Math.round(v * 10) / 10;
     const r2 = (/** @type {number} */ v) => Math.round(v * 100) / 100;
     const s = LANDED_TUNERS.townBlockScale;
-    const drawn = towns.flatMap((t) =>
+    return towns.flatMap((t) =>
       t.blocks.map((b) => ({ town: t.town, id: t.id, b: { x: r1(t.seat.x) + r2(b.x), y: r1(t.seat.y) + r2(b.y), w: r2(b.w * s), h: r2(b.h * s), a: r2(b.a || 0) } })),
     );
+  };
+  /** The least drawn gap between two writings' buildings. @param {string} a @param {string} b */
+  const gapBetween = (a, b) => {
+    const drawn = drawnBuildings();
+    let least = Infinity;
+    for (const A of drawn.filter((d) => d.id === a)) for (const B of drawn.filter((d) => d.id === b)) least = Math.min(least, drawnGap(A.b, B.b, 1));
+    return least;
+  };
+
+  it('no building is drawn on another: a paper\'s width between towns, none overlapping within one', () => {
+    const drawn = drawnBuildings();
     for (let i = 0; i < drawn.length; i++) {
       for (let j = i + 1; j < drawn.length; j++) {
         const A = drawn[i];
         const B = drawn[j];
         if (dist(A.b, B.b) > (Math.hypot(A.b.w, A.b.h) + Math.hypot(B.b.w, B.b.h)) / 2 + 1) continue;
         const gap = drawnGap(A.b, B.b, 1);
-        if (A.town !== B.town && gap < 1) expect.fail(`${A.id} and ${B.id} are drawn ${gap.toFixed(3)} px apart (${tag})`);
+        if (A.town !== B.town && gap < 1 && !heldPair(held.pairs, A.id, B.id)) expect.fail(`${A.id} and ${B.id} are drawn ${gap.toFixed(3)} px apart (${tag})`);
         if (A.town === B.town && gap === 0) expect.fail(`${A.id} and ${B.id} are drawn on one another (${tag})`);
       }
     }
     // Room is found by moving towns: no house is left out for another town's sake on these plates.
-    for (const e of exceptions.filter((x) => x.kind === 'crowded')) expect(e.count, `${e.town} (${tag})`).toBe(0);
+    for (const e of exceptions.filter((x) => x.kind === 'crowded' && !held.crowded.includes(x.town))) expect(e.count, `${e.town} (${tag})`).toBe(0);
   });
+
+  // The held cases, by name (ho-08.55, Decision 4). Run, these fail.
+  for (const [a, b] of held.pairs) {
+    it.skip(`HELD at ho-08.55 — ${a} and ${b} drawn under a paper's width apart`, () => {
+      expect(gapBetween(a, b)).toBeGreaterThanOrEqual(1);
+    });
+  }
+  for (const town of held.crowded) {
+    it.skip(`HELD at ho-08.55 — ${town}: houses left out as crowded`, () => {
+      for (const e of exceptions.filter((x) => x.kind === 'crowded' && x.town === town)) expect(e.count).toBe(0);
+    });
+  }
 
   it('no cloister is crowded', () => {
     expect(monasteries.map((m) => m.id)).toEqual([...MONASTERIES]);

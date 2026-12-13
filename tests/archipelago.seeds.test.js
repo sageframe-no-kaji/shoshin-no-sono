@@ -5,6 +5,7 @@ import { createIndexer } from '../src/indexer.js';
 import { historicalIndexer, BEFORE_SUMMITS, julyCatalog } from './fixtures/historical-map.js';
 import { computeField, computeTowns, archipelagoReport, chooseStrip, ARCHIPELAGO, ARCHIPELAGO_NAME } from '../src/cartographer.js';
 import { sinkReach, STRIP } from '../src/archipelago.js';
+import { buildEmergenceTimeline, scaleFn } from '../src/emergence.js';
 import { LANDED_TUNERS, townOptsFor, furnitureReserves } from '../src/landed.js';
 import { modelled, modelInterference, modelEndeavors, ENDEAVORS, ENDEAVORS_ESSAY } from './fixtures/modelled-catalog.js';
 
@@ -188,6 +189,15 @@ describe.each(MODELS)('the Endeavor Archipelago across seeds — $members member
 // The Endeavors are in the catalog since the import (ho-08.55): the islands are proven on it too.
 describe.each(SEEDS)('the imported catalog\'s Endeavor Archipelago — seed %i', (seed) => {
   const ids = imported.familyMembers(ARCHIPELAGO).map((w) => w.id);
+
+  it('the opening frame, before anything has risen, is finite ground (review F10)', () => {
+    const timeline = buildEmergenceTimeline(imported);
+    // The tester's floor step: the archived floor present, nothing risen.
+    const floor = scaleFn({ index: -1, kind: 'hold', date: null, ids: [], peakScale: new Set(timeline.floorIds), towns: new Set() });
+    const field = computeField(imported, NEUTRAL, seed, { ...OPTS, emergenceScale: floor });
+    expect(field.heightfield.field.every(Number.isFinite)).toBe(true);
+    expect(Number.isFinite(field.heightfield.max)).toBe(true);
+  });
 
   it('every Endeavors work stands on an island of its own, unfiltered and under a filter', () => {
     expect(ids).toHaveLength(4);

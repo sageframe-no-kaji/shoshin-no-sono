@@ -9,6 +9,7 @@ import { LANDED_TUNERS, townOptsFor } from '../src/landed.js';
 import { lakeNameLayout } from '../src/label-map.js';
 import { modelled } from './fixtures/modelled-catalog.js';
 import { julyCatalog } from './fixtures/historical-map.js';
+import { parseState } from '../src/gate.js';
 
 /**
  * Ho-08.7: Lake Coherence under every filter. The lake is a property of the
@@ -43,6 +44,23 @@ const HELD_CAPITAL = [
 ];
 /** @param {string} theme */
 const only = (theme) => ({ themes: [theme], media: [], status: [] });
+/**
+ * The filters a catalog's own theme chips offer. The July catalog and its model keep the raw July themes
+ * the proof was written with. The imported catalog is classified: its ten current themes, and the two
+ * retired ids a shared URL can still carry, go through the Gate's own alias translation (`parseState`
+ * with the portfolio flag) — retired `relationship` becomes `human-ai-collaboration`, retired
+ * `infrastructure` filters nothing — so every filter a visitor can reach is proven (ho-08.55 review F6).
+ * @param {string} name @returns {{ label: string, state: import('../src/gate.js').FilterState }[]}
+ */
+const filtersFor = (name) => {
+  if (name !== 'imported') return THEMES.map((t) => ({ label: t, state: only(t) }));
+  const seen = new Map();
+  for (const t of [...Object.keys(imported.theme_labels), 'relationship', 'infrastructure']) {
+    const state = parseState(`?theme=${t}`, true);
+    if (state.themes.length > 0) seen.set(JSON.stringify(state), { label: state.themes.join(), state });
+  }
+  return [...seen.values()];
+};
 
 /** @param {import('../src/cartographer.js').CartographyField} f */
 const lakeOf = (f) => f.water.bodies.find((b) => b.kind === 'lake');
@@ -56,8 +74,8 @@ describe('Lake Coherence keeps its unfiltered shoreline under every filter (ho-0
         expect(lake, `${name} seed ${seed}: no lake unfiltered`).toBeDefined();
         if (!lake) continue;
         expect(lakeNameLayout(lake, base.heightfield, LAKE_NAME, 1), `seed ${seed}`).not.toBeNull();
-        for (const theme of THEMES) {
-          const f = computeField(indexer, only(theme), seed, OPTS);
+        for (const { label: theme, state } of filtersFor(name)) {
+          const f = computeField(indexer, state, seed, OPTS);
           const held = lakeOf(f);
           const where = `${name} seed ${seed} under ${theme}`;
           expect(held, where).toBeDefined();
@@ -213,5 +231,13 @@ describe('Lake Coherence keeps its unfiltered shoreline under every filter (ho-0
       const f = computeField(indexer, state, 7, { ...OPTS, rivers: 0 });
       expect(f.water.bodies).toEqual([]);
     }
+  });
+});
+
+describe('the imported catalog\'s theme chips (ho-08.55 review F6)', () => {
+  it('are the ten current themes, the retired relationship id landing on human/AI collaboration', () => {
+    expect(filtersFor('imported').map((f) => f.label).sort()).toEqual(
+      ['agency', 'attention', 'care', 'continuity', 'craft', 'human-ai-collaboration', 'knowledge', 'learning', 'sovereignty', 'tending'],
+    );
   });
 });

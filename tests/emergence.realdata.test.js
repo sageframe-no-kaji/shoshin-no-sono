@@ -127,9 +127,27 @@ describe('emergence over the real corpus', () => {
   it('ends fully emerged — every mapped work present', () => {
     const last = finalStep(emergencePlan(timeline));
     if (!last) throw new Error('expected a final step');
-    const revealed = new Set([...last.peakScale, ...last.towns]);
-    // Every drawn work, and the archived floor the world stands on.
-    for (const w of data.works) expect(revealed.has(w.id), w.id).toBe(sampled(w) || timeline.floorIds.includes(w.id));
-    expect(revealed.size).toBe(67 + timeline.floorIds.length);
+    // Peaks and towns apart (review F5): every drawn peak, and the archived floor the world stands on,
+    // among the risen; every drawn town, and nothing else, among the towns.
+    const drawnPeaks = data.works.filter((/** @type {any} */ w) => sampled(w) && w.door !== 'writing').map((/** @type {any} */ w) => w.id);
+    const drawnTowns = data.works.filter((/** @type {any} */ w) => sampled(w) && w.door === 'writing').map((/** @type {any} */ w) => w.id);
+    expect([...last.peakScale].sort()).toEqual([...drawnPeaks, ...timeline.floorIds].sort());
+    expect([...last.towns].sort()).toEqual([...drawnTowns].sort());
+    expect(drawnPeaks).toHaveLength(41);
+    expect(drawnTowns).toHaveLength(26);
+  });
+});
+
+describe('an archived writing Keisaku places on the map (review F5)', () => {
+  it('arrives as a town in the emergence, not as floor', () => {
+    const placed = structuredClone(data);
+    const eureka = placed.works.find((/** @type {any} */ w) => w.id === 'a-talk-given-to-the-honors-program-students-of-eureka-college-2010');
+    eureka.plot = true;
+    const t = buildEmergenceTimeline(createIndexer(placed));
+    expect(t.floorIds).not.toContain(eureka.id);
+    expect(t.writing.flatMap((b) => b.ids)).toContain(eureka.id);
+    const last = finalStep(emergencePlan(t));
+    expect(last?.towns.has(eureka.id)).toBe(true);
+    expect(last?.peakScale.has(eureka.id)).toBe(false);
   });
 });

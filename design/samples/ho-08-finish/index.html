@@ -163,13 +163,6 @@
       <div class="bar">
         <label>seed <select id="lakeSeed"></select></label>
         <label>filter <select id="lakeTheme"><option value="">none</option></select></label>
-        <label
-          >catalog
-          <select id="lakeMode">
-            <option value="0">as it stands</option>
-            <option value="4">modelled — 4 Endeavors</option>
-          </select>
-        </label>
       </div>
       <div class="plate" id="lakePlate">
         <iframe title="Lake Coherence"></iframe>
@@ -180,7 +173,7 @@
         <p>
           The lake in the finished map at 3×, landed dials, the window centred on the lake the
           tester reports. Under a filter the lake keeps its unfiltered shore; on the modelled catalog
-          under <em>continuity</em> it used to vanish.
+          of the time, under <em>continuity</em>, it used to vanish.
         </p>
         <div class="row" id="lakeStills"></div>
         <ul id="lakeMeasured"></ul>
@@ -202,13 +195,6 @@
       <h2>Opening</h2>
       <div class="bar">
         <label>seed <select id="openSeed"></select></label>
-        <label
-          >catalog
-          <select id="openMode">
-            <option value="0">as it stands</option>
-            <option value="4">modelled — 4 Endeavors</option>
-          </select>
-        </label>
         <button id="replay">Replay</button>
         <button id="skip">Skip to the finished map</button>
         <span id="phase"></span>
@@ -227,10 +213,6 @@
           <li>Replay should end on exactly the map Skip shows.</li>
           <li>A system set to reduce motion shows the finished map at once.</li>
           <li id="dialNote"></li>
-          <li>
-            The catalog choice is shared with the full tester; this page borrows it while a frame
-            loads and puts back what it found.
-          </li>
         </ul>
       </details>
     </div>
@@ -239,7 +221,6 @@
       // A thin shell: frames of the real tester, driven through the tester's
       // own handle (window.shoshin). No src/ module is imported here.
       const TESTER = '../../../cartography.html';
-      const MODEL_KEY = 'shoshin.tester.modelled.v1';
       const SEEDS = [7, 12345, 2026, 99];
 
       const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -251,23 +232,8 @@
         ? 'Your saved tester settings (the tester’s “Save state”) apply in every frame; clear them in the full tester to see the landed dials.'
         : 'The frames show the landed dials (no saved tester settings in this browser).';
 
-      // The tester reads the catalog choice from localStorage once, as its
-      // module starts. Frames load one at a time so each reads its own choice;
-      // the value found just before each borrow is put back as soon as the
-      // frame has read it (and on leaving the page mid-load).
+      // Frames load one at a time.
       let queue = Promise.resolve();
-      let borrowed = null;
-      const borrowCatalog = (mode) => {
-        if (!borrowed) borrowed = { value: localStorage.getItem(MODEL_KEY) };
-        localStorage.setItem(MODEL_KEY, mode);
-      };
-      const restoreCatalog = () => {
-        if (!borrowed) return;
-        if (borrowed.value === null) localStorage.removeItem(MODEL_KEY);
-        else localStorage.setItem(MODEL_KEY, borrowed.value);
-        borrowed = null;
-      };
-      addEventListener('pagehide', restoreCatalog);
 
       /** Hide everything in the tester but the map plate, and pin the plate to 1000×620. */
       const STRIP_CSS = `
@@ -299,13 +265,13 @@
 
       /**
        * Load the real tester into a frame and wait until the NEW document has
-       * started with the seed, catalog and filter asked for — read from the
+       * started with the seed and filter asked for — read from the
        * tester's own inputs, never from its URL — then until it has a map; with
        * `snap`, show the finished map (the tester's skip) rather than the
-       * opening. The catalog setting is borrowed until that document has read
-       * it, and only the latest request for a frame may mark it ready.
+       * opening. Only the latest request for a frame may mark it ready. (The
+       * tester's catalog switch was retired at the Keisaku import, ho-08.55.)
        */
-      const loadTester = (frame, { seed, theme = '', mode = '0', snap = false }) => {
+      const loadTester = (frame, { seed, theme = '', snap = false }) => {
         const box = frame.parentElement;
         const status = box.querySelector('.status');
         const ticket = (latest.get(frame) ?? 0) + 1;
@@ -313,11 +279,10 @@
         const current = () => latest.get(frame) === ticket;
         box.classList.remove('ready');
         status.textContent = 'loading…';
-        const wanted = { seed: Number(seed), themes: theme ? [theme] : [], catalog: String(mode) };
+        const wanted = { seed: Number(seed), themes: theme ? [theme] : [] };
         const run = queue.then(async () => {
           if (!current()) return null; // superseded before its turn
           const before = frame.contentDocument;
-          borrowCatalog(mode);
           frame.src = `${TESTER}?seed=${seed}${theme ? `&theme=${theme}` : ''}`;
           let win = null;
           let got = null;
@@ -332,14 +297,12 @@
               break;
             }
           }
-          restoreCatalog(); // the new document has read it (or never will)
           if (!win || !got) {
             status.textContent = 'The tester did not start. Is npm run serve running?';
             throw new Error('tester did not start');
           }
           const matches =
             got.seed === wanted.seed &&
-            got.catalog === wanted.catalog &&
             sameList(got.themes, wanted.themes) &&
             got.media.length === 0 &&
             got.status.length === 0;
@@ -381,13 +344,12 @@
         loadTester(lakeFrame, {
           seed: $('lakeSeed').value,
           theme: $('lakeTheme').value,
-          mode: $('lakeMode').value,
           snap: true,
         }).then((win) => {
           if (win) fillThemes(win);
           return win;
         });
-      for (const id of ['lakeSeed', 'lakeTheme', 'lakeMode']) $(id).addEventListener('change', showLake);
+      for (const id of ['lakeSeed', 'lakeTheme']) $(id).addEventListener('change', showLake);
 
       // ── Lake stills ─────────────────────────────────────────────────────
       // Captures of the real tester (captures/lakes.json, written by the same
@@ -470,7 +432,7 @@
         $('replay').disabled = true;
         $('skip').disabled = true;
         // stopped at the finished map; the opening plays only on Replay
-        const win = await loadTester(openFrame, { seed: $('openSeed').value, mode: $('openMode').value, snap: true });
+        const win = await loadTester(openFrame, { seed: $('openSeed').value, snap: true });
         if (!win) return; // a newer request for this panel owns it
         openWin = win;
         const h = handle(openWin);
@@ -489,7 +451,6 @@
       });
       $('skip').addEventListener('click', () => handle(openWin)?.skip());
       $('openSeed').addEventListener('change', showOpening);
-      $('openMode').addEventListener('change', showOpening);
 
       // Two live testers only: the lake first (it is what is inspected first), then the opening.
       showLake()
