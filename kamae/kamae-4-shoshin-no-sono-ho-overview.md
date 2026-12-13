@@ -640,6 +640,7 @@ The overview is updated when splits or insertions happen. New hos are added to t
 - **ho-01.5 — Environment scaffold.** Inserted (2026-06-12, at ho-02 authoring). The technical scaffold ho-00 didn't produce — test harness, lint/type stack, validator, placeholder page, project CLAUDE.md — landed as its own ho before the first code ho rather than folded into ho-02. See the Phase 1 entry.
 - **ho-06.5 — Tuner landing.** Inserted (2026-06-13, after ho-06). The by-feel tuner pass on the field `opts` — deferred through ho-05 and ho-06 — landed in the practitioner's hand and moved every field default; ho-06.5 locks them across `contours.js`, `field.js`, and `cartographer.js`. The forward-only response to ho-06 having closed its tuner verdict on the model's eye. See the Phase 2 entry.
 - **ho-08.5 — The verso: the back of the map.** Inserted (2026-07-11, during the ho-08 era). The design conversation that named the map's two tensions — the map is an argument that resists indexing, and its positions are deliberately non-semantic — resolved to a cartographic answer rather than a UI one: the map gets a back, in the genre real maps have (gazetteer, legend, colophon). The verso subsumes the ho-03 grid view; ho-09's flip gesture and ho-13's mobile fallback both re-point to it. See the Phase 2 entry.
+- **ho-08.55 — Doors and the Keisaku import.** Inserted (2026-12-12, after the session 14 navigation Think). Keisaku replaced its groups with five doors and now sends every public work; the importer, the schema, the Indexer, the grid's sections and the map's towns move to the door, the map applies the completion rule ruled on 12 December (finished and in progress; published writing only; Keisaku's placement wins), and the tracked catalog is replaced by the import. The column and the rest of the session 14 interface are a later ho. Antagonist review: yes. See `ho-process/hos/ho-08.55-doors-and-the-keisaku-import.md`.
 - **ho-12.5 — Complete the hydration via the Founder.** Now a planned ho, not a contingency. ho-01 produces an MVP sample of ~20 entries; the remaining works in the body of work (estimated 20-30 more) hydrate through the Founder UI in ho-12.5. This makes the Founder's first real-world test a bulk operation against the production workflow, which is a much stronger validation than adding a single hypothetical new work. Surfacings from ho-12.5 may also drive prompt-template iteration for the Scribe.
 
 **Conditional insertions:**
@@ -698,6 +699,9 @@ ho-08 (relationship features)
   │
   ▼
 ho-08.5 (the verso — subsumes ho-03's grid)
+  │
+  ▼
+ho-08.55 (doors and the Keisaku import)
   │
   ▼
 ho-09 (interactions, incl. the flip) ───────► v0.2 ★ replan checkpoint
