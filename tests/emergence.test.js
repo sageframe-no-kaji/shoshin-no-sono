@@ -17,26 +17,26 @@ import { computeField } from '../src/cartographer.js';
  * @type {any}
  */
 const data = {
-  work_groups: [],
+  doors: [],
   theme_vocabulary: {},
   works: [
     // floor — archived, never rises
-    { id: 'old', group: 'archived', status: 'archived', importance: 2, conceived: '2022-11-04', themes: [], media: [], sort_order_within_group: 0, relationships: [] },
+    { id: 'old', door: 'archived', status_bucket: 'production-published', status: 'archived', importance: 2, conceived: '2022-11-04', themes: [], media: [], sort_order_within_door: 0, relationships: [] },
     // peaks
-    { id: 'genesis', group: 'methodology', status: 'shipped', importance: 10, conceived: '2025-04-01', themes: [], media: [], sort_order_within_group: 0, relationships: [] },
+    { id: 'genesis', door: 'methodology', status_bucket: 'production-published', status: 'shipped', importance: 10, conceived: '2025-04-01', themes: [], media: [], sort_order_within_door: 0, relationships: [] },
     // a renamed work — conceived early, named later (the pulse)
-    { id: 'renamed-a', group: 'infrastructure', status: 'shipped', importance: 3, conceived: '2025-08-01', named: '2026-03-21', themes: [], media: [], sort_order_within_group: 0, relationships: [] },
-    { id: 'renamed-b', group: 'infrastructure', status: 'shipped', importance: 3, conceived: '2025-08-01', named: '2026-03-21', themes: [], media: [], sort_order_within_group: 0, relationships: [] },
+    { id: 'renamed-a', door: 'infrastructure', status_bucket: 'production-published', status: 'shipped', importance: 3, conceived: '2025-08-01', named: '2026-03-21', themes: [], media: [], sort_order_within_door: 0, relationships: [] },
+    { id: 'renamed-b', door: 'infrastructure', status_bucket: 'production-published', status: 'shipped', importance: 3, conceived: '2025-08-01', named: '2026-03-21', themes: [], media: [], sort_order_within_door: 0, relationships: [] },
     // same-day rises
-    { id: 'twin-1', group: 'methodology', status: 'shipped', importance: 9, conceived: '2025-12-12', themes: [], media: [], sort_order_within_group: 0, relationships: [] },
-    { id: 'twin-2', group: 'production-systems', status: 'shipped', importance: 8, conceived: '2025-12-12', themes: [], media: [], sort_order_within_group: 0, relationships: [] },
+    { id: 'twin-1', door: 'methodology', status_bucket: 'production-published', status: 'shipped', importance: 9, conceived: '2025-12-12', themes: [], media: [], sort_order_within_door: 0, relationships: [] },
+    { id: 'twin-2', door: 'production-systems', status_bucket: 'production-published', status: 'shipped', importance: 8, conceived: '2025-12-12', themes: [], media: [], sort_order_within_door: 0, relationships: [] },
     // a rise that brackets the pulse date on the high side
-    { id: 'mid', group: 'methodology', status: 'shipped', importance: 6, conceived: '2026-03-15', themes: [], media: [], sort_order_within_group: 0, relationships: [] },
-    { id: 'late', group: 'methodology', status: 'shipped', importance: 6, conceived: '2026-04-09', themes: [], media: [], sort_order_within_group: 0, relationships: [] },
+    { id: 'mid', door: 'methodology', status_bucket: 'production-published', status: 'shipped', importance: 6, conceived: '2026-03-15', themes: [], media: [], sort_order_within_door: 0, relationships: [] },
+    { id: 'late', door: 'methodology', status_bucket: 'production-published', status: 'shipped', importance: 6, conceived: '2026-04-09', themes: [], media: [], sort_order_within_door: 0, relationships: [] },
     // writing towns — one pair same-day
-    { id: 'town-early', name: 'Early', group: 'writing', status: 'published', importance: 5, conceived: '2026-03-03', themes: [], media: [], sort_order_within_group: 0, relationships: [] },
-    { id: 'town-x', name: 'X', group: 'writing', status: 'published', importance: 5, conceived: '2026-04-15', themes: [], media: [], sort_order_within_group: 0, relationships: [] },
-    { id: 'town-y', name: 'Y', group: 'writing', status: 'published', importance: 5, conceived: '2026-04-15', themes: [], media: [], sort_order_within_group: 0, relationships: [] },
+    { id: 'town-early', name: 'Early', door: 'writing', status_bucket: 'production-published', status: 'published', importance: 5, conceived: '2026-03-03', themes: [], media: [], sort_order_within_door: 0, relationships: [] },
+    { id: 'town-x', name: 'X', door: 'writing', status_bucket: 'production-published', status: 'published', importance: 5, conceived: '2026-04-15', themes: [], media: [], sort_order_within_door: 0, relationships: [] },
+    { id: 'town-y', name: 'Y', door: 'writing', status_bucket: 'production-published', status: 'published', importance: 5, conceived: '2026-04-15', themes: [], media: [], sort_order_within_door: 0, relationships: [] },
   ],
 };
 
@@ -152,10 +152,10 @@ describe('emergencePlan — cumulative reveal and the held seam', () => {
     const last = finalStep(steps);
     if (!last) throw new Error('expected a final step');
     const peakIds = data.works
-      .filter((/** @type {any} */ w) => w.group !== 'writing')
+      .filter((/** @type {any} */ w) => w.door !== 'writing')
       .map((/** @type {any} */ w) => w.id);
     const townIds = data.works
-      .filter((/** @type {any} */ w) => w.group === 'writing')
+      .filter((/** @type {any} */ w) => w.door === 'writing')
       .map((/** @type {any} */ w) => w.id);
     expect([...last.peakScale].sort()).toEqual([...peakIds].sort());
     expect([...last.towns].sort()).toEqual([...townIds].sort());
@@ -177,7 +177,7 @@ describe('scaleFn — the computeField bridge', () => {
     const last = finalStep(steps);
     if (!last) throw new Error('expected a final step');
     const fn = scaleFn(last);
-    for (const w of data.works.filter((/** @type {any} */ x) => x.group !== 'writing')) {
+    for (const w of data.works.filter((/** @type {any} */ x) => x.door !== 'writing')) {
       expect(fn(w.id)).toBe(1);
     }
   });
@@ -201,10 +201,10 @@ describe('emergencePlan — degenerate catalogs', () => {
   it('omits the hold step when there is no writing', () => {
     const peaksOnly = createIndexer(
       /** @type {any} */ ({
-        work_groups: [],
+        doors: [],
         theme_vocabulary: {},
         works: [
-          { id: 'p', group: 'methodology', status: 'shipped', importance: 5, conceived: '2025-01-01', themes: [], media: [], sort_order_within_group: 0, relationships: [] },
+          { id: 'p', door: 'methodology', status_bucket: 'production-published', status: 'shipped', importance: 5, conceived: '2025-01-01', themes: [], media: [], sort_order_within_door: 0, relationships: [] },
         ],
       }),
     );
@@ -213,7 +213,7 @@ describe('emergencePlan — degenerate catalogs', () => {
   });
 
   it('produces no steps and a null final for an empty catalog', () => {
-    const blank = createIndexer({ work_groups: [], theme_vocabulary: {}, works: [] });
+    const blank = createIndexer({ doors: [], theme_vocabulary: {}, works: [] });
     const steps = emergencePlan(buildEmergenceTimeline(blank));
     expect(steps).toEqual([]);
     expect(finalStep(steps)).toBe(null);
@@ -230,26 +230,27 @@ describe('the date-ordered catalog carries no ordinal (ho-08.9 preserves old inp
 /**
  * Build a minimal work for the ranked fixtures — only the fields emergence and
  * the Indexer read.
- * @param {string} id @param {string} group @param {string} conceived
+ * @param {string} id @param {string} door @param {string} conceived
  * @param {Record<string, unknown>} [extra]
  * @returns {any}
  */
-const work = (id, group, conceived, extra = {}) => ({
+const work = (id, door, conceived, extra = {}) => ({
   id,
   name: id,
-  group,
-  status: group === 'archived' ? 'archived' : 'shipped',
+  door,
+  status_bucket: 'production-published',
+  status: door === 'archived' ? 'archived' : 'shipped',
   importance: 5,
   conceived,
   themes: [],
   media: [],
-  sort_order_within_group: 0,
+  sort_order_within_door: 0,
   relationships: [],
   ...extra,
 });
 
 /** @param {any[]} works */
-const catalog = (works) => createIndexer(/** @type {any} */ ({ work_groups: [], theme_vocabulary: {}, works }));
+const catalog = (works) => createIndexer(/** @type {any} */ ({ doors: [], theme_vocabulary: {}, works }));
 
 /**
  * The ho-08.9 opening order: ranked works rise in ordinal order against their

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { createIndexer, loadWorks } from '../src/indexer.js';
+import { createIndexer, loadWorks, doorOrder } from '../src/indexer.js';
 
 /**
  * Minimal synthetic catalog exercising every normalization rule: a symmetric
@@ -13,27 +13,27 @@ import { createIndexer, loadWorks } from '../src/indexer.js';
  * @type {any}
  */
 const fixture = {
-  work_groups: [
+  doors: [
     { id: 'tools', number: 2, name: 'Tools', intro: '' },
     { id: 'method', number: 1, name: 'Method', intro: '' },
   ],
   works: [
     {
       id: 'alpha',
-      group: 'method',
+      door: 'method',
       media: ['methodology'],
       themes: ['craft'],
       status: 'shipped',
-      sort_order_within_group: 10,
+      sort_order_within_door: 10,
       relationships: [],
     },
     {
       id: 'beta',
-      group: 'tools',
+      door: 'tools',
       media: ['software'],
       themes: ['craft'],
       status: 'shipped',
-      sort_order_within_group: 20,
+      sort_order_within_door: 20,
       relationships: [
         { target: 'alpha', type: 'validates', strength: null, articulated_in: 'delta', note: null },
         { target: 'gamma', type: 'paired_with', strength: null, articulated_in: null, note: null },
@@ -41,11 +41,11 @@ const fixture = {
     },
     {
       id: 'gamma',
-      group: 'tools',
+      door: 'tools',
       media: ['software'],
       themes: ['agency'],
       status: 'in-development',
-      sort_order_within_group: 10,
+      sort_order_within_door: 10,
       relationships: [
         // gamma succeeds alpha ≡ alpha succeeded_by gamma
         { target: 'alpha', type: 'succeeds', strength: null, articulated_in: null, note: null },
@@ -53,11 +53,11 @@ const fixture = {
     },
     {
       id: 'delta',
-      group: 'method',
+      door: 'method',
       media: ['writing'],
       themes: ['craft', 'agency'],
       status: 'published',
-      sort_order_within_group: 20,
+      sort_order_within_door: 20,
       relationships: [
         { target: 'beta', type: 'documents', strength: 3, articulated_in: null, note: null },
         { target: 'alpha', type: 'documents', strength: 2, articulated_in: null, note: null },
@@ -65,11 +65,11 @@ const fixture = {
     },
     {
       id: 'epsilon',
-      group: 'method',
+      door: 'method',
       media: ['writing'],
       themes: ['agency'],
       status: 'published',
-      sort_order_within_group: 30,
+      sort_order_within_door: 30,
       relationships: [
         // optional fields deliberately omitted — exercises the ?? null normalization
         { target: 'beta', type: 'argues_for' },
@@ -119,12 +119,16 @@ describe('createIndexer on the fixture', () => {
     expect(idx.worksByMedia('writing').map((w) => w.id)).toEqual(['delta', 'epsilon']);
     expect(idx.worksByStatus('in-development').map((w) => w.id)).toEqual(['gamma']);
     expect(idx.worksByTheme('continuity')).toEqual([]);
-    expect(idx.worksByGroup('nope')).toEqual([]);
+    expect(idx.worksByDoor('nope')).toEqual([]);
   });
 
-  it('groups are ordered by number; group members by sort order', () => {
-    expect(idx.groups().map((g) => g.id)).toEqual(['method', 'tools']);
-    expect(idx.worksByGroup('tools').map((w) => w.id)).toEqual(['gamma', 'beta']);
+  it('doors are ordered by number; door members by rank where there is no feature', () => {
+    expect(idx.doors().map((d) => d.id)).toEqual(['method', 'tools']);
+    expect(idx.worksByDoor('tools').map((w) => w.id)).toEqual(['gamma', 'beta']);
+  });
+
+  it('a catalog with no doors answers none', () => {
+    expect(createIndexer(/** @type {any} */ ({ works: [] })).doors()).toEqual([]);
   });
 
   it('articulatesEdge resolves the articulating essay, null when absent', () => {
@@ -169,15 +173,15 @@ describe('createIndexer integrity checks', () => {
   it('throws on a dangling relationship target, naming the edge', () => {
     /** @type {any} */
     const bad = {
-      work_groups: [],
+      doors: [],
       works: [
         {
           id: 'a',
-          group: 'g',
+          door: 'g',
           media: ['software'],
           themes: ['craft'],
           status: 'shipped',
-          sort_order_within_group: 10,
+          sort_order_within_door: 10,
           relationships: [{ target: 'ghost', type: 'validates', strength: null }],
         },
       ],
@@ -188,24 +192,24 @@ describe('createIndexer integrity checks', () => {
   it('throws on a dangling articulated_in', () => {
     /** @type {any} */
     const bad = {
-      work_groups: [],
+      doors: [],
       works: [
         {
           id: 'a',
-          group: 'g',
+          door: 'g',
           media: ['software'],
           themes: ['craft'],
           status: 'shipped',
-          sort_order_within_group: 10,
+          sort_order_within_door: 10,
           relationships: [],
         },
         {
           id: 'b',
-          group: 'g',
+          door: 'g',
           media: ['software'],
           themes: ['craft'],
           status: 'shipped',
-          sort_order_within_group: 20,
+          sort_order_within_door: 20,
           relationships: [
             { target: 'a', type: 'validates', strength: null, articulated_in: 'ghost-essay' },
           ],
@@ -239,13 +243,13 @@ describe('the family (range) API — schema v5/v5.1', () => {
    * a rangeless work. Cast to any for the same reason as the main fixture.
    * @type {any} */
   const famFixture = {
-    work_groups: [{ id: 'tools', number: 1, name: 'Tools', intro: '' }],
+    doors: [{ id: 'tools', number: 1, name: 'Tools', intro: '' }],
     works: [
-      { id: 'kanyo', group: 'tools', media: [], themes: [], status: 'shipped', sort_order_within_group: 10, relationships: [], family: 'kanyo', peak: 'peak' },
-      { id: 'viewer', group: 'tools', media: [], themes: [], status: 'shipped', sort_order_within_group: 20, relationships: [], family: 'kanyo', peak: 'sub-peak' },
-      { id: 'palana', group: 'tools', media: [], themes: [], status: 'shipped', sort_order_within_group: 30, relationships: [], family: 'shojiki', peak: 'peak' },
-      { id: 'forteller', group: 'tools', media: [], themes: [], status: 'shipped', sort_order_within_group: 40, relationships: [], family: 'shojiki', peak: 'sub-peak', peak_of: 'palana' },
-      { id: 'lone', group: 'tools', media: [], themes: [], status: 'shipped', sort_order_within_group: 50, relationships: [] },
+      { id: 'kanyo', door: 'tools', media: [], themes: [], status: 'shipped', sort_order_within_door: 10, relationships: [], family: 'kanyo', peak: 'peak' },
+      { id: 'viewer', door: 'tools', media: [], themes: [], status: 'shipped', sort_order_within_door: 20, relationships: [], family: 'kanyo', peak: 'sub-peak' },
+      { id: 'palana', door: 'tools', media: [], themes: [], status: 'shipped', sort_order_within_door: 30, relationships: [], family: 'shojiki', peak: 'peak' },
+      { id: 'forteller', door: 'tools', media: [], themes: [], status: 'shipped', sort_order_within_door: 40, relationships: [], family: 'shojiki', peak: 'sub-peak', peak_of: 'palana' },
+      { id: 'lone', door: 'tools', media: [], themes: [], status: 'shipped', sort_order_within_door: 50, relationships: [] },
     ],
     families: [
       { id: 'kanyo', name: 'Kanyō', closeness: 'bonded', peak_id: 'kanyo', parent: null, description: null, color: '#8A6D3B' },
@@ -280,7 +284,7 @@ describe('the family (range) API — schema v5/v5.1', () => {
   });
 
   it('throws on a work claiming a dangling family', () => {
-    const bad = { ...famFixture, works: [...famFixture.works, { id: 'x', group: 'tools', media: [], themes: [], status: 'shipped', sort_order_within_group: 60, relationships: [], family: 'ghost' }] };
+    const bad = { ...famFixture, works: [...famFixture.works, { id: 'x', door: 'tools', media: [], themes: [], status: 'shipped', sort_order_within_door: 60, relationships: [], family: 'ghost' }] };
     expect(() => createIndexer(bad)).toThrowError(/x claims a dangling family ghost/);
   });
 
@@ -307,12 +311,49 @@ describe('the family (range) API — schema v5/v5.1', () => {
   });
 });
 
+describe('the order within a door (ho-08.55 Decision 2)', () => {
+  /** @param {string} id @param {object} fields @returns {any} */
+  const w = (id, fields) => ({ id, name: id, door: 'd', importance: 5, featured: false, media: [], themes: [], status: 'shipped', relationships: [], ...fields });
+  const idx = createIndexer(/** @type {any} */ ({
+    doors: [{ id: 'd', number: 1, name: 'D', intro: null }],
+    works: [
+      w('zeta', {}),
+      w('alpha', {}),
+      w('ranked-late', { sort_order_within_door: 30 }),
+      w('ranked-early', { sort_order_within_door: 10 }),
+      w('ranked-tie-b', { sort_order_within_door: 20 }),
+      w('ranked-tie-a', { sort_order_within_door: 20 }),
+      w('feature-low', { featured: true, importance: 4, sort_order_within_door: 1 }),
+      w('feature-high', { featured: true, importance: 9 }),
+      w('feature-tie-b', { featured: true, importance: 4, sort_order_within_door: 5 }),
+    ],
+  }));
+
+  it('leads with the features, the highest importance first; then the ranked works; then name, A–Z', () => {
+    expect(idx.worksByDoor('d').map((x) => x.id)).toEqual([
+      'feature-high',
+      'feature-low',
+      'feature-tie-b',
+      'ranked-early',
+      'ranked-tie-a',
+      'ranked-tie-b',
+      'ranked-late',
+      'alpha',
+      'zeta',
+    ]);
+  });
+
+  it('orders by id where a fixture gives no name', () => {
+    expect(doorOrder(/** @type {any} */ ({ id: 'b', featured: false }), /** @type {any} */ ({ id: 'a', featured: false }))).toBeGreaterThan(0);
+  });
+});
+
 describe('the venue queries (ho-08.2)', () => {
   /** @param {string} id @param {string | null} outlet @returns {any} */
-  const w = (id, outlet) => ({ id, group: 'writing', media: ['writing'], themes: [], status: 'published', sort_order_within_group: 1, relationships: [], outlet });
+  const w = (id, outlet) => ({ id, door: 'writing', media: ['writing'], themes: [], status: 'published', sort_order_within_door: 1, relationships: [], outlet });
   /** @type {any} */
   const venues = {
-    work_groups: [{ id: 'writing', number: 1, name: 'Writing', intro: '' }],
+    doors: [{ id: 'writing', number: 1, name: 'Writing', intro: '' }],
     works: [
       w('constructive-interference', 'Substack — Constructive Interference'),
       w('essay-a', 'Substack — Constructive Interference'),

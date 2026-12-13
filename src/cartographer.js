@@ -47,8 +47,8 @@ import {
 /** @typedef {ReturnType<typeof import('./indexer.js').createIndexer>} Indexer */
 /** @typedef {import('./field.js').FieldOpts} FieldOpts */
 
-/** Works in this group are commentary (towns, ho-07); everything else is a peak. */
-export const TOWN_GROUP = 'writing';
+/** Works entered by this door are commentary (towns, ho-07); everything else is a peak (ho-08.55: the door replaced the group). */
+export const TOWN_DOOR = 'writing';
 
 /**
  * The summit the lake is sited under (ho-08.1 Decision 1). Destructive
@@ -130,34 +130,53 @@ const DEFAULT_RELEVANCE_FLOOR = 0.45;
 
 /**
  * Cartographic role: a work is a peak unless it is commentary-about-works. The
- * rule is work-versus-commentary, operationalized via `group`, not the `media`
- * array — so Pink Teaming (website+writing) stays a peak and The Same Lever
- * (no documents edge) stays a town (Decision 5).
+ * rule is work-versus-commentary, operationalized via the work's `door` (the
+ * Writing door; ho-08.55, formerly the writing group), not the `media` array —
+ * so Pink Teaming (website+writing) stays a peak and The Same Lever (no
+ * documents edge) stays a town (Decision 5). The door is read from the
+ * catalog through the Indexer's record; the Indexer does not encode the role.
  * @param {Work} work
  * @returns {boolean}
  */
 export function isPeak(work) {
-  return work.group !== TOWN_GROUP;
+  return work.door !== TOWN_DOOR;
 }
 
-/**
- * Archived works are OFF the recto entirely (practitioner-ruled at the range
- * pass, 2026-07-17): the pre-history pieces stay catalog and verso citizens,
- * but they do not enter the sampling — no massif, no town, no beacon, no
- * label, no weight in the sea datum or the thresholds. The corpus-floor
- * horizon marker still names where the record begins; the floor works
- * themselves speak from the verso. A shipped work can also opt out of the map
- * with its editorial plot flag. The Indexer still returns its record and edges.
- * @param {Work} work
- */
-export const sampled = (work) => work.status !== 'archived' && work.plot !== false;
+/** The status buckets the map draws by door when Keisaku leaves `plot` unset (ho-08.55 Decision 3). */
+const DRAWN_BUCKETS = Object.freeze({
+  [TOWN_DOOR]: ['production-published'],
+  other: ['production-published', 'in-development'],
+});
 
-/** Peak works the recto samples (archived excluded). @param {Indexer} indexer @returns {Work[]} */
+/**
+ * The completion rule (practitioner-ruled 12 December 2026; ho-08.55
+ * Decision 3), written here and nowhere else: every map consumer — the field,
+ * the towns, the emergence — asks this.
+ * - Keisaku's placement decides first: `plot: true` is drawn, `plot: false`
+ *   is not.
+ * - With `plot` unset, an archived work is not drawn (the pre-history pieces
+ *   stay catalog and verso citizens; practitioner-ruled at the range pass,
+ *   2026-07-17).
+ * - Otherwise a Writing-door work is drawn when it is production / published,
+ *   and a work behind any other door when it is production / published or in
+ *   development. A seed is not drawn, nor a work with no bucket.
+ * A work that is not drawn stays in the catalog, the Indexer and the grid,
+ * with its relationships.
+ * @param {Work} work
+ * @returns {boolean}
+ */
+export const sampled = (work) => {
+  if (typeof work.plot === 'boolean') return work.plot;
+  if (work.status === 'archived' || work.status_bucket == null) return false;
+  return DRAWN_BUCKETS[work.door === TOWN_DOOR ? TOWN_DOOR : 'other'].includes(work.status_bucket);
+};
+
+/** Peak works the recto samples (the completion rule's). @param {Indexer} indexer @returns {Work[]} */
 export function peakWorks(indexer) {
   return indexer.works().filter((w) => isPeak(w) && sampled(w));
 }
 
-/** Works that render as towns — the writing group, archived excluded. @param {Indexer} indexer @returns {Work[]} */
+/** Works that render as towns — the Writing door's, as far as the completion rule draws them. @param {Indexer} indexer @returns {Work[]} */
 export function townWorks(indexer) {
   return indexer.works().filter((w) => !isPeak(w) && sampled(w));
 }
@@ -1218,13 +1237,14 @@ function besideSeats(center, n, dist, minSep, away, phase, ok) {
 }
 
 /**
- * Place the writing-group towns on a computed field. ho-07 seats a town from
+ * Place the Writing-door towns on a computed field. ho-07 seats a town from
  * the peaks it documents (blended barycenter, biased to strength-3, pulled off
  * the summit toward the foot), sizes it from its settlementWeight, grows it in
  * the abstract and deforms it to the slope. ho-08.2 adds, in this order:
  *
  * 1. The capital (CAPITAL) seats on the lake shore under LAKE_ANCHOR and is
- *    sized — like any venue — by what it publishes: ln(1 + venueWorks).
+ *    sized — like any venue — by what it publishes on the map: ln(1 + the
+ *    venue's works the completion rule draws; ho-08.55).
  * 2. An essay that argues for a peak and documents nothing seats on the bank
  *    of its own river.
  * 3. A venue that is not the capital, and an essay with no venue and no
@@ -1293,7 +1313,7 @@ export function computeTowns(indexer, state, field, opts = {}) {
  */
 
 /**
- * Every settlement on a computed field: the writing-group towns (see
+ * Every settlement on a computed field: the Writing-door towns (see
  * `computeTowns`, which returns these alone) and the monasteries.
  *
  * A monastery (ho-08.4) is a cloister on its mountain's summit, its
@@ -1409,9 +1429,11 @@ export function computeSettlements(indexer, state, field, opts = {}) {
   /** The ho-07 rule. @param {import('./settlements.js').Anchor[]} anchors */
   const anchored = (anchors) => settle(seatDownhill(townSeat(anchors, centroid, opts), hf, o.footOffset, floor));
 
+  /** A venue's publications on the map: an essay the completion rule leaves off is not counted (ho-08.55). @param {string} id */
+  const drawnVenueWorks = (id) => indexer.venueWorks(id).filter(sampled);
   /** @param {Work} w what the town is sized by */
   const weightOf = (w) => {
-    const published = indexer.venueWorks(w.id).length;
+    const published = drawnVenueWorks(w.id).length;
     return published > 0 ? Math.log(1 + published) : indexer.settlementWeight(w.id);
   };
 
@@ -1457,7 +1479,7 @@ export function computeSettlements(indexer, state, field, opts = {}) {
       seats.set(w.id, onBank ?? settle(bankPoint(line, o.riverSeat * lineLength(line), 0, 1)));
     } else if (indexer.getOutgoing(w.id).some((e) => peakPos.has(e.target))) {
       later.push(w); // leans on any edge to a peak (the ho-07 fallback)
-    } else if (capital && indexer.venueWorks(w.id).length === 0 && isTown.has(indexer.venue(w.id) ?? '')) {
+    } else if (capital && drawnVenueWorks(w.id).length === 0 && isTown.has(indexer.venue(w.id) ?? '')) {
       residents.push(w);
     } else if (capital) {
       beside.push(w);

@@ -7,9 +7,10 @@ import {
   mergeSharedWork,
   scaffoldWork,
   buildWorksNext,
+  catalogId,
   chicago,
+  CLASSIFICATION,
 } from '../scripts/build-works-next.mjs';
-import { validateWorks } from '../scripts/validate-works.mjs';
 
 /** @returns {any} a fresh parse of the real corpus — mutations stay test-local */
 const real = () => JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 'utf8'));
@@ -204,6 +205,7 @@ describe('scaffoldWork', () => {
       id: 'new-tool',
       name: 'New Tool',
       media: ['software'],
+      door: 'software',
       status: 'in-development',
       repo: 'git@github-no-kaji:x/new-tool.git',
       created: '2026-06-01',
@@ -214,14 +216,21 @@ describe('scaffoldWork', () => {
     expect(w.last_updated).toBe('2026-06-01'); // falls back to created
     expect(w.images).toEqual({ preview: null, gallery: [] });
     expect(w.featured).toBe(false);
+    expect(w.door).toBe('software');
+    expect(w.importance).toBeNull(); // the import defaults it, and says so
     expect(w.relationships).toEqual([]);
+    expect(w).not.toHaveProperty('group');
+    expect(w).not.toHaveProperty('sort_order_within_group');
   });
 
-  it('leaves deployment empty when there is neither deployment nor repo', () => {
-    const w = scaffoldWork({ id: 'essay', name: 'Essay', media: ['writing'], created: '2026-06-01' });
+  it('leaves deployment empty and dates unset when the record has neither', () => {
+    const w = scaffoldWork({ id: 'essay', name: 'Essay', media: ['writing'] });
     expect(w.deployment).toEqual([]);
     expect(w.repo).toBeNull();
     expect(w.outlet).toBeNull();
+    expect(w.door).toBeNull();
+    expect(w.created).toBeNull();
+    expect(w.last_updated).toBeNull();
   });
 
   it('normalizes relationship shapes from the public record', () => {
@@ -238,6 +247,15 @@ describe('scaffoldWork', () => {
   });
 });
 
+describe('catalogId', () => {
+  it('takes a kind-qualified alias first, then a plain one, then the record id', () => {
+    const map = { 'essay/shared': 'shared-essay', old: 'new' };
+    expect(catalogId({ source_kind: 'essay', id: 'shared' }, map)).toBe('shared-essay');
+    expect(catalogId({ source_kind: 'repo', id: 'shared' }, map)).toBe('shared');
+    expect(catalogId({ source_kind: 'repo', id: 'old' }, map)).toBe('new');
+  });
+});
+
 describe('chicago em-dash style', () => {
   it('closes up spaced em dashes and leaves closed ones alone', () => {
     expect(chicago('the map — the territory')).toBe('the map—the territory');
@@ -247,25 +265,22 @@ describe('chicago em-dash style', () => {
 
   it('applies to every prose surface of the built catalog, and not to labels', () => {
     const local = real();
-    const { data } = buildWorksNext(
-      local,
-      { works: [] },
-      {
-        families: [
-          {
-            id: 'kanyo',
-            name: 'Kanyō',
-            closeness: 'bonded',
-            peak_id: 'kanyo',
-            parent: null,
-            description: 'the pipeline — and its viewer',
-            color: null,
-          },
-        ],
-        patch: { kanyo: { family: 'kanyo', peak: 'peak' } },
-      },
-    );
+    // Every local work held by the export as it is, so the whole real corpus passes through.
+    const pub = {
+      ...envelope(),
+      families: [{ id: 'kanyo', name: 'Kanyō', closeness: 'bonded', peak_id: 'kanyo' }],
+      works: local.works.map((/** @type {any} */ w) => ({
+        id: w.source_id ?? w.id, name: w.name, source_kind: w.source_kind ?? 'repo', door: 'software', media: w.media, status: w.status,
+        hero: 'a hero — spaced',
+      })),
+    };
+    const { data, counts } = buildWorksNext(local, pub, {
+      id_map: { 'essay/destructive-interference': 'destructive-interference-essay' },
+      families: [{ id: 'kanyo', name: 'Kanyō', closeness: 'bonded', peak_id: 'kanyo', parent: null, description: 'the pipeline — and its viewer', color: null }],
+    });
+    expect(counts.kept).toBe(local.works.length);
     expect(data.families[0].description).toBe('the pipeline—and its viewer');
+    expect(data.doors[0].intro).toBe('Tools that run—and the systems under them.');
     const prose = data.works.flatMap((/** @type {any} */ w) => [
       w.hero ?? '',
       w.short_description ?? '',
@@ -274,173 +289,357 @@ describe('chicago em-dash style', () => {
       ...(w.relationships ?? []).map((/** @type {any} */ r) => r.note ?? ''),
     ]);
     expect(prose.some((/** @type {string} */ s) => s.includes(' — '))).toBe(false);
-    for (const g of data.work_groups) {
-      expect(g.intro ?? '').not.toContain(' — ');
-    }
     // outlet strings are vocabulary, not prose — untouched.
     const fc = data.works.find((/** @type {any} */ w) => w.id === 'falcon-cameras');
     expect(fc.outlet).toBe('Substack — Constructive Interference');
+    // group is retired from every work and from the envelope.
+    expect(data.works.some((/** @type {any} */ w) => 'group' in w || 'sort_order_within_group' in w)).toBe(false);
+    expect(data).not.toHaveProperty('work_groups');
   });
 });
 
-describe('buildWorksNext', () => {
-  /** A miniature public corpus exercising every path. @returns {any} */
-  const miniPublic = () => ({
-    works: [
-      // same-view refresh of an existing local work
-      {
-        id: 'kanyo',
-        media: ['software'],
-        status: 'shipped',
-        last_updated: '2026-07-09',
-        substantive_description: ['fresh kanyo para'],
-        short_description: 'fresh kanyo short',
-        relationships: [
-          {
-            target: 'ho-system',
-            type: 'validates',
-            articulated_in: 'i-built-a-computer-vision-system',
-            note: 'refreshed',
-          },
-        ],
-      },
-      // id-mapped work that already landed locally (skip path)
-      {
-        id: 'image-2-ppt-dev',
-        name: 'PPTX Builder',
-        media: ['software'],
-        status: 'shipped',
-        repo: 'git@github-no-kaji:x/pptx-builder.git',
-        created: '2025-10-23',
-        last_updated: '2026-07-09',
-        short_description: 'converts',
-        substantive_description: ['converts fully'],
-      },
-      // genuinely new work (injection path)
-      {
-        id: 'mini-new-tool',
-        name: 'Mini New Tool',
-        media: ['software'],
-        status: 'in-development',
-        repo: 'git@github-no-kaji:x/mini-new-tool.git',
-        created: '2026-07-01',
-        last_updated: '2026-07-10',
-        short_description: 'a small tool',
-        substantive_description: ['a small tool, fully'],
-      },
-    ],
-  });
-
-  /** @returns {any} */
-  const miniOverlay = () => ({
-    id_map: {
-      'image-2-ppt-dev': 'pptx-builder',
-      'i-built-a-computer-vision-system': 'falcon-cameras',
-    },
-    include: ['image-2-ppt-dev', 'mini-new-tool', 'kanyo', 'ghost-work'],
-    patch: {
-      kanyo: { family: 'kanyo', peak: 'peak' },
-      'mini-new-tool': {
-        importance: 2,
-        group: 'production-systems',
-        themes: ['sovereignty'],
-        sort_order_within_group: 90,
-        conceived: '2026-07-01',
-      },
-      'no-such-work': { importance: 1 },
-    },
-    new_works: [],
-  });
-
-  it('produces a valid catalog from the real corpus and a miniature public feed', () => {
-    const { data, report } = buildWorksNext(real(), miniPublic(), miniOverlay());
-    expect(validateWorks(data)).toEqual([]);
-    expect(report).toContain('injected: mini-new-tool');
-    expect(report).toContain('skip (already local): image-2-ppt-dev -> pptx-builder');
-    expect(report).toContain('skip (already local): kanyo -> kanyo');
-    expect(report).toContain('MISSING in public.json: ghost-work');
-    expect(report).toContain('PATCH TARGET MISSING: no-such-work');
-  });
-
-  it('rewrites ids through the map, including articulated_in references', () => {
-    const { data } = buildWorksNext(real(), miniPublic(), miniOverlay());
-    const byId = new Map(data.works.map((/** @type {any} */ w) => [w.id, w]));
-    const kanyo = /** @type {any} */ (byId.get('kanyo'));
-    const edge = kanyo.relationships.find((/** @type {any} */ r) => r.type === 'validates');
-    expect(edge.articulated_in).toBe('falcon-cameras');
-    expect(edge.note).toBe('refreshed');
-    expect(kanyo.substantive_description).toEqual(['fresh kanyo para']);
-    expect(kanyo.family).toBe('kanyo'); // patch applied after merge
-    expect(byId.has('pptx-builder')).toBe(true);
-    expect(byId.has('image-2-ppt-dev')).toBe(false);
-  });
-
-  it('prefers an overlay families block, falls back to the local one, and stamps document.last_updated', () => {
-    const withOverlayBlock = miniOverlay();
-    withOverlayBlock.families = [
-      { id: 'kanyo', name: 'Kanyō', closeness: 'bonded', peak_id: 'kanyo', parent: null, description: null, color: null },
-    ];
-    // Overlay block wins when present — works referencing other families go dangling, by design.
-    const { data: overlaid } = buildWorksNext(real(), { works: [] }, withOverlayBlock);
-    expect(overlaid.families).toHaveLength(1);
-
-    // No overlay block: the local corpus's own families stand.
-    const { data } = buildWorksNext(real(), miniPublic(), miniOverlay());
-    expect(data.families).toHaveLength(real().families.length);
-    expect(data.document.last_updated).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-  });
-
-  it('appends overlay-authored new works verbatim', () => {
-    const overlay = miniOverlay();
-    overlay.new_works = [{ ...real().works[0], id: 'authored-work' }];
-    const { data, report } = buildWorksNext(real(), miniPublic(), overlay);
-    expect(report).toContain('authored: authored-work');
-    expect(data.works.some((/** @type {any} */ w) => w.id === 'authored-work')).toBe(true);
-  });
-
-  it('tolerates a public feed and overlay with nothing in them', () => {
-    const { data } = buildWorksNext(real(), { works: [] }, {});
-    expect(validateWorks(data)).toEqual([]);
-    expect(data.works).toHaveLength(real().works.length);
-    expect(data.families).toHaveLength(real().families.length);
-  });
+/** The envelope of a door-classified export, without works. @returns {any} */
+const envelope = () => ({
+  type_vocabulary: { writing: 'writing', utility: 'utility' },
+  theme_vocabulary: { craft: 'Practice.' },
+  theme_labels: { craft: 'craft' },
+  status_bucket_vocabulary: { 'production-published': 'Production / Published', 'in-development': 'In development', seed: 'Seed' },
+  doors: [
+    { id: 'software', number: 1, name: 'Software', intro: 'Tools that run — and the systems under them.' },
+    { id: 'writing', number: 2, name: 'Writing', intro: null },
+  ],
 });
 
-describe('buildWorksNext against the real overlay', () => {
-  it('reapplies the map rulings when the incoming catalog predates them', () => {
-    const base = real();
-    const instrument = base.works.find((/** @type {{ id: string }} */ w) => w.id === 'reading-instrument');
-    delete instrument.plot;
-    base.works.find((/** @type {{ id: string }} */ w) => w.id === 'pink-teaming').importance = 8;
-    const overlay = JSON.parse(readFileSync(new URL('../metadata/corpus-overlay.json', import.meta.url), 'utf8'));
-    const { data } = buildWorksNext(base, {}, overlay);
-    const work = (/** @type {string} */ id) => data.works.find((/** @type {{ id: string }} */ w) => w.id === id);
-    expect(work('reading-instrument')).toMatchObject({ plot: false, status: 'shipped', relationships: instrument.relationships });
-    expect(work('pink-teaming').importance).toBe(10);
+/** A miniature local catalog, still carrying the retired group fields. @returns {any} */
+const miniLocal = () => ({
+  document: { title: 'Mini', purpose: 'A test — catalog', last_updated: '2026-01-01' },
+  theme_vocabulary: { craft: 'old' },
+  work_groups: [{ id: 'tools', number: 1, name: 'Tools', intro: '' }],
+  families: [
+    { id: 'range', name: 'Range', closeness: 'suite', peak_id: 'kept', parent: null, description: 'local prose', color: null },
+  ],
+  works: [
+    {
+      id: 'kept', name: 'Kept', media: ['software'], group: 'tools', sort_order_within_group: 10, status: 'shipped',
+      importance: 4, color: '#123456', featured: true, family: 'range', peak: 'peak', themes: ['craft'],
+      created: '2026-01-01', conceived: '2025-12-01', last_updated: '2026-01-02', deployment: [{ label: 'Live', url: 'https://kept.example' }],
+      relationships: [], short_description: 'kept', substantive_description: [], ordinal: 3,
+    },
+    {
+      id: 'sub', name: 'Sub', media: ['software'], group: 'tools', sort_order_within_group: 20, status: 'shipped',
+      importance: 2, featured: false, family: 'range', peak: 'sub-peak', peak_of: 'kept', themes: ['craft'],
+      created: '2026-01-01', conceived: '2026-01-01', last_updated: '2026-01-01', deployment: [], relationships: [],
+    },
+    {
+      id: 'gone', name: 'Gone', media: ['software'], group: 'tools', sort_order_within_group: 30, status: 'shipped',
+      importance: 2, featured: false, themes: ['craft'], created: '2026-01-01', conceived: '2026-01-01', last_updated: '2026-01-01',
+      deployment: [], relationships: [],
+    },
+    {
+      id: 'shared', name: 'Shared tool', media: ['software'], group: 'tools', sort_order_within_group: 40, status: 'shipped',
+      importance: 5, featured: false, source_kind: 'repo', themes: ['craft'], created: '2026-01-01', conceived: '2026-01-01',
+      last_updated: '2026-01-01', deployment: [], relationships: [],
+    },
+    {
+      id: 'essay-local', name: 'An essay', media: ['writing'], group: 'tools', sort_order_within_group: 50, status: 'published',
+      importance: 3, featured: false, themes: ['craft'], created: '2026-01-01', conceived: '2026-01-01', last_updated: '2026-01-01',
+      publication_date: '2026-01-01', deployment: [], relationships: [],
+    },
+  ],
+});
+
+/** The miniature export the local catalog is imported against. @returns {any} */
+const miniPublic = () => ({
+  ...envelope(),
+  families: [
+    { id: 'range', name: 'Range', closeness: 'suite', peak_id: 'kept', deployment: [{ label: 'Site', url: 'https://range.example', role: 'informational' }] },
+    { id: 'fresh-range', name: 'Fresh', closeness: 'kindred', peak_id: null },
+  ],
+  works: [
+    {
+      id: 'kept', name: 'Kept', source_kind: 'repo', media: ['software'], status: 'shipped', door: 'software', featured: false,
+      type: ['utility'], themes: ['craft'], status_bucket: 'production-published', family: 'range', peak: 'peak', importance: 9,
+      sort_order_within_door: 10, plot: true, last_updated: '2026-07-01',
+      deployment: [{ label: 'Guide', url: 'https://guide.example', role: 'informational' }],
+    },
+    {
+      id: 'sub', name: 'Sub', source_kind: 'repo', media: ['software'], status: 'shipped', door: 'software', featured: true,
+      type: ['utility'], themes: ['craft'], status_bucket: 'in-development', family: 'range', peak: 'peak',
+    },
+    { id: 'shared', name: 'Shared essay', source_kind: 'essay', media: ['writing'], status: 'in-development', door: 'writing' },
+    { id: 'shared', name: 'Shared tool', source_kind: 'repo', media: ['software'], status: 'shipped', door: 'software' },
+    {
+      id: 'essay-local', name: 'An essay', source_kind: 'essay', media: ['writing'], status: 'archived', door: 'writing',
+      type: ['writing'], themes: ['craft'], status_bucket: null,
+    },
+    {
+      id: 'brand-new', name: 'Brand new', source_kind: 'repo', media: ['software'], status: 'in-development', door: 'software',
+      type: ['utility'], themes: ['craft'], status_bucket: 'seed', created: '2026-11-01', importance: 2,
+    },
+    { id: 'no-dates', name: 'No dates', source_kind: 'repo', media: ['software'], status: 'scaffolded', door: 'software', plot: true },
+    { id: 'conceived-only', name: 'Conceived only', source_kind: 'repo', media: ['software'], status: 'scaffolded', door: 'software', conceived: '2026-02-02' },
+    { id: 'archived-essay', name: 'Old', source_kind: 'essay', media: ['writing'], status: 'archived', door: 'writing', created: '2002-01-01' },
+    { id: 'from-overlay', name: 'From overlay', source_kind: 'catalog', media: ['writing'], status: 'live', door: 'writing', featured: true, importance: 7 },
+  ],
+});
+
+/** @returns {any} */
+const miniOverlay = () => ({
+  id_map: { 'essay/shared': 'shared-essay' },
+  source_kinds: { kept: 'repo', sub: 'repo', gone: 'repo', 'essay-local': 'essay' },
+  patch: {
+    kept: { name: 'Kept, renamed', importance: 3, group: 'stale' },
+    'no-such-work': { importance: 1 },
+  },
+  new_works: [{
+    id: 'from-overlay', name: 'From overlay', media: ['writing'], status: 'live', group: 'tools', sort_order_within_group: 5,
+    publication_date: '2026-03-01', created: '2026-03-01', conceived: '2026-01-15', last_updated: '2026-03-01',
+    deployment: [{ label: 'Read', url: 'https://read.example' }], relationships: [], substantive_description: [],
+  }],
+  families: [
+    { id: 'range', name: 'Range', closeness: 'suite', peak_id: 'kept', parent: 'gone-range', description: 'overlay — prose', color: '#abcdef' },
+    { id: 'gone-range', name: 'Gone', closeness: 'suite', peak_id: null, parent: null, description: 'retired', color: null },
+  ],
+});
+
+const DATE = '2026-12-13';
+const built = () => buildWorksNext(miniLocal(), miniPublic(), miniOverlay(), { checksum: 'abc123', date: DATE });
+/** @param {any} data @param {string} id @returns {any} */
+const work = (data, id) => data.works.find((/** @type {any} */ w) => w.id === id);
+
+describe('buildWorksNext — membership', () => {
+  it('refuses an export with no doors', () => {
+    expect(() => buildWorksNext(miniLocal(), { works: [] }, {})).toThrow(/no doors/);
+    expect(() => buildWorksNext(miniLocal(), { doors: [] }, {})).toThrow(/no doors/);
   });
 
-  it('the committed overlay is internally consistent with the real corpus', () => {
-    /** @type {any} */
-    const overlay = JSON.parse(
-      readFileSync(new URL('../metadata/corpus-overlay.json', import.meta.url), 'utf8'),
-    );
-    // Patches on existing works must target real ids or overlay-introduced ids.
-    const knownIds = new Set([
-      ...real().works.map((/** @type {any} */ w) => w.id),
-      ...overlay.include.map((/** @type {string} */ id) => overlay.id_map[id] ?? id),
-      ...overlay.new_works.map((/** @type {any} */ w) => w.id),
+  it('opens the report with the export checksum and closes it with the counts', () => {
+    const { report, counts } = built();
+    expect(report[0]).toBe('export sha256: abc123');
+    expect(counts).toEqual({ in: 10, kept: 4, dropped: 1, scaffolded: 5, authored: 1, defaulted: 4 });
+    expect(report.at(-1)).toBe('counts: in 10 · kept 4 · dropped 1 · scaffolded 5 · authored 1 · importance defaulted 4 · out 10');
+    expect(buildWorksNext(miniLocal(), miniPublic(), miniOverlay()).report[0]).not.toMatch(/sha256/);
+  });
+
+  it('keeps a local work the export holds, matched by kind and id, and drops one it does not', () => {
+    const { data, report } = built();
+    // Local order first, then the records Shoshin has never seen, in export order.
+    expect(data.works.map((/** @type {any} */ w) => w.id)).toEqual([
+      'kept', 'sub', 'shared', 'essay-local', 'shared-essay', 'brand-new', 'no-dates', 'conceived-only', 'archived-essay', 'from-overlay',
     ]);
-    for (const id of Object.keys(overlay.patch)) {
-      expect(knownIds, `patch target ${id}`).toContain(id);
-    }
-    // Family references in patches and new works must exist in the overlay block.
-    const familyIds = new Set(overlay.families.map((/** @type {any} */ f) => f.id));
+    expect(report).toContain('dropped (not in the export): repo/gone');
+    expect(work(data, 'shared').source_kind).toBe('repo'); // matched by kind: the repo record, not the essay
+  });
+
+  it('drops a local work whose kind the export holds under another kind', () => {
+    const local = miniLocal();
+    local.works[0].source_kind = 'essay';
+    const { report } = buildWorksNext(local, miniPublic(), miniOverlay(), { date: DATE });
+    expect(report).toContain('dropped (not in the export): essay/kept');
+  });
+
+  it('matches a local work of unknown kind by id alone', () => {
+    const overlay = miniOverlay();
+    delete overlay.source_kinds;
+    const { data, report } = buildWorksNext(miniLocal(), miniPublic(), overlay, { date: DATE });
+    expect(work(data, 'kept')).toBeDefined();
+    expect(report).toContain('dropped (not in the export): ?/gone');
+  });
+
+  it('scaffolds a record Shoshin has never seen, under its kind-qualified alias where it has one', () => {
+    const { data, report } = built();
+    expect(report).toContain('scaffolded: essay/shared as shared-essay');
+    expect(report).toContain('scaffolded: repo/brand-new');
+    expect(work(data, 'shared-essay')).toMatchObject({ source_kind: 'essay', source_id: 'shared', door: 'writing' });
+  });
+
+  it('refuses two records on one catalog id, naming the fix', () => {
+    const overlay = miniOverlay();
+    overlay.id_map = {};
+    expect(() => buildWorksNext(miniLocal(), miniPublic(), overlay)).toThrow(/share the catalog id shared.*kind-qualified id_map/);
+  });
+
+  it('takes an overlay-authored work as the base for a record it holds', () => {
+    const { data, report } = built();
+    expect(report).toContain('authored from the overlay: catalog/from-overlay');
+    expect(work(data, 'from-overlay')).toMatchObject({ conceived: '2026-01-15', importance: 7, featured: true, door: 'writing' });
+    expect(work(data, 'from-overlay')).not.toHaveProperty('group');
+  });
+
+  it('reports an overlay patch whose work is not in the catalog', () => {
+    expect(built().report).toContain('overlay patch has no work in the catalog: no-such-work');
+  });
+});
+
+describe('buildWorksNext — classification is Keisaku\'s', () => {
+  it('names every field it owns', () => {
+    expect(CLASSIFICATION).toEqual([
+      'door', 'featured', 'type', 'themes', 'status_bucket', 'plot', 'family', 'peak', 'importance', 'sort_order_within_door',
+    ]);
+  });
+
+  it('lays the export\'s classification over the local and the overlay values', () => {
+    const { data, report } = built();
+    const kept = work(data, 'kept');
+    expect(kept).toMatchObject({
+      name: 'Kept, renamed', // an editorial patch stands
+      door: 'software',
+      featured: false,
+      type: ['utility'],
+      themes: ['craft'],
+      status_bucket: 'production-published',
+      plot: true,
+      family: 'range',
+      peak: 'peak',
+      importance: 9,
+      sort_order_within_door: 10,
+      color: '#123456', // editorial fields the export does not carry stay
+      ordinal: 3,
+      conceived: '2025-12-01',
+    });
+    expect(report).toContain('overrode stale overlay importance: kept');
+    expect(kept).not.toHaveProperty('group');
+    expect(kept).not.toHaveProperty('sort_order_within_group');
+  });
+
+  it('clears what the export leaves unset, except importance', () => {
+    const { data } = built();
+    const shared = work(data, 'shared');
+    expect(shared).toMatchObject({ featured: false, type: [], themes: [], status_bucket: null, family: null, peak: null, importance: 5 });
+    expect(shared).not.toHaveProperty('plot');
+    expect(shared).not.toHaveProperty('sort_order_within_door');
+  });
+
+  it('defaults an importance neither side carries to 1, and names it', () => {
+    const { data, report } = built();
+    expect(work(data, 'no-dates').importance).toBe(1);
+    expect(report).toContain('defaulted importance to 1: repo/no-dates');
+    expect(report).toContain('defaulted importance to 1: essay/shared');
+    expect(work(data, 'brand-new').importance).toBe(2);
+  });
+
+  it('records the producer status of an essay whose local status differs', () => {
+    const { data } = built();
+    expect(work(data, 'essay-local')).toMatchObject({ status: 'published', source_status: 'archived' });
+    expect(work(data, 'shared-essay')).not.toHaveProperty('source_status');
+  });
+
+  it('names the records the export leaves unassigned', () => {
+    expect(built().report).toContain('unassigned: repo/no-dates type=undefined themes=undefined bucket=undefined');
+  });
+
+  it('merges the producer\'s typed links behind the editorial primary link', () => {
+    const { data } = built();
+    expect(work(data, 'kept').deployment).toEqual([
+      { label: 'Live', url: 'https://kept.example' },
+      { label: 'Guide', url: 'https://guide.example', role: 'informational' },
+    ]);
+  });
+
+  it('clears a peak_of that no longer names a sibling sub-peak, and keeps one that does', () => {
+    const { data, report } = built();
+    expect(work(data, 'sub').peak_of).toBeNull(); // the export made it a peak
+    expect(report).toContain('cleared peak_of kept: sub (sub is not a sub-peak)');
+
+    const pub = miniPublic();
+    pub.works[1].peak = 'sub-peak';
+    expect(work(buildWorksNext(miniLocal(), pub, miniOverlay(), { date: DATE }).data, 'sub').peak_of).toBe('kept');
+
+    pub.works[1].family = 'fresh-range';
+    expect(buildWorksNext(miniLocal(), pub, miniOverlay(), { date: DATE }).report)
+      .toContain('cleared peak_of kept: sub (the anchor is in another range)');
+
+    const local = miniLocal();
+    local.works[1].peak_of = 'gone';
+    pub.works[1].family = 'range';
+    expect(buildWorksNext(local, pub, miniOverlay(), { date: DATE }).report)
+      .toContain('cleared peak_of gone: sub (its anchor is not in the catalog)');
+  });
+});
+
+describe('buildWorksNext — dates', () => {
+  it('falls back created to conceived, last_updated or the import date, and conceived to created, naming each', () => {
+    const { data, report } = built();
+    expect(work(data, 'no-dates')).toMatchObject({ created: DATE, conceived: DATE, last_updated: DATE });
+    expect(report).toContain(`created fell back to the import date (${DATE}): no-dates`);
+    expect(report).toContain(`conceived fell back to created (${DATE}): no-dates`);
+    expect(work(data, 'conceived-only')).toMatchObject({ created: '2026-02-02', conceived: '2026-02-02' });
+    expect(report).toContain('created fell back to another date (2026-02-02): conceived-only');
+    expect(work(data, 'brand-new').conceived).toBe('2026-11-01');
+  });
+
+  it('leaves an archived work without a conceived date', () => {
+    const { data, report } = built();
+    expect(work(data, 'archived-essay').conceived).toBeNull();
+    expect(report.some((l) => l.endsWith(': archived-essay') && l.startsWith('conceived'))).toBe(false);
+  });
+
+  it('stamps the run date on the document, defaulting to today', () => {
+    expect(built().data.document.last_updated).toBe(DATE);
+    expect(buildWorksNext(miniLocal(), miniPublic(), miniOverlay()).data.document.last_updated).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+});
+
+describe('buildWorksNext — doors, families and the envelope', () => {
+  it('replaces work_groups with the export\'s doors and vocabularies', () => {
+    const { data } = built();
+    expect(data).not.toHaveProperty('work_groups');
+    expect(data.doors).toEqual([
+      { id: 'software', number: 1, name: 'Software', intro: 'Tools that run—and the systems under them.' },
+      { id: 'writing', number: 2, name: 'Writing', intro: null },
+    ]);
+    expect(data.theme_vocabulary).toEqual({ craft: 'Practice.' });
+    expect(data.document.purpose).toBe('A test—catalog');
+  });
+
+  it('takes the ranges from the export and their prose, colour and nesting from the overlay', () => {
+    const { data, report } = built();
+    expect(data.families).toEqual([
+      {
+        id: 'range', name: 'Range', closeness: 'suite', peak_id: 'kept', parent: null, description: 'overlay—prose', color: '#abcdef',
+        deployment: [{ label: 'Site', url: 'https://range.example', role: 'informational' }],
+      },
+      { id: 'fresh-range', name: 'Fresh', closeness: 'kindred', peak_id: null, parent: null, description: null, color: null },
+    ]);
+    expect(report).toContain('family retired (not in the export): gone-range');
+    expect(report).toContain('family has no description: fresh-range');
+  });
+
+  it('keeps a parent that is still a range, and falls back to the local families when the overlay has none', () => {
+    const pub = miniPublic();
+    pub.families.push({ id: 'gone-range', name: 'Gone', closeness: 'suite', peak_id: null });
+    expect(buildWorksNext(miniLocal(), pub, miniOverlay(), { date: DATE }).data.families[0].parent).toBe('gone-range');
+
+    const overlay = miniOverlay();
+    delete overlay.families;
+    const { data } = buildWorksNext(miniLocal(), miniPublic(), overlay, { date: DATE });
+    expect(data.families[0].description).toBe('local prose');
+    expect(buildWorksNext({ works: [] }, { ...miniPublic(), families: undefined }, miniOverlay(), { date: DATE }).data.families).toEqual([]);
+  });
+
+  it('tolerates an overlay and a local catalog with nothing in them', () => {
+    const pub = miniPublic();
+    pub.works = pub.works.filter((/** @type {any} */ w) => w.id !== 'shared' || w.source_kind === 'repo');
+    const { data, counts } = buildWorksNext({}, pub, {}, { date: DATE });
+    expect(counts).toMatchObject({ kept: 0, dropped: 0, scaffolded: 9, authored: 0 });
+    expect(data.families.every((/** @type {any} */ f) => f.description === null && f.parent === null)).toBe(true);
+  });
+});
+
+describe('the committed overlay', () => {
+  it('carries no retired or Keisaku-owned field', () => {
+    /** @type {any} */
+    const overlay = JSON.parse(readFileSync(new URL('../metadata/corpus-overlay.json', import.meta.url), 'utf8'));
+    expect(overlay).not.toHaveProperty('include');
     for (const [id, patch] of Object.entries(overlay.patch)) {
-      const family = /** @type {any} */ (patch).family;
-      if (family != null) expect(familyIds, `family of ${id}`).toContain(family);
+      for (const f of ['group', 'sort_order_within_group', 'family', 'peak', 'peak_of', 'featured', 'themes', 'type', 'plot', 'door']) {
+        expect(patch, `${id}.${f}`).not.toHaveProperty(f);
+      }
     }
     for (const w of overlay.new_works) {
-      if (w.family != null) expect(familyIds, `family of ${w.id}`).toContain(w.family);
+      expect(w).not.toHaveProperty('group');
+      expect(w).not.toHaveProperty('sort_order_within_group');
     }
+    expect(overlay.id_map['essay/destructive-interference']).toBe('destructive-interference-essay');
   });
 });

@@ -9,18 +9,18 @@ import { computeField, rangeUnits, rangeMeta } from '../src/cartographer.js';
  * @type {any}
  */
 const data = {
-  work_groups: [
+  doors: [
     { id: 'tools', number: 1, name: 'Tools', intro: '' },
     { id: 'writing', number: 4, name: 'Writing', intro: '' },
   ],
   theme_vocabulary: {},
   works: [
-    { id: 'kanyo', name: 'Kanyō', group: 'tools', importance: 7, themes: ['agency'], media: ['software'], status: 'shipped', sort_order_within_group: 10, relationships: [], family: 'kanyo', peak: 'peak' },
-    { id: 'kanyo-viewer', name: 'Viewer', group: 'tools', importance: 4, themes: ['agency'], media: ['software'], status: 'shipped', sort_order_within_group: 20, relationships: [], family: 'kanyo', peak: 'sub-peak' },
-    { id: 'palana', name: 'Pālana', group: 'tools', importance: 3, themes: ['craft'], media: ['software'], status: 'shipped', sort_order_within_group: 30, relationships: [], family: 'shojiki', peak: 'peak' },
-    { id: 'forteller', name: 'Forteller', group: 'tools', importance: 3, themes: ['craft'], media: ['software'], status: 'shipped', sort_order_within_group: 40, relationships: [], family: 'shojiki', peak: 'sub-peak' },
-    { id: 'satori', name: 'Satori', group: 'tools', importance: 5, themes: ['craft'], media: ['software'], status: 'shipped', sort_order_within_group: 50, relationships: [] },
-    { id: 'essay', name: 'Essay', group: 'writing', importance: 5, themes: ['craft'], media: ['writing'], status: 'published', sort_order_within_group: 10, relationships: [{ target: 'kanyo', type: 'documents', strength: 2 }] },
+    { id: 'kanyo', name: 'Kanyō', door: 'tools', status_bucket: 'production-published', importance: 7, themes: ['agency'], media: ['software'], status: 'shipped', sort_order_within_door: 10, relationships: [], family: 'kanyo', peak: 'peak' },
+    { id: 'kanyo-viewer', name: 'Viewer', door: 'tools', status_bucket: 'production-published', importance: 4, themes: ['agency'], media: ['software'], status: 'shipped', sort_order_within_door: 20, relationships: [], family: 'kanyo', peak: 'sub-peak' },
+    { id: 'palana', name: 'Pālana', door: 'tools', status_bucket: 'production-published', importance: 3, themes: ['craft'], media: ['software'], status: 'shipped', sort_order_within_door: 30, relationships: [], family: 'shojiki', peak: 'peak' },
+    { id: 'forteller', name: 'Forteller', door: 'tools', status_bucket: 'production-published', importance: 3, themes: ['craft'], media: ['software'], status: 'shipped', sort_order_within_door: 40, relationships: [], family: 'shojiki', peak: 'sub-peak' },
+    { id: 'satori', name: 'Satori', door: 'tools', status_bucket: 'production-published', importance: 5, themes: ['craft'], media: ['software'], status: 'shipped', sort_order_within_door: 50, relationships: [] },
+    { id: 'essay', name: 'Essay', door: 'writing', status_bucket: 'production-published', importance: 5, themes: ['craft'], media: ['writing'], status: 'published', sort_order_within_door: 10, relationships: [{ target: 'kanyo', type: 'documents', strength: 2 }] },
   ],
   families: [
     { id: 'kanyo', name: 'Kanyō', closeness: 'bonded', peak_id: 'kanyo', parent: null, description: null, color: '#8A6D3B' },
@@ -168,8 +168,8 @@ describe('archived works are off the recto (practitioner-ruled, range pass)', ()
     ...data,
     works: [
       ...data.works,
-      { id: 'old-talk', name: 'Old Talk — 2002', group: 'archived', importance: 2, themes: [], media: ['writing'], status: 'archived', sort_order_within_group: 10, relationships: [] },
-      { id: 'old-essay', name: 'Old Essay', group: 'writing', importance: 2, themes: [], media: ['writing'], status: 'archived', sort_order_within_group: 90, relationships: [] },
+      { id: 'old-talk', name: 'Old Talk — 2002', door: 'archived', status_bucket: 'production-published', importance: 2, themes: [], media: ['writing'], status: 'archived', sort_order_within_door: 10, relationships: [] },
+      { id: 'old-essay', name: 'Old Essay', door: 'writing', status_bucket: 'production-published', importance: 2, themes: [], media: ['writing'], status: 'archived', sort_order_within_door: 90, relationships: [] },
     ],
   };
   const arch = createIndexer(withArchived);

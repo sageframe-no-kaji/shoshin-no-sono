@@ -1,5 +1,5 @@
 {
-  "$comment": "Sageframe catalog source-of-truth. v5.2 — adds `ordinal` on works (2026-07-16): the practitioner-ruled emergence sequence for the world-then-writing animation, held as its own field because the narrative order deliberately contradicts the honest conceived dates in places (Pālana conceived 2025-08 rises fifth; SSH, Actually conceived 2026-01 rises near the end) — encoding the order in dates would falsify them. v5.1 — the corpus-inject amendments (2026-07-15): families gain `parent` (a range within a range: Kṣetra-Ops holds Shōjiki and Nen; the Ho range holds the Actually range), `description` (range-level verso prose, the family analog of work_groups.intro), and `color` (range identity — beacon color matches the range); works gain `peak_of` (a sub-peak anchored to a named sibling peak rather than the family summit: the Kekkai instruments cluster around Interference while Sutra and Shodō stand as peer summits). v5 added the keisaku-derived family system (2026-07-11): `family` and `peak` on works, and the top-level `families` block — non-exclusive groupings rendered as ranges / grouped peaks, with `closeness` driving cartographic proximity. v4 applied the four revisions queued in the Shoshin no Sono Kamae chain: (1) renamed `weight` → `importance` everywhere; (2) added `articulated_in` as optional per-edge field; (3) removed the composite-importance calculation from the rendering block — importance is now a direct manual integer driving peak height; (4) redefined `strength` as an integer 1/2/3 for documents-class edges per the editorial specificity convention. Other portions of the rendering block still describe the older force-directed-graph architecture before procedural cartography; the System Design at kamae/shoshin-no-sono-kamae-2-system-design.md supersedes those portions and is the operating source of truth for visualization.",
+  "$comment": "Sageframe catalog source-of-truth. v6 — doors (ho-08.55, 2026-12-13): the catalog's membership and classification come from Keisaku's public export; top-level `doors` replaces `work_groups`, and a work's `door` replaces `group` and `sort_order_within_group` (both retired and rejected); `sort_order_within_door` is optional; `featured` is the door feature; the media vocabulary gains 'venture'. v5.2 — adds `ordinal` on works (2026-07-16): the practitioner-ruled emergence sequence for the world-then-writing animation, held as its own field because the narrative order deliberately contradicts the honest conceived dates in places (Pālana conceived 2025-08 rises fifth; SSH, Actually conceived 2026-01 rises near the end) — encoding the order in dates would falsify them. v5.1 — the corpus-inject amendments (2026-07-15): families gain `parent` (a range within a range: Kṣetra-Ops holds Shōjiki and Nen; the Ho range holds the Actually range), `description` (range-level verso prose, the family analog of work_groups.intro), and `color` (range identity — beacon color matches the range); works gain `peak_of` (a sub-peak anchored to a named sibling peak rather than the family summit: the Kekkai instruments cluster around Interference while Sutra and Shodō stand as peer summits). v5 added the keisaku-derived family system (2026-07-11): `family` and `peak` on works, and the top-level `families` block — non-exclusive groupings rendered as ranges / grouped peaks, with `closeness` driving cartographic proximity. v4 applied the four revisions queued in the Shoshin no Sono Kamae chain: (1) renamed `weight` → `importance` everywhere; (2) added `articulated_in` as optional per-edge field; (3) removed the composite-importance calculation from the rendering block — importance is now a direct manual integer driving peak height; (4) redefined `strength` as an integer 1/2/3 for documents-class edges per the editorial specificity convention. Other portions of the rendering block still describe the older force-directed-graph architecture before procedural cartography; the System Design at kamae/shoshin-no-sono-kamae-2-system-design.md supersedes those portions and is the operating source of truth for visualization.",
 
   "document": {
     "$comment": "Site-level metadata. Rendered in header, footer, About page, and SEO tags.",
@@ -102,13 +102,13 @@
     }
   },
 
-  "work_groups": [
+  "doors": [
     {
-      "$comment": "Exclusive categorical groupings — every work belongs to exactly one group. Drives section placement on the catalog index and filter chips in the cartography view. Group vocabulary is curatorial; review during seed conversation. Likely candidates: 'Methodology', 'Production Systems', 'Constructive Interference Tools', 'Knowledge Architecture', 'Interactive Demonstrations', 'Infrastructure', 'Writing', 'Photography', 'Position & Manifesto', 'Archived'.",
+      "$comment": "NEW v6 (ho-08.55, 2026-12-13). The ways into the catalog — every work has exactly one door. Replaces work_groups, which is retired. Doors, their names and intros live in Keisaku and arrive through its public export; Shoshin keeps only its own interface words. Five today, in this order: Software, Human/AI Collaboration, Method, Writing, Endeavors. Drives the index sections; the map draws Writing-door works as towns.",
       "id": "string (slug)",
-      "number": "integer (display order)",
+      "number": "integer (display order, contiguous 1..N)",
       "name": "string",
-      "intro": "string (paragraph rendered at the top of the group's section in grid view)"
+      "intro": "string | null (paragraph rendered at the top of the door's section in grid view)"
     }
   ],
 
@@ -120,7 +120,7 @@
       "closeness": "bonded | shared-code | suite | kindred. $comment: How tightly the family binds, tightest → loosest. 'bonded' = inseparable, one can't deploy/function without the other (kanyo/kanyo-viewer). 'shared-code' = distinct works sharing one codebase (edelmore diary/reader). 'suite' = distinct codebases, shared philosophy + site (Kṣetra-Ops). 'kindred' = same kind, no coupling (utilities). Drives cartographic proximity: massif / shared ridge / named range / scattered lowland hills.",
       "peak_id": "string (work id) | null. $comment: The family's primary work — the summit that sub-peaks attach to. null for peer families with no single peak (e.g. edelmore's diary + reader as equal grouped peaks).",
       "parent": "string (family id) | null. $comment: NEW v5.1. A range within a range — this family sits inside a larger named range (Shōjiki and Nen inside Kṣetra-Ops; the Actually range inside the Ho range). One level deep: a family with a parent cannot itself be a parent. null = top-level range.",
-      "description": "string | null. $comment: NEW v5.1. Range-level prose — the family analog of work_groups.intro, sourced from the classes-of-work suites document. Feeds the verso's gazetteer (ho-08.5); not rendered on the recto map.",
+      "description": "string | null. $comment: NEW v5.1. Range-level prose — the family analog of a door's intro, sourced from the classes-of-work suites document. Feeds the verso's gazetteer (ho-08.5); not rendered on the recto map.",
       "color": "string | null (hex). $comment: NEW v5.1. Range identity color — beacon color matches the range. Null until the color pass; falls back to render defaults."
     }
   ],
@@ -141,18 +141,20 @@
 
       "importance": "integer 1-10. $comment: Manual editorial significance ranking. Drives peak height in the cartography directly (importance=10 → tallest peaks; importance=1 → low-amplitude features). 10 = permanent (Sageframe itself only); reserve carefully. Also read by the Resonance Field on atmarcus.net for ripple reach, wavelength, lifespan, and label size. The integer is the input — no composite calculation downstream.",
 
-      "color": "string | null (hex). $comment: Work-specific color for visual identity across the catalog (accent on card, town tint in cartography). Null falls back to group color.",
+      "color": "string | null (hex). $comment: Work-specific color for visual identity across the catalog (accent on card, town tint in cartography). Null falls back to the render default.",
 
-      "plot": "optional boolean, defaults to true. False omits a work from the Shoshin map and its emergence. Catalog status, listing and relationships are preserved.",
-      "featured": "boolean. $comment: Curatorial flag, orthogonal to status. Featured works get fuller cards with imagery; non-featured renders as compact catalog-tier listing.",
+      "plot": "optional boolean, Keisaku's per-work map placement. true draws the work, false omits it from the Shoshin map and its emergence; unset, the completion rule decides (ho-08.55 Decision 3, src/cartographer.js `sampled`): an archived work is not drawn; a Writing-door work is drawn when production / published; any other work when production / published or in development; a seed, or a work with no bucket, is not. Catalog status, listing and relationships are preserved either way.",
+      "featured": "boolean. $comment: The door feature (redefined 2026-12-11, Keisaku-owned): the work shown under its door on arrival. More than one per door is allowed — the featured work with the highest importance leads, and the rest head the door's index section.",
 
       "media": [
-        "string. $comment: Form the work takes. Controlled vocabulary: 'software' | 'writing' | 'website' | 'image' | 'talk' | 'methodology'. Multi-valued — a work can be more than one (Pink Teaming is ['website', 'writing']; Resonance Field is ['website', 'software']; an annotated photograph is ['image', 'writing'])."
+        "string. $comment: Form the work takes. Controlled vocabulary: 'software' | 'writing' | 'website' | 'image' | 'talk' | 'methodology' | 'venture'. Keisaku's Kind; Shoshin ignores it in classified catalogs except for the checks below. Multi-valued — a work can be more than one (Pink Teaming is ['website', 'writing']; Resonance Field is ['website', 'software']; an annotated photograph is ['image', 'writing'])."
       ],
 
-      "group": "string (references work_groups.id). $comment: Exclusive grouping — exactly one. Drives section placement in grid view and group-filter behavior in cartography view.",
+      "door": "string (references doors.id). $comment: NEW v6 (ho-08.55). Keisaku-owned. The one door the work is entered by — replaces `group`, which is retired with `sort_order_within_group` (a work carrying either is rejected). Drives section placement in grid view; the Writing door's works are towns on the map.",
 
-      "family": "string (family id, kebab-case) | null. $comment: NEW (keisaku-derived, coming). Non-exclusive grouping that ties works into one rendered range/cluster — e.g. 'kshetra-ops' = palana + sharibako + forteller. Distinct from `group`: `group` is the single exclusive category a work sits in; `family` is an additional 'these are drawn together' relation. A work has exactly one group and at most one family. Range-level attributes live in the top-level `families` block. null = not in a family. Renders as grouped peaks / a named range.",
+      "sort_order_within_door": "optional integer. $comment: NEW v6. Keisaku's rank within the door, where it ranks the work. Within a door the order is: featured works first, the highest importance leading; then ranked works by this value; then name, A–Z.",
+
+      "family": "string (family id, kebab-case) | null. $comment: NEW (keisaku-derived, coming). Non-exclusive grouping that ties works into one rendered range/cluster — e.g. 'kshetra-ops' = palana + sharibako + forteller. Distinct from `door`: `door` is the single way in a work is listed under; `family` is an additional 'these are drawn together' relation. A work has exactly one door and at most one family. Keisaku-owned since ho-08.55. Range-level attributes live in the top-level `families` block. null = not in a family. Renders as grouped peaks / a named range.",
 
       "peak": "peak | sub-peak | null. $comment: NEW (keisaku-derived, coming). A work's role within its `family`. 'peak' = an independent summit; 'sub-peak' = subordinate to the family's peak (kanyo→kanyo-viewer, palana→forteller), drawn nested against it rather than as its own summit — the subordination `importance` (peak height) cannot express. null when `family` is null.",
 
@@ -161,7 +163,7 @@
       "source_kind": "repo | essay | catalog. Required in classified catalogs.",
       "source_status": "Optional producer publication status for an essay whose local raw status differs. Governs default archive visibility.",
       "source_id": "Original public producer ID, before any local alias. Together with source_kind identifies one public record.",
-      "type": ["Zero to three distinct type_vocabulary IDs in producer order. Empty means unassigned."],
+      "type": ["Zero to three distinct type_vocabulary IDs in producer order. Empty means unassigned, and only a catalog-kind work may be unassigned."],
       "themes": ["Zero to three distinct theme_vocabulary IDs in producer order in classified catalogs. Empty means unassigned."],
       "status_bucket": "A status_bucket_vocabulary ID or null when unassigned. Independent of raw status and map visibility.",
       "status": "shipped | live | in-development | scaffolded | archived | published | near-publication. $comment: Controlled vocabulary. 'shipped' = software in production. 'live' = public web piece, manifesto, or always-on demonstration. 'in-development' = active build, not yet public. 'scaffolded' = Kamae chain committed, first hos underway. 'archived' = no longer active, kept as timeline marker. 'published' = position paper, manifesto, or essay in its final form. 'near-publication' = imminent publication.",
@@ -184,7 +186,7 @@
 
       "tech_stack": "string | null. $comment: One-line summary of technologies. Populated when media includes 'software'. Null otherwise.",
 
-      "publication_date": "ISO 8601 date | null. $comment: Date the writing was published. Populated when media includes 'writing'. Null otherwise.",
+      "publication_date": "ISO 8601 date | null. $comment: Date the writing was published. Required when media includes 'writing' and the work is published (any status but in-development, scaffolded or near-publication); null until then, and for other media.",
 
       "outlet": "string | null. $comment: Publishing venue — 'Substack — Constructive Interference', 'Medium', 'Aeon Magazine', 'LinkedIn essay'. Populated when media includes 'writing'.",
 
@@ -237,8 +239,6 @@
           }
         ]
       },
-
-      "sort_order_within_group": "integer (lower = earlier; default 100). $comment: Editorial control over order within a work_group in grid view. Use sparse values (10, 20, 30) so new works can be inserted between existing ones without renumbering.",
 
       "_optional_typed_extensions": {
         "$comment": "Escape hatch for work-specific structured data that doesn't fit the standard fields. Under always-link architecture, generally not used — works with structured content (Pink Teaming declarations, Ho kokoroe, DI classes) keep that content at their canonical home and the catalog links out. Reserved for works that have no canonical home of their own and benefit from structured display on the card."

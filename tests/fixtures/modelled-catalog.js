@@ -1,10 +1,12 @@
 /**
- * The catalog after the keisaku cutover, approximated in memory. `works.json`
- * is not edited in this repo for the family changes — keisaku delivers them
- * through its projection — so the hos that build on them (ho-08.1, ho-08.2,
- * ho-08.3) are proven against these models, and the tester can show one
- * (its `modelled catalog` switch). Pure functions over catalog data: no
- * imports, so the browser loads this file as it stands. Removed at the cutover.
+ * The catalog after the keisaku cutover, approximated in memory over the July
+ * catalog. The hos that built on the cutover before it landed (ho-08.1,
+ * ho-08.2, ho-08.3) were proven against these models, and their witnesses
+ * still are, over the July catalog (tests/fixtures/catalog-2026-07.json).
+ * Since the import (ho-08.55) the cutover is real: `modelled` leaves a catalog
+ * that already carries the Endeavors range as it is, so the tester's
+ * `modelled catalog` switch is a no-op on the imported catalog. Pure functions
+ * over catalog data: no imports, so the browser loads this file as it stands.
  */
 
 /**
@@ -77,7 +79,7 @@ export function modelEndeavors(base, opts = {}) {
     description: null,
     color: null,
   });
-  const peak = data.works.find((/** @type {any} */ w) => w.group !== 'writing' && w.status !== 'archived');
+  const peak = data.works.find((/** @type {any} */ w) => w.door !== 'writing' && w.status !== 'archived');
   for (const e of ENDEAVORS.slice(0, members)) {
     data.works.push({
       ...structuredClone(peak),
@@ -95,7 +97,7 @@ export function modelEndeavors(base, opts = {}) {
   }
   if (opts.essay ?? true) {
     const writing = data.works.find(
-      (/** @type {any} */ w) => w.group === 'writing' && w.status !== 'archived' && w.family == null,
+      (/** @type {any} */ w) => w.door === 'writing' && w.status !== 'archived' && w.family == null,
     );
     data.works.push({
       ...structuredClone(writing),
@@ -111,11 +113,14 @@ export function modelEndeavors(base, opts = {}) {
 }
 
 /**
- * The whole modelled catalog: Interference and Endeavors over the current catalog.
+ * The whole modelled catalog: Interference and Endeavors over the current
+ * catalog — or, once the catalog carries the Endeavors range itself (the
+ * import), the catalog unchanged: there is nothing left to model.
  * @param {any} real
  * @param {{ members?: number, essay?: boolean }} [opts]
  * @returns {any}
  */
 export function modelled(real, opts) {
+  if ((real.families ?? []).some((/** @type {any} */ f) => f.id === 'endeavors')) return structuredClone(real);
   return modelEndeavors(modelInterference(real), opts);
 }

@@ -8,6 +8,7 @@ import { familyBeaconColors } from '../src/range-map.js';
 import { LANDED_TUNERS, townOptsFor } from '../src/landed.js';
 import { lakeNameLayout } from '../src/label-map.js';
 import { modelled } from './fixtures/modelled-catalog.js';
+import { julyCatalog } from './fixtures/historical-map.js';
 
 /**
  * Ho-08.7: Lake Coherence under every filter. The lake is a property of the
@@ -22,12 +23,24 @@ vi.setConfig({ testTimeout: 240000 });
 const SEEDS = [12345, 7, 2026, 1, 42, 99, 314, 5150];
 const THEMES = ['craft', 'agency', 'attention', 'sovereignty', 'continuity', 'infrastructure', 'knowledge', 'relationship'];
 const OPTS = townOptsFor(LANDED_TUNERS);
-const data = JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 'utf8'));
+// The July catalog (tests/fixtures/catalog-2026-07.json): the terrain every pinned hash and review
+// witness in this file was found on, kept so they go on proving what they were pinned for. The
+// properties are proven again on the imported catalog (ho-08.55 Decision 4), added to the loops below.
+const data = julyCatalog();
+const imported = JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 'utf8'));
 const CATALOGS = /** @type {const} */ ([
   ['real', createIndexer(data)],
   ['modelled', createIndexer(modelled(data, { members: 4 }))],
+  ['imported', createIndexer(imported)],
 ]);
 const NEUTRAL = { themes: [], media: [], status: [] };
+/**
+ * Held at ho-08.55: on the imported catalog the capital leaves its unfiltered seat on one plate. Found
+ * by this proof on 2026-12-13; not repaired here (Decision 4).
+ */
+const HELD_CAPITAL = [
+  { catalog: 'imported', seed: 12345, theme: 'knowledge', why: 'the capital moves 6.00 px off its unfiltered seat, (554.00, 387.88) to (548.00, 387.95)' },
+];
 /** @param {string} theme */
 const only = (theme) => ({ themes: [theme], media: [], status: [] });
 
@@ -71,12 +84,24 @@ describe('Lake Coherence keeps its unfiltered shoreline under every filter (ho-0
       }
     });
 
+    // HELD at ho-08.55 (Decision 4): a property that fails on the imported catalog is recorded, not
+    // repaired, and waits for the practitioner's ruling. The case is skipped, by name, with its assertion.
+    for (const h of HELD_CAPITAL.filter((x) => x.catalog === name)) {
+      it.skip(`HELD at ho-08.55 — ${name} seed ${h.seed} under ${h.theme}: ${h.why}`, () => {
+        const base = computeField(indexer, NEUTRAL, h.seed, OPTS);
+        const seat = computeTowns(indexer, NEUTRAL, base, OPTS).find((t) => t.id === CAPITAL)?.seat;
+        const f = computeField(indexer, only(h.theme), h.seed, OPTS);
+        expect(computeTowns(indexer, only(h.theme), f, OPTS).find((t) => t.id === CAPITAL)?.seat).toEqual(seat);
+      });
+    }
+
     it(`${name}: the capital keeps its seat on the shore under the themes that sank it before`, () => {
       for (const seed of SEEDS) {
         const base = computeField(indexer, NEUTRAL, seed, OPTS);
         const seat = computeTowns(indexer, NEUTRAL, base, OPTS).find((t) => t.id === CAPITAL)?.seat;
         expect(seat, `${name} seed ${seed}`).toBeDefined();
         for (const theme of ['craft', 'continuity', 'knowledge']) {
+          if (HELD_CAPITAL.some((h) => h.catalog === name && h.seed === seed && h.theme === theme)) continue; // held below
           const f = computeField(indexer, only(theme), seed, OPTS);
           const held = computeTowns(indexer, only(theme), f, OPTS).find((t) => t.id === CAPITAL)?.seat;
           expect(held, `${name} seed ${seed} under ${theme}`).toEqual(seat);

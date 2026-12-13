@@ -15,14 +15,16 @@ const vocab = Object.fromEntries(['type_vocabulary', 'theme_labels', 'theme_voca
 /** Small, complete records keep this producer/consumer test independent of a sibling checkout. */
 function fixture() {
   const data = read('../works.json');
-  const base = data.works.find((/** @type {any} */ w) => w.id === 'sharibako');
+  // The base is a real record stripped of its producer identity: each fixture work declares its own.
+  const base = { ...data.works.find((/** @type {any} */ w) => w.id === 'sharibako') };
+  for (const f of ['source_kind', 'source_id', 'source_status']) delete base[f];
   /** @param {string} id @param {object} [fields] */
   const work = (id, fields = {}) => ({
     ...base, id, family: null, peak: null, peak_of: null, relationships: [], deployment: [], ...fields,
   });
   /** @param {string} id @param {string} kind @param {object} [fields] */
   const record = (id, kind, fields = {}) => ({
-    ...work(id), source_kind: kind, type: ['application', 'utility'], themes: ['sovereignty', 'tending'],
+    ...work(id), source_kind: kind, door: 'software', type: ['application', 'utility'], themes: ['sovereignty', 'tending'],
     status_bucket: 'in-development', ...fields,
   });
   const family = { ...data.families[0], peak_id: null };
@@ -30,16 +32,24 @@ function fixture() {
     work('tool', { family: family.id, peak: 'sub-peak', peak_of: 'retired', plot: false }),
     work('retired', { family: family.id }), work('private'), work('same-id'), work('archived', { status: 'archived' }),
   ] };
-  const essay = { tech_stack: null, type: ['writing'], themes: [], status: 'archived', status_bucket: null };
-  const pub = { ...vocab, works: [
-    record('tool', 'repo', { deployment: [{ label: 'Companion', url: 'https://example.org/site', role: 'sales' }] }),
+  const essay = { tech_stack: null, door: 'writing', type: ['writing'], themes: [], status: 'archived', status_bucket: null };
+  const doors = [
+    { id: 'software', number: 1, name: 'Software', intro: 'Tools that run.' },
+    { id: 'writing', number: 2, name: 'Writing', intro: null },
+  ];
+  const pub = { ...vocab, doors, works: [
+    // Keisaku's placement keeps the tool off the map.
+    record('tool', 'repo', { plot: false, family: family.id, peak: 'sub-peak', deployment: [{ label: 'Companion', url: 'https://example.org/site', role: 'sales' }] }),
     record('same-id', 'essay', essay), record('same-id', 'repo', { type: ['method', 'instrument'] }),
     record('archived', 'essay', essay), record('old-essay', 'essay', { ...essay, status: 'published', status_bucket: 'production-published' }),
-    record('catalog', 'catalog', { type: [], themes: [], status_bucket: null }),
-  ], families: [{ id: family.id, deployment: [{ label: 'Family site', url: 'https://example.org/family', role: 'informational' }] }] };
+    record('catalog', 'catalog', { door: 'writing', type: [], themes: [], status_bucket: null }),
+  ], families: [{ id: family.id, name: family.name, closeness: family.closeness, peak_id: null,
+    deployment: [{ label: 'Family site', url: 'https://example.org/family', role: 'informational' }] }] };
+  /** @type {any} */
   const overlay = {
-    id_map: { 'old-essay': 'local-essay' }, source_kinds: { 'same-id': 'repo', private: 'repo' },
-    include: ['old-essay', 'private'], new_works: [work('catalog'), work('unlisted')],
+    // The essay shares its producer id with the repo; the catalog keeps the repo on the bare id.
+    id_map: { 'old-essay': 'local-essay', 'essay/same-id': 'same-id-essay' }, source_kinds: { 'same-id': 'repo', private: 'repo' },
+    new_works: [work('catalog'), work('unlisted')],
     patch: {
       tool: { hero: 'Editorial', themes: ['infrastructure'], type: ['site'], deployment: [], status_bucket: 'seed',
         relationships: [{ target: 'catalog', type: 'companion_to', note: 'editorial' }] },
@@ -55,13 +65,17 @@ function candidate() {
   return buildWorksNext(local, pub, overlay);
 }
 
+/** @param {{ id: string }[]} works */
+const byId = (works) => [...works].sort((a, b) => a.id.localeCompare(b.id));
+
 describe('classification at the catalog boundary', () => {
   it('merges by producer identity before transforming or patching the work', () => {
     const { data, report } = candidate();
     expect(validateWorks(data)).toEqual([]);
     const idx = createIndexer(data);
-    expect(idx.works().map(w => w.id)).toEqual(['tool', 'same-id', 'archived', 'catalog', 'local-essay']);
-    expect(idx.getWork('tool')).toMatchObject({ hero: 'Editorial', type: ['application', 'utility'],
+    // The export decides membership: retired and private are dropped, the essay namesake joins under its alias.
+    expect(idx.works().map(w => w.id)).toEqual(['tool', 'same-id', 'archived', 'same-id-essay', 'local-essay', 'catalog']);
+    expect(idx.getWork('tool')).toMatchObject({ hero: 'Editorial', type: ['application', 'utility'], door: 'software',
       themes: ['sovereignty', 'tending'], status_bucket: 'in-development', plot: false, peak_of: null });
     expect(idx.getOutgoing('tool', 'companion_to')).toHaveLength(1);
     expect(idx.getWork('local-essay')).toMatchObject({ source_kind: 'essay', source_id: 'old-essay',
@@ -70,7 +84,8 @@ describe('classification at the catalog boundary', () => {
     expect(idx.getWork('catalog')).toMatchObject({ type: [], themes: [], status_bucket: null });
     expect(report.join('\n')).toContain('overrode stale overlay themes: tool');
     expect(report.join('\n')).toContain('unassigned: catalog/catalog');
-    expect(report.join('\n')).toContain('omitted map anchor: tool -> retired');
+    expect(report.join('\n')).toContain('cleared peak_of retired: tool (its anchor is not in the catalog)');
+    expect(report).toEqual(expect.arrayContaining(['dropped (not in the export): repo/private', 'dropped (not in the export): ?/retired']));
     expect(data.theme_vocabulary).toEqual(vocab.theme_vocabulary);
     expect(data.theme_labels).toEqual(vocab.theme_labels);
     expect(candidate().data.works).toEqual(data.works);
@@ -79,9 +94,9 @@ describe('classification at the catalog boundary', () => {
   it('refuses indistinguishable sources and a missing repo cannot inherit its namesake essay', () => {
     const { local, pub, overlay } = fixture();
     pub.works.reverse();
-    expect(buildWorksNext(local, pub, overlay).data.works).toEqual(candidate().data.works);
+    expect(byId(buildWorksNext(local, pub, overlay).data.works)).toEqual(byId(candidate().data.works));
     pub.works.push({ ...pub.works.find(w => w.id === 'tool') });
-    expect(() => buildWorksNext(local, pub, overlay)).toThrow(/Ambiguous public identity for tool/);
+    expect(() => buildWorksNext(local, pub, overlay)).toThrow(/share the catalog id tool/);
     pub.works = pub.works.filter(w => w.id !== 'tool' && !(w.id === 'same-id' && w.source_kind === 'repo'));
     expect(createIndexer(buildWorksNext(local, pub, overlay).data).getWork('same-id')).toBeUndefined();
   });
@@ -89,6 +104,7 @@ describe('classification at the catalog boundary', () => {
   it('can select the essay in an ID collision without reviving either repo or overlay themes', () => {
     const { local, pub, overlay } = fixture();
     overlay.source_kinds['same-id'] = 'essay';
+    overlay.id_map = { 'old-essay': 'local-essay', 'repo/same-id': 'same-id-repo' };
     const { data } = buildWorksNext(local, pub, overlay);
     expect(createIndexer(data).getWork('same-id')).toMatchObject({
       source_kind: 'essay', type: ['writing'], themes: [], status_bucket: null,
@@ -147,7 +163,7 @@ describe('classified browse and shared URLs', () => {
     expect(parseState('?theme=relationship,infrastructure,tending', true).themes).toEqual(['human-ai-collaboration', 'tending']);
     expect(parseState('?theme=infrastructure').themes).toEqual(['infrastructure']);
     expect(ids('?media=methodology&status=published')).toEqual(['local-essay']);
-    expect(ids('?status=archived')).toEqual(['archived']);
+    expect(ids('?status=archived')).toEqual(['archived', 'same-id-essay']);
     expect(ids('')).not.toContain('archived');
     expect(ids('')).toContain('catalog');
     expect(sampled(/** @type {import('../src/indexer.js').Work} */ (idx.getWork('tool')))).toBe(false);

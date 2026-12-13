@@ -9,6 +9,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createIndexer } from '../src/indexer.js';
 import { buildEmergenceTimeline, emergencePlan, finalStep } from '../src/emergence.js';
+import { sampled } from '../src/cartographer.js';
 
 const data = JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 'utf8'));
 const idx = createIndexer(data);
@@ -28,11 +29,20 @@ describe('emergence over the real corpus', () => {
   it('opens the world on sageframe and rises in the ruled ordinal order (ho-08.9)', () => {
     const rises = timeline.world.filter((b) => b.kind === 'rise');
     expect(rises[0].ids).toEqual(['sageframe']);
-    // every mapped peak is ranked, so the whole world follows the July ordinals
-    const ordinals = rises.map((b) => b.ordinal);
-    expect(ordinals.every((o) => typeof o === 'number')).toBe(true);
-    expect([...ordinals]).toEqual([...ordinals].sort((a, b) => Number(a) - Number(b)));
+    // The July ordinals lead; the works the import brought, which carry none, follow by date
+    // (re-pinned at ho-08.55: before the import every mapped peak was ranked).
+    const ranked = rises.filter((b) => b.ordinal !== null);
+    const unranked = rises.slice(ranked.length);
+    expect(rises.slice(0, ranked.length)).toEqual(ranked);
+    const ordinals = ranked.map((b) => Number(b.ordinal));
+    expect([...ordinals]).toEqual([...ordinals].sort((a, b) => a - b));
     expect(new Set(ordinals).size).toBe(ordinals.length); // one beat per rank
+    expect(unranked.map((b) => b.ids.join('+'))).toEqual([
+      'sageframe-config', 'maitri-massage', 'atmarcus-net', 'blueprint-for-creativity', 'zfs-actually', 'hanko',
+      'vine-search', 'jikido', 'hitoiki', 'sageframe-harness', 'alone-together', 'impedance',
+    ]);
+    const dates = unranked.map((b) => b.date);
+    expect([...dates]).toEqual([...dates].sort());
     // the order overrides the dates: kanyo (2) before ho-system (4), a day's
     // conception apart no longer shares a beat; Pālana rises fifth
     expect(rises.slice(0, 5).map((b) => b.ids.slice().sort())).toEqual([
@@ -57,27 +67,31 @@ describe('emergence over the real corpus', () => {
     /** @param {string} id */
     const riseOf = (id) => timeline.world.find((b) => b.kind === 'rise' && b.ids.includes(id))?.ids.slice().sort();
     expect(riseOf('palana')).toEqual(['palana', 'sharibako']);
-    expect(riseOf('forteller')).toEqual(['forteller', 'sageframe-mcp']);
-    expect(riseOf('sutra')).toEqual(['interference', 'shodo', 'sutra']);
+    // Forteller (a seed) and Interference (no longer public) are off the map since ho-08.55.
+    expect(riseOf('sageframe-mcp')).toEqual(['sageframe-mcp']);
+    expect(riseOf('sutra')).toEqual(['shodo', 'sutra']);
     expect(riseOf('voice-dna')).toEqual(['superposition', 'voice-dna']);
     expect(riseOf('ssh-actually')).toEqual(['ho-actually', 'ssh-actually']);
   });
 
-  it('pulses forteller + palana once, at 2026-03-21, after both have risen', () => {
+  it('pulses palana once, at 2026-03-21, after it has risen (forteller, its fellow, is off the map since ho-08.55)', () => {
     const pulses = timeline.world.filter((b) => b.kind === 'pulse');
     expect(pulses).toHaveLength(1);
     expect(pulses[0].date).toBe('2026-03-21');
-    expect(pulses[0].ids.slice().sort()).toEqual(['forteller', 'palana']);
+    expect(pulses[0].ids).toEqual(['palana']);
     const order = timeline.world.map((b) => `${b.kind}:${b.ids.join('+')}`);
     const pi = order.findIndex((s) => s.startsWith('pulse:'));
-    const forteller = order.findIndex((s) => s.startsWith('rise:') && s.includes('forteller'));
-    expect(forteller).toBeLessThan(pi);
-    // the first later rise dated after the naming is resonance-field (2026-04-21)
-    expect(order[pi + 1]).toBe('rise:resonance-field');
+    const palana = order.findIndex((s) => s.startsWith('rise:') && s.includes('palana'));
+    expect(palana).toBeLessThan(pi);
+    // the first later rise dated after the naming is sageframe-mcp (2026-06-30)
+    expect(order[pi + 1]).toBe('rise:sageframe-mcp');
   });
 
-  it('ends the world on keisaku, the last rank', () => {
-    expect(timeline.world[timeline.world.length - 1].ids).toEqual(['keisaku']);
+  it('ends the ranked world on keisaku, the last rank, and the whole world on the latest unranked work', () => {
+    const ranked = timeline.world.filter((b) => b.kind === 'rise' && b.ordinal !== null);
+    expect(ranked[ranked.length - 1].ids).toEqual(['keisaku']);
+    // Impedance carries no date in the export; its dates fell back to the import date (ho-08.55's report).
+    expect(timeline.world[timeline.world.length - 1].ids).toEqual(['impedance']);
   });
 
   it('founds the capital, then Medium, then the essays in date order', () => {
@@ -98,12 +112,13 @@ describe('emergence over the real corpus', () => {
     expect(steps[hold + 1].lake).toBe(true);
   });
 
-  it('arrives every writing-group work as a town after the world, the 2026-04-15 pair sharing a beat', () => {
+  it('arrives every drawn Writing-door work as a town after the world, the 2026-04-15 pair sharing a beat', () => {
     const townIds = timeline.writing.flatMap((b) => b.ids);
-    const writingGroup = data.works
-      .filter((/** @type {any} */ w) => w.group === 'writing')
+    const writingDoor = data.works
+      .filter((/** @type {any} */ w) => w.door === 'writing' && sampled(w))
       .map((/** @type {any} */ w) => w.id);
-    expect(townIds.sort()).toEqual(writingGroup.sort());
+    expect(writingDoor).toHaveLength(26);
+    expect(townIds.sort()).toEqual(writingDoor.sort());
     expect(timeline.writing[0].index).toBe(timeline.world.length);
     const pair = timeline.writing.find((b) => b.date === '2026-04-15');
     expect(pair?.ids.sort()).toEqual(['judgment-at-scale', 'the-empty-container']);
@@ -113,6 +128,8 @@ describe('emergence over the real corpus', () => {
     const last = finalStep(emergencePlan(timeline));
     if (!last) throw new Error('expected a final step');
     const revealed = new Set([...last.peakScale, ...last.towns]);
-    for (const w of data.works) expect(revealed.has(w.id), w.id).toBe(w.id !== 'reading-instrument');
+    // Every drawn work, and the archived floor the world stands on.
+    for (const w of data.works) expect(revealed.has(w.id), w.id).toBe(sampled(w) || timeline.floorIds.includes(w.id));
+    expect(revealed.size).toBe(67 + timeline.floorIds.length);
   });
 });

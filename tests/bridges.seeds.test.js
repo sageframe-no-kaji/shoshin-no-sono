@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { julyCatalog } from './fixtures/historical-map.js';
 import { createIndexer } from '../src/indexer.js';
 import {
   computeField,
@@ -22,9 +22,9 @@ import { LANDED_TUNERS, townOptsFor, furnitureReserves } from '../src/landed.js'
  */
 vi.setConfig({ testTimeout: 120000 });
 
-const real = createIndexer(
-  JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 'utf8')),
-);
+// The July catalog (tests/fixtures/catalog-2026-07.json): every witness here was found on its terrain
+// and is held there (ho-08.55).
+const real = createIndexer(julyCatalog());
 
 /**
  * The tester's bridges for one real plate.

@@ -197,7 +197,7 @@ function numberBeats(beats, startIndex) {
  * ho-08.9 opening order). Pure and deterministic from the Indexer's works.
  * Peaks (non-`writing`, non-floor) each contribute a `rise` — ranked by
  * `ordinal` where the catalog supplies one, else by `conceived` — and, if
- * renamed, a `pulse` at `named`. Writing-group towns contribute an `arrive`,
+ * renamed, a `pulse` at `named`. Writing-door towns contribute an `arrive`,
  * ordered the same way. The archived floor (whatever its ordinal) and the
  * injected corpus floor sit outside both. Dates stay the historical record:
  * an ordinal reorders the opening, it never rewrites a beat's date.

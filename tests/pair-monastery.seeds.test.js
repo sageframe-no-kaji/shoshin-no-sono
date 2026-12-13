@@ -10,6 +10,7 @@ import { sinkReach } from '../src/archipelago.js';
 import { monasteryInkColor, townInkColor, mixColor, MONASTERY_PINK } from '../src/settlement-map.js';
 import { LANDED_TUNERS, townOptsFor, furnitureReserves } from '../src/landed.js';
 import { modelled } from './fixtures/modelled-catalog.js';
+import { julyCatalog } from './fixtures/historical-map.js';
 
 /**
  * The pair and the monastery, proven across seeds (ho-08.4) at the landed
@@ -35,11 +36,31 @@ const NEUTRAL = { themes: [], media: [], status: [] };
 /** Sinks most of the map, Pink Teaming included (its themes are relationship and attention). */
 const CRAFT = { themes: ['craft'], media: [], status: [] };
 
-const real = JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 'utf8'));
-// Both catalog modes carry the shipped Reading Instrument and honour its plot flag.
+// The July catalog (tests/fixtures/catalog-2026-07.json): the terrain every pinned hash and review
+// witness in this file was found on, kept so they go on proving what they were pinned for. The
+// properties are proven again on the imported catalog (ho-08.55 Decision 4), added to the loops below.
+const real = julyCatalog();
+const imported = JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 'utf8'));
+// Every catalog mode carries the shipped Reading Instrument and honours its plot flag.
+/** The two plotted juniors of the July catalog: Satori's twin and M4Bookmaker's companion. */
+const JUNIORS = ['audiobook-qc', 'glassroom'];
+/**
+ * Each catalog with what its pairs come to. The July catalog and its model seat two juniors and leave
+ * the rest to their ranges. The imported catalog (ho-08.55) has no Ho, Kekkai or Nen range, so four
+ * more pairs stand outside any range and are seated: Dandori beside Ho System, Sutra beside Shodō,
+ * Hōzō beside Sage ZFS, and Destructive Interference beside Pink Teaming. Re-pinned at ho-08.55.
+ */
 const CATALOGS = [
-  { name: 'the catalog as it stands', indexer: createIndexer(real) },
-  { name: 'the modelled catalog', indexer: createIndexer(modelled(real, { members: 4 })) },
+  { name: 'the July catalog', indexer: createIndexer(real), juniors: JUNIORS, twinsHow: ['range', 'range'], diHow: 'mixed', july: true },
+  { name: 'the modelled catalog', indexer: createIndexer(modelled(real, { members: 4 })), juniors: JUNIORS, twinsHow: ['range', 'range'], diHow: 'mixed', july: true },
+  {
+    name: 'the imported catalog',
+    indexer: createIndexer(imported),
+    juniors: ['audiobook-qc', 'dandori', 'destructive-interference', 'glassroom', 'hozo', 'sutra'],
+    twinsHow: ['seated'], // Forteller, Pālana's twin, is a seed and off the map
+    diHow: 'seated',
+    july: false,
+  },
 ];
 const realIndexer = CATALOGS[0].indexer;
 
@@ -51,8 +72,6 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const peakOf = (field, id) => /** @type {import('../src/field.js').PositionedPeak} */ (field.peaks.find((p) => p.id === id));
 /** The peaks whose seats differ between two fields. @param {import('../src/cartographer.js').CartographyField} a @param {import('../src/cartographer.js').CartographyField} b */
 const moved = (a, b) => a.peaks.filter((p) => dist(p, peakOf(b, p.id)) > 1e-9).map((p) => p.id).sort();
-/** The two plotted juniors: Satori's twin and M4Bookmaker's companion. */
-const JUNIORS = ['audiobook-qc', 'glassroom'];
 
 describe('the Indexer answers the twin pairs', () => {
   it('each `paired_with` edge once, sorted, in id order', () => {
@@ -63,9 +82,11 @@ describe('the Indexer answers the twin pairs', () => {
     ]);
   });
 
+  // On the imported catalog, whose works carry status buckets: with `plot` unset the completion rule
+  // draws a production work (ho-08.55; the July catalog has no buckets, so its works carry `plot`).
   it.each([false, true, undefined])('uses plot=%s for any shipped peak while retaining its record', (plot) => {
-    const id = 'resonance-field';
-    const data = structuredClone(real);
+    const id = 'kanyo';
+    const data = structuredClone(imported);
     const work = data.works.find((/** @type {{ id: string }} */ w) => w.id === id);
     if (plot === undefined) delete work.plot;
     else work.plot = plot;
@@ -120,15 +141,17 @@ describe('a seat beside a summit', () => {
   });
 });
 
-describe.each(CATALOGS)('the pair, proven across seeds — $name', ({ indexer }) => {
+describe.each(CATALOGS)('the pair, proven across seeds — $name', ({ indexer, juniors, twinsHow, diHow, july }) => {
   it('keeps the shipped Reading Instrument record and its relationships in the Indexer', () => {
     const id = 'reading-instrument';
     expect(indexer.getWork(id)).toMatchObject({ status: 'shipped', plot: false });
-    expect(indexer.getWork(id)).toEqual(realIndexer.getWork(id));
-    expect(indexer.getIncoming(id)).toEqual(realIndexer.getIncoming(id));
-    expect(indexer.getOutgoing(id)).toEqual(realIndexer.getOutgoing(id));
+    if (july) {
+      expect(indexer.getWork(id)).toEqual(realIndexer.getWork(id));
+      expect(indexer.getIncoming(id)).toEqual(realIndexer.getIncoming(id));
+      expect(indexer.getOutgoing(id)).toEqual(realIndexer.getOutgoing(id));
+      expect(indexer.getIncoming(id, 'descends_from').map((e) => e.source)).toContain('pink-reader');
+    }
     expect(indexer.getIncoming(id, 'documents').map((e) => e.source)).toContain('pink-teaming-how-the-page-reads');
-    expect(indexer.getIncoming(id, 'descends_from').map((e) => e.source)).toContain('pink-reader');
     expect(indexer.getOutgoing(id, 'companion_to').map((e) => e.target)).toContain('pink-teaming');
     expect(indexer.getOutgoing(id, 'uses_pedagogy_of').map((e) => e.target)).toContain('resonance-field');
   });
@@ -140,17 +163,25 @@ describe.each(CATALOGS)('the pair, proven across seeds — $name', ({ indexer })
     const glassroom = peakOf(field, 'glassroom');
 
     expect(dist(satori, glassroom)).toBeCloseTo(LANDED_TUNERS.pairGap * (radiusOf(7) + radiusOf(6)), 9);
-    expect(moved(field, before)).toEqual(JUNIORS);
+    expect(moved(field, before)).toEqual(juniors);
     expect(field.pairs.find((p) => p.junior === 'glassroom')).toEqual({ type: 'paired_with', senior: 'satori', junior: 'glassroom', how: 'seated' });
-    expect(field.pairs.filter((p) => p.type === 'paired_with' && p.junior !== 'glassroom').map((p) => p.how)).toEqual(['range', 'range']);
+    expect(field.pairs.filter((p) => p.type === 'paired_with' && p.junior !== 'glassroom').map((p) => p.how)).toEqual(twinsHow);
     expect(before.pairs.find((p) => p.junior === 'glassroom')?.how).toBe('off');
     const qc = peakOf(field, 'audiobook-qc');
     const maker = peakOf(field, 'm4bookmaker');
     expect(field.pairs.find((p) => p.junior === qc.id)).toEqual({ type: 'companion_to', senior: maker.id, junior: qc.id, how: 'seated' });
     expect(dist(maker, qc)).toBeCloseTo(LANDED_TUNERS.pairGap * (radiusOf(maker.importance) + radiusOf(qc.importance)), 9);
     expect(sampleField(field.heightfield, qc.x, qc.y), `Audiobook-QC stands in the sea (seed ${seed})`).toBeGreaterThan(0);
-    // Pink Teaming is a companion of Destructive Interference too, which stands in a range: left alone.
-    expect(field.pairs.find((p) => p.junior === 'destructive-interference')?.how).toBe('mixed');
+    // Pink Teaming is a companion of Destructive Interference too: in July DI stood in a range and was
+    // left alone; in the imported catalog it stands in none and is seated beside Pink Teaming.
+    expect(field.pairs.find((p) => p.junior === 'destructive-interference')?.how).toBe(diHow);
+    // Every seated junior stands its gap from its senior, on dry land.
+    for (const pair of field.pairs.filter((p) => p.how === 'seated')) {
+      const senior = peakOf(field, pair.senior);
+      const junior = peakOf(field, pair.junior);
+      expect(dist(senior, junior)).toBeCloseTo(LANDED_TUNERS.pairGap * (radiusOf(senior.importance) + radiusOf(junior.importance)), 9);
+      expect(sampleField(field.heightfield, junior.x, junior.y), `${junior.id} stands in the sea (seed ${seed})`).toBeGreaterThan(0);
+    }
     // Companions inside one range are the range's to seat.
     expect(field.pairs.filter((p) => p.type === 'companion_to' && p.how === 'range').length).toBeGreaterThan(0);
 
@@ -165,7 +196,7 @@ describe.each(CATALOGS)('the pair, proven across seeds — $name', ({ indexer })
     // Clear of the furniture, and of the archipelago's strip where there is one — every seated peak.
     const strip = field.archipelago?.region;
     const pad = sinkReach();
-    for (const j of JUNIORS.map((id) => peakOf(field, id))) {
+    for (const j of juniors.map((id) => peakOf(field, id))) {
       for (const r of furnitureReserves(LANDED_TUNERS)) {
         expect(j.x < r.x || j.x > r.x + r.w || j.y < r.y || j.y > r.y + r.h, `${j.id} under the furniture (seed ${seed})`).toBe(true);
       }
@@ -181,7 +212,7 @@ describe.each(CATALOGS)('the pair, proven across seeds — $name', ({ indexer })
   it.each([12345, 99])('seed %i: the gap dial moves the seated peaks and no other, and a filter moves nobody', (seed) => {
     const field = computeField(indexer, NEUTRAL, seed, OPTS);
     const nearer = computeField(indexer, NEUTRAL, seed, { ...OPTS, pairGap: 0.6 });
-    expect(moved(nearer, field)).toEqual(JUNIORS);
+    expect(moved(nearer, field)).toEqual(juniors);
     expect(dist(peakOf(nearer, 'satori'), peakOf(nearer, 'glassroom'))).toBeCloseTo(0.6 * (radiusOf(7) + radiusOf(6)), 9);
     const sunk = computeField(indexer, CRAFT, seed, OPTS);
     expect(moved(sunk, field)).toEqual([]);

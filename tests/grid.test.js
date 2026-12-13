@@ -8,8 +8,8 @@ const idx = createIndexer(data);
 const EMPTY = { themes: [], media: [], status: [] };
 
 describe('filterWorks — the filter_composition rule', () => {
-  it('empty state matches everything', () => {
-    expect(filterWorks(idx, EMPTY)).toHaveLength(62);
+  it('empty state matches everything but the archived essays (re-pinned at ho-08.55: 112 works, 4 archived essays)', () => {
+    expect(filterWorks(idx, EMPTY)).toHaveLength(108);
   });
 
   it('single theme narrows (additive within not triggered)', () => {
@@ -37,7 +37,6 @@ describe('filterWorks — the filter_composition rule', () => {
       'everybody-is-shipping-work-nobody-asked-for',
       'falcon-cameras',
       'ho-actually',
-      'personal-statement-for-fulbright-application-2003',
       'prompting-not-programming',
       'three-hours',
       'walking-without-google-maps',
@@ -51,14 +50,16 @@ describe('filterWorks — the filter_composition rule', () => {
     expect(ids.sort()).toEqual([
       'audiobook-qc',
       'forteller',
+      'jikido',
       'keisaku',
       'kinhin',
       'palana',
+      'resume-engine',
       'sage-zfs',
       'sageframe-mcp',
       'satori',
       'sharibako',
-      'shoshin-no-sono',
+      'vine-search',
     ]);
   });
 });
@@ -67,27 +68,48 @@ describe('chipVocabulary', () => {
   it('derives the present vocabulary from the corpus, sorted', () => {
     const vocab = chipVocabulary(idx);
     expect(vocab.themes).toContain('craft');
-    expect(vocab.media).toEqual(['image', 'methodology', 'software', 'website', 'writing']);
+    expect(vocab.media).toEqual(['image', 'methodology', 'software', 'venture', 'website', 'writing']);
     expect(vocab.status).toContain('near-publication');
     expect(vocab.themes).toEqual([...vocab.themes].sort());
   });
 });
 
 describe('renderCatalog', () => {
-  it('renders all groups and Dandori on the empty state', () => {
+  it('renders the five doors in order, and Dandori, on the empty state', () => {
     const html = renderCatalog(idx, EMPTY);
     expect(html).toContain('data-work="dandori"');
     expect(html).toContain('Dandori');
     expect(html).toContain('段取り');
-    expect(html).toContain('62 of 62 works');
-    expect(html.indexOf('Methodology')).toBeLessThan(html.indexOf('Archived'));
+    expect(html).toContain('108 of 112 works');
+    const doors = [...html.matchAll(/data-door="([^"]+)"/g)].map((m) => m[1]);
+    expect(doors).toEqual(['software', 'human-ai-collaboration', 'method', 'writing', 'endeavors']);
+  });
+
+  it('leads each door\'s section with its feature', () => {
+    const html = renderCatalog(idx, EMPTY);
+    const sections = html.split('<section class="door"').slice(1);
+    const leads = sections.map((s) => /data-work="([^"]+)"/.exec(s)?.[1]);
+    expect(leads).toEqual(['palana', 'shodo', 'ho-system', 'constructive-interference', 'blueprint-for-creativity']);
   });
 
   it('filtered state renders only matching sections and marks active chips', () => {
-    const html = renderCatalog(idx, { ...EMPTY, themes: ['craft'] });
+    const html = renderCatalog(idx, { ...EMPTY, themes: ['tending'] });
     expect(html).toContain('chip-active');
-    expect(html).not.toContain('data-group="adaptive-tools"');
+    expect(html).toContain('data-door="software"');
+    expect(html).not.toContain('data-door="endeavors"');
     expect(html).toContain('data-action="reset"');
+  });
+
+  it('omits the intro paragraph for a door that has none', () => {
+    const html = renderCatalog(
+      createIndexer(/** @type {any} */ ({
+        doors: [{ id: 'd', number: 1, name: 'D', intro: null }],
+        works: [{ id: 'w', name: 'W', door: 'd', featured: false, importance: 1, short_description: 's', media: [], themes: [], status: 'shipped', deployment: [], repo: null, relationships: [] }],
+      })),
+      EMPTY,
+    );
+    expect(html).toContain('data-door="d"');
+    expect(html).not.toContain('door-intro');
   });
 
   it('an impossible filter renders the no-matches state, never a blank page', () => {
@@ -119,7 +141,7 @@ describe('escapeHtml', () => {
   it('hostile catalog data cannot inject markup', () => {
     /** @type {any} — minimal hostile fixture; only fields the grid reads */
     const hostile = {
-      work_groups: [{ id: 'g', number: 1, name: '<b>G</b>', intro: 'x' }],
+      doors: [{ id: 'g', number: 1, name: '<b>G</b>', intro: 'x' }],
       works: [
         {
           id: 'evil',
@@ -129,12 +151,12 @@ describe('escapeHtml', () => {
           hero: null,
           short_description: 'desc',
           media: ['software'],
-          group: 'g',
+          door: 'g',
           themes: ['craft'],
           status: 'shipped',
           deployment: [],
           repo: null,
-          sort_order_within_group: 10,
+          sort_order_within_door: 10,
           relationships: [],
         },
       ],

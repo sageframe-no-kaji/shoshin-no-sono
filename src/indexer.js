@@ -51,9 +51,10 @@
  * @property {number} importance
  * @property {string | null} color
  * @property {boolean} [plot] False omits this work from the map while preserving its catalog entry and edges.
- * @property {boolean} featured
+ * @property {boolean} featured The door's feature: shown under its door on arrival, leading its section.
  * @property {string[]} media
- * @property {string} group
+ * @property {string} door The one door the work is entered by (ho-08.55) — replaces group.
+ * @property {number} [sort_order_within_door] Keisaku's rank within the door, where it ranks the work.
  * @property {string[]} [type]
  * @property {string} [source_kind]
  * @property {string} [source_status] Essay status when the local catalog uses a different raw status.
@@ -79,7 +80,6 @@
  * @property {string[]} substantive_description
  * @property {RawEdge[]} relationships
  * @property {{ preview: { url: string, alt: string } | null, gallery: Array<{ url: string, alt: string, caption?: string | null }> }} images
- * @property {number} sort_order_within_group
  * @property {string | null} [family] Family (range) membership — schema v5. At most one; null/absent = rangeless.
  * @property {'peak' | 'sub-peak' | null} [peak] Role within the family — 'sub-peak' draws nested against its anchor.
  * @property {string | null} [peak_of] v5.1 — the sibling peak a sub-peak nests against when it is not the family's peak_id.
@@ -99,17 +99,17 @@
  */
 
 /**
- * @typedef {Object} WorkGroup
+ * @typedef {Object} Door One of the ways into the catalog (ho-08.55), from Keisaku's export.
  * @property {string} id
  * @property {number} number
  * @property {string} name
- * @property {string} intro
+ * @property {string | null} intro
  */
 
 /**
  * @typedef {Object} CatalogData
  * @property {Work[]} works
- * @property {WorkGroup[]} work_groups
+ * @property {Door[]} doors
  * @property {Record<string, string>} [type_vocabulary]
  * @property {Record<string, string>} [theme_labels]
  * @property {Record<string, string>} [status_bucket_vocabulary]
@@ -134,6 +134,26 @@ const VENUE_BY_OUTLET = {
   'Substack — Constructive Interference': 'constructive-interference',
   Medium: 'medium-outlet',
 };
+
+/**
+ * The order of works within a door (ho-08.55 Decision 2): featured first, the
+ * highest importance leading among them; then ranked works by
+ * `sort_order_within_door`, ahead of unranked ones; then name, A–Z.
+ * @param {Work} a @param {Work} b @returns {number}
+ */
+export function doorOrder(a, b) {
+  if (a.featured !== b.featured) return a.featured ? -1 : 1;
+  if (a.featured && a.importance !== b.importance) return b.importance - a.importance;
+  const ra = a.sort_order_within_door;
+  const rb = b.sort_order_within_door;
+  if (ra != null || rb != null) {
+    if (ra == null) return 1;
+    if (rb == null) return -1;
+    if (ra !== rb) return ra - rb;
+  }
+  // Fixtures may omit a name; the id keeps the order total.
+  return (a.name ?? a.id).localeCompare(b.name ?? b.id, 'en');
+}
 
 /**
  * Fetch and parse works.json. The only I/O in the module — construction itself
@@ -286,17 +306,15 @@ export function createIndexer(data) {
   /** @type {Map<string, Work[]>} */
   const byStatus = new Map();
   /** @type {Map<string, Work[]>} */
-  const byGroup = new Map();
+  const byDoor = new Map();
   for (const w of allWorks) {
     for (const t of w.themes) byTheme.set(t, [...(byTheme.get(t) ?? []), w]);
     for (const m of w.media) byMedia.set(m, [...(byMedia.get(m) ?? []), w]);
     byStatus.set(w.status, [...(byStatus.get(w.status) ?? []), w]);
-    byGroup.set(w.group, [...(byGroup.get(w.group) ?? []), w]);
+    byDoor.set(w.door, [...(byDoor.get(w.door) ?? []), w]);
   }
-  for (const list of byGroup.values()) {
-    list.sort((a, b) => a.sort_order_within_group - b.sort_order_within_group);
-  }
-  const groupsSorted = [...data.work_groups].sort((a, b) => a.number - b.number);
+  for (const list of byDoor.values()) list.sort(doorOrder);
+  const doorsSorted = [...(data.doors ?? [])].sort((a, b) => a.number - b.number);
 
   /**
    * @param {Edge[]} list
@@ -379,14 +397,19 @@ export function createIndexer(data) {
       return [...allWorks];
     },
 
-    /** Work groups ordered by display number. @returns {WorkGroup[]} */
-    groups() {
-      return [...groupsSorted];
+    /** The doors, ordered by number. @returns {Door[]} */
+    doors() {
+      return [...doorsSorted];
     },
 
-    /** @param {string} groupId @returns {Work[]} ordered by sort_order_within_group */
-    worksByGroup(groupId) {
-      return [...(byGroup.get(groupId) ?? [])];
+    /**
+     * A door's works in the order its section shows them (ho-08.55 Decision 2):
+     * featured works first, the highest importance leading; then the works
+     * Keisaku ranks, by `sort_order_within_door`; then name, A–Z.
+     * @param {string} doorId @returns {Work[]}
+     */
+    worksByDoor(doorId) {
+      return [...(byDoor.get(doorId) ?? [])];
     },
 
     /** @param {string} theme @returns {Work[]} */

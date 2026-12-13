@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createIndexer } from '../src/indexer.js';
-import { historicalIndexer, BEFORE_SUMMITS } from './fixtures/historical-map.js';
+import { historicalIndexer, BEFORE_SUMMITS, julyCatalog } from './fixtures/historical-map.js';
 import { computeField, computeTowns, LAKE_ANCHOR, CAPITAL } from '../src/cartographer.js';
 import { isWet, isAbove, seaCells, drainage, layHeldLake, COAST_FRACTION, FALL_TOLERANCE, BED_STRETCH } from '../src/hydrology.js';
 import { smoothRiver } from '../src/river-map.js';
@@ -124,7 +124,11 @@ function firstDifference(a, b) {
   return -1;
 }
 
-const real = JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 'utf8'));
+// The July catalog (tests/fixtures/catalog-2026-07.json): the terrain every pinned hash and review
+// witness in this file was found on, kept so they go on proving what they were pinned for. The
+// properties are proven again on the imported catalog (ho-08.55 Decision 4), added to the loops below.
+const real = julyCatalog();
+const imported = JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 'utf8'));
 
 /**
  * The catalog the review's witnesses were found on: the Interference range
@@ -139,10 +143,11 @@ const PINNED = historicalIndexer(modelInterference(real));
 const PINNED_REAL = historicalIndexer(real);
 
 const CATALOGS = [
-  { name: 'the catalog as it stands', indexer: createIndexer(real) },
+  { name: 'the July catalog', indexer: createIndexer(real) },
   // The modelled catalog (tests/fixtures/modelled-catalog.js): the Interference range, and since
   // ho-08.3 the Endeavors works — three, as keisaku's projection lists them — with one essay on them.
   { name: 'the catalog with the Interference range and the Endeavors modelled', indexer: createIndexer(modelled(real)) },
+  { name: 'the imported catalog', indexer: createIndexer(imported) },
 ];
 const proofIndexers = [...CATALOGS.map((c) => c.indexer), PINNED, PINNED_REAL];
 

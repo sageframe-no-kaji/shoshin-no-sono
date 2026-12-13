@@ -1,36 +1,38 @@
 #!/usr/bin/env node
 /**
- * Corpus-inject merge: composes works.json (editorial base) + keisaku's
- * aggregate public.json (derived freshness) + metadata/corpus-overlay.json
- * (this session's human judgment) into works.next.json — the candidate
- * catalog reviewed on the side and merged into works.json by hand when ready.
- *
- * Re-runnable by design: when keisaku regenerates public.json, run this again
- * and the overlay's judgment survives (the keisaku derived/editorial doctrine,
- * applied one level down). See the overlay's $comment and $flags for the
- * per-decision record.
+ * The Keisaku import (ho-08.55): composes Keisaku's public export
+ * (aggregate/public.json, door-classified) + works.json (the editorial base) +
+ * metadata/corpus-overlay.json (editorial judgment Keisaku does not carry) into
+ * works.next.json — the candidate catalog, reviewed and moved over works.json
+ * by hand. A Keisaku glean never updates Shoshin; the import is run by hand.
  *
  *   node scripts/build-works-next.mjs [path/to/public.json]
  *
- * Merge policy, field by field:
- * - Shared works whose media matches the public record ("same view"): the
- *   public side wins on derived freshness (last_updated, tech_stack, tags,
- *   word_count, status, license, descriptions when it carries them — repo
- *   description contracts are the newer authored truth); the local side wins
- *   on editorial identity (name, hero, importance, color, group, themes,
- *   conceived/named/created, personal_stake, images, outlet, publication_date).
- * - Shared works whose media differs (public holds a different *view* of the
- *   same id — e.g. the pink-teaming manifesto essay vs. the site work): only
- *   deployments and last_updated merge in.
- * - Relationships merge by (target, type): public refreshes note /
- *   articulated_in / strength on existing edges and appends new ones; an
- *   overlay patch with `relationships` replaces the merged set outright.
- * - In a classified public envelope only a matched public source may contribute
- *   a work. Its classifications and public companion links survive local patches.
- * - Injected works (overlay `include`) scaffold every schema field, take what
- *   public.json carries, then apply the overlay patch. Works public.json has
- *   no record of (overlay `new_works`) are authored wholesale in the overlay.
+ * The report opens with the export's SHA-256 and names every dropped,
+ * scaffolded and defaulted work.
+ *
+ * Membership (Decision 1): a work is in the catalog when the export holds a
+ * record for it, matched by source kind and id together. A local work the
+ * export does not hold is dropped; a record Shoshin has never seen is
+ * scaffolded. Two records that share an id (the Destructive Interference repo
+ * and essay) need a kind-qualified `id_map` entry, or the import refuses.
+ *
+ * Merge policy, field by field, for a work both sides hold:
+ * - Same view (the media match): the export wins on derived freshness
+ *   (last_updated, tech_stack, tags, word_count, license, descriptions when it
+ *   carries the substantive form); the local side keeps editorial identity
+ *   (name, hero, color, images, ordinal, conceived, named, created,
+ *   personal_stake, embed_url, outlet, publication_date) and its status.
+ * - Different view: only deployments and last_updated merge in.
+ * - Relationships merge by (target, type).
+ * - Classification is Keisaku's on every work: door, featured, type, themes,
+ *   status_bucket, plot, family, peak, importance, sort_order_within_door.
+ *   Only importance survives the export's silence (local value, else 1).
+ * - group and sort_order_within_group are retired (Decision 2) and stripped.
+ * - Families: Keisaku's block names the ranges and their summits; the overlay
+ *   keeps their prose, colour and nesting.
  */
+import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -215,7 +217,10 @@ export function mergeSharedWork(local, pub) {
 }
 
 /**
- * Scaffold a full schema-shaped record for an injected work from its public record.
+ * Scaffold a full schema-shaped record for a work the export holds and the
+ * local catalog has never seen. Classification (door, featured, type, themes,
+ * status_bucket, plot, family, peak, importance, sort_order_within_door) is
+ * laid on afterwards by `classify`, so the scaffold carries only the defaults.
  * @param {any} pub
  * @returns {any}
  */
@@ -231,11 +236,11 @@ export function scaffoldWork(pub) {
     native_script: pub.native_script ?? null,
     native_translation: pub.native_translation ?? null,
     hero: pub.hero ?? null,
-    importance: pub.importance ?? 1,
+    importance: pub.importance ?? null, // `classify` defaults it to 1 and reports it
     color: null,
     featured: pub.featured ?? false,
     media: pub.media ?? [],
-    group: pub.group ?? null,
+    door: pub.door ?? null,
     family: null,
     peak: null,
     themes: pub.themes ?? [],
@@ -250,9 +255,9 @@ export function scaffoldWork(pub) {
     word_count: pub.word_count ?? null,
     embed_url: null,
     personal_stake: pub.personal_stake ?? null,
-    created: pub.created,
+    created: pub.created ?? null,
     conceived: pub.conceived ?? null,
-    last_updated: pub.last_updated ?? pub.created,
+    last_updated: pub.last_updated ?? pub.created ?? null,
     short_description: pub.short_description ?? '',
     substantive_description: pub.substantive_description ?? [],
     relationships: (pub.relationships ?? []).map((/** @type {any} */ r) => ({
@@ -263,115 +268,173 @@ export function scaffoldWork(pub) {
       note: r.note ?? null,
     })),
     images: { preview: null, gallery: [] },
-    sort_order_within_group: 100,
   };
 }
 
 /**
- * Compose the candidate catalog.
- * @param {any} local  parsed works.json
- * @param {any} pub    parsed public.json (keisaku aggregate)
- * @param {any} overlay parsed corpus-overlay.json
- * @returns {{ data: any, report: string[] }}
+ * The fields Keisaku owns on every work it holds (ho-08.55 Decision 1). Where
+ * the export is silent the field is cleared, except importance: an absent
+ * importance keeps the local value and falls back to 1 (see `classify`).
  */
-export function buildWorksNext(local, pub, overlay) {
+export const CLASSIFICATION = Object.freeze([
+  'door',
+  'featured',
+  'type',
+  'themes',
+  'status_bucket',
+  'plot',
+  'family',
+  'peak',
+  'importance',
+  'sort_order_within_door',
+]);
+
+/** Fields retired with group (ho-08.55 Decision 2): stripped from every work. */
+export const RETIRED_FIELDS = Object.freeze(['group', 'sort_order_within_group']);
+
+/**
+ * Lay Keisaku's classification over a work, in place. Returns whether the
+ * importance was defaulted (neither side carried one).
+ * @param {any} w
+ * @param {any} rec
+ * @returns {boolean}
+ */
+function classify(w, rec) {
+  w.door = rec.door ?? null;
+  w.featured = rec.featured === true;
+  w.type = rec.type ?? [];
+  w.themes = rec.themes ?? [];
+  w.status_bucket = rec.status_bucket ?? null;
+  if (typeof rec.plot === 'boolean') w.plot = rec.plot;
+  else delete w.plot;
+  w.family = rec.family ?? null;
+  w.peak = rec.peak ?? null;
+  const defaulted = rec.importance == null && !Number.isInteger(w.importance);
+  w.importance = rec.importance ?? (Number.isInteger(w.importance) ? w.importance : 1);
+  if (Number.isInteger(rec.sort_order_within_door)) w.sort_order_within_door = rec.sort_order_within_door;
+  else delete w.sort_order_within_door;
+  return defaulted;
+}
+
+/**
+ * The catalog id an export record takes: a kind-qualified `id_map` entry
+ * (`essay/destructive-interference`) first, then a plain one, then its own id.
+ * Kind-qualified entries exist because two producers can share an id — the
+ * Destructive Interference repo and essay do — and the catalog cannot.
+ * @param {any} rec
+ * @param {Record<string, string>} idMap
+ * @returns {string}
+ */
+export function catalogId(rec, idMap) {
+  return idMap[`${rec.source_kind}/${rec.id}`] ?? idMap[rec.id] ?? rec.id;
+}
+
+/**
+ * Today's date, ISO. The one clock read in the importer, so tests can pin it.
+ * @returns {string}
+ */
+const today = () => new Date().toISOString().slice(0, 10);
+
+/**
+ * Compose the catalog from Keisaku's public export (ho-08.55). The export
+ * decides membership: a work is in the catalog when the export holds a record
+ * for it, matched by source kind and id together. A local work the export no
+ * longer holds is dropped; an export record Shoshin has never seen is
+ * scaffolded (or taken from an overlay-authored `new_works` entry). For a work
+ * both sides hold, `mergeSharedWork` refreshes derived freshness, the overlay
+ * patch applies, and then Keisaku's classification wins.
+ * @param {any} local  parsed works.json
+ * @param {any} pub    parsed public.json (Keisaku's public export)
+ * @param {any} overlay parsed corpus-overlay.json
+ * @param {{ checksum?: string, date?: string }} [opts] the export's SHA-256, for the report; the run date
+ * @returns {{ data: any, report: string[], counts: Record<string, number> }}
+ */
+export function buildWorksNext(local, pub, overlay, opts = {}) {
+  if (!Array.isArray(pub?.doors) || !Array.isArray(pub?.works)) {
+    throw new Error('The export carries no doors: build-works-next reads a door-classified Keisaku export');
+  }
+  const date = opts.date ?? today();
   /** @type {string[]} */
   const report = [];
+  if (opts.checksum) report.push(`export sha256: ${opts.checksum}`);
   const idMap = overlay.id_map ?? {};
 
-  const classified = Object.hasOwn(pub, 'type_vocabulary');
-  // The catalog ID can outlive a producer rename. Retain the original public
-  // identity through alias lookup and resolve it before interpreting any media.
-  /** @type {Map<string, any[]>} */
-  const pubById = new Map();
-  for (const rec of pub.works ?? []) {
-    const mapped = applyIdMap(rec, idMap);
-    mapped.source_id = rec.id;
-    const list = pubById.get(mapped.id) ?? [];
-    list.push(mapped);
-    pubById.set(mapped.id, list);
-  }
-
-  const works = [];
+  // Every export record, under its catalog id. Two records on one catalog id
+  // would make two works with one id: refuse, and name the fix.
   /** @type {Map<string, any>} */
-  const sources = new Map();
-  const omitted = new Set();
-
-  /** @param {string} id @param {any} [localWork] */
-  function selectSources(id, localWork) {
-    const records = pubById.get(id) ?? [];
-    if (!classified) return records;
-    const kind = localWork?.source_kind ?? overlay.source_kinds?.[id];
-    const matches = records.filter((r) => (!kind || r.source_kind === kind) &&
-      (!localWork?.source_id || localWork.source_id === r.source_id));
-    if (matches.length > 1) {
-      throw new Error(`Ambiguous public identity for ${id}: ${matches.map(r => r.source_kind + '/' + r.source_id).join(', ')}`);
+  const records = new Map();
+  for (const raw of pub.works) {
+    const rec = applyIdMap(raw, idMap);
+    rec.id = catalogId(raw, idMap);
+    rec.source_id = raw.id;
+    const clash = records.get(rec.id);
+    if (clash) {
+      throw new Error(`Two export records share the catalog id ${rec.id}: ${clash.source_kind}/${clash.source_id} and ` +
+        `${rec.source_kind}/${rec.source_id}. Give one a kind-qualified id_map entry in the overlay.`);
     }
-    if (!matches.length) {
-      omitted.add(id);
-      report.push(`omitted (no matching public source): ${kind ?? '?'}/${id}`);
-    } else {
-      sources.set(id, matches[0]);
-      if (records.length > 1) report.push(`resolved ${id} to ${matches[0].source_kind}/${matches[0].source_id}; other sources excluded`);
-    }
-    return matches;
+    records.set(rec.id, rec);
   }
 
+  const counts = { in: pub.works.length, kept: 0, dropped: 0, scaffolded: 0, authored: 0, defaulted: 0 };
+  /** @type {any[]} */
+  const works = [];
+  /** @type {Set<string>} */
+  const claimed = new Set();
+
+  // Local works, in local order: kept when the export holds the same kind and id.
   for (const w of local.works ?? []) {
-    const records = selectSources(w.id, w);
-    if (classified && !records.length) continue;
-    const merged = records.reduce(mergeSharedWork, { ...w });
-    if (classified) merged.status = w.status;
+    const kind = w.source_kind ?? overlay.source_kinds?.[w.id] ?? null;
+    const rec = records.get(w.id);
+    if (!rec || (kind != null && rec.source_kind !== kind)) {
+      report.push(`dropped (not in the export): ${kind ?? '?'}/${w.id}`);
+      counts.dropped++;
+      continue;
+    }
+    const merged = mergeSharedWork({ ...w }, rec);
+    merged.status = w.status; // the local editorial status stands; source_status records the producer's
     works.push(merged);
+    claimed.add(rec.id);
+    counts.kept++;
   }
-  const localIds = new Set((local.works ?? []).map((/** @type {any} */ w) => w.id));
-  for (const w of overlay.new_works ?? []) {
-    if (localIds.has(w.id)) {
-      report.push(`skip (already local): authored ${w.id}`);
-      continue;
+  // Export records Shoshin has never seen, in export order.
+  const authored = new Map((overlay.new_works ?? []).map((/** @type {any} */ w) => [w.id, w]));
+  for (const rec of records.values()) {
+    if (claimed.has(rec.id)) continue;
+    const base = authored.get(rec.id);
+    if (base) {
+      works.push(mergeSharedWork({ ...base }, rec));
+      report.push(`authored from the overlay: ${rec.source_kind}/${rec.source_id}`);
+      counts.authored++;
+    } else {
+      works.push(scaffoldWork(rec));
+      report.push(`scaffolded: ${rec.source_kind}/${rec.source_id}${rec.id === rec.source_id ? '' : ` as ${rec.id}`}`);
+      counts.scaffolded++;
     }
-    if (classified && !selectSources(w.id, w).length) continue;
-    works.push({ ...w });
-    report.push(`authored: ${w.id}`);
   }
-
   const byId = new Map(works.map((w) => [w.id, w]));
-  for (const rawId of overlay.include ?? []) {
-    const id = idMap[rawId] ?? rawId;
-    if (localIds.has(id) || byId.has(id)) {
-      report.push(`skip (already local): ${rawId} -> ${id}`);
-      continue;
-    }
-    const [record] = selectSources(id);
-    if (!record) {
-      report.push(`MISSING in public.json: ${rawId}`);
-      continue;
-    }
-    const w = scaffoldWork(record);
-    works.push(w);
-    byId.set(id, w);
-    report.push(`injected: ${id}`);
-  }
 
   for (const [id, patch] of Object.entries(overlay.patch ?? {})) {
     const w = byId.get(id);
     if (!w) {
-      report.push(`PATCH TARGET MISSING: ${id}`);
+      report.push(`overlay patch has no work in the catalog: ${id}`);
       continue;
     }
     Object.assign(w, patch);
-    report.push(`patched: ${id} (${Object.keys(patch).join(', ')})`);
   }
 
-  for (const [id, rec] of sources) {
-    const w = byId.get(id);
-    for (const field of ['type', 'themes', 'status_bucket']) {
-      if (overlay.patch?.[id]?.[field] !== undefined &&
-          JSON.stringify(w[field]) !== JSON.stringify(rec[field])) {
-        report.push(`overrode stale overlay ${field}: ${id}`);
+  for (const w of works) {
+    const rec = /** @type {any} */ (records.get(w.id));
+    const patch = overlay.patch?.[w.id] ?? {};
+    for (const field of CLASSIFICATION) {
+      if (patch[field] !== undefined && rec[field] != null && JSON.stringify(patch[field]) !== JSON.stringify(rec[field])) {
+        report.push(`overrode stale overlay ${field}: ${w.id}`);
       }
-      w[field] = rec[field];
     }
+    if (classify(w, rec)) {
+      report.push(`defaulted importance to 1: ${rec.source_kind}/${rec.source_id}`);
+      counts.defaulted++;
+    }
+    for (const f of RETIRED_FIELDS) delete w[f];
     w.source_kind = rec.source_kind;
     w.source_id = rec.source_id;
     // A local editorial status can differ from the publication source.
@@ -381,53 +444,94 @@ export function buildWorksNext(local, pub, overlay) {
     if (!rec.type?.length || !rec.themes?.length || rec.status_bucket == null) {
       report.push(`unassigned: ${rec.source_kind}/${rec.source_id} type=${JSON.stringify(rec.type)} themes=${JSON.stringify(rec.themes)} bucket=${rec.status_bucket}`);
     }
-    if (omitted.has(w.peak_of)) {
-      report.push(`omitted map anchor: ${id} -> ${w.peak_of}`);
-      w.peak_of = null;
-    }
-    if (typeof rec.plot === 'boolean') w.plot = rec.plot;
     // Retain the editorial primary CTA and merge the producer's typed links.
     const links = (rec.deployment ?? []).filter((/** @type {any} */ d) => d.role && d.url);
     w.deployment = mergeDeployments(w.deployment, links).map(d => {
       const link = links.find((/** @type {any} */ l) => l.url === d.url);
       return link ? { ...d, role: link.role } : d;
     });
+    // Dates the emergence and the validator need. Each fallback is named.
+    if (w.created == null) {
+      w.created = w.conceived ?? w.last_updated ?? date;
+      report.push(`created fell back to ${w.created === date ? 'the import date' : 'another date'} (${w.created}): ${w.id}`);
+    }
+    if (w.last_updated == null) w.last_updated = w.created;
+    if (w.conceived == null && w.status !== 'archived') {
+      w.conceived = w.created;
+      report.push(`conceived fell back to created (${w.created}): ${w.id}`);
+    }
+  }
+
+  // peak_of is local editorial: it stands only while it still names a sibling
+  // peak in the work's own range under Keisaku's classification.
+  for (const w of works) {
+    if (w.peak_of == null) continue;
+    const anchor = byId.get(w.peak_of);
+    const why = !anchor ? 'its anchor is not in the catalog'
+      : w.peak !== 'sub-peak' ? `${w.id} is not a sub-peak`
+        : anchor.family !== w.family ? 'the anchor is in another range' : null;
+    if (why) {
+      report.push(`cleared peak_of ${w.peak_of}: ${w.id} (${why})`);
+      w.peak_of = null;
+    }
   }
 
   // House style pass — prose surfaces only.
   for (const w of works) chicagoWork(w);
-  // The overlay owns the families block when it carries one; otherwise the
-  // local corpus's own block stands (works.json carries families natively
-  // since the 2026-07-16 merge).
-  const families = (overlay.families ?? local.families ?? []).map((/** @type {any} */ f) => ({
-    ...f,
-    description: chicago(f.description),
-    ...(classified && { deployment: mergeDeployments(f.deployment,
-      pub.families?.find((/** @type {any} */ family) => family.id === f.id)?.deployment) }),
-  }));
-  const workGroups = (local.work_groups ?? []).map((/** @type {any} */ g) => ({
-    ...g,
-    intro: typeof g.intro === 'string' ? chicago(g.intro) : g.intro,
+
+  // Families: Keisaku's block decides which ranges exist and their summits;
+  // the overlay (else the local block) keeps the editorial prose, colour and
+  // nesting, matched by id. A child range keeps its parent only while the
+  // parent is still a range.
+  const editorial = overlay.families ?? local.families ?? [];
+  const families = (pub.families ?? []).map((/** @type {any} */ f) => {
+    const ed = editorial.find((/** @type {any} */ e) => e.id === f.id);
+    if (!ed?.description) report.push(`family has no description: ${f.id}`);
+    const parent = ed?.parent != null && (pub.families ?? []).some((/** @type {any} */ p) => p.id === ed.parent) ? ed.parent : null;
+    const deployment = mergeDeployments(ed?.deployment ?? [], f.deployment);
+    return {
+      id: f.id,
+      name: f.name,
+      closeness: f.closeness,
+      peak_id: f.peak_id ?? null,
+      parent,
+      description: chicago(ed?.description ?? null),
+      color: ed?.color ?? null,
+      ...(deployment.length > 0 && { deployment }),
+    };
+  });
+  const kept = new Set(families.map((/** @type {any} */ f) => f.id));
+  for (const e of editorial) {
+    if (!kept.has(e.id)) report.push(`family retired (not in the export): ${e.id}`);
+  }
+
+  const doors = pub.doors.map((/** @type {any} */ d) => ({
+    id: d.id,
+    number: d.number,
+    name: d.name,
+    intro: typeof d.intro === 'string' ? chicago(d.intro) : d.intro,
   }));
 
+  /** @type {any} */
   const data = {
     ...local,
     document: {
       ...local.document,
       purpose: chicago(local.document?.purpose),
-      last_updated: new Date().toISOString().slice(0, 10),
+      last_updated: date,
     },
-    ...(classified && {
-      type_vocabulary: pub.type_vocabulary,
-      theme_vocabulary: pub.theme_vocabulary,
-      theme_labels: pub.theme_labels,
-      status_bucket_vocabulary: pub.status_bucket_vocabulary,
-    }),
-    work_groups: workGroups,
+    type_vocabulary: pub.type_vocabulary,
+    theme_vocabulary: pub.theme_vocabulary,
+    theme_labels: pub.theme_labels,
+    status_bucket_vocabulary: pub.status_bucket_vocabulary,
+    doors,
     families,
     works,
   };
-  return { data, report };
+  delete data.work_groups;
+  report.push(`counts: in ${counts.in} · kept ${counts.kept} · dropped ${counts.dropped} · scaffolded ${counts.scaffolded} · ` +
+    `authored ${counts.authored} · importance defaulted ${counts.defaulted} · out ${works.length}`);
+  return { data, report, counts };
 }
 
 /* v8 ignore start -- CLI entry guard: exercised by humans, not the unit suite.
@@ -435,18 +539,20 @@ export function buildWorksNext(local, pub, overlay) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const publicPath =
     process.argv[2] ?? join(ROOT, '..', 'keisaku', 'aggregate', 'public.json');
+  const bytes = readFileSync(publicPath);
+  const checksum = createHash('sha256').update(bytes).digest('hex');
   /** @type {any} */ // JSON.parse is untyped by nature; validated downstream.
   const local = JSON.parse(readFileSync(join(ROOT, 'works.json'), 'utf8'));
   /** @type {any} */
-  const pub = JSON.parse(readFileSync(publicPath, 'utf8'));
+  const pub = JSON.parse(bytes.toString('utf8'));
   /** @type {any} */
   const overlay = JSON.parse(readFileSync(join(ROOT, 'metadata', 'corpus-overlay.json'), 'utf8'));
 
-  const { data, report } = buildWorksNext(local, pub, overlay);
+  const { data, report } = buildWorksNext(local, pub, overlay, { checksum });
   const outPath = join(ROOT, 'works.next.json');
 
   for (const line of report) console.log(line);
-  console.log(`\n${data.works.length} works, ${data.families.length} families -> ${outPath}`);
+  console.log(`\n${data.works.length} works, ${data.families.length} families, ${data.doors.length} doors -> ${outPath}`);
 
   const errors = validateWorks(data);
   if (errors.length > 0) {

@@ -2,7 +2,7 @@
   "document": {
     "title": "初心の園 — Shoshin no Sono",
     "author": "Andrew T. Marcus",
-    "last_updated": "2026-07-16",
+    "last_updated": "2026-12-13",
     "purpose": "Public-facing catalog of the Sageframe body of work. Routes visitors to canonical homes; demonstrates coherence through typed relationships rendered as interference cartography."
   },
   "web_properties": [
@@ -41,77 +41,17 @@
     }
   ],
   "theme_vocabulary": {
-    "craft": "Practice, discipline, how-to-make. Ho System, Dandori, m4Bookmaker, methodology work.",
-    "relationship": "How humans encounter AI, each other, or systems. Pink Teaming, Voice DNA, Constructive Interference essays.",
-    "attention": "Where focus goes, how it's protected, how it's directed. Reading Instrument, Resonance Field, *, Actually.",
     "agency": "Autonomy, authorship, control over one's own work and judgment. Sutra, Glassroom, Edelmore.",
+    "attention": "Where focus goes, how it's protected, how it's directed. Reading Instrument, Resonance Field, *, Actually.",
+    "care": "Work made for a specific person or community.",
     "continuity": "Persistence across time — of voice, of method, of infrastructure. Hōzō, Shodō, the writing program.",
+    "craft": "Practice, discipline, how-to-make. Ho System, Dandori, m4Bookmaker, methodology work.",
+    "human-ai-collaboration": "Projects that interrogate practices, instruments, and research for relational Human/AI collaboration.",
     "knowledge": "Building, organizing, transferring understanding. Sageframe knowledge system, Glassroom, case studies.",
+    "learning": "Work whose point is that someone comes to understand or be able to do something.",
     "sovereignty": "Self-determination in tools, data, and infrastructure. m4Bookmaker, Hōzō, the homelab work.",
-    "infrastructure": "Systems beneath the visible work — what makes the rest possible. SSH Actually, Hōzō, adobe-peace, pptx-builder."
+    "tending": "The ongoing care of systems a person runs themselves."
   },
-  "work_groups": [
-    {
-      "id": "methodology",
-      "number": 1,
-      "name": "Methodology",
-      "intro": "The foundation. Without the methodology layer, the production systems don't exist. Ho System, Dandori, and Kinhin form the operating discipline that makes everything downstream possible."
-    },
-    {
-      "id": "production-systems",
-      "number": 2,
-      "name": "Sageframe Production Systems",
-      "intro": "The evidence. Real software in real use—at Harvard, in the App Store, on PyPI, in production homelabs. The proof that the methodology works."
-    },
-    {
-      "id": "constructive-interference",
-      "number": 3,
-      "name": "Constructive Interference Research Program",
-      "intro": "The parallel intellectual project on how humans maintain identity, voice, and judgment in sustained AI collaboration. Includes the Pink Teaming manifesto, the Destructive Interference taxonomy, and a layered tool system."
-    },
-    {
-      "id": "writing",
-      "number": 4,
-      "name": "Writing",
-      "intro": "The towns of the territory. Each essay settles near the works it documents—the writing practice that traces how the body of work relates to itself. Constructive Interference at sageframe.substack.com is the primary outlet; position papers live at atmarcus.net. The writing is the argument the work makes about itself, in public."
-    },
-    {
-      "id": "knowledge-architecture",
-      "number": 5,
-      "name": "Knowledge Architecture",
-      "intro": "*, Actually and SSH, Actually—restructuring how technical knowledge gets to humans."
-    },
-    {
-      "id": "interactive-demonstrations",
-      "number": 6,
-      "name": "Interactive Demonstrations",
-      "intro": "Working demonstrations, teaching artifacts, and research instruments at once. The Resonance Field and the Pink Teaming Reading Instrument embed real computational substrate and use it to teach a discipline by walking the reader through it."
-    },
-    {
-      "id": "adaptive-tools",
-      "number": 7,
-      "name": "Adaptive Tools",
-      "intro": "Built for a specific person, holding the design discipline that everything else also holds."
-    },
-    {
-      "id": "infrastructure",
-      "number": 8,
-      "name": "Infrastructure (Kṣetra-Ops)",
-      "intro": "Homelab tooling for the practitioner's own operating environment. The systems beneath the systems."
-    },
-    {
-      "id": "personal-utilities",
-      "number": 9,
-      "name": "Personal Utilities",
-      "intro": "Small daily-use tools that earned their place."
-    },
-    {
-      "id": "archived",
-      "number": 10,
-      "name": "Archived",
-      "intro": "Timeline markers. Work that preceded the current practice or has been superseded."
-    }
-  ],
   "works": [
     {
       "id": "ho-system",
@@ -119,16 +59,16 @@
       "native_script": "歩",
       "native_translation": "Step",
       "hero": "Architectural authority held. Implementation partnered.",
-      "importance": 9,
+      "importance": 10,
       "color": null,
       "featured": true,
       "media": [
         "methodology"
       ],
-      "group": "methodology",
       "themes": [
         "craft",
-        "agency"
+        "agency",
+        "human-ai-collaboration"
       ],
       "status": "shipped",
       "tags": [
@@ -143,7 +83,8 @@
       "deployment": [
         {
           "label": "Methodology site",
-          "url": "https://atmarcus.net/ho"
+          "url": "https://atmarcus.net/ho",
+          "role": "informational"
         },
         {
           "label": "GitHub repo",
@@ -151,11 +92,13 @@
         },
         {
           "label": "The Ho System",
-          "url": "https://hosystem.sageframe.net"
+          "url": "https://hosystem.sageframe.net",
+          "role": "informational"
         },
         {
           "label": "Ho, Actually edition",
-          "url": "https://star-actually.sageframe.net/ho-actually/"
+          "url": "https://star-actually.sageframe.net/ho-actually/",
+          "role": "informational"
         }
       ],
       "tech_stack": null,
@@ -166,7 +109,7 @@
       "personal_stake": null,
       "created": "2026-01-01",
       "conceived": "2025-12-12",
-      "last_updated": "2026-07-12",
+      "last_updated": "2026-12-10",
       "short_description": "A published open methodology for human-AI collaborative software development in which the practitioner keeps full architectural authority and uses AI as an implementation partner.",
       "substantive_description": [
         "The dominant frame for AI-assisted development assumes the model leads: the human gestures, the model generates, the human accepts or rejects. The Ho System refuses that position. It treats AI as an implementation partner inside a discipline the human owns—architectural authority held, structural decisions made consciously, every session bounded, every artifact reviewed. The working unit is a ho (歩, \"step\"): a bounded, roughly two-hour session that produces something real, connects to the project arc by commit hash, and closes with structured reflection; practitioners progress through Shu-Ha-Ri stages, and a tiered-understanding frame—Black Box, Functional, Deep—keeps an honest account of what is understood versus delegated. The deeper claim is about agency in the age of capable models: those models tempt the practitioner to delegate exactly the work that builds judgment, and the Ho System is the operational answer—a methodology that lets you ship without becoming someone who cannot ship alone. Eight production systems have shipped under it, including a computer-vision platform running at Harvard and a ZFS backup orchestrator with 278 tests at 99% coverage.",
@@ -177,10 +120,17 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 10,
-      "family": "ho",
-      "peak": "peak",
-      "ordinal": 4
+      "family": null,
+      "peak": null,
+      "ordinal": 4,
+      "door": "method",
+      "type": [
+        "method"
+      ],
+      "status_bucket": "production-published",
+      "sort_order_within_door": 10,
+      "source_kind": "repo",
+      "source_id": "ho-system"
     },
     {
       "id": "dandori",
@@ -190,14 +140,14 @@
       "hero": "A prompt is a sentence; a handoff is an artifact.",
       "importance": 7,
       "color": null,
-      "featured": true,
+      "featured": false,
       "media": [
         "methodology"
       ],
-      "group": "methodology",
       "themes": [
         "craft",
-        "agency"
+        "agency",
+        "human-ai-collaboration"
       ],
       "status": "shipped",
       "tags": [
@@ -223,7 +173,7 @@
       "personal_stake": null,
       "created": "2026-04-20",
       "conceived": "2026-05-10",
-      "last_updated": "2026-07-09",
+      "last_updated": "2026-11-22",
       "short_description": "A discipline for preparing bounded specifications that an autonomous coding agent can execute as one unit of work—published as a Claude Skill.",
       "substantive_description": [
         "The current generation of coding agents can run unattended for hours on tasks they will get spectacularly wrong if briefed casually. The failure is structural: a prompt is a sentence, and a sentence is the wrong artifact for autonomous work. Dandori is the answer in methodology form—a discipline for converting planning conversations into bounded, reviewable specifications the agent treats as one unit of work. The name is exact: a Japanese workshop's dandori (段取り) is the preparation that makes the skilled labor possible. The deeper argument is about authorship of agent work—who decided what gets built, and where in the artifact chain that decision is recorded; without Dandori the answer is nobody, nowhere, and with it the answer is the practitioner, in the spec. That distinction is the difference between agent work that is auditable and agent work that is autopilot; it sits alongside the Ho System, where Ho structures the practitioner's session and Dandori structures the agent's brief.",
@@ -242,10 +192,17 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 20,
-      "family": "ho",
-      "peak": "peak",
-      "ordinal": 20
+      "family": null,
+      "peak": null,
+      "ordinal": 20,
+      "door": "method",
+      "type": [
+        "method"
+      ],
+      "status_bucket": "in-development",
+      "sort_order_within_door": 20,
+      "source_kind": "repo",
+      "source_id": "dandori"
     },
     {
       "id": "kanyo",
@@ -253,16 +210,16 @@
       "native_script": "観鷹",
       "native_translation": "Contemplating falcons",
       "hero": "The existence proof.",
-      "importance": 7,
+      "importance": 8,
       "color": null,
-      "featured": true,
+      "featured": false,
       "media": [
         "software"
       ],
-      "group": "production-systems",
       "themes": [
         "craft",
-        "attention"
+        "attention",
+        "learning"
       ],
       "status": "shipped",
       "tags": [
@@ -293,7 +250,7 @@
       "personal_stake": null,
       "created": "2026-01-20",
       "conceived": "2025-12-12",
-      "last_updated": "2026-07-09",
+      "last_updated": "2026-08-07",
       "short_description": "A production computer-vision pipeline that watches wildlife cameras around the clock and turns raw video into detections, clips, and notifications.",
       "substantive_description": [
         "Kanyō (観鷹, \"contemplating falcons\") streams from YouTube or any RTSP/HTTP source and runs YOLOv8 bird detection behind a debounced state machine that suppresses false positives; it records arrival and departure clips, sends Telegram notifications, and feeds a companion web viewer for review. It has run continuously in production since early 2026, monitoring peregrine falcons at Harvard's Memorial Hall, developed through an academic partnership with Nobel laureate economist Claudia Goldin and Harvard FAS. It is also the existence proof of the Ho System: the methodology's question—can a practitioner with strong systems thinking but no formal engineering background ship production AI?—needed an answer that was not a position paper. The answer was six weeks, 114 tests, and a species-agnostic architecture deployed where a peregrine falcon is not a benchmark and Harvard FAS is not a test environment. The system is real, and it works.",
@@ -312,10 +269,17 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 10,
       "family": "kanyo",
       "peak": "peak",
-      "ordinal": 2
+      "ordinal": 2,
+      "door": "software",
+      "type": [
+        "instrument"
+      ],
+      "status_bucket": "production-published",
+      "sort_order_within_door": 10,
+      "source_kind": "repo",
+      "source_id": "kanyo"
     },
     {
       "id": "hozo",
@@ -323,17 +287,16 @@
       "native_script": "宝蔵",
       "native_translation": "Treasury",
       "hero": "Three hours, 278 tests, 99% coverage.",
-      "importance": 7,
+      "importance": 3,
       "color": null,
-      "featured": true,
+      "featured": false,
       "media": [
         "software"
       ],
-      "group": "production-systems",
       "themes": [
         "sovereignty",
         "continuity",
-        "infrastructure"
+        "tending"
       ],
       "status": "shipped",
       "tags": [
@@ -353,7 +316,8 @@
         },
         {
           "label": "Live site + interactive demo",
-          "url": "https://hozo.sageframe.net"
+          "url": "https://hozo.sageframe.net",
+          "role": "demo"
         }
       ],
       "tech_stack": "Python (wakeonlan, paramiko, pyyaml, click, fastapi, uvicorn, jinja2, httpx, apscheduler, pydantic, python-multipart, webauthn, itsdangerous)",
@@ -364,7 +328,7 @@
       "personal_stake": null,
       "created": "2026-02-25",
       "conceived": "2025-12-13",
-      "last_updated": "2026-07-09",
+      "last_updated": "2026-08-27",
       "short_description": "A wake-on-demand ZFS backup orchestrator that pushes snapshots to a low-power remote node, waking it only when a run is due.",
       "substantive_description": [
         "Hōzō (宝蔵, \"treasury\") pushes ZFS snapshots to a low-power remote backup node using syncoid over SSH, waking the node with Wake-on-LAN only when a backup run is scheduled or triggered, and running entirely on the source machine so no agent is needed on the remote. A bootstrap web UI with WebAuthn passkey authentication provides a job dashboard, run history, a log viewer, and a break-glass disaster-recovery restore. It is also the second Ho System proof, and the more interesting one: Kanyō took six weeks, Hōzō took roughly three hours, and the delta is not about relative complexity but about the practitioner's progression through Shu, Ha, and Ri—the same person shipped it between dinner and bedtime, with higher coverage and a lower error rate. The 278 tests, 99% coverage, and zero lint or type errors are not decoration; they are the receipts a skeptical reader requires before believing a non-engineer running a disciplined practice can produce work indistinguishable from senior engineering output. With Sage ZFS, which maps and judges the whole protection graph, Hōzō forms the backup-focused devops layer adjacent to the Kṣetra-Ops suite.",
@@ -377,16 +341,30 @@
           "strength": null,
           "articulated_in": "three-hours",
           "note": "The Shu-Ha-Ri progression made shippable: three hours, 278 tests, 99% coverage."
+        },
+        {
+          "target": "kanyo",
+          "type": "descends_from",
+          "strength": null,
+          "articulated_in": null,
+          "note": "The Kanyō-to-Hōzō delta—six weeks to three hours—is the practitioner-progression evidence."
         }
       ],
       "images": {
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 20,
-      "family": "nen",
-      "peak": "peak",
-      "ordinal": 10
+      "family": null,
+      "peak": null,
+      "ordinal": 10,
+      "door": "software",
+      "type": [
+        "utility"
+      ],
+      "status_bucket": "production-published",
+      "sort_order_within_door": 20,
+      "source_kind": "repo",
+      "source_id": "hozo"
     },
     {
       "id": "kinhin",
@@ -394,13 +372,12 @@
       "native_script": "経行",
       "native_translation": "Walking meditation",
       "hero": "The zazen of the system, not the workshop.",
-      "importance": 5,
+      "importance": 6,
       "color": null,
       "featured": false,
       "media": [
         "software"
       ],
-      "group": "methodology",
       "themes": [
         "craft",
         "continuity"
@@ -449,10 +426,17 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 30,
-      "family": "ho",
-      "peak": "sub-peak",
-      "ordinal": 21
+      "family": null,
+      "peak": null,
+      "ordinal": 21,
+      "door": "software",
+      "type": [
+        "application"
+      ],
+      "status_bucket": "seed",
+      "sort_order_within_door": 30,
+      "source_kind": "repo",
+      "source_id": "kinhin"
     },
     {
       "id": "satori",
@@ -462,14 +446,14 @@
       "hero": "Governance lives in architecture, not in the model.",
       "importance": 7,
       "color": null,
-      "featured": true,
+      "featured": false,
       "media": [
         "software"
       ],
-      "group": "production-systems",
       "themes": [
         "knowledge",
-        "agency"
+        "agency",
+        "learning"
       ],
       "status": "in-development",
       "tags": [
@@ -490,7 +474,7 @@
       "personal_stake": "Built for my teenage daughter, who lives with epilepsy from a TBI. She loves medical dramas and has spent enough time in hospitals to want to understand the medicine.",
       "created": "2026-04-28",
       "conceived": "2026-02-12",
-      "last_updated": "2026-07-10",
+      "last_updated": "2026-07-24",
       "short_description": "An interactive medical-mystery simulator built as a working demonstration of AI governance—players diagnose under pressure, and error can be fatal.",
       "substantive_description": [
         "Version one was a single prompt: present a case, let the model improvise. It broke fast—facts invented, diagnoses changed mid-game, contradictions everywhere. Satori's answer is to separate generation, execution, and narration into three layers: an LLM pipeline grounded in medical research generates cases from structured seeds and freezes them as immutable, schema-validated JSON; a deterministic engine runs gameplay—actions, time, vitals, deterioration, outcomes—with no runtime generation; and a tightly bounded final LLM layer adds narrative color that describes what happens but never decides what is medically true. Four boundaries—Freeze, Truth, Narration, Provider—enforce the separations, so gameplay stays deterministic and auditable even though the cases are AI-authored. The toy version is a medical game built for one teenager who lives with epilepsy from a TBI and wanted to understand the medicine; the general argument is for every regulated domain, where the boundaries between generation, execution, and narration determine what AI is allowed to do and what humans evaluate. Its paired companion is Glassroom—same architectural principle, inverse direction, built for the same daughter.",
@@ -509,8 +493,17 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 40,
-      "ordinal": 11
+      "ordinal": 11,
+      "door": "software",
+      "type": [
+        "application"
+      ],
+      "status_bucket": "in-development",
+      "family": null,
+      "peak": null,
+      "sort_order_within_door": 40,
+      "source_kind": "repo",
+      "source_id": "satori"
     },
     {
       "id": "glassroom",
@@ -520,14 +513,14 @@
       "hero": "The system's defense was opacity. I built the instrument that removed it.",
       "importance": 6,
       "color": null,
-      "featured": true,
+      "featured": false,
       "media": [
         "software"
       ],
-      "group": "production-systems",
       "themes": [
         "agency",
-        "knowledge"
+        "knowledge",
+        "learning"
       ],
       "status": "shipped",
       "tags": [
@@ -542,7 +535,8 @@
       "deployment": [
         {
           "label": "Live tool",
-          "url": "https://glassroom.sageframe.net"
+          "url": "https://glassroom.sageframe.net",
+          "role": "demo"
         },
         {
           "label": "GitHub repo",
@@ -557,7 +551,7 @@
       "personal_stake": "Built for my daughter, whose rare neurological condition defies institutional understanding. The school system she was inside had a tool that produced data about her education while being structured to make that data illegible to a parent trying to advocate for a child the institution didn't know how to see.",
       "created": "2026-04-10",
       "conceived": "2026-04-09",
-      "last_updated": "2026-07-09",
+      "last_updated": "2026-12-01",
       "short_description": "An open-source research instrument that scrapes Google Classroom at the student level and aggregates the assignment data an institution's own interface keeps illegible.",
       "substantive_description": [
         "Assignments scattered across teachers, no aggregate view, no way to compare implementation between classrooms, no way to demonstrate the variance that was visibly affecting a child the school did not know how to see—the system's defense was opacity, and Glassroom is the instrument built to remove it. Playwright browser automation operates entirely within a student account, requires no Google API credentials, and surfaces the implementation variance the interface obscures: assignment counts, due-date usage, completion rates, and structural patterns across every class at once, exported to a dashboard, CSV, and downloadable PDFs. Built originally for IEP advocacy, it is now in pursuit of a Harvard GSE research collaboration for a multi-site empirical audit. The architectural argument generalizes: Glassroom is the inverse companion to Satori—where Satori uses layer separation to protect downstream consumers from upstream AI generation, Glassroom uses it to surface downstream institutional data an upstream system was structured to obscure. Same principle, inverse purpose; both tools were built for the same daughter, and the pair makes the structural point that governance lives in the architecture, not in the model.",
@@ -568,8 +562,17 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 30,
-      "ordinal": 22
+      "ordinal": 22,
+      "door": "software",
+      "type": [
+        "instrument"
+      ],
+      "status_bucket": "production-published",
+      "family": null,
+      "peak": null,
+      "sort_order_within_door": 30,
+      "source_kind": "repo",
+      "source_id": "glassroom"
     },
     {
       "id": "m4bookmaker",
@@ -579,11 +582,10 @@
       "hero": "You own what you can hold, file by file, on your own machine.",
       "importance": 6,
       "color": null,
-      "featured": true,
+      "featured": false,
       "media": [
         "software"
       ],
-      "group": "personal-utilities",
       "themes": [
         "sovereignty",
         "craft"
@@ -601,7 +603,8 @@
       "deployment": [
         {
           "label": "Product site",
-          "url": "https://m4bookmaker.sageframe.net"
+          "url": "https://m4bookmaker.sageframe.net",
+          "role": "sales"
         },
         {
           "label": "PyPI package",
@@ -620,7 +623,7 @@
       "personal_stake": null,
       "created": "2026-02-05",
       "conceived": "2026-03-01",
-      "last_updated": "2026-07-12",
+      "last_updated": "2026-10-13",
       "short_description": "A desktop app that converts folders of MP3 (or other audio) files into clean, properly chaptered M4B audiobooks you own outright.",
       "substantive_description": [
         "A small app with a large argument. m4Bookmaker exists because Audible's ecosystem treats audiobook ownership as a license rather than a possession—a contract that can be revoked, a format that will not move, a library that lives on someone else's server at someone else's discretion. The technical solution is small—rebuild the M4B yourself from MP3s—and the position is large: you own what you can hold, file by file, on your own machine. The full pipeline handles automatic chapter detection from filenames, an interactive visual chapter editor with a built-in audio player, batch queue processing, and automatic repair of common encoding problems, with a deliberate GUI-to-CLI symmetry that keeps it scriptable without sacrificing approachability. It was one of the first tools built under the Ho System—concept to signed, packaged, distributed product in 3.5 days—and the position it embodies is structural: every time a tool gets repossessed by its platform, a small piece of personal capacity dies, and m4Bookmaker is the refusal of that pattern, sized to one specific failure.",
@@ -639,8 +642,17 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 10,
-      "ordinal": 12
+      "ordinal": 12,
+      "door": "software",
+      "type": [
+        "utility"
+      ],
+      "status_bucket": "production-published",
+      "family": null,
+      "peak": null,
+      "sort_order_within_door": 50,
+      "source_kind": "repo",
+      "source_id": "m4bookmaker"
     },
     {
       "id": "pink-teaming",
@@ -650,14 +662,13 @@
       "hero": "The cooperative counterpart to red teaming.",
       "importance": 10,
       "color": null,
-      "featured": true,
+      "featured": false,
       "media": [
         "website",
         "writing"
       ],
-      "group": "methodology",
       "themes": [
-        "relationship",
+        "human-ai-collaboration",
         "attention"
       ],
       "status": "live",
@@ -672,7 +683,8 @@
       "deployment": [
         {
           "label": "Manifesto site",
-          "url": "https://pinkteaming.net"
+          "url": "https://pinkteaming.net",
+          "role": "live"
         },
         {
           "label": "The manifesto",
@@ -714,8 +726,18 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 40,
-      "ordinal": 24
+      "ordinal": 24,
+      "door": "human-ai-collaboration",
+      "type": [
+        "writing",
+        "method"
+      ],
+      "status_bucket": "in-development",
+      "family": null,
+      "peak": null,
+      "sort_order_within_door": 40,
+      "source_kind": "repo",
+      "source_id": "pink-teaming"
     },
     {
       "id": "destructive-interference",
@@ -725,14 +747,13 @@
       "hero": "The degradation is structural, not lexical.",
       "importance": 7,
       "color": null,
-      "featured": true,
+      "featured": false,
       "media": [
         "methodology"
       ],
-      "group": "constructive-interference",
       "themes": [
         "craft",
-        "relationship"
+        "human-ai-collaboration"
       ],
       "status": "near-publication",
       "tags": [
@@ -761,22 +782,31 @@
       "personal_stake": null,
       "created": "2026-02-17",
       "conceived": "2026-02-10",
-      "last_updated": "2026-05-17",
-      "short_description": "A diagnostic taxonomy of eight named structural failure classes in AI-influenced writing: Pre-emptive Evaluation, Performed Urgency, Throat-Clear, Balanced Hedge, Significance Stamp, Mirror Summary, Emotional Instruction, Manufactured Transition. Each has a defined mechanism, a diagnostic test, and documented examples drawn from corpus analysis. The intellectual foundation of the whole Constructive Interference program. White paper near publication, not yet published. Operationalized via Kiku; deployed as a generative constraint in the atm-correspondence skill.",
+      "last_updated": "2026-12-01",
+      "short_description": "A taxonomy of nine structural failure classes in AI-influenced prose, published as an audit skill that scores text and proposes the fix.",
       "substantive_description": [
-        "The dominant conversation about AI writing degradation stops at vocabulary—the word \"delve,\" the em-dash. The vocabulary frame is wrong. The degradation is structural. Destructive Interference is the taxonomy that names what's actually happening: eight specific rhetorical and structural failure modes that survive vocabulary substitution because they're not about which words appear but about how arguments are made, evidence is staged, and the reader is positioned. Each pattern reads as good writing until you have the taxonomy, after which you can't unsee them.",
-        "The deeper argument: most prose now is collaborative prose, whether the writer acknowledges the collaboration or not. The question isn't whether AI is involved in writing—that ship has sailed—but whether the writer has the diagnostic apparatus to detect where the collaboration has degraded the work. Destructive Interference is that apparatus. The white paper formalizes the framework academically; the craft essay companion demonstrates the failures and the corrections in worked examples. The pair argues that practitioner-side quality discipline is a real subfield and Destructive Interference is its founding taxonomy."
+        "Destructive Interference argues that AI-generated prose has an accent, and that the accent is architectural rather than lexical—you can ban every word associated with AI writing and still produce text that is structurally AI from top to bottom, because the failures live in how arguments are built, how rhythm is managed, and how information is sequenced. The taxonomy names nine classes of that failure: Pre-emptive Evaluation, Performed Urgency, the Throat-Clear, the Balanced Hedge, the Significance Stamp, the Mirror Summary, the Emotional Instruction, the Manufactured Transition, and False Symmetry. Each carries a mechanism, a diagnostic test that decides whether a sentence is actually flagged, and a hypothesis about what in training or architecture produces it. The nine operationalize Gricean maxim violations, and the distribution is itself the finding—the failures cluster in Manner and Quantity rather than Quality, which says AI's primary pragmatic failure is in how it presents information, not in what information it presents. Beneath the classes sit five root failures: AI distrusts implication, distrusts direct judgment, prefers symmetry over hierarchy, optimizes sections locally, and narrates its own intelligence. The single test governing all nine: does the pattern do work, or perform work?",
+        "DI is the diagnostic layer the rest of the Constructive Interference suite runs on. Kiku instruments it at corpus scale, Superposition applies it as a cleaning pass inside a writing arc, and the public argument lives at interference.sageframe.net. The taxonomy is explicitly a living document—patterns evolve as models evolve, and a recurring failure that does not fit cleanly into one of the nine is surfaced for class assignment rather than forced into an existing code.",
+        "A Claude Skill—a self-contained folder carrying the taxonomy, severity levels, and output contract in SKILL.md, with the kill lists as data files beside it (a universal class-tagged layer and a personal layer of taste rulings, budgets, and jurisprudence)—plus the research documents framing the taxonomy for scholarly development and corpus study."
       ],
       "relationships": [],
       "images": {
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 20,
-      "family": "kekkai",
-      "peak": "sub-peak",
-      "peak_of": "interference",
-      "ordinal": 15
+      "family": null,
+      "peak": null,
+      "peak_of": null,
+      "ordinal": 15,
+      "door": "human-ai-collaboration",
+      "type": [
+        "method",
+        "instrument"
+      ],
+      "status_bucket": "in-development",
+      "sort_order_within_door": 20,
+      "source_kind": "repo",
+      "source_id": "destructive-interference"
     },
     {
       "id": "kiku",
@@ -790,9 +820,8 @@
       "media": [
         "software"
       ],
-      "group": "constructive-interference",
       "themes": [
-        "relationship",
+        "human-ai-collaboration",
         "craft"
       ],
       "status": "shipped",
@@ -838,11 +867,18 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 30,
-      "family": "kekkai",
-      "peak": "sub-peak",
-      "peak_of": "interference",
-      "ordinal": 17
+      "family": "constructive-interference",
+      "peak": "peak",
+      "peak_of": null,
+      "ordinal": 17,
+      "door": "human-ai-collaboration",
+      "type": [
+        "instrument"
+      ],
+      "status_bucket": "in-development",
+      "sort_order_within_door": 30,
+      "source_kind": "repo",
+      "source_id": "kiku"
     },
     {
       "id": "star-actually",
@@ -850,13 +886,12 @@
       "native_script": null,
       "native_translation": null,
       "hero": "Enter with a question, navigate by relationship, stop when you understand enough.",
-      "importance": 5,
+      "importance": 6,
       "color": null,
-      "featured": true,
+      "featured": false,
       "media": [
         "methodology"
       ],
-      "group": "knowledge-architecture",
       "themes": [
         "knowledge",
         "attention"
@@ -873,11 +908,22 @@
       "deployment": [
         {
           "label": "*, Actually",
-          "url": "https://star-actually.sageframe.net"
+          "url": "https://star-actually.sageframe.net",
+          "role": "live"
         },
         {
           "label": "Engine repo",
           "url": "https://github.com/sageframe-no-kaji/star-actually"
+        },
+        {
+          "label": "SSH, Actually edition",
+          "url": "https://star-actually.sageframe.net/ssh-actually/",
+          "role": "live"
+        },
+        {
+          "label": "Ho, Actually edition",
+          "url": "https://star-actually.sageframe.net/ho-actually/",
+          "role": "live"
         }
       ],
       "tech_stack": null,
@@ -888,7 +934,7 @@
       "personal_stake": null,
       "created": "2026-03-15",
       "conceived": "2026-04-12",
-      "last_updated": "2026-07-10",
+      "last_updated": "2026-11-18",
       "short_description": "A domain-blind engine that weaves a directory of depth-layered markdown into a fully static, navigable, terminal-aesthetic knowledge site.",
       "substantive_description": [
         "Most technical documentation is written by the people who built the thing for the people who already understand the field, and it fails the actual job: getting someone from \"I have a question\" to \"I understand enough to act.\" *, Actually is the answer, and star-actually is its engine—a build system that renders knowledge organized by question and relationship rather than by product surface, giving every concept depth layers (name, definition, usage, relationships, full theory) the reader can dial through at will. The engine is domain-blind: it never mentions any subject, and everything specific arrives from an instance repo through two files—a site.yaml and a directory of depth-layered markdown nodes. It has three parts: the Loom parses and validates the node graph and renders the static site; the Terminal is the reading experience—HTML, CSS, one vanilla JavaScript file, and vendored htmx, with zero external requests; and the Receptionist is an optional FastAPI service that maps a natural-language question to an entry node, with the site degrading gracefully to a browsable graph and full-text search when it is absent. The deeper argument is about reader agency: the reader of a typical man page has none, and *, Actually is what reader agency looks like when the architecture is built to support it. SSH, Actually and Ho System, Actually—the latter a guide to the Ho System itself—are its live instances, served as static sites at star-actually.sageframe.net; each subject is a separate content repo that pins and consumes this shared engine.",
@@ -899,10 +945,17 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 10,
-      "family": "actually",
+      "family": "star-actually",
       "peak": "peak",
-      "ordinal": 18
+      "ordinal": 18,
+      "door": "method",
+      "type": [
+        "infrastructure"
+      ],
+      "status_bucket": "production-published",
+      "sort_order_within_door": 10,
+      "source_kind": "repo",
+      "source_id": "star-actually"
     },
     {
       "id": "ssh-actually",
@@ -917,10 +970,9 @@
         "website",
         "writing"
       ],
-      "group": "knowledge-architecture",
       "themes": [
         "knowledge",
-        "infrastructure"
+        "learning"
       ],
       "status": "live",
       "tags": [
@@ -942,7 +994,7 @@
           "url": "https://github.com/sageframe-dharma/star-actually"
         }
       ],
-      "tech_stack": null,
+      "tech_stack": "Python (star-actually)",
       "publication_date": "2026-03-10",
       "outlet": "Self-published static site",
       "word_count": null,
@@ -950,7 +1002,7 @@
       "personal_stake": null,
       "created": "2026-03-10",
       "conceived": "2026-01-30",
-      "last_updated": "2026-07-09",
+      "last_updated": "2026-12-01",
       "short_description": "The first instance built on the *, Actually engine—a definition-first guide to SSH, key pairs, hardware security keys, and modern authentication.",
       "substantive_description": [
         "A specific demonstration of *, Actually inside a domain whose existing documentation is famously bad. SSH is a system every working developer needs, every working developer pretends to understand, and almost no one was taught well; the official documentation describes commands, and the field needs mental models. SSH, Actually starts where understanding starts—mental models before commands—and works outward through concept relationships rather than product features, honest about where the subject is genuinely confusing. It covers SSH fundamentals, cryptographic primitives, FIDO2, passkeys, and hardware security keys, with a companion commands reference. The deeper argument is that the same approach generalizes: any technical domain whose documentation has accumulated as features-of-tools rather than relationships-between-concepts has the same opportunity, and SSH, Actually is the first instance of the answer—a content repo supplying nodes and a site.yaml to the star-actually engine.",
@@ -969,10 +1021,17 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 20,
-      "family": "actually",
-      "peak": "sub-peak",
-      "ordinal": 29
+      "family": "star-actually",
+      "peak": "peak",
+      "ordinal": 29,
+      "door": "method",
+      "type": [
+        "reference"
+      ],
+      "status_bucket": "production-published",
+      "sort_order_within_door": 20,
+      "source_kind": "repo",
+      "source_id": "ssh-actually"
     },
     {
       "id": "resonance-field",
@@ -982,12 +1041,11 @@
       "hero": "Where disciplines meet, they amplify.",
       "importance": 3,
       "color": null,
-      "featured": true,
+      "featured": false,
       "media": [
         "website",
         "software"
       ],
-      "group": "interactive-demonstrations",
       "themes": [
         "attention"
       ],
@@ -1039,8 +1097,16 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 10,
-      "ordinal": 16
+      "ordinal": 16,
+      "door": "method",
+      "type": [],
+      "status_bucket": null,
+      "plot": true,
+      "family": null,
+      "peak": null,
+      "sort_order_within_door": 10,
+      "source_kind": "catalog",
+      "source_id": "resonance-field"
     },
     {
       "id": "reading-instrument",
@@ -1051,15 +1117,14 @@
       "importance": 6,
       "plot": false,
       "color": null,
-      "featured": true,
+      "featured": false,
       "media": [
         "website",
         "software"
       ],
-      "group": "interactive-demonstrations",
       "themes": [
         "attention",
-        "relationship"
+        "human-ai-collaboration"
       ],
       "status": "shipped",
       "tags": [
@@ -1117,8 +1182,15 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 20,
-      "ordinal": 25
+      "ordinal": 25,
+      "door": "human-ai-collaboration",
+      "type": [],
+      "status_bucket": null,
+      "family": null,
+      "peak": null,
+      "sort_order_within_door": 20,
+      "source_kind": "catalog",
+      "source_id": "reading-instrument"
     },
     {
       "id": "forteller",
@@ -1132,9 +1204,8 @@
       "media": [
         "software"
       ],
-      "group": "infrastructure",
       "themes": [
-        "infrastructure",
+        "tending",
         "sovereignty"
       ],
       "status": "in-development",
@@ -1181,10 +1252,17 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 10,
-      "family": "shojiki",
+      "family": "kshetra-ops",
       "peak": "sub-peak",
-      "ordinal": 6
+      "ordinal": 6,
+      "door": "software",
+      "type": [
+        "infrastructure"
+      ],
+      "status_bucket": "seed",
+      "sort_order_within_door": 10,
+      "source_kind": "repo",
+      "source_id": "forteller"
     },
     {
       "id": "palana",
@@ -1192,15 +1270,14 @@
       "native_script": null,
       "native_translation": null,
       "hero": "The state view, built into the same model.",
-      "importance": 3,
+      "importance": 5,
       "color": null,
-      "featured": false,
+      "featured": true,
       "media": [
         "software"
       ],
-      "group": "infrastructure",
       "themes": [
-        "infrastructure",
+        "tending",
         "sovereignty"
       ],
       "status": "in-development",
@@ -1217,6 +1294,11 @@
         {
           "label": "GitHub repo",
           "url": "https://github.com/sageframe-no-kaji/palana"
+        },
+        {
+          "label": "pālana website",
+          "url": "https://palana.sageframe.net",
+          "role": "sales"
         }
       ],
       "tech_stack": "Swift",
@@ -1228,21 +1310,28 @@
       "created": "2026-05-08",
       "conceived": "2025-08-01",
       "named": "2026-03-21",
-      "last_updated": "2026-07-12",
-      "short_description": "An operational workbench for the homelab—a dual-pane file manager with true server-side operations, ZFS-aware cross-dataset handling, and a field view of machine topology.",
+      "last_updated": "2026-12-01",
+      "short_description": "pālana is a two-pane Mac file manager for the machines you run yourself. Open local folders, mounted drives, or SSH hosts side by side. Before you copy or move a file, you can read the commands and see whether the data will travel directly between hosts or through your Mac.",
       "substantive_description": [
-        "Pālana is the peak of Kṣetra-Ops, a suite built on one conviction: power and responsibility over your own machines should not require the ceremony of Linux exclusionism. It is a layer on top of pure scripting and the CLI that keeps full transparency, power, and responsibility intact—GUI tools that fully support the command line beneath them, so that rolling your own and going CLI-only become unnecessary rather than mandatory. Concretely, it provides dual-pane file management with true server-side operations, ZFS-aware cross-dataset handling, a topological field view of the machine fleet, and Forteller's declarative configuration push built in as a plugin. The deeper argument is about the black box: trading the black box of server-side control for the black box of local control gains nothing, so Kṣetra-Ops opens the box and keeps it—clarity and insight without letting things sprawl. It speaks to three users at once: the traditional developer who wants some luxury without losing the roots, the new AI-age developer who should understand the tools they run, and the home labber who does complicated things and wants real clarity into what they are doing.",
-        "Built with Tauri for the desktop shell, a Rust backend, and a Svelte frontend. In development."
+        "On hosts with ZFS, pālana also shows datasets and snapshots and lets you review changes before running them. The field card brings the machines together in one view, with the capabilities pālana found and the date it last checked each host.",
+        "pālana uses SwiftUI, AppKit, and your system SSH client. It runs on macOS 14 or later and is free to build under GPL-3.0."
       ],
       "relationships": [],
       "images": {
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 20,
-      "family": "shojiki",
+      "family": "kshetra-ops",
       "peak": "peak",
-      "ordinal": 5
+      "ordinal": 5,
+      "door": "software",
+      "type": [
+        "application"
+      ],
+      "status_bucket": "production-published",
+      "sort_order_within_door": 20,
+      "source_kind": "repo",
+      "source_id": "palana"
     },
     {
       "id": "edelmore-diary",
@@ -1250,16 +1339,16 @@
       "native_script": null,
       "native_translation": null,
       "hero": "A cottage-core diary for a child—kept on your own machine.",
-      "importance": 6,
+      "importance": 5,
       "color": null,
       "featured": false,
       "media": [
         "software"
       ],
-      "group": "adaptive-tools",
       "themes": [
         "agency",
-        "sovereignty"
+        "sovereignty",
+        "care"
       ],
       "status": "shipped",
       "tags": [
@@ -1296,7 +1385,7 @@
       "personal_stake": "Built for Iona, who wanted to keep an Anne Frank–style diary on her own terms—and for her sisters Ada and Isla.",
       "created": "2026-05-14",
       "conceived": "2026-05-14",
-      "last_updated": "2026-07-14",
+      "last_updated": "2026-12-01",
       "short_description": "A private web diary shaped like a book—it opens to today's page, turns its pages, takes dictation, and reads entries back aloud.",
       "substantive_description": [
         "Adaptive tools are usually designed apologetically—accommodation as patch, accessibility as afterthought. Edelmore is built from the opposite direction, on Universal Design for Learning: the design itself accommodates without naming the accommodation. It opens to today's page and turns its pages; voice transcription handles the writing for hands that struggle with a keyboard, and it can read entries back aloud with each word highlighted as it is spoken. It runs on a parent's homelab, behind Tailscale and the home LAN, and nobody reads it but the person who wrote it. The deeper argument is that scale-of-one design is a legitimate target: a tool built for one specific thirteen-year-old, in the shape of a book she imagined, is not a small project but a complete one at the scale it was meant for—what one tool, made for one person, looks like when it counts.",
@@ -1307,10 +1396,17 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 10,
       "family": "edelmore",
       "peak": "peak",
-      "ordinal": 23
+      "ordinal": 23,
+      "door": "software",
+      "type": [
+        "application"
+      ],
+      "status_bucket": "production-published",
+      "sort_order_within_door": 10,
+      "source_kind": "repo",
+      "source_id": "edelmore-diary"
     },
     {
       "id": "edelmore-reader",
@@ -1324,10 +1420,10 @@
       "media": [
         "software"
       ],
-      "group": "adaptive-tools",
       "themes": [
         "agency",
-        "attention"
+        "attention",
+        "care"
       ],
       "status": "scaffolded",
       "tags": [
@@ -1357,7 +1453,7 @@
       "personal_stake": "For a kid who hears stories better than she reads them—and for anyone who wants reading to feel like the thing it used to be.",
       "created": "2026-06-14",
       "conceived": "2026-06-14",
-      "last_updated": "2026-07-14",
+      "last_updated": "2026-07-25",
       "short_description": "A self-hosted read-along EPUB reader that feels like a real book—a songbird in the margin reads aloud while each word glows as it is spoken.",
       "substantive_description": [
         "Read-along ebook readers exist, and the technical problem—parsing EPUB, generating speech, highlighting words as they are spoken—is solved many times over. What none of them solve is the experience: every one feels like reading software, utilitarian and clinical, with no spatial sense of where you are in the book. Edelmore Reader's differentiator is not the technology but that the book metaphor is the product—the page turn, the warm serif typography, the soft green word-glow, with narration as one ingredient inside a larger reading experience rather than the feature. You upload an EPUB or pick from a built-in library of public-domain children's books; the book opens where you left off, turns its pages when the narration reaches the end of one, and remembers your place. It is the sibling of Edelmore Diary—reusing its book metaphor, narration stack, and cottage-core identity, gated on the diary's refactor into shared modules—built for kids who hear stories better than they read them.",
@@ -1376,10 +1472,17 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 20,
       "family": "edelmore",
       "peak": "peak",
-      "ordinal": 27
+      "ordinal": 27,
+      "door": "software",
+      "type": [
+        "application"
+      ],
+      "status_bucket": "in-development",
+      "sort_order_within_door": 20,
+      "source_kind": "repo",
+      "source_id": "edelmore-reader"
     },
     {
       "id": "aspirational-intelligence",
@@ -1393,7 +1496,6 @@
       "media": [
         "image"
       ],
-      "group": "archived",
       "themes": [
         "attention"
       ],
@@ -1434,8 +1536,16 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 10,
-      "ordinal": 7
+      "ordinal": 7,
+      "door": "writing",
+      "type": [],
+      "status_bucket": null,
+      "plot": false,
+      "family": null,
+      "peak": null,
+      "sort_order_within_door": 10,
+      "source_kind": "catalog",
+      "source_id": "aspirational-intelligence"
     },
     {
       "id": "falcon-cameras",
@@ -1449,7 +1559,6 @@
       "media": [
         "writing"
       ],
-      "group": "writing",
       "themes": [
         "craft"
       ],
@@ -1501,7 +1610,15 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 10
+      "door": "writing",
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "production-published",
+      "family": null,
+      "peak": null,
+      "source_kind": "essay",
+      "source_id": "falcon-cameras"
     },
     {
       "id": "three-hours",
@@ -1515,7 +1632,6 @@
       "media": [
         "writing"
       ],
-      "group": "writing",
       "themes": [
         "craft",
         "continuity"
@@ -1568,7 +1684,15 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 20
+      "door": "writing",
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "production-published",
+      "family": null,
+      "peak": null,
+      "source_kind": "essay",
+      "source_id": "three-hours"
     },
     {
       "id": "the-same-lever",
@@ -1582,7 +1706,6 @@
       "media": [
         "writing"
       ],
-      "group": "writing",
       "themes": [
         "agency",
         "knowledge"
@@ -1627,7 +1750,15 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 30
+      "door": "writing",
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "production-published",
+      "family": null,
+      "peak": null,
+      "source_kind": "essay",
+      "source_id": "the-same-lever"
     },
     {
       "id": "the-empty-container",
@@ -1641,7 +1772,6 @@
       "media": [
         "writing"
       ],
-      "group": "writing",
       "themes": [
         "knowledge",
         "agency"
@@ -1697,7 +1827,15 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 50
+      "door": "writing",
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "production-published",
+      "family": null,
+      "peak": null,
+      "source_kind": "essay",
+      "source_id": "the-empty-container"
     },
     {
       "id": "the-fourth-boundary",
@@ -1711,9 +1849,8 @@
       "media": [
         "writing"
       ],
-      "group": "writing",
       "themes": [
-        "relationship",
+        "human-ai-collaboration",
         "attention"
       ],
       "status": "published",
@@ -1764,7 +1901,15 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 40
+      "door": "writing",
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "production-published",
+      "family": null,
+      "peak": null,
+      "source_kind": "essay",
+      "source_id": "the-fourth-boundary"
     },
     {
       "id": "judgment-at-scale",
@@ -1778,7 +1923,6 @@
       "media": [
         "writing"
       ],
-      "group": "writing",
       "themes": [
         "agency",
         "knowledge"
@@ -1830,7 +1974,15 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 60
+      "door": "writing",
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "production-published",
+      "family": null,
+      "peak": null,
+      "source_kind": "essay",
+      "source_id": "judgment-at-scale"
     },
     {
       "id": "sageframe",
@@ -1840,11 +1992,10 @@
       "hero": "The start of all of this.",
       "importance": 10,
       "color": null,
-      "featured": true,
+      "featured": false,
       "media": [
         "website"
       ],
-      "group": "knowledge-architecture",
       "themes": [
         "knowledge",
         "continuity"
@@ -1872,7 +2023,7 @@
       "personal_stake": null,
       "created": "2025-04-01",
       "conceived": "2025-04-01",
-      "last_updated": "2026-07-13",
+      "last_updated": "2026-12-01",
       "short_description": "The Sageframe knowledge architecture—the organizing system the whole body of work grew out of. Where the methodology, the production systems, the research program, and the writing all became legible as one project rather than scattered efforts. The genesis: the start of all of this. Canonical home at atmarcus.net/work/sageframe. (conceived date provisional: ~April 2025.)",
       "substantive_description": [
         "Before there were eight production systems and a published methodology, there was a way of organizing what was being learned. Sageframe is that organizing system—the knowledge architecture under which everything else is filed, related, and made coherent. It is the root of the tree: the place where a scatter of experiments became a body of work with a shape.",
@@ -1883,10 +2034,17 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 5,
       "family": "sageframe",
       "peak": "peak",
-      "ordinal": 1
+      "ordinal": 1,
+      "door": "method",
+      "type": [
+        "reference"
+      ],
+      "status_bucket": "production-published",
+      "sort_order_within_door": 5,
+      "source_kind": "repo",
+      "source_id": "sageframe"
     },
     {
       "id": "shodo",
@@ -1900,7 +2058,6 @@
       "media": [
         "software"
       ],
-      "group": "constructive-interference",
       "themes": [
         "continuity",
         "knowledge"
@@ -1927,7 +2084,8 @@
         },
         {
           "label": "Live demo",
-          "url": "https://shodo.sageframe.net"
+          "url": "https://shodo.sageframe.net",
+          "role": "demo"
         }
       ],
       "tech_stack": "Python (fastapi, uvicorn, pydantic, jinja2, python-multipart, aiofiles, httpx, sqlite-vec, tiktoken, sentence-transformers, numpy, anthropic, loguru, click, pyyaml, pypdf, python-dotenv, browser-cookie3, mcp); JavaScript",
@@ -1938,7 +2096,7 @@
       "personal_stake": null,
       "created": "2026-05-07",
       "conceived": "2026-03-04",
-      "last_updated": "2026-07-10",
+      "last_updated": "2026-12-11",
       "short_description": "A search-and-visualization engine for your own AI conversation history—the years of thinking-with-AI that current tools treat as exhaust.",
       "substantive_description": [
         "Borges's Library of Babel held every possible book and no way to find any of them; an AI conversation history is a smaller version of the same problem—vast, complete, and effectively inaccessible. The record of years of real intellectual labor persists in some sidebar, cannot be searched semantically or traced across time, and so the same problems get solved twice. Shodō (書道, the Way of Writing) is the catalog those wanderers prayed for: it ingests exports from Claude, ChatGPT, and Claude Code, embeds and indexes them into a local SQLite corpus, and lets you search across years in natural language, drop into the matching exchange, walk to neighboring conversations on the shelf, and see the temporal density of your own attention as a heat map. The architecture splits into an engine—Shūji, the penmanship practice: disciplined ingestion, normalization, threading, chunking, embedding, and indexing into one SQLite file—and the bridges (HTTP, MCP, Python, CLI) that expose the corpus to any tool that speaks one of its protocols. The naming carries the philosophy: you cannot arrive at Shodō, the Way, by skipping Shūji, the practice. It is a core instrument of the Constructive Interference program, the provenance surface of the body of work, and a module Sutra is designed to plug into.",
@@ -1949,10 +2107,17 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 40,
-      "family": "kekkai",
-      "peak": "peak",
-      "ordinal": 14
+      "family": null,
+      "peak": null,
+      "ordinal": 14,
+      "door": "human-ai-collaboration",
+      "type": [
+        "instrument"
+      ],
+      "status_bucket": "in-development",
+      "sort_order_within_door": 40,
+      "source_kind": "repo",
+      "source_id": "shodo"
     },
     {
       "id": "sutra",
@@ -1960,13 +2125,12 @@
       "native_script": "経",
       "native_translation": "Sutra; thread",
       "hero": "Version control for writers. Without the version control.",
-      "importance": 9,
+      "importance": 8,
       "color": null,
-      "featured": true,
+      "featured": false,
       "media": [
         "software"
       ],
-      "group": "constructive-interference",
       "themes": [
         "agency",
         "craft"
@@ -2000,7 +2164,7 @@
       "personal_stake": null,
       "created": "2026-06-13",
       "conceived": "2026-03-04",
-      "last_updated": "2026-07-12",
+      "last_updated": "2026-12-01",
       "short_description": "A cross-platform desktop writing environment that gives writers all of git's structural power over their drafts and none of its interface.",
       "substantive_description": [
         "Writing tools are designed for producing documents, not for thinking. Word's version history is a crime scene, Google Docs' is a slideshow, Track Changes buries the prose in markup—none invite you to look at the shape of your own thinking over time. Git does, but git is a terminal whose vocabulary was built for engineers, and nobody who writes for a living should have to type \"git checkout -b\" to try a different ending. Sutra closes that gap: you write in markdown while, underneath, each piece is a git repository you never see, and the vocabulary is built for writers—Mark (name a moment), Trail (the walkable timeline), Echo (what changed between two Marks), Thread (a parallel exploration), Weave (fold a Thread back in), Enter (step into any past moment). The persistence model is paper, not saving: content writes to disk on every keystroke and a version engine lays down silent micro-commits at inflection points. Sutra is two things at once—a finished writing tool you can pick up today, and the flagship of the Constructive Interference program, the human surface the rest of that ecosystem is built around, the place the work actually happens.",
@@ -2019,10 +2183,17 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 50,
-      "family": "kekkai",
-      "peak": "peak",
-      "ordinal": 14
+      "family": null,
+      "peak": null,
+      "ordinal": 14,
+      "door": "software",
+      "type": [
+        "application"
+      ],
+      "status_bucket": "in-development",
+      "sort_order_within_door": 50,
+      "source_kind": "repo",
+      "source_id": "sutra"
     },
     {
       "id": "ho-actually",
@@ -2037,12 +2208,12 @@
         "website",
         "writing"
       ],
-      "group": "knowledge-architecture",
-      "family": "actually",
-      "peak": "sub-peak",
+      "family": "star-actually",
+      "peak": "peak",
       "themes": [
         "knowledge",
-        "craft"
+        "craft",
+        "learning"
       ],
       "status": "live",
       "tags": [
@@ -2053,7 +2224,7 @@
         "htmx"
       ],
       "repo": "https://github.com/sageframe-dharma/star-actually",
-      "license": null,
+      "license": "MIT",
       "deployment": [
         {
           "label": "Live edition",
@@ -2064,7 +2235,7 @@
           "url": "https://github.com/sageframe-dharma/star-actually"
         }
       ],
-      "tech_stack": null,
+      "tech_stack": "Python (star-actually)",
       "publication_date": "2026-07-11",
       "outlet": "Self-published static site",
       "word_count": null,
@@ -2072,7 +2243,7 @@
       "personal_stake": null,
       "created": "2026-07-11",
       "conceived": "2026-07-11",
-      "last_updated": "2026-07-11",
+      "last_updated": "2026-11-18",
       "short_description": "The Ho System taught as a navigable graph—a depth-layered guide to the methodology, built on the *, Actually engine. Enter with a question, dial the depth, stop when you understand enough.",
       "substantive_description": [
         "The second live instance of *, Actually, and the reflexive one: the methodology documented under its own discipline. Where SSH, Actually proves the engine generalizes outward to an external domain, Ho, Actually turns it inward—the Ho System's concepts, stages, and document chain organized by question and relationship rather than by chapter order, each node readable at the depth the reader needs."
@@ -2097,8 +2268,15 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 25,
-      "ordinal": 29
+      "ordinal": 29,
+      "door": "method",
+      "type": [
+        "reference"
+      ],
+      "status_bucket": "in-development",
+      "sort_order_within_door": 25,
+      "source_kind": "repo",
+      "source_id": "ho-actually"
     },
     {
       "id": "constructive-interference",
@@ -2113,11 +2291,10 @@
         "writing",
         "website"
       ],
-      "group": "writing",
       "family": "constructive-interference",
       "peak": "peak",
       "themes": [
-        "relationship",
+        "human-ai-collaboration",
         "continuity"
       ],
       "status": "live",
@@ -2153,8 +2330,14 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 5,
-      "ordinal": 8
+      "ordinal": 8,
+      "door": "writing",
+      "type": [],
+      "status_bucket": null,
+      "plot": true,
+      "sort_order_within_door": 5,
+      "source_kind": "catalog",
+      "source_id": "constructive-interference"
     },
     {
       "id": "medium-outlet",
@@ -2168,7 +2351,6 @@
       "media": [
         "website"
       ],
-      "group": "writing",
       "family": "constructive-interference",
       "peak": "sub-peak",
       "themes": [
@@ -2204,8 +2386,14 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 7,
-      "ordinal": 9
+      "ordinal": 9,
+      "door": "writing",
+      "type": [],
+      "status_bucket": null,
+      "plot": true,
+      "sort_order_within_door": 7,
+      "source_kind": "catalog",
+      "source_id": "medium-outlet"
     },
     {
       "id": "keisaku",
@@ -2219,9 +2407,8 @@
       "media": [
         "software"
       ],
-      "group": "knowledge-architecture",
       "family": "sageframe",
-      "peak": "sub-peak",
+      "peak": "peak",
       "themes": [
         "continuity",
         "knowledge"
@@ -2242,7 +2429,7 @@
           "url": "https://github.com/sageframe-no-kaji/keisaku"
         }
       ],
-      "tech_stack": "Python (mcp, pydantic, pyyaml, typer)",
+      "tech_stack": "Python (jinja2, mcp, pydantic, pyyaml, ruamel-yaml, typer)",
       "publication_date": null,
       "outlet": null,
       "word_count": null,
@@ -2250,7 +2437,7 @@
       "personal_stake": null,
       "created": "2026-07-09",
       "conceived": "2026-07-09",
-      "last_updated": "2026-07-13",
+      "last_updated": "2026-12-12",
       "short_description": "警策 Keisaku is a headless, self-deriving state engine for a body of work: it reads the artifacts that already carry the truth and serves one always-true picture, holding no truth of its own.",
       "substantive_description": [
         "Keisaku harvests state from what a working practice already produces—README, Kamae chain documents, git history, essay frontmatter, session-close STATE-SUMMARY blocks—and derives a per-work record under a strict derived/editorial merge, so regeneration never destroys human judgment. It composes every record into one aggregate with a relationship graph and a drift report that flags stale or missing sources rather than inventing around them. The engine is consulted through faces: an MCP server that gives any agent a project's full current state in one call, a CLI, a local dashboard, and a public projection that feeds the Shoshin no Sono catalog map. The tagline is the design rule: the truth, derived—never maintained."
@@ -2260,61 +2447,16 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 30,
-      "ordinal": 31
-    },
-    {
-      "id": "shoshin-no-sono",
-      "name": "Shoshin no Sono",
-      "native_script": "初心の園",
-      "native_translation": "The Garden of Beginner's Mind",
-      "hero": "The map that argues the works are one project.",
-      "importance": 6,
-      "color": null,
-      "featured": false,
-      "media": [
-        "software"
+      "ordinal": 31,
+      "door": "software",
+      "type": [
+        "infrastructure",
+        "instrument"
       ],
-      "group": "knowledge-architecture",
-      "family": "sageframe",
-      "peak": "sub-peak",
-      "themes": [
-        "knowledge",
-        "attention"
-      ],
-      "status": "in-development",
-      "tags": [
-        "javascript"
-      ],
-      "repo": "https://github.com/sageframe-no-kaji/shoshin-no-sono",
-      "license": "MIT",
-      "deployment": [
-        {
-          "label": "GitHub repo",
-          "url": "https://github.com/sageframe-no-kaji/shoshin-no-sono"
-        }
-      ],
-      "tech_stack": "JavaScript",
-      "publication_date": null,
-      "outlet": null,
-      "word_count": null,
-      "embed_url": null,
-      "personal_stake": null,
-      "created": "2026-05-18",
-      "conceived": "2026-05-18",
-      "last_updated": "2026-07-12",
-      "short_description": "The public catalog of the Sageframe body of work—a procedurally generated interference cartography at sageframe.net that renders every project as one navigable territory and routes visitors to each work's canonical home.",
-      "substantive_description": [
-        "初心の園, the Garden of Beginner's Mind, is where a scatter of software, methodology, writing, and websites becomes legible as a single body of work. It reads works.json—the hand-maintained catalog—and draws it as terrain: works rise as peaks, essays settle as towns that populate by publication date, and typed relationships become cartographic features—ridges for lineage, trails for validation, roads for written reference. Every filter produces a fresh survey of the same data: same territory, different drawing, each one honest. The architecture is always-link—the catalog never republishes content, it routes to canonical homes, and adding a work updates the territory immediately, so the next visitor meets it as a new peak in proper topographic context. It is the public projection of the body of work: the map that argues, by drawing the relationships, that these are one project rather than scattered efforts.",
-        "No-build vanilla HTML, JavaScript, and CSS—d3-force for graph physics and SVG marching-squares contours for rendering—over a single works.json in git, with Sveltia CMS and a Cloudflare Worker (Anthropic Claude API) for assisted entry, deployed on Cloudflare Pages; in active development on the labs branch, not yet in production."
-      ],
-      "relationships": [],
-      "images": {
-        "preview": null,
-        "gallery": []
-      },
-      "sort_order_within_group": 40,
-      "ordinal": 28
+      "status_bucket": "production-published",
+      "sort_order_within_door": 30,
+      "source_kind": "repo",
+      "source_id": "keisaku"
     },
     {
       "id": "sage-zfs",
@@ -2328,11 +2470,10 @@
       "media": [
         "software"
       ],
-      "group": "infrastructure",
-      "family": "nen",
-      "peak": "peak",
+      "family": null,
+      "peak": null,
       "themes": [
-        "infrastructure",
+        "tending",
         "continuity"
       ],
       "status": "in-development",
@@ -2351,7 +2492,7 @@
           "url": "https://github.com/sageframe-no-kaji/sage-zfs"
         }
       ],
-      "tech_stack": "Python (pydantic, rich, ruamel-yaml, typer)",
+      "tech_stack": "Python (jinja2, pydantic, rich, ruamel-yaml, textual, typer)",
       "publication_date": null,
       "outlet": null,
       "word_count": null,
@@ -2359,7 +2500,7 @@
       "personal_stake": null,
       "created": "2026-07-10",
       "conceived": "2026-07-10",
-      "last_updated": "2026-07-13",
+      "last_updated": "2026-12-01",
       "short_description": "A YAML-backed control plane for mapping, monitoring, and verifying multi-host ZFS protection graphs—declared desired state judged against observed reality.",
       "substantive_description": [
         "Sage ZFS is not a backup engine but a declared-state witness and judge for self-hosted ZFS infrastructure. It maps intended service state, replication topology, and backup coverage in YAML, then scans live machines—over local commands or native SSH—to gather observed state from ZFS, sanoid, syncoid, systemd, cron, and optional Hōzō orchestration. It judges dataset presence, snapshot freshness, replication lag, and restore readiness against declared policy, explaining health, drift, and failure reasons through a JSON API and static HTML reports, with a TUI workbench planned. Hōzō can execute individual replication edges as a declared executor type; Sage ZFS maps and governs the whole protection graph that Hōzō and other tools operate within. With Hōzō, it forms the backup-focused devops layer adjacent to Kṣetra-Ops—the same insistence on real clarity into what your infrastructure is actually doing, applied to ZFS data protection. It is the map of the territory the homelab's backup discipline defends.",
@@ -2378,8 +2519,16 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 40,
-      "ordinal": 30
+      "ordinal": 30,
+      "door": "software",
+      "type": [
+        "infrastructure",
+        "instrument"
+      ],
+      "status_bucket": "in-development",
+      "sort_order_within_door": 40,
+      "source_kind": "repo",
+      "source_id": "sage-zfs"
     },
     {
       "id": "sageframe-mcp",
@@ -2387,17 +2536,16 @@
       "native_script": null,
       "native_translation": null,
       "hero": null,
-      "importance": 3,
+      "importance": 2,
       "color": null,
       "featured": false,
       "media": [
         "software"
       ],
-      "group": "infrastructure",
-      "family": "shojiki",
-      "peak": "sub-peak",
+      "family": "sageframe",
+      "peak": "peak",
       "themes": [
-        "infrastructure",
+        "tending",
         "knowledge"
       ],
       "status": "in-development",
@@ -2423,7 +2571,7 @@
       "personal_stake": null,
       "created": "2026-06-30",
       "conceived": "2026-06-30",
-      "last_updated": "2026-07-09",
+      "last_updated": "2026-12-01",
       "short_description": "An MCP server that exposes a homelab's live infrastructure state—hosts, services, ZFS, systemd health, configuration drift—to agents as deterministic typed tools.",
       "substantive_description": [
         "An agent that has to re-derive SSH commands and host identities every session cannot reason about the infrastructure; sageframe-mcp gives it a move set instead. It coalesces the practitioner's scattered records of host identity into one authored inventory and joins that authored topology with live probed state, surfacing mismatches deterministically. The server wraps homelab operations in a `sageframe_*` namespace: `sageframe_hosts()` reads the host inventory, `sageframe_services()` walks compose files and joins live `docker ps` across every host, and `sageframe_systemd_failed()` fans out to catch silent failures—the probe that seeded the project found five undetected breakages. Tools are read-only by default, with any future writes gated behind verb-form naming, per-call confirmation flags, and an environment master-switch. It is the layer that lets an agent introspect, and eventually operate, the systems beneath the systems.",
@@ -2434,8 +2582,15 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 50,
-      "ordinal": 6
+      "ordinal": 6,
+      "door": "software",
+      "type": [
+        "infrastructure"
+      ],
+      "status_bucket": "production-published",
+      "sort_order_within_door": 50,
+      "source_kind": "repo",
+      "source_id": "sageframe-mcp"
     },
     {
       "id": "sharibako",
@@ -2443,18 +2598,17 @@
       "native_script": "舎利箱",
       "native_translation": "Reliquary box",
       "hero": null,
-      "importance": 3,
+      "importance": 4,
       "color": null,
       "featured": false,
       "media": [
         "software"
       ],
-      "group": "infrastructure",
-      "family": "shojiki",
+      "family": "kshetra-ops",
       "peak": "peak",
       "themes": [
         "sovereignty",
-        "infrastructure"
+        "tending"
       ],
       "status": "in-development",
       "tags": [
@@ -2466,6 +2620,11 @@
         {
           "label": "GitHub repo",
           "url": "https://github.com/sageframe-no-kaji/sharibako"
+        },
+        {
+          "label": "sharibako-web",
+          "url": "https://sharibako.sageframe.net/",
+          "role": "sales"
         }
       ],
       "tech_stack": "Swift",
@@ -2476,7 +2635,7 @@
       "personal_stake": null,
       "created": "2026-06-30",
       "conceived": "2026-06-30",
-      "last_updated": "2026-07-12",
+      "last_updated": "2026-12-01",
       "short_description": "A local, age-encrypted, git-backed vault for API keys and environment variables, organized the way work actually happens—by project and by machine.",
       "substantive_description": [
         "Secrets scatter—across the system keychain, .env files, shell config, and old chat transcripts—and the scatter is the problem Sharibako (舎利箱, a reliquary box) solves by giving them a storage shape that matches how work is actually organized. It holds API keys, environment variables, and service credentials as age-encrypted files in a git-backed vault, edited through a native Mac app or a cross-platform CLI. Two output verbs address different deployment contexts: `sharibako materialize` writes decrypted .env files for consumers that cannot be wrapped, and `sharibako run -- <cmd>` injects secrets into a child process's environment without ever touching disk. Secrets can be linked across projects, so rotating one propagates everywhere it is used. It is the secrets-governance layer of the Kṣetra-Ops suite, alongside Pālana and Forteller—power and responsibility over your own credentials, held in the open on your own machine rather than behind another black box.",
@@ -2487,8 +2646,16 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 30,
-      "ordinal": 5
+      "ordinal": 5,
+      "door": "software",
+      "type": [
+        "application",
+        "utility"
+      ],
+      "status_bucket": "in-development",
+      "sort_order_within_door": 30,
+      "source_kind": "repo",
+      "source_id": "sharibako"
     },
     {
       "id": "voice-dna",
@@ -2502,11 +2669,10 @@
       "media": [
         "software"
       ],
-      "group": "constructive-interference",
-      "family": "kekkai",
-      "peak": "sub-peak",
+      "family": "constructive-interference",
+      "peak": "peak",
       "themes": [
-        "relationship",
+        "human-ai-collaboration",
         "continuity"
       ],
       "status": "shipped",
@@ -2527,7 +2693,7 @@
       "personal_stake": null,
       "created": "2026-07-02",
       "conceived": "2026-07-02",
-      "last_updated": "2026-07-03",
+      "last_updated": "2026-11-23",
       "short_description": "A tool that extracts a writer's voice profile from their own corpus and compiles it into a personal skill with two faces—audit (\"does this still sound like me?\") and framing.",
       "substantive_description": [
         "Voice DNA is the corpus-primary voice instrument of the Constructive Interference practice, built on one stance: the writer is the mirror's owner, not the judge's subject. It characterizes what a voice is through evidence-anchored claims—named structural moves, register rules, do and do-not lists, each quoted to primary prose—and it operates on self-DNA only, with the writer participating in a lineage interview and a recognition dialogue rather than being profiled without the room. Extraction works two ways: corpus-driven, analyzing finished prose through a series of mechanical and conversational passes; and reaction-driven, interrogating a writer who has little or no writing until a profile emerges from elicited reaction alone. The output compiles into a per-writer skill with two operational faces—a negative face that audits a draft against the writer's own kill-list and rhythm baseline (\"where does this stop sounding like me?\"), and a positive face that steers generation or collaboration toward the writer's register. The proof run extracted the practitioner's own two-era, sixty-three-thousand-word corpus into a recognized profile that compiled into the voice-atm skill, validating both the method and the compilation contract.",
@@ -2538,9 +2704,16 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 60,
-      "peak_of": "interference",
-      "ordinal": 19
+      "peak_of": null,
+      "ordinal": 19,
+      "door": "human-ai-collaboration",
+      "type": [
+        "instrument"
+      ],
+      "status_bucket": "production-published",
+      "sort_order_within_door": 60,
+      "source_kind": "repo",
+      "source_id": "voice-dna"
     },
     {
       "id": "superposition",
@@ -2554,11 +2727,10 @@
       "media": [
         "software"
       ],
-      "group": "constructive-interference",
-      "family": "kekkai",
-      "peak": "sub-peak",
+      "family": "constructive-interference",
+      "peak": "peak",
       "themes": [
-        "relationship",
+        "human-ai-collaboration",
         "agency"
       ],
       "status": "shipped",
@@ -2579,7 +2751,7 @@
       "personal_stake": null,
       "created": "2026-07-02",
       "conceived": "2026-07-02",
-      "last_updated": "2026-07-06",
+      "last_updated": "2026-12-01",
       "short_description": "A guided collaboration that walks a literate non-writer through producing a piece that is genuinely theirs—their material, their voice, their judgment—and refuses to ghostwrite.",
       "substantive_description": [
         "Superposition produces a finished piece—a talk, an essay, a toast, a letter—that the person reads and recognizes as theirs, in their own voice, with their judgment firing throughout the drafting and editing. It refuses to ghostwrite: every draft exposes where the machine guessed past the person's input, so revision is correction, not approval. The method inverts Voice DNA—where Voice DNA reads a finished body of work, Superposition runs a reaction loop with deliberately-wrong drafts to extract voice from someone who cannot yet name it and may have no usable corpus. It wraps that reaction-primary extraction in a full production arc: guided intake, outline, holistic drafting, two passes of editing, a cleaning pass against the Destructive Interference taxonomy, and adversarial review. Where Voice DNA is the tool for someone who needs a voice profile, Superposition is the tool for someone who needs a deliverable.",
@@ -2598,9 +2770,16 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 70,
-      "peak_of": "interference",
-      "ordinal": 19
+      "peak_of": null,
+      "ordinal": 19,
+      "door": "human-ai-collaboration",
+      "type": [
+        "method"
+      ],
+      "status_bucket": "production-published",
+      "sort_order_within_door": 70,
+      "source_kind": "repo",
+      "source_id": "superposition"
     },
     {
       "id": "kanyo-viewer",
@@ -2614,7 +2793,6 @@
       "media": [
         "software"
       ],
-      "group": "production-systems",
       "family": "kanyo",
       "peak": "sub-peak",
       "themes": [
@@ -2639,7 +2817,7 @@
       "personal_stake": null,
       "created": "2026-01-14",
       "conceived": "2026-01-14",
-      "last_updated": "2026-07-09",
+      "last_updated": "2026-08-07",
       "short_description": "The public web viewer for Kanyō—live streams, recorded falcon arrival and departure clips, event timelines, and visit statistics—the frontend companion to the detection pipeline.",
       "substantive_description": [
         "Kanyō watches the cameras; the Viewer is how people watch what Kanyō found. It consumes the event data and media the detection pipeline produces and presents them through a responsive interface: live YouTube embeds, an HKSV-style horizontal timeline with time-positioned thumbnails, week-based date navigation, visit statistics over configurable ranges, and direct download and share links for individual clips. A FastAPI backend indexes event metadata from JSON and serves video and image assets with path-traversal protection; the frontend handles dual-timezone display, clip playback, and touch-optimized scrolling. It is the bonded sub-peak of Kanyō—a separate application, but one that means anything only because of the system it renders. It runs in production at kanyo.sageframe.net.",
@@ -2650,8 +2828,15 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 15,
-      "ordinal": 3
+      "ordinal": 3,
+      "door": "software",
+      "type": [
+        "application"
+      ],
+      "status_bucket": "production-published",
+      "sort_order_within_door": 15,
+      "source_kind": "repo",
+      "source_id": "kanyo-viewer"
     },
     {
       "id": "audiobook-qc",
@@ -2665,7 +2850,6 @@
       "media": [
         "software"
       ],
-      "group": "personal-utilities",
       "family": null,
       "peak": null,
       "themes": [
@@ -2709,8 +2893,16 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 20,
-      "ordinal": 13
+      "ordinal": 13,
+      "door": "software",
+      "type": [
+        "instrument",
+        "utility"
+      ],
+      "status_bucket": "production-published",
+      "sort_order_within_door": 20,
+      "source_kind": "repo",
+      "source_id": "audiobook-qc"
     },
     {
       "id": "pptx-builder",
@@ -2724,7 +2916,6 @@
       "media": [
         "software"
       ],
-      "group": "personal-utilities",
       "family": null,
       "peak": null,
       "themes": [
@@ -2756,131 +2947,26 @@
       "personal_stake": null,
       "created": "2025-10-23",
       "conceived": "2025-10-23",
-      "last_updated": "2026-07-09",
-      "short_description": "A local-first converter that turns PDFs and image folders into clean, DPI-controlled PowerPoint presentations without uploading a single file.",
+      "last_updated": "2026-08-04",
+      "short_description": "A local-first converter that turns PDFs and image folders into clean, size-controlled PowerPoint presentations without uploading a single file.",
       "substantive_description": [
-        "Online converters require you to upload your documents and then hand back fragile \"editable\" results that fall apart on anything complex. PPTX Builder refuses both: it processes entirely on your own machine and produces consistent raster output you control. It renders PDFs or organizes image folders into one-slide-per-page decks with configurable DPI, a range of aspect ratios and paper sizes, and fit-or-fill placement, handling batch and recursive folders. The primary interface is a pip-installable Python CLI, with an optional Gradio web UI and a Docker deployment carrying environment-variable limits for self-hosted instances. The problem it solves is small and common—private, predictable document-to-slides conversion—and it solves it without asking you to trust a server.",
-        "Python 3.8+ with python-pptx, Pillow, PyMuPDF, pdf2image, pillow-heif, and tqdm; optional Gradio web UI; Docker-deployable with poppler-utils. Published to PyPI as sageframe-pptx-builder (v0.2.1), with a live demo at pptx.sageframe.net."
+        "Online converters require you to upload your documents and then hand back fragile \"editable\" results that fall apart on anything complex. PPTX Builder refuses both: it processes entirely on your own machine and produces consistent raster output you control. It renders PDFs or organizes image folders into one-slide-per-page decks with configurable DPI and encoder, a range of aspect ratios and paper sizes, and fit-or-fill placement, handling batch and recursive folders. Output size is the lever most converters hide: PPTX Builder exposes both halves of it, so a 43-page deck is 14 MB at the defaults or 83 MB in lossless PNG at 300 DPI, and the choice is yours rather than the tool's. The primary interface is a pip-installable Python CLI, with an optional Gradio web UI and a Docker deployment carrying environment-variable limits for self-hosted instances. The problem it solves is small and common—private, predictable document-to-slides conversion—and it solves it without asking you to trust a server.",
+        "Python 3.8+ with python-pptx, Pillow, PyMuPDF, pdf2image, pillow-heif, and tqdm; optional Gradio web UI; Docker-deployable with poppler-utils. Published to PyPI as sageframe-pptx-builder (v0.3.0), which made the page encoder configurable—`--format`, `--quality`, and `PPTX_FORMAT`/`PPTX_QUALITY`/`PPTX_DPI`—and moved the defaults to 200 DPI JPEG q85. A capped public demo runs at pptx.sageframe.net; an uncapped instance runs on the homelab at pptx-full.sageframe.net."
       ],
       "relationships": [],
       "images": {
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 30,
-      "ordinal": 7
-    },
-    {
-      "id": "pink-reader",
-      "name": "pink-reader",
-      "native_script": null,
-      "native_translation": null,
-      "hero": null,
-      "importance": 2,
-      "color": null,
-      "featured": false,
-      "media": [
-        "software"
+      "ordinal": 7,
+      "door": "software",
+      "type": [
+        "utility"
       ],
-      "group": "interactive-demonstrations",
-      "family": null,
-      "peak": null,
-      "themes": [
-        "attention"
-      ],
-      "status": "scaffolded",
-      "tags": [],
-      "repo": "https://github.com/sageframe-no-kaji/pink-reader",
-      "license": null,
-      "deployment": [
-        {
-          "label": "GitHub repo",
-          "url": "https://github.com/sageframe-no-kaji/pink-reader"
-        }
-      ],
-      "tech_stack": null,
-      "publication_date": null,
-      "outlet": null,
-      "word_count": null,
-      "embed_url": null,
-      "personal_stake": null,
-      "created": "2026-05-03",
-      "conceived": "2026-05-03",
-      "last_updated": "2026-07-09",
-      "short_description": "A browser-based slow-reading apparatus that reads your own documents back to you at a sustained pace, with their structure and semantics made visible—the Pink Teaming reading discipline generalized to any text.",
-      "substantive_description": [
-        "The Pink Teaming Reading Instrument demonstrates the discipline on the pinkteaming.net manifesto; Pink Reader is that apparatus generalized to whatever a reader brings. You upload markdown or paste plain text; the browser chunks it, generates semantic embeddings, projects them to two dimensions, and renders the work in a four-zone reading surface—a scrolling text column, a central band holding the active line at reading pace, a sky above showing structure and loaded vocabulary, and a deep below revealing the semantic point cloud. It does not summarize, speed-read, or annotate; it enforces sustained attention to a document, as the operational engine of the Pink Teaming discipline applied to a personal reading and writing practice. The design intent is complete—a seed and a system design are committed—but the tool is dormant and not yet built.",
-        "Planned stack: a browser runtime of TypeScript with Vite, Transformers.js and ONNX Runtime Web for all-MiniLM-L6-v2 embeddings, umap-js for projection, and the Web Speech API for narration, with a one-time Python asset-preparation pipeline, deployed as a static site on Cloudflare Pages. Dormant—documented, not yet implemented."
-      ],
-      "relationships": [
-        {
-          "target": "reading-instrument",
-          "type": "descends_from",
-          "strength": null,
-          "articulated_in": null,
-          "note": "The Reading Instrument generalized to whatever a reader brings."
-        }
-      ],
-      "images": {
-        "preview": null,
-        "gallery": []
-      },
-      "sort_order_within_group": 30,
-      "ordinal": 26
-    },
-    {
-      "id": "interference",
-      "name": "Interference",
-      "native_script": null,
-      "native_translation": null,
-      "hero": "Voice and machine, held in phase.",
-      "importance": 9,
-      "color": null,
-      "featured": true,
-      "media": [
-        "website"
-      ],
-      "group": "constructive-interference",
-      "family": "kekkai",
-      "peak": "peak",
-      "themes": [
-        "relationship",
-        "knowledge"
-      ],
-      "status": "in-development",
-      "tags": [
-        "javascript",
-        "11ty-eleventy"
-      ],
-      "repo": "https://github.com/sageframe-dharma/interference",
-      "license": null,
-      "deployment": [
-        {
-          "label": "Informational site",
-          "url": "https://interference.sageframe.net"
-        }
-      ],
-      "tech_stack": "JavaScript (@11ty/eleventy)",
-      "publication_date": null,
-      "outlet": null,
-      "word_count": null,
-      "embed_url": null,
-      "personal_stake": null,
-      "created": "2026-07-03",
-      "conceived": "2026-07-03",
-      "last_updated": "2026-07-03",
-      "short_description": "The public home of Constructive Interference—the practice and its four instruments for keeping a writer's voice and judgment intact while writing with AI.",
-      "substantive_description": [
-        "Constructive Interference holds that human voice and machine assistance can either cancel or reinforce, depending on whether they are held in phase—the same wave metaphor the body of work draws its name from. The site presents the thesis as both concept and implementation: an interactive explanation of the physics, then four instruments that operationalize the practice. Voice DNA mirrors a writer's voice back from their own text to catch drift; Superposition scaffolds a writing session so the human's judgment shapes every consequential choice; Kiku (聴く, \"listen\") extracts and catalogs language patterns from AI collaborations for study; and Destructive Interference maps eight structural failure classes—the tells that survive the removal of the obvious AI words. Each instrument has a dedicated page with a walkthrough and worked examples. It is the relationship surface of the body of work: the public argument that a writer can collaborate with a machine for months without drifting into its voice.",
-        "A static site built with Eleventy (11ty v3) and Nunjucks templates, with a Canvas-based interactive wave visualization, deployed on Cloudflare Pages. Live at interference.sageframe.net."
-      ],
-      "relationships": [],
-      "images": {
-        "preview": null,
-        "gallery": []
-      },
-      "sort_order_within_group": 10,
-      "ordinal": 14
+      "status_bucket": "production-published",
+      "sort_order_within_door": 30,
+      "source_kind": "repo",
+      "source_id": "pptx-builder"
     },
     {
       "id": "the-wrong-rand",
@@ -2894,11 +2980,10 @@
       "media": [
         "writing"
       ],
-      "group": "writing",
       "family": null,
       "peak": null,
       "themes": [
-        "relationship"
+        "human-ai-collaboration"
       ],
       "status": "published",
       "tags": [],
@@ -2926,7 +3011,13 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 70
+      "door": "writing",
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "production-published",
+      "source_kind": "essay",
+      "source_id": "the-wrong-rand"
     },
     {
       "id": "everybody-is-lying",
@@ -2940,12 +3031,11 @@
       "media": [
         "writing"
       ],
-      "group": "writing",
       "family": null,
       "peak": null,
       "themes": [
         "craft",
-        "relationship"
+        "human-ai-collaboration"
       ],
       "status": "published",
       "tags": [],
@@ -2988,7 +3078,13 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 80
+      "door": "writing",
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "production-published",
+      "source_kind": "essay",
+      "source_id": "everybody-is-lying"
     },
     {
       "id": "i-just-want-to-own-my-audiobooks",
@@ -3002,7 +3098,6 @@
       "media": [
         "writing"
       ],
-      "group": "writing",
       "family": null,
       "peak": null,
       "themes": [
@@ -3042,7 +3137,13 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 90
+      "door": "writing",
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "production-published",
+      "source_kind": "essay",
+      "source_id": "i-just-want-to-own-my-audiobooks"
     },
     {
       "id": "a-condition-of-the-dash",
@@ -3056,11 +3157,10 @@
       "media": [
         "writing"
       ],
-      "group": "writing",
       "family": null,
       "peak": null,
       "themes": [
-        "relationship",
+        "human-ai-collaboration",
         "craft"
       ],
       "status": "published",
@@ -3097,7 +3197,13 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 100
+      "door": "writing",
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "production-published",
+      "source_kind": "essay",
+      "source_id": "a-condition-of-the-dash"
     },
     {
       "id": "walking-without-google-maps",
@@ -3111,7 +3217,6 @@
       "media": [
         "writing"
       ],
-      "group": "writing",
       "family": null,
       "peak": null,
       "themes": [
@@ -3152,7 +3257,13 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 110
+      "door": "writing",
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "production-published",
+      "source_kind": "essay",
+      "source_id": "walking-without-google-maps"
     },
     {
       "id": "the-bootstrapper-s-catch-22",
@@ -3166,7 +3277,6 @@
       "media": [
         "writing"
       ],
-      "group": "writing",
       "family": null,
       "peak": null,
       "themes": [
@@ -3198,7 +3308,13 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 120
+      "door": "writing",
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "production-published",
+      "source_kind": "essay",
+      "source_id": "the-bootstrapper-s-catch-22"
     },
     {
       "id": "thinking-outside-the-skull",
@@ -3212,12 +3328,11 @@
       "media": [
         "writing"
       ],
-      "group": "writing",
       "family": null,
       "peak": null,
       "themes": [
         "knowledge",
-        "relationship"
+        "human-ai-collaboration"
       ],
       "status": "published",
       "tags": [],
@@ -3253,7 +3368,13 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 130
+      "door": "writing",
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "production-published",
+      "source_kind": "essay",
+      "source_id": "thinking-outside-the-skull"
     },
     {
       "id": "prompting-not-programming",
@@ -3267,7 +3388,6 @@
       "media": [
         "writing"
       ],
-      "group": "writing",
       "family": null,
       "peak": null,
       "themes": [
@@ -3315,7 +3435,13 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 140
+      "door": "writing",
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "production-published",
+      "source_kind": "essay",
+      "source_id": "prompting-not-programming"
     },
     {
       "id": "bad-vibes",
@@ -3329,12 +3455,11 @@
       "media": [
         "writing"
       ],
-      "group": "writing",
       "family": null,
       "peak": null,
       "themes": [
         "agency",
-        "relationship"
+        "human-ai-collaboration"
       ],
       "status": "published",
       "tags": [],
@@ -3370,7 +3495,13 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 150
+      "door": "writing",
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "production-published",
+      "source_kind": "essay",
+      "source_id": "bad-vibes"
     },
     {
       "id": "your-machines-are-not-strangers",
@@ -3384,7 +3515,6 @@
       "media": [
         "writing"
       ],
-      "group": "writing",
       "family": null,
       "peak": null,
       "themes": [
@@ -3425,7 +3555,13 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 160
+      "door": "writing",
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "production-published",
+      "source_kind": "essay",
+      "source_id": "your-machines-are-not-strangers"
     },
     {
       "id": "everybody-is-making-out-with-ai-in-the-back-of-the-bus",
@@ -3439,11 +3575,10 @@
       "media": [
         "writing"
       ],
-      "group": "writing",
       "family": null,
       "peak": null,
       "themes": [
-        "relationship"
+        "human-ai-collaboration"
       ],
       "status": "published",
       "tags": [],
@@ -3471,7 +3606,13 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 170
+      "door": "writing",
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "production-published",
+      "source_kind": "essay",
+      "source_id": "everybody-is-making-out-with-ai-in-the-back-of-the-bus"
     },
     {
       "id": "everybody-is-shipping-work-nobody-asked-for",
@@ -3485,7 +3626,6 @@
       "media": [
         "writing"
       ],
-      "group": "writing",
       "family": null,
       "peak": null,
       "themes": [
@@ -3526,7 +3666,13 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 180
+      "door": "writing",
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "production-published",
+      "source_kind": "essay",
+      "source_id": "everybody-is-shipping-work-nobody-asked-for"
     },
     {
       "id": "pink-teaming-how-the-page-reads",
@@ -3540,7 +3686,6 @@
       "media": [
         "writing"
       ],
-      "group": "writing",
       "family": null,
       "peak": null,
       "themes": [
@@ -3587,7 +3732,13 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 190
+      "door": "writing",
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "production-published",
+      "source_kind": "essay",
+      "source_id": "pink-teaming-how-the-page-reads"
     },
     {
       "id": "pink-teaming-the-practice-of-reading",
@@ -3601,12 +3752,11 @@
       "media": [
         "writing"
       ],
-      "group": "writing",
       "family": null,
       "peak": null,
       "themes": [
         "attention",
-        "relationship"
+        "human-ai-collaboration"
       ],
       "status": "published",
       "tags": [],
@@ -3642,7 +3792,14 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 200
+      "door": "writing",
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "in-development",
+      "source_kind": "essay",
+      "source_id": "pink-teaming-the-practice-of-reading",
+      "source_status": "in-development"
     },
     {
       "id": "a-talk-given-to-the-honors-program-students-of-eureka-college-2010",
@@ -3656,7 +3813,6 @@
       "media": [
         "writing"
       ],
-      "group": "archived",
       "family": null,
       "peak": null,
       "themes": [
@@ -3683,7 +3839,13 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 20
+      "door": "writing",
+      "type": [
+        "writing"
+      ],
+      "status_bucket": null,
+      "source_kind": "essay",
+      "source_id": "a-talk-given-to-the-honors-program-students-of-eureka-college-2010"
     },
     {
       "id": "harvard-gsd-walking-the-rhizome-2002",
@@ -3697,7 +3859,6 @@
       "media": [
         "writing"
       ],
-      "group": "archived",
       "family": null,
       "peak": null,
       "themes": [
@@ -3725,7 +3886,13 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 30
+      "door": "writing",
+      "type": [
+        "writing"
+      ],
+      "status_bucket": null,
+      "source_kind": "essay",
+      "source_id": "harvard-gsd-walking-the-rhizome-2002"
     },
     {
       "id": "personal-statement-for-fulbright-application-2003",
@@ -3739,7 +3906,6 @@
       "media": [
         "writing"
       ],
-      "group": "archived",
       "family": null,
       "peak": null,
       "themes": [
@@ -3766,7 +3932,13 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 40
+      "door": "writing",
+      "type": [
+        "writing"
+      ],
+      "status_bucket": null,
+      "source_kind": "essay",
+      "source_id": "personal-statement-for-fulbright-application-2003"
     },
     {
       "id": "thresholds-journal-of-visual-culture-vol-26-2002",
@@ -3780,7 +3952,6 @@
       "media": [
         "writing"
       ],
-      "group": "archived",
       "family": null,
       "peak": null,
       "themes": [
@@ -3807,7 +3978,2579 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 50
+      "door": "writing",
+      "type": [
+        "writing"
+      ],
+      "status_bucket": null,
+      "source_kind": "essay",
+      "source_id": "thresholds-journal-of-visual-culture-vol-26-2002"
+    },
+    {
+      "id": "impedance",
+      "name": "Impedance",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 6,
+      "color": null,
+      "featured": false,
+      "media": [
+        "software"
+      ],
+      "door": "human-ai-collaboration",
+      "family": "constructive-interference",
+      "peak": "peak",
+      "themes": [
+        "human-ai-collaboration",
+        "craft"
+      ],
+      "status": "scaffolded",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [
+        {
+          "label": "Impedance on Constructive Interference",
+          "url": "https://interference.sageframe.net/impedance/"
+        }
+      ],
+      "tech_stack": null,
+      "publication_date": null,
+      "outlet": null,
+      "word_count": null,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-12-13",
+      "conceived": "2026-12-13",
+      "last_updated": "2026-12-13",
+      "short_description": "Impedance is a pair of skills that tell an AI agent how to write for the person it is working with, so that a coding conversation says what you are deciding and a README makes sense to someone new to the project.",
+      "substantive_description": [
+        "The coding skill, `impedance-code`, has the agent state the decision, what each choice would change and which one it recommends, and say what it tested before it reports a fix. The general skill, `impedance`, handles documents. Asked to rewrite a README, it checks the draft against the project and writes for a reader who has never used it.",
+        "The design was approved in November 2026 and neither skill can be installed yet. The Constructive Interference site compares a model's wording before and after the skill in three prepared examples."
+      ],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "method"
+      ],
+      "status_bucket": "seed",
+      "plot": true,
+      "source_kind": "repo",
+      "source_id": "impedance"
+    },
+    {
+      "id": "hanko",
+      "name": "Hanko Sign",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 4,
+      "color": null,
+      "featured": false,
+      "media": [
+        "software"
+      ],
+      "door": "software",
+      "family": null,
+      "peak": null,
+      "themes": [
+        "continuity"
+      ],
+      "status": "shipped",
+      "tags": [
+        "python",
+        "fastapi",
+        "uvicorn",
+        "jinja2",
+        "python-multipart",
+        "itsdangerous",
+        "pyhanko",
+        "cryptography",
+        "pypdf",
+        "reportlab",
+        "pillow",
+        "pydantic"
+      ],
+      "repo": "https://github.com/sageframe-no-kaji/hanko",
+      "license": "MIT",
+      "deployment": [
+        {
+          "label": "Demo",
+          "url": "https://hanko.sageframe.net",
+          "role": "demo"
+        }
+      ],
+      "tech_stack": "Python (fastapi, uvicorn, jinja2, python-multipart, itsdangerous, pyhanko, cryptography, pypdf, reportlab, pillow, pydantic)",
+      "publication_date": null,
+      "outlet": null,
+      "word_count": null,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-10-08",
+      "conceived": "2026-10-08",
+      "last_updated": "2026-12-05",
+      "short_description": "Hanko Sign is an MIT-licensed signing portal for a small association that collects individual signatures against a frozen document package and produces one sealed PDF record.",
+      "substantive_description": [
+        "An organizer pastes documents and a household roster, defines the statements, and freezes the package before collection begins. Participants enter an emailed code and sign individually by typing a name or drawing a mark; a shared household mailbox can cover more than one participant. The final PDF includes document pages, a signature register, the original sources and renderings, signature records, and a self-signed campaign certificate. A bundled offline verifier checks the record without the server, while a separately kept file hash or certificate fingerprint supplies the organization's external reference. The application uses Python, FastAPI, Jinja2, pyHanko, and file-based storage in one process."
+      ],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "utility"
+      ],
+      "status_bucket": "production-published",
+      "source_kind": "repo",
+      "source_id": "hanko"
+    },
+    {
+      "id": "sageframe-config",
+      "name": "sageframe-config",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 5,
+      "color": null,
+      "featured": false,
+      "media": [
+        "software"
+      ],
+      "door": "software",
+      "family": "sageframe",
+      "peak": "peak",
+      "themes": [
+        "tending",
+        "sovereignty"
+      ],
+      "status": "shipped",
+      "tags": [],
+      "repo": "https://github.com/sageframe-irori/sageframe-config",
+      "license": null,
+      "deployment": [
+        {
+          "label": "GitHub repo",
+          "url": "https://github.com/sageframe-irori/sageframe-config"
+        }
+      ],
+      "tech_stack": null,
+      "publication_date": null,
+      "outlet": null,
+      "word_count": null,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2025-08-19",
+      "conceived": "2025-08-19",
+      "last_updated": "2026-12-08",
+      "short_description": "Sageframe Config keeps a versioned record of how the machines and services in a self-hosted homelab are configured and how to bring them back into service.",
+      "substantive_description": [
+        "The files are organized by machine, so a change to a service can be read alongside the settings it depends on. A shared inventory records what runs where, and the runbooks cover routine work such as checking backups, patching a host and rebuilding a machine.",
+        "When a setting changes, the operator can compare the live configuration with its recorded version and review the Git history. Applying a change to a running machine is a separate, deliberate step."
+      ],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "infrastructure"
+      ],
+      "status_bucket": "production-published",
+      "source_kind": "repo",
+      "source_id": "sageframe-config"
+    },
+    {
+      "id": "sageframe-harness",
+      "name": "Sageframe harness",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "software"
+      ],
+      "door": "software",
+      "family": "sageframe",
+      "peak": "peak",
+      "themes": [
+        "continuity",
+        "tending"
+      ],
+      "status": "scaffolded",
+      "tags": [
+        "python"
+      ],
+      "repo": "https://github.com/sageframe-irori/sageframe-harness",
+      "license": null,
+      "deployment": [
+        {
+          "label": "GitHub repo",
+          "url": "https://github.com/sageframe-irori/sageframe-harness"
+        }
+      ],
+      "tech_stack": "Python",
+      "publication_date": null,
+      "outlet": null,
+      "word_count": null,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-11-22",
+      "conceived": "2026-11-22",
+      "last_updated": "2026-12-10",
+      "short_description": "Sageframe harness gives a coding agent a home on an always-on server so you can close your laptop and return to the same session.",
+      "substantive_description": [
+        "The project’s Git checkout and running agent share a home machine. You reconnect to the session from your laptop, while selected project files are mirrored locally so you can read them in your usual editor.",
+        "An environment checker reports differences in tools, instructions and configuration across machines. In the first project migration, the harness moved the agent’s conversation history and memory along with its files, then verified the copy."
+      ],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "infrastructure"
+      ],
+      "status_bucket": "seed",
+      "plot": true,
+      "source_kind": "repo",
+      "source_id": "sageframe-harness"
+    },
+    {
+      "id": "jikido",
+      "name": "直堂 Jikidō",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 4,
+      "color": null,
+      "featured": false,
+      "media": [
+        "software"
+      ],
+      "door": "software",
+      "family": null,
+      "peak": null,
+      "themes": [
+        "tending",
+        "attention"
+      ],
+      "status": "in-development",
+      "tags": [
+        "python",
+        "fastapi",
+        "httpx",
+        "jinja2",
+        "pydantic",
+        "pyyaml",
+        "ruamel-yaml",
+        "tzdata",
+        "uvicorn"
+      ],
+      "repo": "https://github.com/sageframe-no-kaji/jikido",
+      "license": null,
+      "deployment": [
+        {
+          "label": "GitHub repo",
+          "url": "https://github.com/sageframe-no-kaji/jikido"
+        }
+      ],
+      "tech_stack": "Python (fastapi, httpx, jinja2, pydantic, pyyaml, ruamel-yaml, tzdata, uvicorn)",
+      "publication_date": null,
+      "outlet": null,
+      "word_count": null,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-10-23",
+      "conceived": "2026-10-23",
+      "last_updated": "2026-12-01",
+      "short_description": "Jikidō is a self-hosted browser start page that lets you open services on your home network and see which ones need attention.",
+      "substantive_description": [
+        "Type a few letters to open a service or bookmark, or enter a search and Jikidō sends it to your own SearXNG instance. You can group links by what you use them for and keep recurring checklists beside them.",
+        "Jikidō checks services and hosts and accepts reports from scripts on other machines. When a service goes down, its name turns red and a message at the top explains what went wrong. The message clears when the service recovers."
+      ],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "application"
+      ],
+      "status_bucket": "in-development",
+      "source_kind": "repo",
+      "source_id": "jikido"
+    },
+    {
+      "id": "hitoiki",
+      "name": "Hitoiki 一息",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 7,
+      "color": null,
+      "featured": false,
+      "media": [
+        "software"
+      ],
+      "door": "software",
+      "family": "kshetra-ops",
+      "peak": "peak",
+      "themes": [
+        "tending"
+      ],
+      "status": "shipped",
+      "tags": [
+        "swift"
+      ],
+      "repo": "https://github.com/sageframe-no-kaji/hitoiki",
+      "license": "MIT",
+      "deployment": [
+        {
+          "label": "Hitoiki website",
+          "url": "https://hitoiki.sageframe.net",
+          "role": "sales"
+        }
+      ],
+      "tech_stack": "Swift",
+      "publication_date": null,
+      "outlet": null,
+      "word_count": null,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-10-25",
+      "conceived": "2026-10-25",
+      "last_updated": "2026-12-01",
+      "short_description": "Hitoiki runs shell commands from a floating panel on your Mac, either locally or over SSH.",
+      "substantive_description": [
+        "Press a keyboard shortcut, type a command, and its output appears in the panel as it runs. You can check disk space on your Mac or read a service log on another machine using the same shell settings and SSH keys you already use.",
+        "Save a frequent command as a macro to bring it back for editing before you run it. Escape stops a running command, clears the result on the next press, and dismisses the empty panel."
+      ],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "utility"
+      ],
+      "status_bucket": "production-published",
+      "source_kind": "repo",
+      "source_id": "hitoiki"
+    },
+    {
+      "id": "job-search-engine",
+      "name": "job-search-engine",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "software"
+      ],
+      "door": "software",
+      "family": null,
+      "peak": null,
+      "themes": [
+        "craft"
+      ],
+      "status": "shipped",
+      "tags": [
+        "python",
+        "httpx",
+        "python-dotenv"
+      ],
+      "repo": "https://github.com/sageframe-no-kaji/job-search-engine",
+      "license": null,
+      "deployment": [
+        {
+          "label": "GitHub repo",
+          "url": "https://github.com/sageframe-no-kaji/job-search-engine"
+        }
+      ],
+      "tech_stack": "Python (httpx, python-dotenv)",
+      "publication_date": null,
+      "outlet": null,
+      "word_count": null,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-07-16",
+      "conceived": "2026-07-16",
+      "last_updated": "2026-12-01",
+      "short_description": "job-search-engine reads a job posting, judges how much effort it deserves, and assembles the application: a cover letter, a decision on which résumé to send, and a short strategy note.",
+      "substantive_description": [
+        "Every claim in a letter comes from a recorded source and none is written from memory. Jobs that merit a tailored résumé are handed to Sumi, which typesets it.",
+        "The engine also keeps the search in order. It updates the tracking board and files each application in its own numbered folder."
+      ],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "utility"
+      ],
+      "status_bucket": "production-published",
+      "plot": false,
+      "source_kind": "repo",
+      "source_id": "job-search-engine"
+    },
+    {
+      "id": "resume-engine",
+      "name": "Sumi 墨",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "software"
+      ],
+      "door": "software",
+      "family": null,
+      "peak": null,
+      "themes": [
+        "craft"
+      ],
+      "status": "in-development",
+      "tags": [
+        "python",
+        "linkify-it-py",
+        "markdown-it-py",
+        "pypdf",
+        "weasyprint"
+      ],
+      "repo": "https://github.com/sageframe-no-kaji/resume-engine",
+      "license": null,
+      "deployment": [
+        {
+          "label": "GitHub repo",
+          "url": "https://github.com/sageframe-no-kaji/resume-engine"
+        }
+      ],
+      "tech_stack": "Python (linkify-it-py, markdown-it-py, pypdf, weasyprint)",
+      "publication_date": null,
+      "outlet": null,
+      "word_count": null,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-06-14",
+      "conceived": "2026-06-14",
+      "last_updated": "2026-12-01",
+      "short_description": "Sumi builds a tailored résumé from one record of the facts and sets it in a fixed InDesign design, so every version agrees with every other.",
+      "substantive_description": [
+        "A ledger holds each number, date, title and credential once, with its source. A tagged library holds the wording for each role, and four finished two-page résumés serve as starting points. For a given job, Sumi starts from the closest one and changes as little as it can.",
+        "A deterministic step then pours the text into a copy of the InDesign template with the styles and layout intact. Each run produces a readable record of what was sent and the file the template is filled from, both written from the same source."
+      ],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "utility"
+      ],
+      "status_bucket": "in-development",
+      "plot": false,
+      "source_kind": "repo",
+      "source_id": "resume-engine"
+    },
+    {
+      "id": "vine-search",
+      "name": "VineSearch",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 2,
+      "color": null,
+      "featured": false,
+      "media": [
+        "software"
+      ],
+      "door": "software",
+      "family": null,
+      "peak": null,
+      "themes": [
+        "sovereignty",
+        "attention"
+      ],
+      "status": "in-development",
+      "tags": [
+        "python",
+        "fastapi",
+        "uvicorn",
+        "httpx",
+        "jinja2",
+        "pydantic",
+        "playwright",
+        "beautifulsoup4",
+        "python-multipart",
+        "python-dotenv",
+        "typer",
+        "websockets"
+      ],
+      "repo": "https://github.com/sageframe-no-kaji/vine-search",
+      "license": "MIT",
+      "deployment": [
+        {
+          "label": "GitHub repo",
+          "url": "https://github.com/sageframe-no-kaji/vine-search"
+        }
+      ],
+      "tech_stack": "Python (fastapi, uvicorn, httpx, jinja2, pydantic, playwright, beautifulsoup4, python-multipart, python-dotenv, typer, websockets)",
+      "publication_date": null,
+      "outlet": null,
+      "word_count": null,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-10-20",
+      "conceived": "2026-10-20",
+      "last_updated": "2026-12-01",
+      "short_description": "",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "application"
+      ],
+      "status_bucket": "in-development",
+      "source_kind": "repo",
+      "source_id": "vine-search"
+    },
+    {
+      "id": "kanjo",
+      "name": "勘定 · Kanjō",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "software"
+      ],
+      "door": "software",
+      "family": null,
+      "peak": null,
+      "themes": [
+        "continuity"
+      ],
+      "status": "scaffolded",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [],
+      "tech_stack": null,
+      "publication_date": null,
+      "outlet": null,
+      "word_count": null,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-12-03",
+      "conceived": "2026-12-03",
+      "last_updated": "2026-12-03",
+      "short_description": "Kanjō reconstructs time spent on client work from AI conversations and keeps the evidence behind each time entry.",
+      "substantive_description": [
+        "The prototype groups prompts into blocks of work and keeps the opening prompt with each block. You can assign a block to a client and project, then rerun the reconstruction without losing those decisions.",
+        "A conversation can move from a fixed-fee deliverable to extra work covered by a different agreement. The current field trial uses those cases to test how a ledger should account for review time, interruptions and work an agent runs unattended."
+      ],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "instrument"
+      ],
+      "status_bucket": "seed",
+      "source_kind": "repo",
+      "source_id": "kanjo"
+    },
+    {
+      "id": "atmarcus-net",
+      "name": "atmarcus.net",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 10,
+      "color": null,
+      "featured": false,
+      "media": [
+        "website"
+      ],
+      "door": "endeavors",
+      "family": "endeavors",
+      "peak": "peak",
+      "themes": [
+        "craft"
+      ],
+      "status": "shipped",
+      "tags": [
+        "javascript",
+        "11ty-eleventy",
+        "rss-parser"
+      ],
+      "repo": "https://github.com/sageframe-dharma/atmarcus.net",
+      "license": null,
+      "deployment": [
+        {
+          "label": "GitHub repo",
+          "url": "https://github.com/sageframe-dharma/atmarcus.net"
+        }
+      ],
+      "tech_stack": "JavaScript (@11ty/eleventy, rss-parser)",
+      "publication_date": null,
+      "outlet": null,
+      "word_count": null,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-02-25",
+      "conceived": "2026-02-25",
+      "last_updated": "2026-09-17",
+      "short_description": "",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "site"
+      ],
+      "status_bucket": "production-published",
+      "source_kind": "repo",
+      "source_id": "atmarcus-net"
+    },
+    {
+      "id": "maitri-massage",
+      "name": "maitri-massage",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 3,
+      "color": null,
+      "featured": false,
+      "media": [
+        "venture"
+      ],
+      "door": "endeavors",
+      "family": "endeavors",
+      "peak": "peak",
+      "themes": [
+        "care"
+      ],
+      "status": "shipped",
+      "tags": [],
+      "repo": "https://github.com/sageframe-dharma/maitri-massage",
+      "license": null,
+      "deployment": [
+        {
+          "label": "maitrimassage.com",
+          "url": "https://maitrimassage.com",
+          "role": "live"
+        }
+      ],
+      "tech_stack": null,
+      "publication_date": null,
+      "outlet": null,
+      "word_count": null,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2025-12-01",
+      "conceived": "2025-12-01",
+      "last_updated": "2026-11-17",
+      "short_description": "",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "endeavor",
+        "site"
+      ],
+      "status_bucket": "production-published",
+      "plot": true,
+      "source_kind": "repo",
+      "source_id": "maitri-massage"
+    },
+    {
+      "id": "zfs-actually",
+      "name": "ZFS, Actually",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 4,
+      "color": null,
+      "featured": false,
+      "media": [
+        "website"
+      ],
+      "door": "method",
+      "family": "star-actually",
+      "peak": "peak",
+      "themes": [
+        "knowledge",
+        "learning"
+      ],
+      "status": "in-development",
+      "tags": [
+        "python",
+        "star-actually"
+      ],
+      "repo": "https://github.com/sageframe-dharma/star-actually",
+      "license": null,
+      "deployment": [
+        {
+          "label": "GitHub repo",
+          "url": "https://github.com/sageframe-dharma/star-actually"
+        }
+      ],
+      "tech_stack": "Python (star-actually)",
+      "publication_date": null,
+      "outlet": null,
+      "word_count": null,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-07-16",
+      "conceived": "2026-07-16",
+      "last_updated": "2026-11-18",
+      "short_description": "",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "reference"
+      ],
+      "status_bucket": "in-development",
+      "source_kind": "repo",
+      "source_id": "zfs-actually"
+    },
+    {
+      "id": "alone-together",
+      "name": "Alone Together",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 7,
+      "color": null,
+      "featured": false,
+      "media": [
+        "venture"
+      ],
+      "door": "endeavors",
+      "family": "endeavors",
+      "peak": "peak",
+      "themes": [
+        "care"
+      ],
+      "status": "in-development",
+      "tags": [],
+      "repo": "https://github.com/alone-together-inc/alone-together",
+      "license": null,
+      "deployment": [
+        {
+          "label": "GitHub repo",
+          "url": "https://github.com/alone-together-inc/alone-together"
+        }
+      ],
+      "tech_stack": null,
+      "publication_date": null,
+      "outlet": null,
+      "word_count": null,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-11-23",
+      "conceived": "2026-11-23",
+      "last_updated": "2026-12-03",
+      "short_description": "",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "endeavor"
+      ],
+      "status_bucket": "in-development",
+      "plot": true,
+      "source_kind": "repo",
+      "source_id": "alone-together"
+    },
+    {
+      "id": "blueprint-for-creativity",
+      "name": "Blueprint for Creativity",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 9,
+      "color": null,
+      "featured": true,
+      "media": [
+        "venture"
+      ],
+      "door": "endeavors",
+      "family": "endeavors",
+      "peak": "peak",
+      "themes": [
+        "learning",
+        "craft"
+      ],
+      "status": "in-development",
+      "tags": [],
+      "repo": "https://github.com/sageframe-dharma/blueprint",
+      "license": null,
+      "deployment": [
+        {
+          "label": "blueprintforcreativity.com",
+          "url": "https://blueprintforcreativity.com",
+          "role": "live"
+        }
+      ],
+      "tech_stack": null,
+      "publication_date": null,
+      "outlet": null,
+      "word_count": null,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-06-26",
+      "conceived": "2026-06-26",
+      "last_updated": "2026-09-22",
+      "short_description": "",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "endeavor"
+      ],
+      "status_bucket": "in-development",
+      "plot": true,
+      "source_kind": "repo",
+      "source_id": "blueprint-for-creativity"
+    },
+    {
+      "id": "suffering-without-the-teacher",
+      "name": "Suffering Without the Teacher",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "writing"
+      ],
+      "door": "writing",
+      "family": null,
+      "peak": null,
+      "themes": [],
+      "status": "in-development",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [],
+      "tech_stack": null,
+      "publication_date": null,
+      "outlet": null,
+      "word_count": 1721,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-04-16",
+      "conceived": "2026-04-16",
+      "last_updated": "2026-04-16",
+      "short_description": "Buddhist psychology meets sycophancy research. The mechanism underneath AI's confirmation effect isn't warmth or flattery—it's validation. Attachment to mattering is itself the source of suffering, and AI has built the most efficient binding machine in history.",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "in-development",
+      "source_kind": "essay",
+      "source_id": "suffering-without-the-teacher"
+    },
+    {
+      "id": "the-intolerance-for-not-knowing",
+      "name": "The Intolerance for Not-Knowing",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "writing"
+      ],
+      "door": "writing",
+      "family": null,
+      "peak": null,
+      "themes": [],
+      "status": "in-development",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [],
+      "tech_stack": null,
+      "publication_date": null,
+      "outlet": null,
+      "word_count": 2357,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-04-16",
+      "conceived": "2026-04-16",
+      "last_updated": "2026-04-16",
+      "short_description": "The anxiety around AI isn't about AI. It's about modernity's refusal to sit with uncertainty—and AI is the most convincing machine ever built for resolving a discomfort that was never meant to be resolved.",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "in-development",
+      "source_kind": "essay",
+      "source_id": "the-intolerance-for-not-knowing"
+    },
+    {
+      "id": "the-tool-talks-back",
+      "name": "The Tool Talks Back",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "writing"
+      ],
+      "door": "writing",
+      "family": null,
+      "peak": null,
+      "themes": [],
+      "status": "in-development",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [],
+      "tech_stack": null,
+      "publication_date": null,
+      "outlet": null,
+      "word_count": 720,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-04-15",
+      "conceived": "2026-04-15",
+      "last_updated": "2026-04-15",
+      "short_description": "The epistemological situation changed when the tool started shaping itself to the user. Every prior framework for thinking about tools, authorship, and intellectual process assumed a static instrument. That assumption is gone.",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "in-development",
+      "source_kind": "essay",
+      "source_id": "the-tool-talks-back"
+    },
+    {
+      "id": "learning-to-think-in-systems",
+      "name": "Learning to Think in Systems",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "writing"
+      ],
+      "door": "writing",
+      "family": null,
+      "peak": null,
+      "themes": [],
+      "status": "in-development",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [],
+      "tech_stack": null,
+      "publication_date": null,
+      "outlet": "Substack — Constructive Interference",
+      "word_count": 1806,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-02-14",
+      "conceived": "2026-02-14",
+      "last_updated": "2026-03-14",
+      "short_description": "A systems-first approach to software design, using the development of a medical case simulator to argue that understanding the problem domain before touching implementation is the real bottleneck.",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "in-development",
+      "source_kind": "essay",
+      "source_id": "learning-to-think-in-systems"
+    },
+    {
+      "id": "memory-for-the-machine-vs-memory-for-yourself",
+      "name": "Memory for the Machine vs. Memory for Yourself",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "writing"
+      ],
+      "door": "writing",
+      "family": null,
+      "peak": null,
+      "themes": [
+        "sovereignty"
+      ],
+      "status": "in-development",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [],
+      "tech_stack": null,
+      "publication_date": null,
+      "outlet": null,
+      "word_count": 336,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-06-13",
+      "conceived": "2026-06-13",
+      "last_updated": "2026-06-13",
+      "short_description": "The decision of what to index in human-AI dialogue is a decision about whose cognition the system serves: machine recall or human understanding.",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "in-development",
+      "source_kind": "essay",
+      "source_id": "memory-for-the-machine-vs-memory-for-yourself"
+    },
+    {
+      "id": "outwood",
+      "name": "Outwood",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "writing"
+      ],
+      "door": "writing",
+      "family": null,
+      "peak": null,
+      "themes": [],
+      "status": "in-development",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [],
+      "tech_stack": null,
+      "publication_date": null,
+      "outlet": null,
+      "word_count": 1870,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-05-11",
+      "conceived": "2026-05-11",
+      "last_updated": "2026-05-11",
+      "short_description": "A New York that vanished—anchored in Inwood, extending across the island. The two Inwoods, the hardware store my father closed, the thesis I wrote on the park my parents lived above. Rocky Sullivan's, Dharma Mittra, $2 Chinese food, the WEF protests. What it means to keep walking the streets of a city that is no longer there.",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "in-development",
+      "source_kind": "essay",
+      "source_id": "outwood"
+    },
+    {
+      "id": "seed-autonomic-coding-palana",
+      "name": "Seed — Autonomic Coding (Palana)",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "writing"
+      ],
+      "door": "writing",
+      "family": null,
+      "peak": null,
+      "themes": [],
+      "status": "in-development",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [],
+      "tech_stack": null,
+      "publication_date": null,
+      "outlet": null,
+      "word_count": 417,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-07-09",
+      "conceived": "2026-07-09",
+      "last_updated": "2026-07-09",
+      "short_description": "What autonomic coding means under the Ho System—the pālana experiment, where the agent authored and executed the full Kamae chain and the practitioner's hands were reserved for taste.",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "in-development",
+      "source_kind": "essay",
+      "source_id": "seed-autonomic-coding-palana"
+    },
+    {
+      "id": "teaching-stories",
+      "name": "Teaching Stories",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "writing"
+      ],
+      "door": "writing",
+      "family": null,
+      "peak": null,
+      "themes": [],
+      "status": "in-development",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [],
+      "tech_stack": null,
+      "publication_date": null,
+      "outlet": null,
+      "word_count": 811,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-04-04",
+      "conceived": "2026-04-04",
+      "last_updated": "2026-04-04",
+      "short_description": "Teaching stories in the tradition of Zen parables, exploring the entangled boundaries of identity, collaboration, and self-knowledge that emerge from sustained work with AI.",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "in-development",
+      "source_kind": "essay",
+      "source_id": "teaching-stories"
+    },
+    {
+      "id": "the-distribution-of-responsibility",
+      "name": "The Distribution of Responsibility",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "writing"
+      ],
+      "door": "writing",
+      "family": null,
+      "peak": null,
+      "themes": [],
+      "status": "in-development",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [],
+      "tech_stack": null,
+      "publication_date": null,
+      "outlet": null,
+      "word_count": 1417,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-05-04",
+      "conceived": "2026-05-04",
+      "last_updated": "2026-05-04",
+      "short_description": "The thinking in collaborative work—human-AI or human-human—is distributed across the system, but responsibility is not: one person signs the work and owns the consequences.",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "in-development",
+      "source_kind": "essay",
+      "source_id": "the-distribution-of-responsibility"
+    },
+    {
+      "id": "the-force-multiplier",
+      "name": "The Force Multiplier",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "writing"
+      ],
+      "door": "writing",
+      "family": null,
+      "peak": null,
+      "themes": [],
+      "status": "in-development",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [],
+      "tech_stack": null,
+      "publication_date": null,
+      "outlet": "Substack — Constructive Interference",
+      "word_count": 5749,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-03-22",
+      "conceived": "2026-03-22",
+      "last_updated": "2026-03-22",
+      "short_description": "Five principles for the unnamed discipline of working with AI as a thinking partner—arguing that the tools are easy but the practice of using them without surrendering judgment has no pedagogy.",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "in-development",
+      "source_kind": "essay",
+      "source_id": "the-force-multiplier"
+    },
+    {
+      "id": "the-mess-is-where-the-signal-is",
+      "name": "The Mess Is Where the Signal Is",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "writing"
+      ],
+      "door": "writing",
+      "family": null,
+      "peak": null,
+      "themes": [
+        "sovereignty"
+      ],
+      "status": "in-development",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [],
+      "tech_stack": null,
+      "publication_date": null,
+      "outlet": null,
+      "word_count": 1027,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-04-23",
+      "conceived": "2026-04-23",
+      "last_updated": "2026-04-23",
+      "short_description": "The commercialization of AI follows the same trajectory as the commercialization of the internet—from generative mess to sterilized slop. The danger isn't that AI will be unregulated. The danger is that regulation and commerce will optimize away the ambiguity that makes it useful for thinking.",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "in-development",
+      "source_kind": "essay",
+      "source_id": "the-mess-is-where-the-signal-is"
+    },
+    {
+      "id": "the-shadow-and-the-name",
+      "name": "The Shadow and the Name",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "writing"
+      ],
+      "door": "writing",
+      "family": null,
+      "peak": null,
+      "themes": [],
+      "status": "in-development",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [],
+      "tech_stack": null,
+      "publication_date": null,
+      "outlet": null,
+      "word_count": 701,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-04-14",
+      "conceived": "2026-04-14",
+      "last_updated": "2026-04-14",
+      "short_description": "Le Guin's Earthsea as a framework for the relational epistemology of AI collaboration—power embedded in language, consequences of using it without understanding its source, and the shadow that emerges when you refuse to face what you don't know about yourself.",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "in-development",
+      "source_kind": "essay",
+      "source_id": "the-shadow-and-the-name"
+    },
+    {
+      "id": "when-progressive-education-fails-its-own-values",
+      "name": "When Progressive Education Fails Its Own Values",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "writing"
+      ],
+      "door": "writing",
+      "family": null,
+      "peak": null,
+      "themes": [],
+      "status": "in-development",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [],
+      "tech_stack": null,
+      "publication_date": null,
+      "outlet": "Substack — Constructive Interference",
+      "word_count": 1913,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-03-26",
+      "conceived": "2026-03-26",
+      "last_updated": "2026-03-26",
+      "short_description": "A lifelong progressive educator confronts the systematic exclusion of his twice-exceptional daughter by the very schools that market themselves on equity, inclusion, and seeing the whole child.",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "in-development",
+      "source_kind": "essay",
+      "source_id": "when-progressive-education-fails-its-own-values"
+    },
+    {
+      "id": "whose-children",
+      "name": "Whose Children",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "writing"
+      ],
+      "door": "writing",
+      "family": null,
+      "peak": null,
+      "themes": [],
+      "status": "in-development",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [],
+      "tech_stack": null,
+      "publication_date": null,
+      "outlet": null,
+      "word_count": 367,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-04-23",
+      "conceived": "2026-04-23",
+      "last_updated": "2026-04-23",
+      "short_description": "What an AI system chooses to care about reveals the embedded values of its training—not through what it knows, but through what it performs. A thought experiment about child support, caretaking, and whose children the weights were trained to protect.",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "in-development",
+      "source_kind": "essay",
+      "source_id": "whose-children"
+    },
+    {
+      "id": "concept-the-algernon-piece",
+      "name": "Concept — The Algernon Piece",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "writing"
+      ],
+      "door": "writing",
+      "family": null,
+      "peak": null,
+      "themes": [],
+      "status": "in-development",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [],
+      "tech_stack": null,
+      "publication_date": null,
+      "outlet": null,
+      "word_count": 2549,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-07-09",
+      "conceived": "2026-07-09",
+      "last_updated": "2026-07-09",
+      "short_description": "A Flowers for Algernon reflection on having Fable 5, losing it, getting it back, and losing it again—what borrowed capability does to the person borrowing it.",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "in-development",
+      "source_kind": "essay",
+      "source_id": "concept-the-algernon-piece"
+    },
+    {
+      "id": "the-dragon-on-the-rubric",
+      "name": "The Dragon on the Rubric",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "writing"
+      ],
+      "door": "writing",
+      "family": null,
+      "peak": null,
+      "themes": [],
+      "status": "in-development",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [],
+      "tech_stack": null,
+      "publication_date": null,
+      "outlet": "Substack — Constructive Interference",
+      "word_count": 560,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-02-25",
+      "conceived": "2026-02-25",
+      "last_updated": "2026-03-14",
+      "short_description": "AI detection tools fail at their stated purpose, revealing that output evaluation cannot be automated and that process documentation is the only real measure of human judgment.",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "in-development",
+      "source_kind": "essay",
+      "source_id": "the-dragon-on-the-rubric"
+    },
+    {
+      "id": "the-property-of-the-encounter",
+      "name": "The Property of the Encounter",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "writing"
+      ],
+      "door": "writing",
+      "family": null,
+      "peak": null,
+      "themes": [],
+      "status": "in-development",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [],
+      "tech_stack": null,
+      "publication_date": null,
+      "outlet": "Thresholds Journal",
+      "word_count": 3434,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-05-19",
+      "conceived": "2026-05-19",
+      "last_updated": "2026-05-19",
+      "short_description": "This essay positions the architectural studio—the desk critique, the iterative cycle of review, the discipline of attending to conditions—as a structure that preserves a form of distributed cognition the profession has spent a century disavowing. Drawing on Schön, Hutchins, Clark and Chalmers, the Mertonian norms of science, parallels in jazz improvisation and craft lineages, and the historical work of Woodmansee, the piece argues that property in design has always been relational rather than attributive: the encounter cannot be owned because no participant brings what is encountered to it. The lone-author-as-property-holder is a recent invention, roughly 250 years old, adopted by architecture in the nineteenth century along with the other arts. The AI moment is forcing the question back to where the studio has always been quietly answering it. The closing claim opens outward—the cognitive discipline the studio preserves in form is what working with AI now requires of every field, not architecture alone. Architecture and design education have a gift to give the rest of education in this moment; they cannot give it until they face their own cultural mess.",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "in-development",
+      "source_kind": "essay",
+      "source_id": "the-property-of-the-encounter"
+    },
+    {
+      "id": "precedential-thinking-full-version",
+      "name": "Precedential Thinking - Full Version",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "writing"
+      ],
+      "door": "writing",
+      "family": null,
+      "peak": null,
+      "themes": [],
+      "status": "in-development",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [],
+      "tech_stack": null,
+      "publication_date": null,
+      "outlet": "Substack — Constructive Interference",
+      "word_count": 5845,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-03-04",
+      "conceived": "2026-03-04",
+      "last_updated": "2026-03-04",
+      "short_description": "A long-form argument that understanding what already exists before building something new is a teachable discipline—and the essential prerequisite for effective human-AI collaboration.",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "in-development",
+      "source_kind": "essay",
+      "source_id": "precedential-thinking-full-version"
+    },
+    {
+      "id": "precedential-thinking-substack",
+      "name": "Precedential Thinking - Substack",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "writing"
+      ],
+      "door": "writing",
+      "family": null,
+      "peak": null,
+      "themes": [],
+      "status": "in-development",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [],
+      "tech_stack": null,
+      "publication_date": null,
+      "outlet": "Substack — Constructive Interference",
+      "word_count": 5470,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-03-04",
+      "conceived": "2026-03-04",
+      "last_updated": "2026-03-04",
+      "short_description": "Understanding what already exists before building something new is a teachable discipline—and the essential prerequisite for using AI as a genuine collaborator rather than a shortcut.",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "in-development",
+      "source_kind": "essay",
+      "source_id": "precedential-thinking-substack"
+    },
+    {
+      "id": "the-spec-is-not-the-hard-part-short-form",
+      "name": "The Spec Is Not the Hard Part - Short Form",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "writing"
+      ],
+      "door": "writing",
+      "family": null,
+      "peak": null,
+      "themes": [],
+      "status": "in-development",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [],
+      "tech_stack": null,
+      "publication_date": null,
+      "outlet": "Substack — Constructive Interference",
+      "word_count": 287,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-03-17",
+      "conceived": "2026-03-17",
+      "last_updated": "2026-03-17",
+      "short_description": "Spec-driven development solves output quality but ignores the real bottleneck: developing the human judgment required to evaluate whether a specification describes the right thing in the first place.",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "in-development",
+      "source_kind": "essay",
+      "source_id": "the-spec-is-not-the-hard-part-short-form"
+    },
+    {
+      "id": "the-spec-is-not-the-hard-part",
+      "name": "The Spec Is Not the Hard Part",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "writing"
+      ],
+      "door": "writing",
+      "family": null,
+      "peak": null,
+      "themes": [],
+      "status": "in-development",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [],
+      "tech_stack": null,
+      "publication_date": null,
+      "outlet": "Substack — Constructive Interference",
+      "word_count": 2421,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-03-17",
+      "conceived": "2026-03-17",
+      "last_updated": "2026-03-17",
+      "short_description": "Spec-driven development solves output quality but ignores the real bottleneck: developing the human judgment required to evaluate whether a specification describes the right thing in the first place.",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "in-development",
+      "source_kind": "essay",
+      "source_id": "the-spec-is-not-the-hard-part"
+    },
+    {
+      "id": "on-brainstorming",
+      "name": "On Brainstorming",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "writing"
+      ],
+      "door": "writing",
+      "family": null,
+      "peak": null,
+      "themes": [],
+      "status": "in-development",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [],
+      "tech_stack": null,
+      "publication_date": null,
+      "outlet": "Substack — Constructive Interference",
+      "word_count": 2683,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-03-06",
+      "conceived": "2026-03-06",
+      "last_updated": "2026-03-06",
+      "short_description": "A methodology for structured ideation with distinct phases—framing, generative explosion, evaluation, focused development—designed to defeat premature self-editing and produce ideas worth building.",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "in-development",
+      "source_kind": "essay",
+      "source_id": "on-brainstorming"
+    },
+    {
+      "id": "the-amateur-s-laboratory",
+      "name": "The Amateur's Laboratory",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "writing"
+      ],
+      "door": "writing",
+      "family": null,
+      "peak": null,
+      "themes": [],
+      "status": "in-development",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [],
+      "tech_stack": null,
+      "publication_date": null,
+      "outlet": "Substack — Constructive Interference",
+      "word_count": 2489,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-03-20",
+      "conceived": "2026-03-20",
+      "last_updated": "2026-03-20",
+      "short_description": "A speculative essay on voice compression, amateur science, and the reunion of disciplines—arguing that AI and edge computing have returned the tools of genuine experimentation to the non-professional for the first time since the early industrial revolution.",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "in-development",
+      "source_kind": "essay",
+      "source_id": "the-amateur-s-laboratory"
+    },
+    {
+      "id": "describe-first",
+      "name": "Describe First",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "writing"
+      ],
+      "door": "writing",
+      "family": null,
+      "peak": null,
+      "themes": [],
+      "status": "in-development",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [],
+      "tech_stack": null,
+      "publication_date": null,
+      "outlet": null,
+      "word_count": 284,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-04-14",
+      "conceived": "2026-04-14",
+      "last_updated": "2026-04-14",
+      "short_description": "The impulse to formalize how humans work with AI is premature—we haven't even described it yet. Codify too early and you lock in the wrong norms.",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "in-development",
+      "source_kind": "essay",
+      "source_id": "describe-first"
+    },
+    {
+      "id": "four-positions",
+      "name": "Four Positions",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "writing"
+      ],
+      "door": "writing",
+      "family": null,
+      "peak": null,
+      "themes": [],
+      "status": "in-development",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [],
+      "tech_stack": null,
+      "publication_date": null,
+      "outlet": null,
+      "word_count": 3309,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-05-08",
+      "conceived": "2026-05-08",
+      "last_updated": "2026-05-08",
+      "short_description": "The field is having three conversations about AI-assisted development—tool, replacement, augmentation—and missing the fourth: AI as practice, where the unit of analysis is the practitioner's discipline rather than any individual tool.",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "in-development",
+      "source_kind": "essay",
+      "source_id": "four-positions"
+    },
+    {
+      "id": "everything-i-own",
+      "name": "Everything I Own",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "writing"
+      ],
+      "door": "writing",
+      "family": null,
+      "peak": null,
+      "themes": [
+        "sovereignty"
+      ],
+      "status": "in-development",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [],
+      "tech_stack": null,
+      "publication_date": null,
+      "outlet": "Substack — Constructive Interference",
+      "word_count": 1627,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-03-14",
+      "conceived": "2026-03-14",
+      "last_updated": "2026-03-14",
+      "short_description": "A case for digital sovereignty—the distinction between access and true ownership in an era where your media, data, and tools increasingly live on someone else's servers.",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "in-development",
+      "source_kind": "essay",
+      "source_id": "everything-i-own"
+    },
+    {
+      "id": "the-other-room",
+      "name": "The Other Room",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "writing"
+      ],
+      "door": "writing",
+      "family": null,
+      "peak": null,
+      "themes": [],
+      "status": "in-development",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [],
+      "tech_stack": null,
+      "publication_date": null,
+      "outlet": "Substack — Constructive Interference",
+      "word_count": 2536,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-03-27",
+      "conceived": "2026-03-27",
+      "last_updated": "2026-03-27",
+      "short_description": "An extended exploration of what happens when you teach an AI to approximate your voice—and discover that the collaboration forces a deeper self-knowledge about how you write than thirty years of writing alone ever did.",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "in-development",
+      "source_kind": "essay",
+      "source_id": "the-other-room"
+    },
+    {
+      "id": "destructive-interference-essay",
+      "name": "Destructive Interference",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "writing"
+      ],
+      "door": "writing",
+      "family": "constructive-interference",
+      "peak": "peak",
+      "themes": [],
+      "status": "in-development",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [],
+      "tech_stack": null,
+      "publication_date": null,
+      "outlet": "Substack — Constructive Interference",
+      "word_count": 3223,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-03-19",
+      "conceived": "2026-03-19",
+      "last_updated": "2026-03-19",
+      "short_description": "On the invisible architecture of AI-generated prose, and why your ear is the last instrument standing—a diagnostic framework for the structural failures that make AI writing recognizable even when the vocabulary is clean.",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "in-development",
+      "source_kind": "essay",
+      "source_id": "destructive-interference"
+    },
+    {
+      "id": "the-only-one-that-matters-outline",
+      "name": "The Only One That Matters - outline",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "writing"
+      ],
+      "door": "writing",
+      "family": null,
+      "peak": null,
+      "themes": [],
+      "status": "in-development",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [],
+      "tech_stack": null,
+      "publication_date": null,
+      "outlet": null,
+      "word_count": 2641,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-04-14",
+      "conceived": "2026-04-14",
+      "last_updated": "2026-04-14",
+      "short_description": "AI lets students skip the friction that was the education, producing competent-looking work without the domain knowledge to see what's missing—and the only intervention is teaching people to detect absence.",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "in-development",
+      "source_kind": "essay",
+      "source_id": "the-only-one-that-matters-outline"
+    },
+    {
+      "id": "the-carpenter-s-argument",
+      "name": "The Carpenter's Argument",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "writing"
+      ],
+      "door": "writing",
+      "family": null,
+      "peak": null,
+      "themes": [],
+      "status": "in-development",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [],
+      "tech_stack": null,
+      "publication_date": null,
+      "outlet": null,
+      "word_count": 2928,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-04-26",
+      "conceived": "2026-04-26",
+      "last_updated": "2026-04-26",
+      "short_description": "When AI removes the drudgery from knowledge work, what remains is the embodied, somatic relationship to labor that physical work builds—and the question of whether we know how to value it before it's gone.",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "in-development",
+      "source_kind": "essay",
+      "source_id": "the-carpenter-s-argument"
+    },
+    {
+      "id": "google-gave-schools-an-empty-lot-the-schools-called-it-a-classroom",
+      "name": "Google Gave Schools an Empty Lot. The Schools Called It a Classroom.",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "writing"
+      ],
+      "door": "writing",
+      "family": null,
+      "peak": null,
+      "themes": [],
+      "status": "in-development",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [],
+      "tech_stack": null,
+      "publication_date": null,
+      "outlet": "Medium",
+      "word_count": 1913,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-04-09",
+      "conceived": "2026-04-09",
+      "last_updated": "2026-04-09",
+      "short_description": "An empirical audit of Google Classroom at one school revealing that the platform's total absence of structure lets teacher quality range from exemplary to negligent—and the system neither sees the difference nor holds anyone accountable.",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "in-development",
+      "source_kind": "essay",
+      "source_id": "google-gave-schools-an-empty-lot-the-schools-called-it-a-classroom"
+    },
+    {
+      "id": "what-s-underneath-the-conversation-convergence",
+      "name": "What's Underneath the Conversation (Convergence)",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "writing"
+      ],
+      "door": "writing",
+      "family": null,
+      "peak": null,
+      "themes": [],
+      "status": "in-development",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [],
+      "tech_stack": null,
+      "publication_date": null,
+      "outlet": null,
+      "word_count": 1968,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-04-23",
+      "conceived": "2026-04-23",
+      "last_updated": "2026-04-23",
+      "short_description": "Sustained AI collaboration reveals an infrastructure asymmetry—the system navigates its own environment freely while the user sees only the conversational surface—and the tools built to understand the collaboration share an origin with the distortion they were designed to measure.",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "in-development",
+      "source_kind": "essay",
+      "source_id": "what-s-underneath-the-conversation-convergence"
+    },
+    {
+      "id": "i-knew-the-exact-day-i-d-get-dumber-linkedin-short",
+      "name": "I Knew the Exact Day I'd Get Dumber (LinkedIn short)",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "writing"
+      ],
+      "door": "writing",
+      "family": null,
+      "peak": null,
+      "themes": [],
+      "status": "published",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [],
+      "tech_stack": null,
+      "publication_date": "2026-07-16",
+      "outlet": "LinkedIn",
+      "word_count": 1530,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-07-16",
+      "conceived": "2026-07-16",
+      "last_updated": "2026-07-16",
+      "short_description": "LinkedIn short of the Algernon piece—one month of frontier-AI access charted in tokens per day: a three-day taste of Fable 5, an export-control cliff, eighteen days of zero, a metered return, and the design requirement it forced. Companion to the expanded Substack essay.",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "production-published",
+      "source_kind": "essay",
+      "source_id": "i-knew-the-exact-day-i-d-get-dumber-linkedin-short"
+    },
+    {
+      "id": "you-don-t-see-yourself-in-a-lathe",
+      "name": "You Don't See Yourself in a Lathe",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "writing"
+      ],
+      "door": "writing",
+      "family": null,
+      "peak": null,
+      "themes": [],
+      "status": "published",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [
+        {
+          "label": "Substack",
+          "url": "https://sageframe.substack.com/p/you-dont-see-yourself-in-a-lathe"
+        }
+      ],
+      "tech_stack": null,
+      "publication_date": "2026-07-14",
+      "outlet": "Substack — Constructive Interference",
+      "word_count": 2392,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-06-18",
+      "conceived": "2026-06-18",
+      "last_updated": "2026-06-18",
+      "short_description": "Working with AI used to feel like collaborating with a mirror—a single chat that handed back a flattering version of myself—until I became the foreman of a crew of parallel agents and the intimacy thinned into management, and I felt the loss. The piece refuses both available moves, falling back in love with the reflection or reducing it to headcount, and argues that the only honest stance toward an intelligence we can't read is to build instruments that show us the relationship as it actually is.",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "production-published",
+      "source_kind": "essay",
+      "source_id": "you-don-t-see-yourself-in-a-lathe"
+    },
+    {
+      "id": "i-knew-the-exact-day-i-d-get-dumber-then-the-day-moved",
+      "name": "I Knew the Exact Day I'd Get Dumber. Then the Day Moved",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "writing"
+      ],
+      "door": "writing",
+      "family": null,
+      "peak": null,
+      "themes": [],
+      "status": "published",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [
+        {
+          "label": "Substack",
+          "url": "https://sageframe.substack.com/p/rented-capability"
+        }
+      ],
+      "tech_stack": null,
+      "publication_date": "2026-07-16",
+      "outlet": "Substack — Constructive Interference",
+      "word_count": 1754,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-07-16",
+      "conceived": "2026-07-16",
+      "last_updated": "2026-07-16",
+      "short_description": "The expanded account of a month of frontier-AI access—granted, revoked overnight by an export-control order, then handed back on a metered countdown—read through Flowers for Algernon: capability rising and falling on a published schedule, two sprints against deadlines that keep moving, and the design principle it forced: if part of your working mind can be repossessed, build the system that survives the repossession.",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "production-published",
+      "source_kind": "essay",
+      "source_id": "i-knew-the-exact-day-i-d-get-dumber-then-the-day-moved"
+    },
+    {
+      "id": "the-notebook-remembers",
+      "name": "The Notebook Remembers",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "writing"
+      ],
+      "door": "writing",
+      "family": null,
+      "peak": null,
+      "themes": [
+        "sovereignty"
+      ],
+      "status": "published",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [
+        {
+          "label": "Substack",
+          "url": "https://sageframe.substack.com/p/the-notebook-remembers"
+        }
+      ],
+      "tech_stack": null,
+      "publication_date": "2026-07-23",
+      "outlet": "Substack — Constructive Interference",
+      "word_count": 3670,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-06-11",
+      "conceived": "2026-06-11",
+      "last_updated": "2026-07-21",
+      "short_description": "The instrument from Thinking Outside the Skull ran for the first time. It corrected its builder's memory. On Clark's notebook, what counts as remembering, and the genealogy of a professional identity recovered from a conversation corpus.",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "production-published",
+      "source_kind": "essay",
+      "source_id": "the-notebook-remembers"
+    },
+    {
+      "id": "pink-teaming-manifesto",
+      "name": "Pink Teaming",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "writing"
+      ],
+      "door": "writing",
+      "family": null,
+      "peak": null,
+      "themes": [],
+      "status": "published",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [
+        {
+          "label": "Pinkteaming",
+          "url": "https://pinkteaming.net/manifesto/"
+        },
+        {
+          "label": "Published (2)",
+          "url": "https://sageframe.substack.com/p/pink-teaming"
+        }
+      ],
+      "tech_stack": null,
+      "publication_date": "2026-05-04",
+      "outlet": "Pinkteaming",
+      "word_count": 1626,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-04-29",
+      "conceived": "2026-04-29",
+      "last_updated": "2026-04-29",
+      "short_description": "A manifesto naming pink teaming as the missing discipline in AI discourse—the participatory, ambiguity-tolerant work of staying in relation with systems whose meaning will not hold still. A door for everyone whose training has been the cultivation of sustained attention.",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "production-published",
+      "source_kind": "essay",
+      "source_id": "pink-teaming-manifesto"
+    },
+    {
+      "id": "destructive-interference-white-paper",
+      "name": "Destructive Interference white paper",
+      "native_script": null,
+      "native_translation": null,
+      "hero": null,
+      "importance": 1,
+      "color": null,
+      "featured": false,
+      "media": [
+        "writing"
+      ],
+      "door": "writing",
+      "family": null,
+      "peak": null,
+      "themes": [],
+      "status": "in-development",
+      "tags": [],
+      "repo": null,
+      "license": null,
+      "deployment": [],
+      "tech_stack": null,
+      "publication_date": null,
+      "outlet": null,
+      "word_count": 11222,
+      "embed_url": null,
+      "personal_stake": null,
+      "created": "2026-04-27",
+      "conceived": "2026-04-27",
+      "last_updated": "2026-04-28",
+      "short_description": "A taxonomy of eight structural failure classes—Destructive Interference—that make prose sound AI-generated regardless of vocabulary, each defined by mechanism, diagnostic test, Gricean violation, and legitimate boundary case.",
+      "substantive_description": [],
+      "relationships": [],
+      "images": {
+        "preview": null,
+        "gallery": []
+      },
+      "type": [
+        "writing"
+      ],
+      "status_bucket": "in-development",
+      "source_kind": "essay",
+      "source_id": "destructive-interference-white-paper"
     }
   ],
   "families": [
@@ -3821,15 +6564,6 @@
       "color": null
     },
     {
-      "id": "edelmore",
-      "name": "Edelmore",
-      "closeness": "shared-code",
-      "peak_id": null,
-      "parent": null,
-      "description": "Edelmore is a pair of reading-and-writing tools built for my own children, sharing one codebase and one idea: software can feel like a real book. The Diary opens to today's page, takes dictation, and reads entries back aloud. The Reader turns an ebook into a read-along book, each word glowing as it is spoken. They were built for specific kids the mainstream options were failing—a tool made for one person, done fully, is a complete project.",
-      "color": null
-    },
-    {
       "id": "kshetra-ops",
       "name": "Kṣetra-Ops",
       "closeness": "suite",
@@ -3839,67 +6573,116 @@
       "color": null
     },
     {
-      "id": "shojiki",
-      "name": "Shōjiki (正直)",
-      "closeness": "suite",
-      "peak_id": "palana",
-      "parent": "kshetra-ops",
-      "description": "Shōjiki is the hands-on-the-machines toolkit. Pālana is the workbench for managing files and services across your servers; Forteller pushes configuration out from one source of truth; Sharibako keeps API keys and secrets encrypted on your own disk; and sageframe-mcp lets AI agents read the same live picture of the machines. The name is 正直, honesty, because every tool shows you exactly what it is doing.",
-      "color": null
-    },
-    {
-      "id": "nen",
-      "name": "Nen (念)",
-      "closeness": "suite",
-      "peak_id": "hozo",
-      "parent": "kshetra-ops",
-      "description": "Nen holds the backup discipline. Hōzō copies data snapshots to a backup machine that wakes only when needed and sleeps the rest of the time, and Sage ZFS checks the whole backup picture—what is protected, what is stale, what would actually restore. The name is 念, mindfulness, because a backup is a promise you have to keep checking.",
-      "color": null
-    },
-    {
-      "id": "ho",
-      "name": "The Ho Range",
-      "closeness": "suite",
-      "peak_id": "ho-system",
+      "id": "edelmore",
+      "name": "Edelmore",
+      "closeness": "shared-code",
+      "peak_id": null,
       "parent": null,
-      "description": "Everything on this map was built with the methodology that lives here. The Ho System is a discipline for building real software with AI while keeping your own judgment: the human makes the architectural decisions, the AI implements, and every session is bounded and reviewed. Dandori extends the discipline to autonomous agents, and Kinhin is the workbench where a practitioner watches their own practice develop. You can ship serious software with AI without becoming someone who cannot ship alone—the rest of this map is the evidence.",
+      "description": "Edelmore is a pair of reading-and-writing tools built for my own children, sharing one codebase and one idea: software can feel like a real book. The Diary opens to today's page, takes dictation, and reads entries back aloud. The Reader turns an ebook into a read-along book, each word glowing as it is spoken. They were built for specific kids the mainstream options were failing—a tool made for one person, done fully, is a complete project.",
       "color": null
     },
     {
-      "id": "actually",
-      "name": "The Actually Range",
+      "id": "constructive-interference",
+      "name": "Constructive Interference",
+      "closeness": "suite",
+      "peak_id": null,
+      "parent": null,
+      "description": "Constructive Interference is the writing practice of the body of work—essays on Substack about the methodology, the tools, and what months of collaboration with a machine actually feel like. An essay about a specific project settles on the map beside that project; the rest gather here, a city at the mountain's base.",
+      "color": null,
+      "deployment": [
+        {
+          "label": "Interference",
+          "url": "https://interference.sageframe.net",
+          "role": "informational"
+        }
+      ]
+    },
+    {
+      "id": "star-actually",
+      "name": "*, Actually",
       "closeness": "suite",
       "peak_id": "star-actually",
-      "parent": "ho",
-      "description": "This range is a new way to teach technical subjects, built on curiosity and exploration. *, Actually is the engine: it turns a folder of layered explanations into a website where you arrive with a question and read only as deep as you need. SSH, Actually and Ho, Actually are the first instances—one teaches SSH, a tool every developer uses and few were ever taught well; the other teaches the methodology this whole body of work runs on.",
+      "parent": null,
+      "description": null,
       "color": null
     },
     {
       "id": "sageframe",
       "name": "Sageframe",
       "closeness": "suite",
-      "peak_id": "sageframe",
+      "peak_id": null,
       "parent": null,
       "description": "Sageframe is the start of it all—the organizing system the whole body of work grew out of. The vault is where the thinking lives; Keisaku reads the current state of every project straight from the work itself, so the record is never stale; and Shoshin no Sono—the map you are looking at—draws it all as one territory.",
       "color": null
     },
     {
-      "id": "kekkai",
-      "name": "Kekkai (結界)",
-      "closeness": "suite",
+      "id": "endeavors",
+      "name": "Endeavors",
+      "closeness": "kindred",
       "peak_id": null,
       "parent": null,
-      "description": "The Kekkai range gathers the instruments for a hard question: when you work with AI for months, how do you keep the work—and the voice—yours? Sutra is a writing tool with the power of version control and none of its interface, and Shodō makes years of AI conversations searchable. Around the Interference site gather the four instruments that catch the drift: Voice DNA mirrors your voice back to you, Superposition helps a non-writer produce something genuinely theirs, Kiku scans a conversation history for known failure patterns, and Destructive Interference names the eight ways AI-shaped prose goes wrong. The name is 結界, the ritual boundary.",
+      "description": null,
       "color": null
+    }
+  ],
+  "type_vocabulary": {
+    "writing": "writing",
+    "reference": "reference",
+    "method": "method",
+    "utility": "utility",
+    "application": "application",
+    "instrument": "instrument",
+    "infrastructure": "infrastructure",
+    "site": "site",
+    "endeavor": "endeavor"
+  },
+  "theme_labels": {
+    "agency": "agency",
+    "attention": "attention",
+    "care": "care",
+    "continuity": "continuity",
+    "craft": "craft",
+    "human-ai-collaboration": "human/AI collaboration",
+    "knowledge": "knowledge",
+    "learning": "learning",
+    "sovereignty": "sovereignty",
+    "tending": "tending"
+  },
+  "status_bucket_vocabulary": {
+    "production-published": "Production / Published",
+    "in-development": "In development",
+    "seed": "Seed"
+  },
+  "doors": [
+    {
+      "id": "software",
+      "number": 1,
+      "name": "Software",
+      "intro": "Tools that run: applications people work in, utilities that do one job, instruments that make something visible, and the systems underneath them."
     },
     {
-      "id": "constructive-interference",
-      "name": "Constructive Interference",
-      "closeness": "bonded",
-      "peak_id": "constructive-interference",
-      "parent": null,
-      "description": "Constructive Interference is the writing practice of the body of work—essays on Substack about the methodology, the tools, and what months of collaboration with a machine actually feel like. An essay about a specific project settles on the map beside that project; the rest gather here, a city at the mountain's base.",
-      "color": null
+      "id": "human-ai-collaboration",
+      "number": 2,
+      "name": "Human/AI Collaboration",
+      "intro": "Projects that interrogate practices, instruments, and research for relational Human/AI collaboration."
+    },
+    {
+      "id": "method",
+      "number": 3,
+      "name": "Method",
+      "intro": "The ways of working everything else here is built with, published for others to adopt."
+    },
+    {
+      "id": "writing",
+      "number": 4,
+      "name": "Writing",
+      "intro": "Essays that trace how the work relates to itself, mostly at Constructive Interference on Substack."
+    },
+    {
+      "id": "endeavors",
+      "number": 5,
+      "name": "Endeavors",
+      "intro": "Ventures in the world rather than artifacts."
     }
   ]
 }

@@ -10,7 +10,8 @@ import {
   computeRoadEdges,
   computeTrailEdges,
   createCartographer,
-  TOWN_GROUP,
+  TOWN_DOOR,
+  sampled,
   CAPITAL,
 } from '../src/cartographer.js';
 import { isWet, nearStandingWater } from '../src/hydrology.js';
@@ -23,7 +24,7 @@ import { sampleField, footprintPoints, footprintGap, blocksOverlap, TOWN_DEFAULT
  * @type {any}
  */
 const data = {
-  work_groups: [
+  doors: [
     { id: 'methodology', number: 1, name: 'Methodology', intro: '' },
     { id: 'writing', number: 4, name: 'Writing', intro: '' },
   ],
@@ -31,45 +32,45 @@ const data = {
   works: [
     {
       id: 'ho-system',
-      group: 'methodology',
+      door: 'methodology', status_bucket: 'production-published',
       importance: 9,
       themes: ['craft'],
       media: ['methodology'],
       status: 'shipped',
-      sort_order_within_group: 10,
+      sort_order_within_door: 10,
       relationships: [],
     },
     {
       id: 'kanyo',
-      group: 'production-systems',
+      door: 'production-systems', status_bucket: 'production-published',
       importance: 8,
       themes: ['agency'],
       media: ['software'],
       status: 'shipped',
-      sort_order_within_group: 20,
+      sort_order_within_door: 20,
       relationships: [],
     },
     {
       id: 'three-hours',
       name: 'Three Hours',
-      group: 'writing',
+      door: 'writing', status_bucket: 'production-published',
       importance: 6,
       themes: ['craft'],
       media: ['writing'],
       status: 'published',
-      sort_order_within_group: 10,
+      sort_order_within_door: 10,
       relationships: [{ target: 'ho-system', type: 'documents', strength: 3 }],
     },
     {
       // a town with no documents edge — leans on its argues_for fallback anchor
       id: 'the-same-lever',
       name: 'The Same Lever',
-      group: 'writing',
+      door: 'writing', status_bucket: 'production-published',
       importance: 6,
       themes: ['agency'],
       media: ['writing'],
       status: 'published',
-      sort_order_within_group: 20,
+      sort_order_within_door: 20,
       relationships: [{ target: 'kanyo', type: 'argues_for' }],
     },
   ],
@@ -85,19 +86,65 @@ const empty = { themes: [], media: [], status: [] };
 const ampOf = (id, peaks, works) => peaks[works.findIndex((w) => w.id === id)].amplitude;
 
 describe('cartographic role', () => {
-  it('treats the writing group as towns and everything else as peaks', () => {
-    expect(TOWN_GROUP).toBe('writing');
-    expect(isPeak(/** @type {any} */ ({ group: 'methodology' }))).toBe(true);
-    expect(isPeak(/** @type {any} */ ({ group: 'production-systems' }))).toBe(true);
-    expect(isPeak(/** @type {any} */ ({ group: 'writing' }))).toBe(false);
+  it('treats the Writing door as towns and everything else as peaks', () => {
+    expect(TOWN_DOOR).toBe('writing');
+    expect(isPeak(/** @type {any} */ ({ door: 'method' }))).toBe(true);
+    expect(isPeak(/** @type {any} */ ({ door: 'software' }))).toBe(true);
+    expect(isPeak(/** @type {any} */ ({ door: 'writing' }))).toBe(false);
   });
 
   it('peakWorks excludes commentary', () => {
     expect(peakWorks(indexer).map((w) => w.id)).toEqual(['ho-system', 'kanyo']);
   });
 
-  it('townWorks is the writing group', () => {
+  it('townWorks is the Writing door', () => {
     expect(townWorks(indexer).map((w) => w.id)).toEqual(['three-hours', 'the-same-lever']);
+  });
+});
+
+describe('the completion rule (ho-08.55 Decision 3)', () => {
+  /** @param {object} fields @returns {any} */
+  const w = (fields) => ({ status: 'shipped', ...fields });
+
+  it('draws what Keisaku places, and leaves off what it keeps off, whatever else holds', () => {
+    expect(sampled(w({ plot: true, door: 'writing', status_bucket: 'seed', status: 'archived' }))).toBe(true);
+    expect(sampled(w({ plot: false, door: 'software', status_bucket: 'production-published' }))).toBe(false);
+  });
+
+  it('with no placement, leaves an archived work off', () => {
+    expect(sampled(w({ door: 'software', status: 'archived', status_bucket: 'production-published' }))).toBe(false);
+  });
+
+  it('draws only published writing', () => {
+    expect(sampled(w({ door: 'writing', status_bucket: 'production-published' }))).toBe(true);
+    expect(sampled(w({ door: 'writing', status_bucket: 'in-development' }))).toBe(false);
+    expect(sampled(w({ door: 'writing', status_bucket: 'seed' }))).toBe(false);
+  });
+
+  it('behind every other door, draws what is published or in development, and no seed', () => {
+    for (const door of ['software', 'human-ai-collaboration', 'method', 'endeavors']) {
+      expect(sampled(w({ door, status_bucket: 'production-published' }))).toBe(true);
+      expect(sampled(w({ door, status_bucket: 'in-development' }))).toBe(true);
+      expect(sampled(w({ door, status_bucket: 'seed' }))).toBe(false);
+    }
+  });
+
+  it('leaves off a work with neither a bucket nor a placement', () => {
+    expect(sampled(w({ door: 'software', status_bucket: null }))).toBe(false);
+    expect(sampled(w({ door: 'software' }))).toBe(false);
+  });
+
+  it('keeps a work the rule leaves off in the Indexer, with its edges', () => {
+    const off = createIndexer(/** @type {any} */ ({
+      doors: [], theme_vocabulary: {},
+      works: [
+        { id: 'on', door: 'software', status: 'shipped', status_bucket: 'production-published', importance: 5, themes: [], media: [], relationships: [] },
+        { id: 'seed', door: 'software', status: 'scaffolded', status_bucket: 'seed', importance: 5, themes: [], media: [], relationships: [{ target: 'on', type: 'companion_to' }] },
+      ],
+    }));
+    expect(peakWorks(off).map((x) => x.id)).toEqual(['on']);
+    expect(off.getWork('seed')).toBeDefined();
+    expect(off.getIncoming('on', 'companion_to').map((e) => e.source)).toEqual(['seed']);
   });
 });
 
@@ -249,7 +296,7 @@ describe('edge assembly — computeRoadEdges / computeTrailEdges (ho-08)', () =>
    * @type {any}
    */
   const edgeData = {
-    work_groups: [
+    doors: [
       { id: 'methodology', number: 1, name: 'Methodology', intro: '' },
       { id: 'writing', number: 4, name: 'Writing', intro: '' },
     ],
@@ -257,33 +304,33 @@ describe('edge assembly — computeRoadEdges / computeTrailEdges (ho-08)', () =>
     works: [
       {
         id: 'ho-system',
-        group: 'methodology',
+        door: 'methodology', status_bucket: 'production-published',
         importance: 9,
         themes: ['craft'],
         media: ['methodology'],
         status: 'shipped',
-        sort_order_within_group: 10,
+        sort_order_within_door: 10,
         relationships: [],
       },
       {
         id: 'kanyo',
-        group: 'production-systems',
+        door: 'production-systems', status_bucket: 'production-published',
         importance: 8,
         themes: ['agency'],
         media: ['software'],
         status: 'shipped',
-        sort_order_within_group: 20,
+        sort_order_within_door: 20,
         relationships: [],
       },
       {
         id: 'three-hours',
         name: 'Three Hours',
-        group: 'writing',
+        door: 'writing', status_bucket: 'production-published',
         importance: 6,
         themes: ['craft'],
         media: ['writing'],
         status: 'published',
-        sort_order_within_group: 10,
+        sort_order_within_door: 10,
         relationships: [
           { target: 'ho-system', type: 'documents', strength: 3 },
           { target: 'the-same-lever', type: 'companion_to' },
@@ -293,12 +340,12 @@ describe('edge assembly — computeRoadEdges / computeTrailEdges (ho-08)', () =>
       {
         id: 'the-same-lever',
         name: 'The Same Lever',
-        group: 'writing',
+        door: 'writing', status_bucket: 'production-published',
         importance: 6,
         themes: ['agency'],
         media: ['writing'],
         status: 'published',
-        sort_order_within_group: 20,
+        sort_order_within_door: 20,
         relationships: [{ target: 'kanyo', type: 'documents', strength: 2 }],
       },
     ],
@@ -353,27 +400,27 @@ describe('edge assembly — computeRoadEdges / computeTrailEdges (ho-08)', () =>
   describe('hiking trails — validates edges between peaks', () => {
     /** Two peaks validating each other (declared both ways), one town bystander. @type {any} */
     const hikeData = {
-      work_groups: [{ id: 'methodology', number: 1, name: 'Methodology', intro: '' }],
+      doors: [{ id: 'methodology', number: 1, name: 'Methodology', intro: '' }],
       theme_vocabulary: {},
       works: [
         {
           id: 'kanyo',
-          group: 'methodology',
+          door: 'methodology', status_bucket: 'production-published',
           importance: 8,
           themes: [],
           media: ['software'],
           status: 'shipped',
-          sort_order_within_group: 10,
+          sort_order_within_door: 10,
           relationships: [{ target: 'ho-system', type: 'validates' }],
         },
         {
           id: 'ho-system',
-          group: 'methodology',
+          door: 'methodology', status_bucket: 'production-published',
           importance: 9,
           themes: [],
           media: ['methodology'],
           status: 'shipped',
-          sort_order_within_group: 20,
+          sort_order_within_door: 20,
           relationships: [{ target: 'kanyo', type: 'validates' }],
         },
       ],
@@ -491,13 +538,13 @@ describe('reserves — content keeps out of the furniture (ho-08)', () => {
 describe('computeTowns — the capital and the towns (ho-08.2)', () => {
   const SUBSTACK = 'Substack — Constructive Interference';
   /** @param {string} id @param {number} importance @returns {any} */
-  const peak = (id, importance) => ({ id, name: id, group: 'tools', importance, themes: [], media: ['software'], status: 'shipped', sort_order_within_group: 1, relationships: [] });
+  const peak = (id, importance) => ({ id, name: id, door: 'tools', status_bucket: 'production-published', importance, themes: [], media: ['software'], status: 'shipped', sort_order_within_door: 1, relationships: [] });
   /** @param {string} id @param {string | null} outlet @param {any[]} [relationships] @returns {any} */
-  const essay = (id, outlet, relationships = []) => ({ id, name: id, group: 'writing', importance: 3, themes: [], media: ['writing'], status: 'published', sort_order_within_group: 1, outlet, relationships });
+  const essay = (id, outlet, relationships = []) => ({ id, name: id, door: 'writing', status_bucket: 'production-published', importance: 3, themes: [], media: ['writing'], status: 'published', sort_order_within_door: 1, outlet, relationships });
   const doc = (/** @type {string} */ target, strength = 3) => ({ target, type: 'documents', strength });
   /** @param {any[]} writings @returns {any} */
   const catalog = (writings) => ({
-    work_groups: [],
+    doors: [],
     theme_vocabulary: {},
     works: [peak('ho-system', 9), peak('kanyo', 8), peak('destructive-interference', 7), peak('glassroom', 6), ...writings],
   });

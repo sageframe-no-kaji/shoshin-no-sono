@@ -1,5 +1,5 @@
 {
-  "$comment": "Corpus-inject editorial overlay (2026-07-15). Holds every human judgment of the keisaku corpus injection so the merge is re-runnable: scripts/build-works-next.mjs composes works.json (editorial base) + keisaku's aggregate public.json (derived freshness) + this file into works.next.json. When keisaku regenerates, re-run the script — the judgment here survives. Provisional dates are flagged in $flags; the ordinal (conceived) refinement pass comes last, per the session ruling.",
+  "$comment": "Editorial overlay for the Keisaku import (corpus inject 2026-07-15; reshaped by ho-08.55, 2026-12-13). scripts/build-works-next.mjs composes Keisaku's public export (membership, derived freshness and classification) + works.json (editorial base) + this file into works.next.json. This file holds only judgment Keisaku does not carry: id aliases (`id_map`, plain or kind-qualified as `kind/id`), the producer kind of each legacy catalog id (`source_kinds`), editorial patches (names, prose, dates, ordinals, links, and importance where Keisaku sends none), works authored here wholesale (`new_works`, used as the base when the export holds them), and the families' prose, colour and nesting. Membership and classification are Keisaku's: the `include` list and group are retired.",
   "$flags": [
     "UPSTREAM PUNCH-LIST EXECUTED (2026-07-16): statuses via keisaku set_editorial (voice-dna, superposition → shipped); essay fixes at source in the irori vault (links for making-out + i-just-want; corrected synopsis on how-the-page-reads; frontmatter id overrides: falcon essay → falcon-cameras, manifesto essay → pink-teaming-manifesto — both id duplicates dead); keisaku glean.yaml repointed the Actually websites at dharma/star-actually/stars/* and retired the dead no-kaji/ssh-actually. STILL UPSTREAM: glean.yaml's families block speaks the pre-v5.1 vocabulary (no parent/peak_of/nesting) — needs a keisaku schema session; this repo's overlay owns families for the map meanwhile. The id_map entry for i-built-… is now inert (upstream emits falcon-cameras directly) — kept as a harmless guard.",
     "PROVISIONAL: every injected work's conceived date is a placeholder (≈ created). The ordinal pass refines these last.",
@@ -8,7 +8,8 @@
     "IMPORTANCE (2026-07-15 rulings): m4bookmaker 5 → 6 (earning, most-starred repo); kanyo 8 → 7 — NOTE this is a demotion from the prior 8, applied per the practitioner's words; bounce if 8 was meant to stand.",
     "IMPORTANCE (2026-07-16 full review): resonance-field 3, star-actually 5, voice-dna/superposition 6, kinhin 5, edelmore-diary 6, pink-teaming 8 (the lone tertiary mountain), sage-zfs 4, keisaku 7. pink-reader and reading-instrument were absent from the reviewed list — values unchanged (2 and 6), pending the practitioner.",
     "ORDINALS (2026-07-16 ruling, final): emergence sequence 1-31, practitioner-ruled, held in the ordinal field (schema v5.2) — deliberately contradicts conceived-date order in places; never re-derive from dates. reading-instrument rises 25 (right after pink-teaming, before pink-reader); its height stands at 6, unreviewed. Towns (writing) stay null by design and populate by publication_date. RENDERING QUEUED: src/emergence.js still keys on conceived; ordinal-else-conceived is banked ho work.",
-    "STYLE (2026-07-16 ruling): always write '*, Actually' in prose, never 'star-actually' (the slug is data, not language). Range descriptions are portfolio register: full sentences, first-read accessible, friendly — no combative framing, no truncated fragments."
+    "STYLE (2026-07-16 ruling): always write '*, Actually' in prose, never 'star-actually' (the slug is data, not language). Range descriptions are portfolio register: full sentences, first-read accessible, friendly — no combative framing, no truncated fragments.",
+    "HO-08.55 (2026-12-13): the export decides membership; `include` removed. group and sort_order_within_group removed from patches and new works. Patched family, peak, peak_of, featured, themes and plot removed (Keisaku owns them), and every patched importance the 12 December export overrides. id_map gains essay/destructive-interference -> destructive-interference-essay: the essay shares its id with the repo, and the catalog keeps the repo on the bare id."
   ],
   "$source_kinds": "Producer source for each legacy catalog ID. The classified importer matches this kind and the ID (including id_map aliases) against the public export. An absent source cannot contribute a work.",
   "source_kinds": {
@@ -77,40 +78,9 @@
   },
   "id_map": {
     "image-2-ppt-dev": "pptx-builder",
-    "i-built-a-computer-vision-system-for-harvard-s-falcon-cameras": "falcon-cameras"
+    "i-built-a-computer-vision-system-for-harvard-s-falcon-cameras": "falcon-cameras",
+    "essay/destructive-interference": "destructive-interference-essay"
   },
-  "include": [
-    "keisaku",
-    "shoshin-no-sono",
-    "sage-zfs",
-    "sageframe-mcp",
-    "sharibako",
-    "voice-dna",
-    "superposition",
-    "kanyo-viewer",
-    "audiobook-qc",
-    "image-2-ppt-dev",
-    "pink-reader",
-    "interference",
-    "the-wrong-rand",
-    "everybody-is-lying",
-    "i-just-want-to-own-my-audiobooks",
-    "a-condition-of-the-dash",
-    "walking-without-google-maps",
-    "the-bootstrapper-s-catch-22",
-    "thinking-outside-the-skull",
-    "prompting-not-programming",
-    "bad-vibes",
-    "your-machines-are-not-strangers",
-    "everybody-is-making-out-with-ai-in-the-back-of-the-bus",
-    "everybody-is-shipping-work-nobody-asked-for",
-    "pink-teaming-how-the-page-reads",
-    "pink-teaming-the-practice-of-reading",
-    "a-talk-given-to-the-honors-program-students-of-eureka-college-2010",
-    "harvard-gsd-walking-the-rhizome-2002",
-    "personal-statement-for-fulbright-application-2003",
-    "thresholds-journal-of-visual-culture-vol-26-2002"
-  ],
   "families": [
     {
       "id": "kanyo",
@@ -205,13 +175,9 @@
   ],
   "patch": {
     "ho-system": {
-      "family": "ho",
-      "peak": "peak",
       "ordinal": 4
     },
     "dandori": {
-      "family": "ho",
-      "peak": "peak",
       "deployment": [
         {
           "label": "Claude Skill (GitHub)",
@@ -221,14 +187,9 @@
       "ordinal": 20
     },
     "kinhin": {
-      "family": "ho",
-      "peak": "sub-peak",
-      "importance": 5,
       "ordinal": 21
     },
     "star-actually": {
-      "family": "actually",
-      "peak": "peak",
       "deployment": [
         {
           "label": "*, Actually",
@@ -239,12 +200,9 @@
           "url": "https://github.com/sageframe-no-kaji/star-actually"
         }
       ],
-      "importance": 5,
       "ordinal": 18
     },
     "ssh-actually": {
-      "family": "actually",
-      "peak": "sub-peak",
       "repo": "https://github.com/sageframe-dharma/star-actually",
       "deployment": [
         {
@@ -259,70 +217,40 @@
       "ordinal": 29
     },
     "sageframe": {
-      "family": "sageframe",
-      "peak": "peak",
       "repo": "https://github.com/sageframe-irori/sageframe-vault",
       "ordinal": 1
     },
     "kanyo": {
-      "family": "kanyo",
-      "peak": "peak",
-      "importance": 7,
       "ordinal": 2
     },
     "hozo": {
-      "family": "nen",
-      "peak": "peak",
       "ordinal": 10
     },
     "palana": {
-      "family": "shojiki",
-      "peak": "peak",
       "ordinal": 5
     },
     "forteller": {
-      "family": "shojiki",
-      "peak": "sub-peak",
       "ordinal": 6
     },
     "edelmore-diary": {
-      "family": "edelmore",
-      "peak": "peak",
-      "importance": 6,
       "ordinal": 23
     },
     "edelmore-reader": {
-      "family": "edelmore",
-      "peak": "peak",
       "ordinal": 27
     },
     "sutra": {
-      "family": "kekkai",
-      "peak": "peak",
-      "importance": 9,
       "ordinal": 14
     },
     "shodo": {
-      "family": "kekkai",
-      "peak": "peak",
       "ordinal": 14
     },
     "kiku": {
-      "family": "kekkai",
-      "peak": "sub-peak",
-      "peak_of": "interference",
       "ordinal": 17
     },
     "destructive-interference": {
-      "family": "kekkai",
-      "peak": "sub-peak",
-      "peak_of": "interference",
       "ordinal": 15
     },
     "m4bookmaker": {
-      "group": "personal-utilities",
-      "sort_order_within_group": 10,
-      "importance": 6,
       "ordinal": 12
     },
     "pink-teaming": {
@@ -344,7 +272,6 @@
           "url": "https://sageframe.substack.com/p/pink-teaming"
         }
       ],
-      "importance": 10,
       "ordinal": 24
     },
     "keisaku": {
@@ -352,15 +279,6 @@
       "native_script": "警策",
       "native_translation": "The awakening stick",
       "hero": "The truth, derived — never maintained.",
-      "importance": 7,
-      "group": "knowledge-architecture",
-      "themes": [
-        "continuity",
-        "knowledge"
-      ],
-      "family": "sageframe",
-      "peak": "sub-peak",
-      "sort_order_within_group": 30,
       "conceived": "2026-07-09",
       "ordinal": 31
     },
@@ -370,27 +288,10 @@
       "native_translation": "The Garden of Beginner's Mind",
       "hero": "The map that argues the works are one project.",
       "importance": 6,
-      "group": "knowledge-architecture",
-      "themes": [
-        "knowledge",
-        "attention"
-      ],
-      "family": "sageframe",
-      "peak": "sub-peak",
-      "sort_order_within_group": 40,
       "conceived": "2026-05-18",
       "ordinal": 28
     },
     "sage-zfs": {
-      "importance": 4,
-      "group": "infrastructure",
-      "themes": [
-        "infrastructure",
-        "continuity"
-      ],
-      "family": "nen",
-      "peak": "peak",
-      "sort_order_within_group": 40,
       "conceived": "2026-07-10",
       "relationships": [
         {
@@ -404,15 +305,6 @@
       "ordinal": 30
     },
     "sageframe-mcp": {
-      "importance": 3,
-      "group": "infrastructure",
-      "themes": [
-        "infrastructure",
-        "knowledge"
-      ],
-      "family": "shojiki",
-      "peak": "sub-peak",
-      "sort_order_within_group": 50,
       "conceived": "2026-06-30",
       "ordinal": 6
     },
@@ -420,46 +312,17 @@
       "name": "Sharibako",
       "native_script": "舎利箱",
       "native_translation": "Reliquary box",
-      "importance": 3,
-      "group": "infrastructure",
-      "themes": [
-        "sovereignty",
-        "infrastructure"
-      ],
-      "family": "shojiki",
-      "peak": "peak",
-      "sort_order_within_group": 30,
       "conceived": "2026-06-30",
       "ordinal": 5
     },
     "voice-dna": {
       "name": "Voice DNA",
-      "importance": 6,
-      "group": "constructive-interference",
-      "themes": [
-        "relationship",
-        "continuity"
-      ],
-      "family": "kekkai",
-      "peak": "sub-peak",
-      "peak_of": "interference",
-      "sort_order_within_group": 60,
       "conceived": "2026-07-02",
       "ordinal": 19,
       "status": "shipped"
     },
     "superposition": {
       "name": "Superposition",
-      "importance": 6,
-      "group": "constructive-interference",
-      "themes": [
-        "relationship",
-        "agency"
-      ],
-      "family": "kekkai",
-      "peak": "sub-peak",
-      "peak_of": "interference",
-      "sort_order_within_group": 70,
       "conceived": "2026-07-02",
       "relationships": [
         {
@@ -475,26 +338,10 @@
     },
     "kanyo-viewer": {
       "name": "Kanyō Viewer",
-      "importance": 4,
-      "group": "production-systems",
-      "themes": [
-        "attention",
-        "craft"
-      ],
-      "family": "kanyo",
-      "peak": "sub-peak",
-      "sort_order_within_group": 15,
       "conceived": "2026-01-14",
       "ordinal": 3
     },
     "audiobook-qc": {
-      "importance": 3,
-      "group": "personal-utilities",
-      "themes": [
-        "craft",
-        "sovereignty"
-      ],
-      "sort_order_within_group": 20,
       "conceived": "2026-02-27",
       "relationships": [
         {
@@ -509,22 +356,11 @@
     },
     "pptx-builder": {
       "name": "PPTX Builder",
-      "importance": 2,
-      "group": "personal-utilities",
-      "themes": [
-        "sovereignty"
-      ],
-      "sort_order_within_group": 30,
       "conceived": "2025-10-23",
       "ordinal": 7
     },
     "pink-reader": {
       "importance": 2,
-      "group": "interactive-demonstrations",
-      "themes": [
-        "attention"
-      ],
-      "sort_order_within_group": 30,
       "conceived": "2026-05-03",
       "relationships": [
         {
@@ -541,35 +377,15 @@
       "name": "Interference",
       "hero": "Voice and machine, held in phase.",
       "importance": 9,
-      "featured": true,
-      "group": "constructive-interference",
-      "themes": [
-        "relationship",
-        "knowledge"
-      ],
-      "family": "kekkai",
-      "peak": "peak",
-      "sort_order_within_group": 10,
       "conceived": "2026-07-03",
       "ordinal": 14
     },
     "the-wrong-rand": {
       "importance": 2,
-      "group": "writing",
-      "themes": [
-        "relationship"
-      ],
-      "sort_order_within_group": 70,
       "conceived": "2026-02-25"
     },
     "everybody-is-lying": {
       "importance": 3,
-      "group": "writing",
-      "themes": [
-        "craft",
-        "relationship"
-      ],
-      "sort_order_within_group": 80,
       "conceived": "2026-04-08",
       "relationships": [
         {
@@ -590,11 +406,6 @@
     },
     "i-just-want-to-own-my-audiobooks": {
       "importance": 3,
-      "group": "writing",
-      "themes": [
-        "sovereignty"
-      ],
-      "sort_order_within_group": 90,
       "conceived": "2026-03-10",
       "deployment": [
         {
@@ -614,12 +425,6 @@
     },
     "a-condition-of-the-dash": {
       "importance": 3,
-      "group": "writing",
-      "themes": [
-        "relationship",
-        "craft"
-      ],
-      "sort_order_within_group": 100,
       "conceived": "2026-02-14",
       "relationships": [
         {
@@ -633,12 +438,6 @@
     },
     "walking-without-google-maps": {
       "importance": 3,
-      "group": "writing",
-      "themes": [
-        "craft",
-        "attention"
-      ],
-      "sort_order_within_group": 110,
       "conceived": "2026-02-20",
       "relationships": [
         {
@@ -652,21 +451,10 @@
     },
     "the-bootstrapper-s-catch-22": {
       "importance": 2,
-      "group": "writing",
-      "themes": [
-        "agency"
-      ],
-      "sort_order_within_group": 120,
       "conceived": "2026-03-05"
     },
     "thinking-outside-the-skull": {
       "importance": 4,
-      "group": "writing",
-      "themes": [
-        "knowledge",
-        "relationship"
-      ],
-      "sort_order_within_group": 130,
       "conceived": "2026-03-05",
       "relationships": [
         {
@@ -680,12 +468,6 @@
     },
     "prompting-not-programming": {
       "importance": 3,
-      "group": "writing",
-      "themes": [
-        "craft",
-        "agency"
-      ],
-      "sort_order_within_group": 140,
       "conceived": "2026-03-14",
       "relationships": [
         {
@@ -706,12 +488,6 @@
     },
     "bad-vibes": {
       "importance": 3,
-      "group": "writing",
-      "themes": [
-        "agency",
-        "relationship"
-      ],
-      "sort_order_within_group": 150,
       "conceived": "2026-03-14",
       "relationships": [
         {
@@ -725,12 +501,6 @@
     },
     "your-machines-are-not-strangers": {
       "importance": 3,
-      "group": "writing",
-      "themes": [
-        "continuity",
-        "sovereignty"
-      ],
-      "sort_order_within_group": 160,
       "conceived": "2026-03-21",
       "relationships": [
         {
@@ -744,11 +514,6 @@
     },
     "everybody-is-making-out-with-ai-in-the-back-of-the-bus": {
       "importance": 2,
-      "group": "writing",
-      "themes": [
-        "relationship"
-      ],
-      "sort_order_within_group": 170,
       "conceived": "2026-04-20",
       "deployment": [
         {
@@ -759,12 +524,6 @@
     },
     "everybody-is-shipping-work-nobody-asked-for": {
       "importance": 3,
-      "group": "writing",
-      "themes": [
-        "agency",
-        "craft"
-      ],
-      "sort_order_within_group": 180,
       "conceived": "2026-05-01",
       "relationships": [
         {
@@ -778,11 +537,6 @@
     },
     "pink-teaming-how-the-page-reads": {
       "importance": 3,
-      "group": "writing",
-      "themes": [
-        "attention"
-      ],
-      "sort_order_within_group": 190,
       "conceived": "2026-05-01",
       "short_description": "How the Pink Teaming manifesto page reads — the Reading Instrument documented: the four-zone reading surface, the sustained pace, the discipline the page itself performs on its reader.",
       "relationships": [
@@ -804,13 +558,7 @@
     },
     "pink-teaming-the-practice-of-reading": {
       "importance": 3,
-      "group": "writing",
-      "themes": [
-        "attention",
-        "relationship"
-      ],
       "status": "published",
-      "sort_order_within_group": 200,
       "conceived": "2026-04-30",
       "relationships": [
         {
@@ -823,40 +571,18 @@
       ]
     },
     "a-talk-given-to-the-honors-program-students-of-eureka-college-2010": {
-      "importance": 2,
-      "group": "archived",
-      "themes": [
-        "knowledge"
-      ],
-      "sort_order_within_group": 20
+      "importance": 2
     },
     "harvard-gsd-walking-the-rhizome-2002": {
-      "importance": 2,
-      "group": "archived",
-      "themes": [
-        "attention",
-        "knowledge"
-      ],
-      "sort_order_within_group": 30
+      "importance": 2
     },
     "personal-statement-for-fulbright-application-2003": {
-      "importance": 2,
-      "group": "archived",
-      "themes": [
-        "craft"
-      ],
-      "sort_order_within_group": 40
+      "importance": 2
     },
     "thresholds-journal-of-visual-culture-vol-26-2002": {
-      "importance": 2,
-      "group": "archived",
-      "themes": [
-        "knowledge"
-      ],
-      "sort_order_within_group": 50
+      "importance": 2
     },
     "resonance-field": {
-      "importance": 3,
       "ordinal": 16
     },
     "aspirational-intelligence": {
@@ -869,7 +595,6 @@
       "ordinal": 22
     },
     "reading-instrument": {
-      "plot": false,
       "ordinal": 25
     }
   },
@@ -887,7 +612,6 @@
         "website",
         "writing"
       ],
-      "group": "knowledge-architecture",
       "family": "actually",
       "peak": "sub-peak",
       "themes": [
@@ -947,7 +671,6 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 25,
       "ordinal": 29
     },
     {
@@ -963,7 +686,6 @@
         "writing",
         "website"
       ],
-      "group": "writing",
       "family": "constructive-interference",
       "peak": "peak",
       "themes": [
@@ -1003,7 +725,6 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 5,
       "ordinal": 8
     },
     {
@@ -1018,7 +739,6 @@
       "media": [
         "website"
       ],
-      "group": "writing",
       "family": "constructive-interference",
       "peak": "sub-peak",
       "themes": [
@@ -1054,7 +774,6 @@
         "preview": null,
         "gallery": []
       },
-      "sort_order_within_group": 7,
       "ordinal": 9
     }
   ]

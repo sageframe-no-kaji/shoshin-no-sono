@@ -60,11 +60,14 @@ const OPTS = { ...townOptsFor(tuners), ...(pinned ? { pairGap: 0 } : {}) };
 const BANDS = ['hamlet', 'village', 'town', 'city'];
 
 const real = JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 'utf8'));
+// The modelled plates model the cutover over the July catalog it was modelled against
+// (ho-08.55): on the imported catalog the model has nothing left to add.
+const july = JSON.parse(readFileSync(new URL('../tests/fixtures/catalog-2026-07.json', import.meta.url), 'utf8'));
 const catalogs = pinned
   ? [{ name: 'real', indexer: createIndexer(real) }]
   : [
       { name: 'real', indexer: createIndexer(real) },
-      { name: `model${members}`, indexer: createIndexer(modelled(real, { members })) },
+      { name: `model${members}`, indexer: createIndexer(modelled(july, { members })) },
     ];
 const states = [
   { name: 'neutral', state: { themes: [], media: [], status: [] } },
@@ -88,7 +91,7 @@ if (args.includes('--island')) {
  * with its footprint's gap to the summit against the beacon's three circles.
  */
 function island() {
-  const indexer = createIndexer(modelled(real, { members }));
+  const indexer = createIndexer(modelled(july, { members }));
   const scale = tuners.townBlockScale;
   const beacon = { beaconOpacity: tuners.beaconOpacity, beaconImportance: tuners.beaconImportance };
   console.log(`island town, model${members}: plate | dry to | most clearance, glow clear / halo clear | built | footprint gap vs core/glow/halo`);

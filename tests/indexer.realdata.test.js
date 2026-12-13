@@ -5,6 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createIndexer } from '../src/indexer.js';
+import { sampled } from '../src/cartographer.js';
 
 const data = JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 'utf8'));
 const idx = createIndexer(data);
@@ -54,38 +55,33 @@ describe('the Indexer against the real corpus', () => {
     expect(idx.articulatesEdge('hozo', 'ho-system', 'validates')).toBe('three-hours');
   });
 
-  it('groups() returns ten groups in display order', () => {
-    const groups = idx.groups();
-    expect(groups).toHaveLength(10);
-    expect(groups.map((g) => g.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-    expect(groups[3].id).toBe('writing');
+  it('doors() returns the five doors in display order (ho-08.55)', () => {
+    expect(idx.doors().map((d) => [d.number, d.id])).toEqual([
+      [1, 'software'],
+      [2, 'human-ai-collaboration'],
+      [3, 'method'],
+      [4, 'writing'],
+      [5, 'endeavors'],
+    ]);
   });
 
-  it('worksByGroup("writing") returns the twenty-two writing works in sort order', () => {
-    expect(idx.worksByGroup('writing').map((w) => w.id)).toEqual([
+  it('worksByDoor("writing") leads with the feature, then Keisaku\'s ranks, then name A–Z', () => {
+    const writing = idx.worksByDoor('writing');
+    expect(writing).toHaveLength(65);
+    expect(writing.slice(0, 3).map((w) => w.id)).toEqual(['constructive-interference', 'medium-outlet', 'aspirational-intelligence']);
+    const rest = writing.slice(3).map((w) => w.name);
+    expect(rest).toEqual([...rest].sort((a, b) => a.localeCompare(b, 'en')));
+  });
+
+  it('every door is led by its feature (session 14 rulings)', () => {
+    expect(idx.doors().map((d) => idx.worksByDoor(d.id)[0].id)).toEqual([
+      'palana',
+      'shodo',
+      'ho-system',
       'constructive-interference',
-      'medium-outlet',
-      'falcon-cameras',
-      'three-hours',
-      'the-same-lever',
-      'the-fourth-boundary',
-      'the-empty-container',
-      'judgment-at-scale',
-      'the-wrong-rand',
-      'everybody-is-lying',
-      'i-just-want-to-own-my-audiobooks',
-      'a-condition-of-the-dash',
-      'walking-without-google-maps',
-      'the-bootstrapper-s-catch-22',
-      'thinking-outside-the-skull',
-      'prompting-not-programming',
-      'bad-vibes',
-      'your-machines-are-not-strangers',
-      'everybody-is-making-out-with-ai-in-the-back-of-the-bus',
-      'everybody-is-shipping-work-nobody-asked-for',
-      'pink-teaming-how-the-page-reads',
-      'pink-teaming-the-practice-of-reading',
+      'blueprint-for-creativity',
     ]);
+    for (const d of idx.doors()) expect(idx.worksByDoor(d.id)[0].featured, d.id).toBe(true);
   });
 
   it('the aspirational-intelligence succession answers through the alias too', () => {
@@ -142,13 +138,43 @@ describe('the Indexer against the real corpus', () => {
     }
   });
 
-  it('the venues: the Substack publishes 13 essays, Medium 2 (ho-08.2)', () => {
-    expect(idx.venueWorks('constructive-interference')).toHaveLength(13);
+  it('the venues: the Substack carries 29 essays, Medium 3 — published or not (re-pinned at ho-08.55)', () => {
+    expect(idx.venueWorks('constructive-interference')).toHaveLength(29);
     expect(idx.venueWorks('medium-outlet').map((w) => w.id).sort()).toEqual([
       'everybody-is-lying',
+      'google-gave-schools-an-empty-lot-the-schools-called-it-a-classroom',
       'i-just-want-to-own-my-audiobooks',
     ]);
     expect(idx.venue('the-wrong-rand')).toBeNull();
     expect(idx.venue('constructive-interference')).toBeNull();
+  });
+});
+
+describe('the completion rule on the imported catalog (ho-08.55 Decision 3)', () => {
+  it('holds the export\'s 112 public works and none of the retired fields', () => {
+    expect(idx.works()).toHaveLength(112);
+    expect(data).not.toHaveProperty('work_groups');
+    for (const w of data.works) {
+      expect(w, w.id).not.toHaveProperty('group');
+      expect(w, w.id).not.toHaveProperty('sort_order_within_group');
+    }
+  });
+
+  it('draws 67 works: Software 22, Human/AI Collaboration 7, Method 8, Writing 26, Endeavors 4', () => {
+    const drawn = idx.works().filter(sampled);
+    expect(drawn).toHaveLength(67);
+    expect(Object.fromEntries(idx.doors().map((d) => [d.id, drawn.filter((w) => w.door === d.id).length]))).toEqual({
+      software: 22,
+      'human-ai-collaboration': 7,
+      method: 8,
+      writing: 26,
+      endeavors: 4,
+    });
+  });
+
+  it('keeps an undrawn work in the Indexer with its edges', () => {
+    const kinhin = idx.getWork('kinhin');
+    expect(kinhin && sampled(kinhin)).toBe(false); // a seed, ruled off the map
+    expect(idx.getOutgoing('kinhin', 'operationalizes').map((e) => e.target)).toEqual(['ho-system']);
   });
 });

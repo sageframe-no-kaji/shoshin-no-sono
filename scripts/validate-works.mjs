@@ -21,7 +21,10 @@ function validSelection(values, vocabulary) {
     new Set(values).size === values.length && values.every(v => vocabulary.has(v));
 }
 
-const MEDIA = new Set(['software', 'writing', 'website', 'image', 'talk', 'methodology']);
+const MEDIA = new Set(['software', 'writing', 'website', 'image', 'talk', 'methodology', 'venture']);
+
+/** Statuses of a work not yet published: a writing has no publication date until it is. */
+const UNPUBLISHED = new Set(['in-development', 'scaffolded', 'near-publication']);
 
 const STATUS = new Set([
   'shipped',
@@ -60,7 +63,7 @@ const REQUIRED_FIELDS = [
   'color',
   'featured',
   'media',
-  'group',
+  'door',
   'themes',
   'status',
   'tags',
@@ -79,8 +82,10 @@ const REQUIRED_FIELDS = [
   'substantive_description',
   'relationships',
   'images',
-  'sort_order_within_group',
 ];
+
+/** Retired with group (ho-08.55): a work carrying one is from before the doors. */
+const RETIRED_FIELDS = ['group', 'sort_order_within_group'];
 
 const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -102,7 +107,7 @@ export function validateWorks(data) {
   /** @type {string[]} */
   const errors = [];
   const works = Array.isArray(data?.works) ? data.works : [];
-  const groups = new Set((data?.work_groups ?? []).map((/** @type {any} */ g) => g.id));
+  const doors = new Set((data?.doors ?? []).map((/** @type {any} */ d) => d.id));
   const themes = new Set(Object.keys(data?.theme_vocabulary ?? {}));
 
   const classified = Object.hasOwn(data ?? {}, 'type_vocabulary');
@@ -123,11 +128,21 @@ export function validateWorks(data) {
     }
   }
 
-  const numbers = (data?.work_groups ?? [])
-    .map((/** @type {any} */ g) => g.number)
+  // doors (ho-08.55): the five ways in, numbered 1..N, replacing work_groups.
+  if (data != null && 'work_groups' in data) errors.push('work_groups is retired: the catalog carries doors');
+  const numbers = (data?.doors ?? [])
+    .map((/** @type {any} */ d) => d.number)
     .sort((/** @type {number} */ a, /** @type {number} */ b) => a - b);
   if (!numbers.every((/** @type {number} */ n, /** @type {number} */ i) => n === i + 1)) {
-    errors.push(`work_groups numbers are not contiguous 1..N: ${numbers.join(', ')}`);
+    errors.push(`doors numbers are not contiguous 1..N: ${numbers.join(', ')}`);
+  }
+  const doorIds = new Set();
+  for (const d of data?.doors ?? []) {
+    if (typeof d.id !== 'string' || !SLUG_RE.test(d.id)) errors.push(`door ${d.id}: id is not a kebab-case slug`);
+    if (doorIds.has(d.id)) errors.push(`duplicate door id: ${d.id}`);
+    doorIds.add(d.id);
+    if (typeof d.name !== 'string' || d.name.length === 0) errors.push(`door ${d.id}: name is required`);
+    if (d.intro != null && typeof d.intro !== 'string') errors.push(`door ${d.id}: intro must be a string or null`);
   }
 
   const ids = new Set();
@@ -200,7 +215,14 @@ export function validateWorks(data) {
     if (media.length === 0 || !media.every((/** @type {string} */ m) => MEDIA.has(m))) {
       errors.push(`${id}: media must be a non-empty subset of the media vocabulary`);
     }
-    if (!groups.has(w.group)) errors.push(`${id}: unknown group ${w.group}`);
+    if (!doors.has(w.door)) errors.push(`${id}: unknown door ${w.door}`);
+    for (const f of RETIRED_FIELDS) {
+      if (f in w) errors.push(`${id}: ${f} is retired (ho-08.55): the work's door replaces it`);
+    }
+    if (typeof w.featured !== 'boolean') errors.push(`${id}: featured must be a boolean`);
+    if ('sort_order_within_door' in w && !Number.isInteger(w.sort_order_within_door)) {
+      errors.push(`${id}: sort_order_within_door must be an integer when present`);
+    }
     // family / peak (schema v5) — optional fields; strict when present.
     if (w.family != null && !familyIds.has(w.family)) {
       errors.push(`${id}: unknown family ${w.family}`);
@@ -243,6 +265,8 @@ export function validateWorks(data) {
       if (sources.has(source)) errors.push(`${id}: duplicate producer identity ${source}`);
       sources.add(source);
       if (!validSelection(w.type, types)) errors.push(`${id}: invalid portfolio type selection`);
+      // Only a catalog-kind record (a venue, a demonstration) may arrive without a type.
+      else if (w.type.length === 0 && w.source_kind !== 'catalog') errors.push(`${id}: a ${w.source_kind} work needs a type`);
       if (!validSelection(w.themes, themes)) errors.push(`${id}: invalid portfolio theme selection`);
       if (w.status_bucket !== null && !buckets.has(w.status_bucket)) errors.push(`${id}: invalid status_bucket`);
     } else if (
@@ -276,14 +300,11 @@ export function validateWorks(data) {
     if (w.ordinal != null && (!Number.isInteger(w.ordinal) || w.ordinal < 1)) {
       errors.push(`${id}: ordinal must be an integer >= 1 or null`);
     }
-    if (media.includes('writing') && !w.publication_date) {
-      errors.push(`${id}: writing media requires publication_date`);
+    if (media.includes('writing') && !UNPUBLISHED.has(w.status) && !w.publication_date) {
+      errors.push(`${id}: published writing requires publication_date`);
     }
     if (!media.includes('software') && !media.includes('website') && w.tech_stack != null) {
       errors.push(`${id}: tech_stack populated on a non-software, non-website work`);
-    }
-    if (!Number.isInteger(w.sort_order_within_group)) {
-      errors.push(`${id}: sort_order_within_group must be an integer`);
     }
 
     for (const r of w.relationships ?? []) {

@@ -71,17 +71,17 @@ describe('validateWorks catches corruption', () => {
 
   it('more than three themes', () => {
     const errors = corrupt((d) => (d.works[0].themes = ['craft', 'agency', 'attention', 'knowledge']));
-    expect(errors.join('\n')).toContain('themes must be 1-3');
+    expect(errors.join('\n')).toContain('invalid portfolio theme selection');
   });
 
   it('theme outside the vocabulary', () => {
     const errors = corrupt((d) => (d.works[0].themes = ['humor']));
-    expect(errors.join('\n')).toContain('themes must be 1-3');
+    expect(errors.join('\n')).toContain('invalid portfolio theme selection');
   });
 
-  it('unknown group', () => {
-    const errors = corrupt((d) => (d.works[0].group = 'mythology'));
-    expect(errors.join('\n')).toContain('unknown group');
+  it('unknown door', () => {
+    const errors = corrupt((d) => (d.works[0].door = 'mythology'));
+    expect(errors.join('\n')).toContain('unknown door mythology');
   });
 
   it('duplicate ids', () => {
@@ -89,9 +89,9 @@ describe('validateWorks catches corruption', () => {
     expect(errors.join('\n')).toContain('duplicate id');
   });
 
-  it('non-contiguous group numbers', () => {
-    const errors = corrupt((d) => (d.work_groups[0].number = 99));
-    expect(errors.join('\n')).toContain('not contiguous');
+  it('non-contiguous door numbers', () => {
+    const errors = corrupt((d) => (d.doors[0].number = 99));
+    expect(errors.join('\n')).toContain('doors numbers are not contiguous 1..N');
   });
 
   it('non-slug id', () => {
@@ -114,12 +114,20 @@ describe('validateWorks catches corruption', () => {
     expect(errors.join('\n')).toContain('media must be a non-empty subset');
   });
 
-  it('writing work without publication_date', () => {
+  it('published writing without publication_date', () => {
     const errors = corrupt((d) => {
       const fc = d.works.find((/** @type {any} */ w) => w.id === 'falcon-cameras');
       fc.publication_date = null;
     });
-    expect(errors.join('\n')).toContain('requires publication_date');
+    expect(errors.join('\n')).toContain('falcon-cameras: published writing requires publication_date');
+  });
+
+  it('unpublished writing may wait for its publication date', () => {
+    expect(corrupt((d) => {
+      const essay = d.works.find((/** @type {any} */ w) => w.id === 'the-tool-talks-back');
+      expect(essay.status).toBe('in-development');
+      essay.publication_date = null;
+    })).toEqual([]);
   });
 
   it('tech_stack on a non-software, non-website work', () => {
@@ -151,9 +159,9 @@ describe('validateWorks catches corruption', () => {
     expect(errors.join('\n')).toContain('not an ISO date');
   });
 
-  it('non-integer sort order', () => {
-    const errors = corrupt((d) => (d.works[0].sort_order_within_group = 'first'));
-    expect(errors.join('\n')).toContain('sort_order_within_group');
+  it('non-integer sort order within the door', () => {
+    const errors = corrupt((d) => (d.works[0].sort_order_within_door = 'first'));
+    expect(errors.join('\n')).toContain('sort_order_within_door must be an integer when present');
   });
 
   it('media that is not an array', () => {
@@ -163,7 +171,52 @@ describe('validateWorks catches corruption', () => {
 
   it('themes that is not an array', () => {
     const errors = corrupt((d) => (d.works[0].themes = 'craft'));
-    expect(errors.join('\n')).toContain('themes must be 1-3');
+    expect(errors.join('\n')).toContain('invalid portfolio theme selection');
+  });
+});
+
+describe('validateWorks — doors (ho-08.55)', () => {
+  it('rejects the retired group fields on a work, and work_groups on the catalog', () => {
+    const text = corrupt((d) => {
+      d.works[0].group = 'methodology';
+      d.works[1].sort_order_within_group = 10;
+      d.work_groups = [];
+    }).join('\n');
+    expect(text).toContain(`${real().works[0].id}: group is retired`);
+    expect(text).toContain(`${real().works[1].id}: sort_order_within_group is retired`);
+    expect(text).toContain('work_groups is retired: the catalog carries doors');
+  });
+
+  it('rejects a malformed door block', () => {
+    const text = corrupt((d) => {
+      d.doors.push(
+        { id: 'Bad Door', number: 6, name: 'Bad', intro: null },
+        { id: 'software', number: 7, name: '', intro: 3 },
+      );
+    }).join('\n');
+    expect(text).toContain('door Bad Door: id is not a kebab-case slug');
+    expect(text).toContain('duplicate door id: software');
+    expect(text).toContain('door software: name is required');
+    expect(text).toContain('door software: intro must be a string or null');
+  });
+
+  it('requires featured to be a boolean', () => {
+    expect(corrupt((d) => (d.works[0].featured = 'yes')).join('\n')).toContain('featured must be a boolean');
+  });
+
+  it('lets only a catalog-kind work arrive without a type', () => {
+    const catalog = (/** @type {any} */ d) => d.works.find((/** @type {any} */ w) => w.source_kind === 'catalog');
+    expect(catalog(real()).type).toEqual([]);
+    expect(corrupt(() => {})).toEqual([]);
+    const text = corrupt((d) => {
+      const repo = d.works.find((/** @type {any} */ w) => w.id === 'kanyo');
+      repo.type = [];
+    }).join('\n');
+    expect(text).toContain('kanyo: a repo work needs a type');
+  });
+
+  it('accepts the venture medium', () => {
+    expect(real().works.some((/** @type {any} */ w) => w.media.includes('venture'))).toBe(true);
   });
 });
 
@@ -229,7 +282,7 @@ describe('validateWorks on degenerate documents', () => {
   });
 
   it('reports a work that is an empty object', () => {
-    const d = { theme_vocabulary: { craft: 'x' }, work_groups: [{ id: 'g', number: 1 }], works: [{}] };
+    const d = { theme_vocabulary: { craft: 'x' }, doors: [{ id: 'g', number: 1, name: 'G' }], works: [{}] };
     const errors = validateWorks(d);
     const text = errors.join('\n');
     expect(text).toContain('missing field id');

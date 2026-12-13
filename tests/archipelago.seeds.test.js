@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { createIndexer } from '../src/indexer.js';
-import { historicalIndexer, BEFORE_SUMMITS } from './fixtures/historical-map.js';
+import { historicalIndexer, BEFORE_SUMMITS, julyCatalog } from './fixtures/historical-map.js';
 import { computeField, computeTowns, archipelagoReport, chooseStrip, ARCHIPELAGO, ARCHIPELAGO_NAME } from '../src/cartographer.js';
 import { sinkReach, STRIP } from '../src/archipelago.js';
 import { LANDED_TUNERS, townOptsFor, furnitureReserves } from '../src/landed.js';
@@ -26,7 +26,11 @@ const NEUTRAL = { themes: [], media: [], status: [] };
 const FILTERED = { themes: ['sovereignty'], media: [], status: [] };
 const AGENCY = { themes: ['agency'], media: [], status: [] };
 
-const real = JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 'utf8'));
+// The July catalog (tests/fixtures/catalog-2026-07.json): the terrain every pinned hash and review
+// witness in this file was found on, kept so they go on proving what they were pinned for. The
+// properties are proven again on the imported catalog (ho-08.55 Decision 4), added to the loops below.
+const real = julyCatalog();
+const imported = createIndexer(JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 'utf8')));
 const realIndexer = createIndexer(real);
 const MODELS = [3, 4].map((members) => ({ members, indexer: createIndexer(modelled(real, { members })) }));
 
@@ -79,12 +83,14 @@ const pieceAt = (hf, lab, p) => lab[Math.round(p.y / hf.cell) * hf.cols + Math.r
  * touching neither the main land nor another island; every main-land summit
  * dry and on the main land; no island or region under the furniture.
  * @param {Field} field @param {number} members @param {number} seed
+ * @param {string[]} [ids] the islands expected, in any order (the imported catalog's own); by default the modelled members, in order
  */
-function proveArchipelago(field, members, seed) {
+function proveArchipelago(field, members, seed, ids) {
   const a = /** @type {NonNullable<Field['archipelago']>} */ (field.archipelago);
   expect(a, `no archipelago (seed ${seed})`).not.toBeNull();
   expect(a.name).toBe(ARCHIPELAGO_NAME);
-  expect(a.islands.map((i) => i.id)).toEqual(ENDEAVORS.slice(0, members).map((e) => e.id));
+  if (ids) expect(a.islands.map((i) => i.id).sort()).toEqual([...ids].sort());
+  else expect(a.islands.map((i) => i.id)).toEqual(ENDEAVORS.slice(0, members).map((e) => e.id));
   const hf = field.heightfield;
   const { lab, size } = landPieces(hf);
   const main = size.indexOf(Math.max(...size));
@@ -176,6 +182,20 @@ describe.each(MODELS)('the Endeavor Archipelago across seeds — $members member
         expect(pieceAt(field.heightfield, lab, t.seat), `${t.id} is seated in the sea (seed ${seed})`).toBeGreaterThanOrEqual(0);
       }
     });
+  });
+});
+
+// The Endeavors are in the catalog since the import (ho-08.55): the islands are proven on it too.
+describe.each(SEEDS)('the imported catalog\'s Endeavor Archipelago — seed %i', (seed) => {
+  const ids = imported.familyMembers(ARCHIPELAGO).map((w) => w.id);
+
+  it('every Endeavors work stands on an island of its own, unfiltered and under a filter', () => {
+    expect(ids).toHaveLength(4);
+    const field = computeField(imported, NEUTRAL, seed, OPTS);
+    proveArchipelago(field, ids.length, seed, ids);
+    const filtered = computeField(imported, FILTERED, seed, OPTS);
+    proveArchipelago(filtered, ids.length, seed, ids);
+    expect(filtered.archipelago).toEqual(field.archipelago);
   });
 });
 

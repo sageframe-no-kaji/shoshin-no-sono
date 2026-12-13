@@ -1,5 +1,5 @@
 /**
- * The grid view — the catalog as cards, organized by work_group, narrowed by
+ * The grid view — the catalog as cards, organized by door, narrowed by
  * the Garden Gate's filter state. Pure: every function here maps (indexer,
  * state) to an HTML string; src/main.js owns the DOM. No component below the
  * Indexer is touched — the grid never sees raw catalog JSON.
@@ -103,7 +103,8 @@ function chipRow(title, category, values, active, labels = {}, counts) {
 }
 
 /**
- * The full catalog body: chip bar, share/reset controls, group sections.
+ * The full catalog body: chip bar, share/reset controls, one section per door,
+ * in door order, each led by its feature (the Indexer's `worksByDoor` order).
  * @param {Indexer} indexer
  * @param {FilterState} state
  * @returns {string}
@@ -138,13 +139,14 @@ export function renderCatalog(indexer, state) {
   </div>`;
 
   const sections = indexer
-    .groups()
-    .map((g) => {
-      const members = indexer.worksByGroup(g.id).filter((w) => matched.has(w.id));
+    .doors()
+    .map((d) => {
+      const members = indexer.worksByDoor(d.id).filter((w) => matched.has(w.id));
       if (members.length === 0) return '';
-      return `<section class="group" data-group="${escapeHtml(g.id)}">
-        <h2 class="group-name">${escapeHtml(g.name)}</h2>
-        <p class="group-intro">${escapeHtml(g.intro)}</p>
+      const intro = d.intro ? `<p class="door-intro">${escapeHtml(d.intro)}</p>` : '';
+      return `<section class="door" data-door="${escapeHtml(d.id)}">
+        <h2 class="door-name">${escapeHtml(d.name)}</h2>
+        ${intro}
         <div class="cards">${members.map(w => cardHtml(w, portfolio)).join('')}</div>
       </section>`;
     })
