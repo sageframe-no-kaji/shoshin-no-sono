@@ -156,6 +156,22 @@ export function doorOrder(a, b) {
 }
 
 /**
+ * Fold text for search: lower case, accents off (Pālana answers "palana",
+ * Hōzō "hozo"), and the joiners of tags and labels (`semantic-search`,
+ * `human/AI`) read as spaces.
+ * @param {string} text @returns {string}
+ */
+export function foldForSearch(text) {
+  return text
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[-_/]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
  * Fetch and parse works.json. The only I/O in the module — construction itself
  * is pure so the index is testable from fixtures. "Hot reload" during
  * development is re-fetch, re-construct, re-assign (a page refresh).
@@ -350,6 +366,15 @@ export function createIndexer(data) {
     return [...pairs.keys()].sort().map((key) => /** @type {[string, string]} */ (pairs.get(key)));
   };
 
+  // Search text (ho-08.57 Decision 4): name, tags, tech stack and themes —
+  // each theme by its id and its label. Media is not searched.
+  /** @type {Map<string, string>} */
+  const searchText = new Map();
+  for (const w of allWorks) {
+    const themes = (w.themes ?? []).flatMap((t) => [t, data.theme_labels?.[t] ?? '']);
+    searchText.set(w.id, foldForSearch([w.name ?? '', ...(w.tags ?? []), w.tech_stack ?? '', ...themes].join(' ')));
+  }
+
   const portfolio = data.type_vocabulary ? {
     types: { ...data.type_vocabulary },
     themes: { ...data.theme_labels },
@@ -410,6 +435,32 @@ export function createIndexer(data) {
      */
     worksByDoor(doorId) {
       return [...(byDoor.get(doorId) ?? [])];
+    },
+
+    /**
+     * The work shown under a door on arrival (ho-08.57 Decision 4): its
+     * featured work with the highest importance, or null for a door with no
+     * feature.
+     * @param {string} doorId @returns {Work | null}
+     */
+    leadFeature(doorId) {
+      const first = byDoor.get(doorId)?.[0];
+      return first?.featured ? first : null;
+    },
+
+    /**
+     * The works a search matches, catalog order (ho-08.57 Decision 4). Every
+     * word of the query must appear in the work's name, tags, tech stack or
+     * themes, folded as `foldForSearch` folds them; a word may be the start of
+     * a longer one. A blank query matches every work.
+     * @param {string} query @returns {Work[]}
+     */
+    search(query) {
+      const words = foldForSearch(query).split(' ').filter(Boolean);
+      return allWorks.filter((w) => {
+        const text = /** @type {string} */ (searchText.get(w.id));
+        return words.every((word) => text.includes(word));
+      });
     },
 
     /** @param {string} theme @returns {Work[]} */

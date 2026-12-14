@@ -1,181 +1,647 @@
-/* Deliberately mute styling — the visual register is ho-04's territory.
-   This sheet exists so the grid is legible, nothing more. */
+/* The public page (ho-08.57): the map on its sheet at the left, the column at
+   the right, on a page ground. Measures are those of the board Card-Flip at
+   its reference 1280 × 800, written in rem: the root type is 16 px there and
+   scales with the window (Decision 1), so the page scales together. */
 
+/* ── Sheets and edges, at the values Andrew landed on the canvas, 13 December
+   (Decision 2). One block; every edge below reads from it. ─────────────── */
+:root {
+  --page-ground: #f3efe7;
+  --sheet-paper: #fdfcf9;
+  --edge-strength: 0.26; /* the sheet's edge line */
+  --shadow-strength: 0.16; /* the sheet's shadow */
+  --shadow-spread: 10px; /* the shadow's blur */
+  --corner: 11px; /* the sheet's corner, before the squircle */
+  --map-border: 0.4; /* the line tight to the drawing */
+
+  --sheet-edge: 1px solid rgb(60 52 40 / var(--edge-strength));
+  --sheet-shadow: 0 1px 2px rgb(60 52 40 / calc(var(--shadow-strength) * 0.9)),
+    0 calc(var(--shadow-spread) / 3) var(--shadow-spread) rgb(60 52 40 / var(--shadow-strength));
+  --map-edge: 1px solid rgb(96 84 66 / var(--map-border));
+  --map-glow: 0 0 0 3px rgb(96 84 66 / calc(var(--map-border) / 5));
+}
+
+/* ── The page's own words: ink, the faded greys and the terracotta. ─────── */
 :root {
   --ink: #2b2b2b;
-  --faded: #6b6b6b;
-  --paper: #fdfcf9;
-  --line: #e3ded4;
-  --accent: #9a5b3c;
+  --ink-soft: #4a4a4a;
+  --faded: #5c5c5c;
+  --label: #6b6b6b;
+  --rule: #d6d0c5;
+  --leader: #8a857c;
+  --chip-edge: #b9b2a5;
+  --link: #8a4f32;
+  --link-line: #c9a48f;
+  --link-hover: #5e3320;
+  --masthead-rule: #9a5b3c;
+
+  /* Type held between 14 and 18 px, 16 at the 1280 reference (Decision 1). */
+  font-size: clamp(14px, 1.25vw, 18px);
 }
 
 * {
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 body {
   margin: 0;
-  background: var(--paper);
+  height: 100dvh;
+  min-height: 40rem;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  padding: 1.25rem 2.1875rem 1.875rem;
+  background: var(--page-ground);
   color: var(--ink);
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: Spectral, Georgia, 'Times New Roman', serif;
+  line-height: 1.4;
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--link);
+  text-decoration: underline;
+  text-decoration-color: var(--link-line);
+  text-underline-offset: 5px;
+  text-decoration-thickness: 1px;
+}
+
+a:hover {
+  color: var(--link-hover);
+}
+
+:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 3px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.smallcaps {
+  font-size: 0.6875rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--label);
+}
+
+/* A button that reads as a text link. */
+.link {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--link);
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--link-line);
+  text-underline-offset: 5px;
+  text-decoration-thickness: 1px;
+}
+
+.link:hover {
+  color: var(--link-hover);
+}
+
+/* ── The header: the seal and the maker at the left, the masthead at the
+   right (Decision 1). ─────────────────────────────────────────────────── */
+.masthead-row {
+  display: flex;
+  align-items: center;
+  gap: 1.125rem;
+  padding-bottom: 0.875rem;
+}
+
+.maker {
+  display: flex;
+  align-items: center;
+  gap: 1.125rem;
+}
+
+.seal {
+  width: 4rem;
+  height: 4rem;
+  display: block;
+  margin-left: -0.375rem;
+}
+
+.maker-names {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.labs {
+  font-size: 1.875rem;
+  line-height: 1.1;
+}
+
+.author {
+  font-size: 1rem;
+  color: var(--ink-soft);
+}
+
+.masthead {
+  margin: 0 0 0 auto;
+  width: 15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1875rem;
+  font-weight: 400;
+}
+
+.masthead-ja,
+.masthead-romaji {
+  display: flex;
+  justify-content: space-between;
+}
+
+.masthead-ja {
+  font-family: 'Noto Serif JP', 'Hiragino Mincho ProN', serif;
+  font-weight: 500;
+  font-size: 1.625rem;
+  line-height: 1.15;
+}
+
+.masthead-romaji {
+  font-size: 0.6875rem;
+  letter-spacing: 0.1em;
+  color: var(--ink-soft);
+  line-height: 1.4;
+}
+
+/* The terracotta rule with its end ticks. */
+.masthead-rule {
+  display: block;
+  height: 7px;
+  margin-top: 0.1875rem;
+  background:
+    linear-gradient(var(--masthead-rule), var(--masthead-rule)) left top / 1px 7px no-repeat,
+    linear-gradient(var(--masthead-rule), var(--masthead-rule)) right top / 1px 7px no-repeat,
+    linear-gradient(var(--masthead-rule), var(--masthead-rule)) left 3px / 100% 1px no-repeat;
+}
+
+.masthead-english {
+  font-size: 0.875rem;
+  font-style: italic;
+  text-align: center;
+  line-height: 1.4;
+}
+
+/* ── The sheets ───────────────────────────────────────────────────────── */
+.sheets {
+  display: flex;
+  gap: 1.25rem;
+  min-height: 0;
+}
+
+.sheet {
+  background: var(--sheet-paper);
+  border: var(--sheet-edge);
+  box-shadow: var(--sheet-shadow);
+  border-radius: var(--corner);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.map-frame {
+  border-radius: var(--corner);
+}
+
+@supports (corner-shape: squircle) {
+  .sheet,
+  .map-frame {
+    corner-shape: squircle;
+    border-radius: calc(var(--corner) * 1.9);
+  }
+}
+
+/* ── The map sheet (Decision 3) ───────────────────────────────────────── */
+.map-sheet {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0.875rem 1rem 0.75rem;
+}
+
+.tagline {
+  font-size: 1rem;
+  font-style: italic;
+  color: var(--faded);
+}
+
+/* The map keeps its sheet proportions, 1000 × 620, as large as the well
+   allows in either direction; what is left over stands above the filters. */
+.map-well {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-top: 0.75rem;
+  container-type: size;
+}
+
+.map-frame {
+  width: min(100cqw, calc(100cqh * 1000 / 620));
+  margin-inline: auto;
+  aspect-ratio: 1000 / 620;
+  overflow: hidden;
+  border: var(--map-edge);
+  box-shadow: var(--map-glow);
+  background: var(--sheet-paper);
+}
+
+#map {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The opening's cross-fade and name fade (emgIn), and the resting beacons'
+   breath (emgBeacon), as the tester carries them (ho-07.2, ho-07.6). */
+@keyframes emgIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes emgBeacon {
+  0% {
+    opacity: 0.62;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.62;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #map * {
+    animation: none !important;
+  }
+}
+
+/* ── The filters, at the foot of the map sheet ────────────────────────── */
+.filters {
+  margin-top: 0.625rem;
+  padding-top: 0.625rem;
+  border-top: 1px solid var(--rule);
+  display: flex;
+  gap: 1.375rem;
+}
+
+.filter-group {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4375rem;
+}
+
+.filter-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.4375rem;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.chip {
+  background: var(--sheet-paper);
+  border: 1px solid var(--chip-edge);
+  border-radius: 3px;
+  padding: 0.1875rem 0.5rem 0.125rem;
+  font: inherit;
+  font-size: 0.6875rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #3a3a3a;
+  cursor: pointer;
   line-height: 1.5;
 }
 
-header.site {
-  text-align: center;
-  padding: 3rem 1rem 1.5rem;
+.chip:hover {
+  border-color: var(--link);
+  color: var(--link);
 }
 
-header.site h1 {
-  font-size: 2.5rem;
-  font-weight: normal;
-  margin: 0;
+.chip[aria-pressed='true'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--sheet-paper);
 }
 
-header.site .subtitle {
-  margin: 0.25rem 0;
+.chip:focus-visible,
+.info:focus-visible {
+  outline-offset: 2px;
 }
 
-header.site .tagline {
+.info {
+  width: 17px;
+  height: 17px;
+  border: 1px solid var(--leader);
+  border-radius: 50%;
+  background: none;
+  padding: 0;
+  font-family: Spectral, Georgia, serif;
   font-style: italic;
+  font-size: 12px;
+  line-height: 15px;
   color: var(--faded);
-  margin-top: 1rem;
+  cursor: help;
 }
 
-main {
-  max-width: 72rem;
-  margin: 0 auto;
-  padding: 0 1.5rem 4rem;
+.info:hover,
+.info:focus-visible {
+  border-color: var(--link);
+  color: var(--link);
 }
 
-.controls {
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  padding: 0.75rem 0;
-  margin-bottom: 0.5rem;
-}
-
-.chip-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin: 0.35rem 0;
-}
-
-.filter-label {
-  align-self: center;
-  min-width: 4rem;
-  font-size: 0.85rem;
-}
-
-.chip,
-.action {
-  font: inherit;
-  font-size: 0.85rem;
-  background: transparent;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 0.15rem 0.75rem;
-  cursor: pointer;
-  color: var(--faded);
-}
-
-.chip:hover,
-.action:hover {
-  border-color: var(--accent);
+.tip {
+  display: none;
+  position: absolute;
+  left: 0;
+  bottom: 1.625rem;
+  width: 18.125rem;
+  padding: 0.5625rem 0.75rem;
+  background: var(--sheet-paper);
+  border: 1px solid var(--chip-edge);
+  border-radius: 2px;
+  box-shadow: 0 2px 8px rgb(60 52 40 / 0.14);
+  font-size: 0.875rem;
+  line-height: 1.45;
   color: var(--ink);
+  z-index: 5;
 }
 
-.chip-active {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--paper);
-}
-
-.chip-active:hover {
-  color: var(--paper);
-}
-
-.actions {
-  margin-top: 0.5rem;
-  display: flex;
-  gap: 0.5rem;
+.info:hover + .tip,
+.info:focus + .tip {
+  display: block;
 }
 
 .count {
+  margin-left: auto;
+  font-size: 0.8125rem;
+  font-style: italic;
   color: var(--faded);
-  font-size: 0.85rem;
+  white-space: nowrap;
 }
 
-.door-name {
-  font-weight: normal;
-  font-size: 1.5rem;
-  margin: 2.5rem 0 0.25rem;
+.count .link {
+  font-size: inherit;
+  font-style: normal;
 }
 
-.door-intro {
+/* ── The column (Decision 4) ──────────────────────────────────────────── */
+.column {
+  flex: 0 0 29rem;
+  min-width: 0;
+  padding: 0.75rem 1.375rem 0.875rem;
+  overflow: hidden;
+}
+
+.column-loading {
+  font-style: italic;
   color: var(--faded);
-  margin: 0 0 1rem;
-  max-width: 48rem;
 }
 
-.cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+.column-head {
+  display: flex;
+  align-items: baseline;
+}
+
+.column-title {
+  margin: 0;
+  font-size: 1.375rem;
+  font-weight: 400;
+  font-style: italic;
+  color: var(--faded);
+}
+
+.fold {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  background: none;
+  border: 0;
+  padding: 0.5rem 0;
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--link);
+  cursor: pointer;
+}
+
+.fold:hover {
+  color: var(--link-hover);
+}
+
+/* The roads, the search and the index scroll together; the search (and,
+   folded, the line of doors above it) holds at the top as the index runs. */
+.column-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  margin-right: -0.875rem;
+  padding-right: 0.875rem;
+}
+
+.road {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--rule);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.road-head,
+.road-work {
+  display: flex;
+  align-items: baseline;
   gap: 1rem;
 }
 
-.card {
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 1rem;
-  background: #fffefb;
+.road-head .see-all,
+.road-dest {
+  margin-left: auto;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.road-name {
+  font-size: 1.4375rem;
+  line-height: 1.3;
+}
+
+.road-hero {
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+/* A road's line is a hero line, one line on the board. Where a work has none
+   its short description stands in, and that can run to four; two lines keep
+   the search on the first screen at 1280 × 800. */
+.road-hero {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.column-fixed {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--sheet-paper);
+  padding-top: 0.625rem;
+}
+
+.door-line {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.5rem;
+  padding: 0.25rem 0 0.625rem;
+  border-bottom: 1px solid var(--rule);
+  margin-bottom: 0.25rem;
+  font-size: 0.9375rem;
 }
 
-.card-name {
-  font-size: 1.1rem;
-  font-weight: normal;
-  margin: 0 0 0.4rem;
+.door-sep {
+  color: var(--leader);
 }
 
-.card-native {
-  color: var(--faded);
-  margin-left: 0.25rem;
+.search {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid var(--ink);
+  color: var(--ink);
 }
 
-.card-line {
-  font-size: 0.9rem;
-  margin: 0 0 0.6rem;
+.search input {
   flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 1rem;
+  color: var(--ink);
+  padding: 0.375rem 0;
+  outline-offset: 4px;
 }
 
-.card-badges {
-  margin: 0 0 0.4rem;
+.search input::placeholder {
+  color: var(--label);
+  font-style: italic;
 }
 
-.badge {
-  display: inline-block;
-  font-size: 0.7rem;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  padding: 0 0.35rem;
-  margin-right: 0.3rem;
-  color: var(--faded);
-}
-
-.card-links {
+.index-door-name {
   margin: 0;
-  font-size: 0.85rem;
+  padding-top: 0.875rem;
+  font-weight: 400;
+  color: var(--ink);
 }
 
-.card-links a {
-  color: var(--accent);
-  margin-right: 0.75rem;
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 
-.no-matches {
-  margin: 3rem 0;
+.row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.3125rem 0;
+  font-size: 1rem;
+}
+
+.row-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.row-note {
+  font-size: 0.8125rem;
+  font-style: italic;
+  color: var(--link);
+  white-space: nowrap;
+}
+
+.leader {
+  flex: 1;
+  min-width: 1rem;
+  border-bottom: 1px dotted var(--leader);
+  transform: translateY(-4px);
+}
+
+.row-type {
+  font-size: 0.8125rem;
+  font-style: italic;
   color: var(--faded);
+  white-space: nowrap;
+}
+
+.none {
+  padding: 0.3125rem 0;
+  font-size: 0.875rem;
+  font-style: italic;
+  color: var(--faded);
+}
+
+/* ── Below about 1100 px the page stacks the map above the column; it is
+   not otherwise designed here (the 1024 and phone compositions are later). */
+@media (max-width: 1099px) {
+  body {
+    height: auto;
+    padding: 1rem 1rem 2rem;
+  }
+
+  .sheets {
+    flex-direction: column;
+  }
+
+  .map-well {
+    container-type: normal;
+  }
+
+  .map-frame {
+    width: 100%;
+  }
+
+  .column {
+    flex: none;
+    height: 85vh;
+  }
+
+  .filters {
+    flex-direction: column;
+  }
 }

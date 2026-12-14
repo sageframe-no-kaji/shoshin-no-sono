@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { parseState, serializeState, parseSeed, parseRender, parseLayers, createGate } from '../src/gate.js';
+import { parseState, serializeState, parseSeed, parseRender, parseLayers, parseView, serializeView, createGate } from '../src/gate.js';
 
 describe('the URL grammar (parse/serialize)', () => {
   it('parses a full door', () => {
@@ -228,5 +228,81 @@ describe('createGate layers state (ho-A-6.1)', () => {
   it('a legacy ?render=hachure URL load reads as {iso:false, hachure:true}', () => {
     const gate = createGate(stubWindow('?render=hachure'));
     expect(gate.currentLayers()).toEqual({ iso: false, hachure: true });
+  });
+});
+
+describe('the view channel (ho-08.57): the fold and the search', () => {
+  it('parses the fold presence-truthy and the search as typed', () => {
+    expect(parseView('')).toEqual({ fold: false, q: '' });
+    expect(parseView('?fold=1&q=semantic%20search')).toEqual({ fold: true, q: 'semantic search' });
+    expect(parseView('?fold')).toEqual({ fold: true, q: '' });
+    expect(parseView('?fold=0&q=a+b')).toEqual({ fold: false, q: 'a b' });
+  });
+
+  it('serializes only what departs from the open column with no search', () => {
+    expect(serializeView({ fold: false, q: '' })).toEqual([]);
+    expect(serializeView({ fold: false, q: '   ' })).toEqual([]);
+    expect(serializeView({ fold: true, q: 'hōzō & co' })).toEqual([`q=${encodeURIComponent('hōzō & co')}`, 'fold=1']);
+    expect(parseView(`?${serializeView({ fold: true, q: 'hōzō & co' }).join('&')}`)).toEqual({ fold: true, q: 'hōzō & co' });
+  });
+
+  it('the view stays out of the filter state', () => {
+    expect(parseState('?fold=1&q=craft&theme=care')).toEqual({ themes: ['care'], media: [], status: [] });
+  });
+});
+
+describe('createGate view state (ho-08.57)', () => {
+  /** A stub window with replaceState too. @param {string} [search] */
+  const withReplace = (search = '') => {
+    const win = stubWindow(search);
+    const replaceState = vi.fn((_d, _u, /** @type {string} */ url) => win.history.pushState(null, '', url));
+    return Object.assign(win, { history: { ...win.history, replaceState } });
+  };
+
+  it('currentView reads the URL', () => {
+    expect(createGate(stubWindow('?fold=1&q=zfs')).currentView()).toEqual({ fold: true, q: 'zfs' });
+  });
+
+  it('a fold is a step in history, and notifies', () => {
+    const win = withReplace('?theme=care&seed=7');
+    const gate = createGate(win);
+    const seen = vi.fn();
+    gate.onChange(seen);
+    gate.setView({ fold: true });
+    expect(win.history.replaceState).not.toHaveBeenCalled();
+    expect(win.location.search).toBe('?theme=care&fold=1&seed=7');
+    expect(seen).toHaveBeenCalledTimes(1);
+  });
+
+  it('a search as typed replaces the history entry where the window can', () => {
+    const win = withReplace('?fold=1');
+    const gate = createGate(win);
+    gate.setView({ q: 'ho' }, { replace: true });
+    expect(win.history.replaceState).toHaveBeenCalledWith(null, '', '/?q=ho&fold=1');
+    expect(gate.currentView()).toEqual({ fold: true, q: 'ho' });
+  });
+
+  it('a window without replaceState pushes instead', () => {
+    const win = stubWindow('');
+    const gate = createGate(win);
+    gate.setView({ q: 'ho' }, { replace: true });
+    expect(win.history.pushState).toHaveBeenCalledWith(null, '', '/?q=ho');
+  });
+
+  it('filter and layer changes keep the view', () => {
+    const win = stubWindow('?q=zfs&fold=1');
+    const gate = createGate(win);
+    gate.setState({ types: ['utility'] });
+    expect(win.location.search).toBe('?type=utility&q=zfs&fold=1');
+    gate.setLayers({ hachure: true });
+    expect(gate.currentView()).toEqual({ fold: true, q: 'zfs' });
+  });
+
+  it('"Show all" clears the chips and the search in one step, keeping the fold', () => {
+    const win = stubWindow('?type=utility&theme=care&q=zfs&fold=1');
+    const gate = createGate(win);
+    gate.setState({ types: [], themes: [] }, { q: '' });
+    expect(win.history.pushState).toHaveBeenCalledTimes(1);
+    expect(win.location.search).toBe('?fold=1');
   });
 });

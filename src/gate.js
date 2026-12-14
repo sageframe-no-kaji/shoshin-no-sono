@@ -16,6 +16,10 @@
  * one per load. The Gate preserves an existing seed across filter changes so a
  * shared `?seed=N&theme=craft` door survives chip toggles; nothing in ho-05
  * writes a seed into the URL (exposing/locking the seed is deferred polish).
+ *
+ * The view channel (ho-08.57) is a third, beside the filters and the seed: the
+ * column's fold (`?fold=1`) and the search typed in it (`?q=…`). Like the seed
+ * it stays out of FilterState, and every write preserves it.
  */
 
 /** @typedef {{ themes: string[], media: string[], status: string[], types?: string[], buckets?: string[] }} FilterState */
@@ -147,17 +151,50 @@ function isTruthy(/** @type {string | null} */ v) {
 }
 
 /**
- * Compose the query string for a URL: filters + seed + the layer flags when
- * they diverge from the default ({iso: true, hachure: false}). Default state
- * emits no layer keys, keeping shareable URLs clean.
+ * The column's view (ho-08.57 Decision 4): whether Five Roads In is folded,
+ * and the search typed beneath it.
+ * @typedef {{ fold: boolean, q: string }} ColumnView
+ */
+
+/**
+ * Parse the column's view. `fold` is presence-truthy, as the layer flags are;
+ * `q` is the search as typed, trimmed of nothing but the URL's encoding.
+ * @param {string} search
+ * @returns {ColumnView}
+ */
+export function parseView(search) {
+  const params = new URLSearchParams(search);
+  return { fold: params.has('fold') && isTruthy(params.get('fold')), q: params.get('q') ?? '' };
+}
+
+/**
+ * The view's URL parts: `q` while a search is typed (a search of blanks is
+ * none), and `fold=1` while folded. The open column with no search emits
+ * nothing, so the arrival door stays clean.
+ * @param {ColumnView} view
+ * @returns {string[]}
+ */
+export function serializeView(view) {
+  /** @type {string[]} */
+  const parts = [];
+  if (view.q.trim() !== '') parts.push(`q=${encodeURIComponent(view.q)}`);
+  if (view.fold) parts.push('fold=1');
+  return parts;
+}
+
+/**
+ * Compose the query string for a URL: filters + view + seed + the layer flags
+ * when they diverge from the default ({iso: true, hachure: false}). Default
+ * state emits no layer keys, keeping shareable URLs clean.
  * @param {FilterState} state
  * @param {number | null} seed
  * @param {TerrainLayers} layers
+ * @param {ColumnView} [view]
  * @returns {string}
  */
-function serializeURL(state, seed, layers) {
+function serializeURL(state, seed, layers, view = { fold: false, q: '' }) {
   /** @type {string[]} */
-  const tail = [];
+  const tail = serializeView(view);
   if (seed != null) tail.push(`seed=${seed}`);
   // Default is iso-only; emit keys only when state differs.
   if (!layers.iso) tail.push('iso=0');
@@ -172,7 +209,9 @@ function serializeURL(state, seed, layers) {
  * tests stub.
  * @typedef {Object} GateWindow
  * @property {{ pathname: string, search: string, href: string }} location
- * @property {{ pushState: (data: unknown, unused: string, url: string) => void }} history
+ * @property {{ pushState: (data: unknown, unused: string, url: string) => void,
+ *   replaceState?: (data: unknown, unused: string, url: string) => void }} history
+ *   replaceState is used, where the window has it, for a search as it is typed
  * @property {(type: string, cb: () => void) => void} addEventListener
  */
 
@@ -203,20 +242,49 @@ export function createGate(win, portfolio = false) {
     return parseLayers(win.location.search);
   }
 
+  /** The column's fold and search (ho-08.57). @returns {ColumnView} */
+  function currentView() {
+    return parseView(win.location.search);
+  }
+
+  /**
+   * Write a URL built from the current one with the given parts replaced.
+   * @param {{ state?: FilterState, layers?: TerrainLayers, view?: ColumnView }} next
+   * @param {boolean} [replace] replace the history entry rather than push one
+   */
+  function write(next, replace = false) {
+    const url = `${win.location.pathname}${serializeURL(
+      next.state ?? currentState(),
+      currentSeed(),
+      next.layers ?? currentLayers(),
+      next.view ?? currentView(),
+    )}`;
+    if (replace && win.history.replaceState) win.history.replaceState(null, '', url);
+    else win.history.pushState(null, '', url);
+    notify();
+  }
+
   /**
    * Merge a partial state, push the new URL (so back walks filter history),
-   * and notify listeners. An existing seed and layer config are preserved
-   * across the change.
+   * and notify listeners. An existing seed, layer config and view are
+   * preserved across the change, unless `view` names a part to change with it
+   * in the same step ("Show all" clears the chips and the search together).
    * @param {Partial<FilterState>} partial
+   * @param {Partial<ColumnView>} [view]
    */
-  function setState(partial) {
-    const next = { ...currentState(), ...partial };
-    win.history.pushState(
-      null,
-      '',
-      `${win.location.pathname}${serializeURL(next, currentSeed(), currentLayers())}`,
-    );
-    notify();
+  function setState(partial, view = {}) {
+    write({ state: { ...currentState(), ...partial }, view: { ...currentView(), ...view } });
+  }
+
+  /**
+   * Merge a partial view and write the URL; filters, seed and layers are
+   * preserved. A fold is a step in history; a search as it is typed passes
+   * `{ replace: true }`, so back does not walk it a letter at a time.
+   * @param {Partial<ColumnView>} partial
+   * @param {{ replace?: boolean }} [opts]
+   */
+  function setView(partial, opts = {}) {
+    write({ view: { ...currentView(), ...partial } }, opts.replace ?? false);
   }
 
   /**
@@ -225,13 +293,7 @@ export function createGate(win, portfolio = false) {
    * @param {Partial<TerrainLayers>} partial
    */
   function setLayers(partial) {
-    const next = { ...currentLayers(), ...partial };
-    win.history.pushState(
-      null,
-      '',
-      `${win.location.pathname}${serializeURL(currentState(), currentSeed(), next)}`,
-    );
-    notify();
+    write({ layers: { ...currentLayers(), ...partial } });
   }
 
   /** The current view as a door. @returns {string} */
@@ -250,7 +312,9 @@ export function createGate(win, portfolio = false) {
     currentState,
     currentSeed,
     currentLayers,
+    currentView,
     setState,
+    setView,
     setLayers,
     shareableURL,
     onChange,

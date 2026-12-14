@@ -177,3 +177,19 @@ describe('the completion rule on the imported catalog (ho-08.55 Decision 3)', ()
     expect(idx.getOutgoing('kinhin', 'operationalizes').map((e) => e.target)).toEqual(['ho-system']);
   });
 });
+
+describe('the column\'s queries on the real catalog (ho-08.57)', () => {
+  const real = createIndexer(JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 'utf8')));
+
+  it('each door leads with the feature Keisaku sends', () => {
+    expect(real.doors().map((d) => real.leadFeature(d.id)?.id)).toEqual([
+      'palana', 'shodo', 'ho-system', 'constructive-interference', 'blueprint-for-creativity',
+    ]);
+  });
+
+  it('search finds by name without its accents, by tag and by tech stack', () => {
+    expect(real.search('shodo').map((w) => w.id)).toContain('shodo');
+    expect(real.search('sqlite vec').map((w) => w.id)).toContain('shodo');
+    expect(real.search('palana').map((w) => w.id)).toContain('palana');
+  });
+});

@@ -35,7 +35,7 @@ import {
   ARCHIPELAGO,
   CAPITAL,
 } from './cartographer.js';
-import { chipVocabulary, escapeHtml } from './grid.js';
+import { chipVocabulary, escapeHtml } from './filters.js';
 import { buildEmergenceTimeline, emergencePlan } from './emergence.js';
 import { playOpening } from './opening-player.js';
 import { computeRoadRoutes, computeTrailRoutes } from './feature-map.js';

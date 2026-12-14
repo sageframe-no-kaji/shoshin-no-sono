@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { createIndexer, loadWorks, doorOrder } from '../src/indexer.js';
+import { createIndexer, loadWorks, doorOrder, foldForSearch } from '../src/indexer.js';
 
 /**
  * Minimal synthetic catalog exercising every normalization rule: a symmetric
@@ -387,5 +387,50 @@ describe('the venue queries (ho-08.2)', () => {
 
   it('venueWorks is empty for a work that is not a venue', () => {
     expect(idx.venueWorks('essay-a')).toEqual([]);
+  });
+});
+
+describe('the column\'s queries (ho-08.57)', () => {
+  /** @type {any} */
+  const catalog = {
+    doors: [{ id: 'd', number: 1, name: 'D', intro: null }, { id: 'e', number: 2, name: 'E', intro: null }],
+    theme_labels: { 'human-ai-collaboration': 'human/AI collaboration' },
+    works: [
+      { id: 'low', name: 'Low', door: 'd', featured: true, importance: 3, media: ['software'], themes: [], tags: [], tech_stack: null, status: 'shipped', relationships: [] },
+      { id: 'high', name: 'Hōzō', door: 'd', featured: true, importance: 8, media: ['software'], themes: ['human-ai-collaboration'], tags: ['zfs-snapshots'], tech_stack: 'Python (fastapi)', status: 'shipped', relationships: [] },
+      { id: 'plain', name: 'Pālana', door: 'e', featured: false, importance: 9, media: ['writing'], themes: [], status: 'shipped', relationships: [] },
+    ],
+  };
+  const idx = createIndexer(catalog);
+  const ids = (/** @type {string} */ q) => idx.search(q).map((w) => w.id);
+
+  it('leadFeature is the door\'s featured work with the highest importance, or null', () => {
+    expect(idx.leadFeature('d')?.id).toBe('high');
+    expect(idx.leadFeature('e')).toBeNull();
+    expect(idx.leadFeature('nowhere')).toBeNull();
+  });
+
+  it('search folds accents and case, and reads joiners as spaces', () => {
+    expect(foldForSearch('  Hōzō/ZFS-snap_shot  ')).toBe('hozo zfs snap shot');
+    expect(ids('PALANA')).toEqual(['plain']);
+    expect(ids('hozo')).toEqual(['high']);
+  });
+
+  it('search reads the name, tags, tech stack and themes by id and label', () => {
+    expect(ids('zfs snapshots')).toEqual(['high']);
+    expect(ids('fastapi')).toEqual(['high']);
+    expect(ids('human/AI')).toEqual(['high']);
+    expect(ids('human-ai-collaboration')).toEqual(['high']);
+  });
+
+  it('search needs every word, takes a word\'s start, and does not read media', () => {
+    expect(ids('hoz pyth')).toEqual(['high']);
+    expect(ids('hozo palana')).toEqual([]);
+    expect(ids('writing')).toEqual([]);
+  });
+
+  it('a blank search matches every work, in catalog order', () => {
+    expect(ids('')).toEqual(['low', 'high', 'plain']);
+    expect(ids('   ')).toEqual(['low', 'high', 'plain']);
   });
 });

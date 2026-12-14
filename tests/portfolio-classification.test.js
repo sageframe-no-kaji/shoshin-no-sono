@@ -4,7 +4,8 @@ import { buildWorksNext } from '../scripts/build-works-next.mjs';
 import { validateWorks } from '../scripts/validate-works.mjs';
 import { createIndexer } from '../src/indexer.js';
 import { parseState, serializeState } from '../src/gate.js';
-import { filterWorks, renderCatalog } from '../src/grid.js';
+import { filterWorks, filtersHtml } from '../src/filters.js';
+import { columnHtml } from '../src/column.js';
 import { sampled } from '../src/cartographer.js';
 
 const read = (/** @type {string} */ path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
@@ -168,16 +169,14 @@ describe('classified browse and shared URLs', () => {
     expect(ids('')).toContain('catalog');
     expect(sampled(/** @type {import('../src/indexer.js').Work} */ (idx.getWork('tool')))).toBe(false);
   });
-  it('renders exact producer labels, counts, selected legacy controls and both companion routes', () => {
-    const html = renderCatalog(idx, parseState(''));
-    for (const label of ['human/AI collaboration', 'Production / Published (1)', 'Seed (0)', 'In development (2)']) {
-      expect(html).toContain(label);
-    }
-    expect(html).toContain('https://example.org/site');
-    expect(html).toContain('https://example.org/family');
-    expect(html).not.toContain('data-work="retired"');
-    const legacy = renderCatalog(idx, parseState('?media=software&status=archived'));
-    expect(legacy).toContain('aria-label="Catalog status"');
-    expect(legacy).toContain('aria-label="Media"');
+  it('renders exact producer labels in the chips, and lists only what the filter passes', () => {
+    const counts = { shown: 1, listed: 1, onMap: 0, narrowed: false };
+    const html = filtersHtml(idx, parseState(''), counts);
+    for (const label of ['human/AI collaboration', 'application', 'utility']) expect(html).toContain(`>${label}</button>`);
+    const column = columnHtml(idx, parseState(''), { fold: false, q: '' });
+    expect(column).toContain('data-work="tool"');
+    expect(column).not.toContain('data-work="retired"');
+    expect(column).not.toContain('data-work="archived"');
+    expect(columnHtml(idx, parseState('?status=archived', true), { fold: false, q: '' })).toContain('data-work="archived"');
   });
 });
