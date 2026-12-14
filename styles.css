@@ -412,12 +412,45 @@ a:hover {
   font-style: normal;
 }
 
-/* ── The column (Decision 4) ──────────────────────────────────────────── */
-.column {
+/* ── The turn (ho-08.58 Decision 1): the column and the work's card are the
+   two faces of one sheet. Selecting a work turns it over about its vertical
+   axis; the way back turns it again. The column's face keeps its fold, its
+   search and its scroll while it is turned away. ─────────────────────── */
+.turn {
   flex: 0 0 29rem;
   min-width: 0;
-  padding: 0.75rem 1.375rem 0.875rem;
+  display: flex;
+  perspective: 1800px;
+}
+
+.turn-inner {
+  position: relative;
+  flex: 1 1 auto;
+  transform-style: preserve-3d;
+  transition: transform 650ms cubic-bezier(0.3, 0.1, 0.2, 1);
+}
+
+.turn-inner[data-turned] {
+  transform: rotateY(180deg);
+}
+
+.face {
+  position: absolute;
+  inset: 0;
   overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .turn-inner {
+    transition: none;
+  }
+}
+
+/* ── The column (Decision 4) ──────────────────────────────────────────── */
+.column {
+  padding: 0.75rem 1.375rem 0.875rem;
 }
 
 .column-loading {
@@ -488,6 +521,28 @@ a:hover {
   margin-left: auto;
   font-size: 0.875rem;
   white-space: nowrap;
+}
+
+/* A work's name opens its card (ho-08.58): a button set as the name, with
+   the quiet underline of the board's names. */
+.road-name,
+.row-name {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: #c9c3b8;
+  text-underline-offset: 6px;
+  text-decoration-thickness: 1px;
+}
+
+.road-name:hover,
+.row-name:hover {
+  text-decoration-color: var(--link);
 }
 
 .road-name {
@@ -616,6 +671,203 @@ a:hover {
   color: var(--faded);
 }
 
+/* ── The work's card (ho-08.58 Decision 2), as on the board Card-Shodo ── */
+.card {
+  transform: rotateY(180deg);
+  display: flex;
+  flex-direction: column;
+  padding: 0.75rem 1.375rem 1rem;
+}
+
+.card-bar {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+}
+
+.card-bar .link {
+  padding: 0.5rem 0;
+  font-size: 0.875rem;
+}
+
+.card-back {
+  text-decoration: none;
+}
+
+.card-zoom,
+.card-shown {
+  margin-left: auto;
+}
+
+.card-shown {
+  font-size: 0.875rem;
+  font-style: italic;
+  color: var(--faded);
+}
+
+.card-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  margin-right: -0.875rem;
+  padding-right: 0.875rem;
+}
+
+.card-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.875rem;
+  padding-top: 0.375rem;
+}
+
+.card-name {
+  margin: 0;
+  font-size: 2.375rem;
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+.card-name:focus {
+  outline: none;
+}
+
+.card-name:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 3px;
+}
+
+.card-native {
+  font-family: 'Noto Serif JP', 'Hiragino Mincho ProN', serif;
+  font-weight: 500;
+  font-size: 1.5rem;
+  color: var(--ink-soft);
+}
+
+.card-gloss {
+  font-size: 0.875rem;
+  font-style: italic;
+  color: var(--faded);
+}
+
+.card-hero {
+  margin-top: 0.25rem;
+  font-size: 1.1875rem;
+  font-style: italic;
+  line-height: 1.35;
+}
+
+.card-kind {
+  display: flex;
+  align-items: baseline;
+  gap: 0.625rem;
+  padding: 0.75rem 0 0.625rem;
+  border-bottom: 1px solid var(--rule);
+  color: var(--faded);
+}
+
+.card-dot {
+  padding-inline: 0.25rem;
+}
+
+.card-door {
+  margin-left: auto;
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 0.8125rem;
+  font-style: italic;
+  white-space: nowrap;
+}
+
+.card-short,
+.card-long p {
+  margin-top: 0.75rem;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.card-more {
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.card-part-title {
+  margin: 0;
+  padding-top: 0.875rem;
+  font-weight: 400;
+}
+
+.card-link {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.row-name-text {
+  white-space: nowrap;
+}
+
+.card-themes .chips {
+  padding-top: 0.4375rem;
+}
+
+.card-updated {
+  margin-top: auto;
+  padding-top: 0.875rem;
+  font-size: 0.8125rem;
+  font-style: italic;
+  color: var(--faded);
+}
+
+/* ── The zoom (ho-08.58 Decision 3): the ground moves, eased; the furniture
+   stays. The names fade while it moves and are set afresh at its end. ── */
+.map-frame {
+  position: relative;
+}
+
+#plate-terrain {
+  transform-origin: 0 0;
+  transform-box: view-box;
+  transition: transform 500ms cubic-bezier(0.3, 0.1, 0.2, 1);
+}
+
+#plate-names,
+#plate-elevations {
+  transition: opacity 150ms ease;
+}
+
+.zoom-bar {
+  position: absolute;
+  left: 0.75rem;
+  top: 0.625rem;
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.1875rem 0.625rem 0.25rem;
+  background: rgb(253 252 249 / 0.92);
+  border: 1px solid rgb(96 84 66 / 0.3);
+  border-radius: 3px;
+  font-size: 0.875rem;
+}
+
+.zoom-note {
+  font-style: italic;
+  color: var(--faded);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #plate-terrain,
+  #plate-names,
+  #plate-elevations {
+    transition: none;
+  }
+}
+
 /* ── Below about 1100 px the page stacks the map above the column; it is
    not otherwise designed here (the 1024 and phone compositions are later). */
 @media (max-width: 1099px) {
@@ -636,7 +888,7 @@ a:hover {
     width: 100%;
   }
 
-  .column {
+  .turn {
     flex: none;
     height: 85vh;
   }

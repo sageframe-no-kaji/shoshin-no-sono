@@ -16,7 +16,6 @@ import { escapeHtml, filterWorks } from './filters.js';
 /** @typedef {import('./gate.js').ColumnView} ColumnView */
 /** @typedef {ReturnType<typeof import('./indexer.js').createIndexer>} Indexer */
 /** @typedef {import('./indexer.js').Work} Work */
-/** @typedef {import('./indexer.js').Deployment} Deployment */
 
 /** The column's heading, ruled 12 December 2026. */
 export const HEADING = 'Five Roads In';
@@ -44,11 +43,12 @@ export function indexOrder(indexer, doorId) {
 }
 
 /**
- * A work's main destination: its first deployment with a link — the catalog's
- * primary call to action since the schema (`deployment[0].url`).
- * @param {Work} work @returns {Deployment | null}
+ * A work's name as a button that opens its card (ho-08.58 Decision 1). The
+ * page turns the column over to the card named by `data-open`.
+ * @param {Work} work @param {string} cls
  */
-export const mainDestination = (work) => work.deployment.find((d) => d.url) ?? null;
+export const openHtml = (work, cls) =>
+  `<button type="button" class="${cls}" data-open="${escapeHtml(work.id)}">${escapeHtml(work.name)}</button>`;
 
 /** A work's line under its name: the hero line, else its short description. @param {Work} work */
 export const heroLine = (work) => work.hero ?? work.short_description;
@@ -79,8 +79,8 @@ const jumpHtml = (door, text, cls) =>
 
 /**
  * Five Roads In: one road per door, in the doors' order. A road shows the
- * door's name and "See all", then its leading feature's name with its main
- * destination, then the feature's hero line. A door with no feature shows its
+ * door's name and "See all", then its leading feature's name, a button that
+ * opens its card, with its main link, then the feature's hero line. A door with no feature shows its
  * name and "See all" alone.
  * @param {Indexer} indexer @returns {string}
  */
@@ -91,10 +91,10 @@ export function roadsHtml(indexer) {
       const lead = indexer.leadFeature(door.id);
       const head = `<div class="road-head"><span class="smallcaps">${escapeHtml(door.name)}</span>${jumpHtml(door, 'See all', 'link see-all')}</div>`;
       if (!lead) return `<section class="road" data-door="${escapeHtml(door.id)}">${head}</section>`;
-      const dest = mainDestination(lead);
+      const dest = indexer.mainLink(lead.id);
       const link = dest ? `<a class="road-dest" href="${escapeHtml(dest.url)}">${escapeHtml(dest.label)}</a>` : '';
       return `<section class="road" data-door="${escapeHtml(door.id)}" data-work="${escapeHtml(lead.id)}">${head}
-<div class="road-work"><span class="road-name">${escapeHtml(lead.name)}</span>${link}</div>
+<div class="road-work">${openHtml(lead, 'road-name')}${link}</div>
 <p class="road-hero">${escapeHtml(heroLine(lead))}</p></section>`;
     })
     .join('');
@@ -118,13 +118,13 @@ export function searchHtml(q) {
 }
 
 /**
- * One index row: the name, "door feature" for a feature, a dotted leader and
- * the work's types.
+ * One index row: the name, a button that opens the work's card; "door
+ * feature" for a feature; a dotted leader and the work's types.
  * @param {Indexer} indexer @param {Work} work @returns {string}
  */
 function rowHtml(indexer, work) {
   const note = work.featured ? '<span class="row-note">door feature</span>' : '';
-  return `<li class="row" data-work="${escapeHtml(work.id)}"><span class="row-name">${escapeHtml(work.name)}</span>${note}<span class="leader" aria-hidden="true"></span><span class="row-type">${escapeHtml(typeText(indexer, work))}</span></li>`;
+  return `<li class="row" data-work="${escapeHtml(work.id)}">${openHtml(work, 'row-name')}${note}<span class="leader" aria-hidden="true"></span><span class="row-type">${escapeHtml(typeText(indexer, work))}</span></li>`;
 }
 
 /**

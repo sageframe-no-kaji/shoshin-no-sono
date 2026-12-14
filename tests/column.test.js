@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createIndexer } from '../src/indexer.js';
 import { escapeHtml } from '../src/filters.js';
 import {
-  HEADING, shownIds, indexOrder, mainDestination, heroLine, typeText,
+  HEADING, shownIds, indexOrder, openHtml, heroLine, typeText,
   columnHeadHtml, roadsHtml, doorLineHtml, searchHtml, indexHtml, columnHtml,
 } from '../src/column.js';
 
@@ -42,7 +42,7 @@ describe('Five Roads In', () => {
     const html = roadsHtml(idx);
     const shodo = html.slice(html.indexOf('data-door="human-ai-collaboration"'), html.indexOf('data-door="method"'));
     expect(shodo).toContain('<span class="smallcaps">Human/AI Collaboration</span>');
-    expect(shodo).toContain('<span class="road-name">Shodō</span>');
+    expect(shodo).toContain('<button type="button" class="road-name" data-open="shodo">Shodō</button>');
     expect(shodo).toContain('<a class="road-dest" href="https://github.com/sageframe-no-kaji/shodo">GitHub repo</a>');
     expect(shodo).toContain('<p class="road-hero">A map to the library of your AI universe.</p>');
   });
@@ -107,7 +107,7 @@ describe('the index', () => {
 
   it('a row is a name, "door feature" for a feature, a dotted leader and its types', () => {
     const html = indexHtml(idx, shownIds(idx, EMPTY, ''));
-    expect(html).toContain('<li class="row" data-work="palana"><span class="row-name">Pālana</span><span class="row-note">door feature</span><span class="leader" aria-hidden="true"></span><span class="row-type">application</span></li>');
+    expect(html).toContain('<li class="row" data-work="palana"><button type="button" class="row-name" data-open="palana">Pālana</button><span class="row-note">door feature</span><span class="leader" aria-hidden="true"></span><span class="row-type">application</span></li>');
     const qc = /** @type {import('../src/indexer.js').Work} */ (idx.getWork('audiobook-qc'));
     expect(html).toContain(`<span class="row-type">${typeText(idx, qc)}</span>`);
     expect(typeText(idx, qc)).toMatch(/, /);
@@ -145,10 +145,23 @@ describe('the index', () => {
   });
 });
 
-describe('main destination', () => {
-  it('is the first deployment with a link', () => {
-    expect(mainDestination(/** @type {any} */ ({ deployment: [{ label: 'x', url: null }, { label: 'y', url: 'https://y' }] }))?.label).toBe('y');
-    expect(mainDestination(/** @type {any} */ ({ deployment: [] }))).toBeNull();
+describe('a name opens its card (ho-08.58)', () => {
+  it('is a button naming the work it opens, its name escaped', () => {
+    expect(openHtml(/** @type {any} */ ({ id: 'a"b', name: 'A & B' }), 'row-name')).toBe(
+      '<button type="button" class="row-name" data-open="a&quot;b">A &amp; B</button>',
+    );
+  });
+
+  it('every road and every index row carries one', () => {
+    const html = columnHtml(idx, EMPTY, OPEN);
+    const opens = [...html.matchAll(/data-open="([^"]+)"/g)].map((m) => m[1]);
+    const rows = rowIds(html);
+    expect(rows.length).toBeGreaterThan(0);
+    for (const id of rows) expect(opens).toContain(id);
+    for (const door of idx.doors()) {
+      const lead = idx.leadFeature(door.id);
+      if (lead) expect(roadsHtml(idx)).toContain(`data-open="${lead.id}"`);
+    }
   });
 });
 

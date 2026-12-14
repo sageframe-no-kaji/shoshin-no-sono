@@ -19,7 +19,10 @@
  *
  * The view channel (ho-08.57) is a third, beside the filters and the seed: the
  * column's fold (`?fold=1`) and the search typed in it (`?q=…`). Like the seed
- * it stays out of FilterState, and every write preserves it.
+ * it stays out of FilterState, and every write preserves it. Ho-08.58 adds the
+ * selected work to it (`?work=<id>`, the card the column shows) and the zoom
+ * (`?zoom`, the map drawn at the work). The Gate holds them as written: which
+ * ids the catalog holds is the page's to judge, not the URL's.
  */
 
 /** @typedef {{ themes: string[], media: string[], status: string[], types?: string[], buckets?: string[] }} FilterState */
@@ -152,25 +155,37 @@ function isTruthy(/** @type {string | null} */ v) {
 
 /**
  * The column's view (ho-08.57 Decision 4): whether Five Roads In is folded,
- * and the search typed beneath it.
- * @typedef {{ fold: boolean, q: string }} ColumnView
+ * and the search typed beneath it; and (ho-08.58 Decision 4) the work whose
+ * card the column shows, and whether the map is zoomed to it. `work` and
+ * `zoom` may be left out where a caller has no card to speak of; left out
+ * they read as no card and no zoom.
+ * @typedef {{ fold: boolean, q: string, work?: string | null, zoom?: boolean }} ColumnView
  */
 
 /**
- * Parse the column's view. `fold` is presence-truthy, as the layer flags are;
- * `q` is the search as typed, trimmed of nothing but the URL's encoding.
+ * Parse the column's view. `fold` and `zoom` are presence-truthy, as the
+ * layer flags are, so `?work=shodo&zoom` zooms; `q` is the search as typed,
+ * trimmed of nothing but the URL's encoding; `work` is the id as written, or
+ * null when the URL names none.
  * @param {string} search
- * @returns {ColumnView}
+ * @returns {{ fold: boolean, q: string, work: string | null, zoom: boolean }}
  */
 export function parseView(search) {
   const params = new URLSearchParams(search);
-  return { fold: params.has('fold') && isTruthy(params.get('fold')), q: params.get('q') ?? '' };
+  const work = params.get('work')?.trim() || null;
+  return {
+    fold: params.has('fold') && isTruthy(params.get('fold')),
+    q: params.get('q') ?? '',
+    work,
+    zoom: params.has('zoom') && isTruthy(params.get('zoom')),
+  };
 }
 
 /**
  * The view's URL parts: `q` while a search is typed (a search of blanks is
- * none), and `fold=1` while folded. The open column with no search emits
- * nothing, so the arrival door stays clean.
+ * none), `fold=1` while folded, `work=<id>` while a card is open and a bare
+ * `zoom` while the map is zoomed. The open column with no search and no card
+ * emits nothing, so the arrival door stays clean.
  * @param {ColumnView} view
  * @returns {string[]}
  */
@@ -179,6 +194,8 @@ export function serializeView(view) {
   const parts = [];
   if (view.q.trim() !== '') parts.push(`q=${encodeURIComponent(view.q)}`);
   if (view.fold) parts.push('fold=1');
+  if (view.work) parts.push(`work=${encodeURIComponent(view.work)}`);
+  if (view.zoom) parts.push('zoom');
   return parts;
 }
 
@@ -242,7 +259,11 @@ export function createGate(win, portfolio = false) {
     return parseLayers(win.location.search);
   }
 
-  /** The column's fold and search (ho-08.57). @returns {ColumnView} */
+  /**
+   * The column's fold and search (ho-08.57), and its card and the map's zoom
+   * (ho-08.58).
+   * @returns {{ fold: boolean, q: string, work: string | null, zoom: boolean }}
+   */
   function currentView() {
     return parseView(win.location.search);
   }
@@ -278,7 +299,8 @@ export function createGate(win, portfolio = false) {
 
   /**
    * Merge a partial view and write the URL; filters, seed and layers are
-   * preserved. A fold is a step in history; a search as it is typed passes
+   * preserved. A fold, a card and a zoom are each a step in history, so back
+   * and forward step through cards; a search as it is typed passes
    * `{ replace: true }`, so back does not walk it a letter at a time.
    * @param {Partial<ColumnView>} partial
    * @param {{ replace?: boolean }} [opts]

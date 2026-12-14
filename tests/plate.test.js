@@ -33,7 +33,13 @@ import {
   terrainSvg,
   featuresSvg,
   placeNamesSvg,
+  namesLayerSvg,
+  elevationsLayerSvg,
+  typeScaledDials,
+  ZOOMED_GLOW_ID,
 } from '../src/plate.js';
+import { furnitureReserves } from '../src/landed.js';
+import { elevationLabelsSvg } from '../src/label-map.js';
 
 // Each plate is a full field and settlement pass: seconds alone, longer
 // under the hook's coverage run with every other file in parallel.
@@ -52,16 +58,28 @@ const SEAM = '</g><g id="plate-furniture">';
 /** sha256 hex. @param {string} s */
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 
+const NAMES = '<g id="plate-names">';
+const ELEVATIONS = /<g id="plate-elevations">([^<]*(?:<text[^>]*>[^<]*<\/text>)*)<\/g>/;
+
 /**
- * Strip exactly what the plate adds: the two wrapping groups and the
- * `data-work` attributes.
+ * Strip exactly what the plate adds: the two wrapping groups, the two inner
+ * groups ho-08.58 names in the ground — the elevations, which hold only
+ * `<text>`, and the names, which close the ground — and the `data-work`
+ * attributes.
  * @param {string} svg
  */
 const strip = (svg) => {
   expect(svg.startsWith(OPEN)).toBe(true);
   expect(svg.endsWith('</g>')).toBe(true);
   expect(svg.split(SEAM)).toHaveLength(2);
-  return svg.slice(OPEN.length, -'</g>'.length).replace(SEAM, '').replace(/ data-work="[^"]*"/g, '');
+  expect(svg.split(NAMES)).toHaveLength(2);
+  expect(svg).toContain(`</g>${SEAM}`);
+  return svg
+    .slice(OPEN.length, -'</g>'.length)
+    .replace(`</g>${SEAM}`, '')
+    .replace(NAMES, '')
+    .replace(ELEVATIONS, '$1')
+    .replace(/ data-work="[^"]*"/g, '');
 };
 
 /** The work ids a plate's markup tags. @param {string} svg */
@@ -263,5 +281,89 @@ describe('purity', () => {
     expect(typeof globalThis.window).toBe('undefined');
     expect(typeof globalThis.document).toBe('undefined');
     expect(plate42.svg.length).toBeGreaterThan(0);
+  });
+});
+
+describe('the name layer at a type scale (ho-08.58)', () => {
+  const t = LANDED_TUNERS;
+  const { field, towns } = plate42;
+  /** The contents of a named group in the plate. @param {string} id */
+  const inner = (id) => {
+    const open = `<g id="${id}">`;
+    const at = plate42.svg.indexOf(open);
+    expect(at).toBeGreaterThan(-1);
+    return plate42.svg.slice(at + open.length);
+  };
+
+  it('names the elevations and the names inside the ground, the names closing it', () => {
+    expect(plate42.svg.match(/id="plate-names"/g)).toHaveLength(1);
+    expect(plate42.svg.match(/id="plate-elevations"/g)).toHaveLength(1);
+    expect(plate42.svg).toContain(`<g id="plate-names">${plate42.names()}</g></g><g id="plate-furniture">`);
+    expect(plate42.svg).toContain(`<g id="plate-elevations">${plate42.elevations()}</g>`);
+    expect(inner('plate-elevations').startsWith(elevationLabelsSvg(field.heightfield, { elevationScale: t.elevationScale }))).toBe(true);
+  });
+
+  it('at 1, the names are exactly the plate’s: the lake, the ranges, the places', () => {
+    expect(plate42.names(1)).toBe(namesLayerSvg(indexer, field, towns, t, LANDED_LAYERS));
+    expect(plate42.names()).toBe(
+      lakeNameLayerSvg(field, t) + rangeNamesSvg(indexer, field, t, LANDED_LAYERS) + placeNamesSvg(indexer, field, towns, t, LANDED_LAYERS, { works: true }),
+    );
+    expect(typeScaledDials(t, 1)).toBe(t);
+  });
+
+  it('at a half, every name is set at half its size, with its own glow at half the dilation', () => {
+    const half = plate42.names(0.5);
+    expect(half.startsWith(`<defs><filter id="${ZOOMED_GLOW_ID}"`)).toBe(true);
+    expect(half).not.toContain('url(#lblglow)');
+    expect(half).toContain(`url(#${ZOOMED_GLOW_ID})`);
+    const ts = typeScaledDials(t, 0.5);
+    expect(ts.peakLabelScale).toBe(t.peakLabelScale / 2);
+    expect(ts.townLabelScale).toBe(t.townLabelScale / 2);
+    expect(ts.rangeNameScale).toBe(t.rangeNameScale / 2);
+    expect(ts.lakeName).toBe(t.lakeName / 2);
+    expect(ts.labelGlow).toBe(t.labelGlow / 2);
+    expect(ts.elevationScale).toBe(t.elevationScale / 2);
+    expect(ts.interval).toBe(t.interval);
+    // A work's label: the same text, at half the size.
+    const size = (/** @type {string} */ svg, /** @type {string} */ id) => {
+      const m = new RegExp(`<text data-work="${id}"[^>]*font-size="([0-9.]+)"`).exec(svg);
+      return m ? Number(m[1]) : null;
+    };
+    const shodo = size(plate42.names(), 'shodo');
+    expect(shodo).toBeTruthy();
+    expect(size(half, 'shodo')).toBeCloseTo(/** @type {number} */ (shodo) / 2, 0);
+  });
+
+  it('at a half, the collision pass finds room for at least the names it had', () => {
+    const count = (/** @type {string} */ svg) => new Set([...svg.matchAll(/data-work="([^"]*)"/g)].map((m) => m[1])).size;
+    expect(count(plate42.names(0.5))).toBeGreaterThanOrEqual(count(plate42.names()));
+  });
+
+  it('keeps names out of the reserves it is given', () => {
+    const peak = field.peaks.find((p) => plate42.names().includes(`<text data-work="${p.id}"`));
+    expect(peak).toBeTruthy();
+    if (!peak) return;
+    const over = [{ x: peak.x - 200, y: peak.y - 200, w: 400, h: 400 }];
+    const kept = plate42.names(0.5, over);
+    expect(kept).not.toContain(`<text data-work="${peak.id}"`);
+    expect(plate42.names(0.5, furnitureReserves(t))).toBe(plate42.names(0.5));
+  });
+
+  it('the elevations at a half are the numerals at half size; none without the iso layer', () => {
+    expect(plate42.elevations(0.5)).toBe(elevationLabelsSvg(field.heightfield, { elevationScale: t.elevationScale / 2 }));
+    expect(elevationsLayerSvg(field.heightfield, t, { iso: false, hachure: true })).toBe('');
+  });
+
+  it('the iso plate brings no glow filter at a half, and its names halo by stroke', () => {
+    const iso = namesLayerSvg(indexer, field, towns, t, { iso: true, hachure: false }, { typeScale: 0.5 });
+    expect(iso).not.toContain('<filter');
+    expect(iso).toContain('paint-order="stroke"');
+  });
+
+  it('the reserves are the furniture boxes, as copies', () => {
+    const r = plate42.reserves();
+    expect(r).toEqual(furnitureReserves(t).map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h })));
+    r[0].x = -1;
+    expect(plate42.reserves()[0].x).not.toBe(-1);
   });
 });

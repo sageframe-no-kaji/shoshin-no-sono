@@ -41,13 +41,22 @@
               role="img"
               aria-label="The whole territory of the Sageframe body of work, drawn as a contour and hachure map"
             ></svg>
+            <div class="zoom-bar" id="zoom-bar" hidden>
+              <button type="button" class="link" data-action="whole">← Whole map</button>
+              <span class="zoom-note" id="zoom-note"></span>
+            </div>
           </div>
         </div>
         <div class="filters" id="filters"></div>
       </section>
-      <section class="sheet column" id="column" aria-label="Five Roads In and the index">
-        <p class="column-loading">Loading the garden…</p>
-      </section>
+      <div class="turn">
+        <div class="turn-inner" id="turn">
+          <section class="sheet face column" id="column" aria-label="Five Roads In and the index">
+            <p class="column-loading">Loading the garden…</p>
+          </section>
+          <section class="sheet face card" id="card" aria-label="A work" inert></section>
+        </div>
+      </div>
     </main>
     <script type="module" src="./src/main.js"></script>
   </body>

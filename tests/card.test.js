@@ -1,0 +1,171 @@
+/**
+ * The work card (ho-08.58 Decision 2): what it shows, in order, and nothing
+ * the catalog does not hold.
+ */
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { createIndexer } from '../src/indexer.js';
+import {
+  CARD_HEADING, BACK_LABEL, ZOOM_LABEL, longDate, destination, statusText, cardBarHtml, titleHtml, kindHtml,
+  descriptionHtml, linksHtml, rangeHtml, relatedHtml, themesHtml, cardHtml,
+} from '../src/card.js';
+
+const idx = createIndexer(JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 'utf8')));
+const EMPTY = { themes: [], media: [], status: [] };
+/** @param {string} id */
+const get = (id) => {
+  const w = idx.getWork(id);
+  if (!w) throw new Error(`no work ${id}`);
+  return w;
+};
+const OPTS = { onMap: true, zoomed: false, state: EMPTY };
+
+describe('dates, destinations and status', () => {
+  it('reads a catalog date in words', () => {
+    expect(longDate('2026-12-11')).toBe('11 December 2026');
+    expect(longDate('2026-01-02')).toBe('2 January 2026');
+    expect(longDate('2026-13-02')).toBe('2026-13-02');
+    expect(longDate('sometime')).toBe('sometime');
+  });
+
+  it('shows a GitHub link by its repository and any other by host and path', () => {
+    expect(destination('https://github.com/sageframe-no-kaji/shodo')).toBe('sageframe-no-kaji/shodo');
+    expect(destination('https://github.com/')).toBe('github.com');
+    expect(destination('https://shodo.sageframe.net')).toBe('shodo.sageframe.net');
+    expect(destination('https://www.atmarcus.net/ho/')).toBe('atmarcus.net/ho');
+    expect(destination('not a url')).toBe('not a url');
+  });
+
+  it("reads the status bucket's label, else the raw status", () => {
+    expect(statusText(idx, get('shodo'))).toBe('In development');
+    expect(statusText(idx, /** @type {any} */ ({ status: 'near-publication' }))).toBe('near publication');
+    expect(statusText(createIndexer(/** @type {any} */ ({ works: [], doors: [] })), /** @type {any} */ ({ status: 'live', status_bucket: 'seed' }))).toBe('live');
+  });
+});
+
+describe("Shodō's card, as on the board", () => {
+  const html = cardHtml(idx, get('shodo'), OPTS);
+
+  it('reads in the order Decision 2 gives', () => {
+    const marks = [
+      BACK_LABEL, ZOOM_LABEL, `id="${CARD_HEADING}"`, '書道', 'The Way of Writing', 'A map to the library of your AI universe.',
+      'Instrument'.toLowerCase(), 'In development', 'Human/AI Collaboration', 'A search-and-visualization engine', '>More<',
+      'Where it goes', 'GitHub repo', 'sageframe-no-kaji/shodo', 'Live demo', 'shodo.sageframe.net',
+      'Related', 'Sutra', 'paired with', 'Thinking Outside the Skull', 'the essay that argues for it',
+      'Themes', 'continuity', 'knowledge', 'Updated 12 December 2026',
+    ];
+    let at = -1;
+    for (const m of marks) {
+      const next = html.indexOf(m, at + 1);
+      expect(next, m).toBeGreaterThan(at);
+      at = next;
+    }
+  });
+
+  it('has no "Part of": Shodō has no range', () => {
+    expect(html).not.toContain('Part of');
+  });
+
+  it('opens its related works as cards', () => {
+    expect(html).toContain('<button type="button" class="row-name" data-open="sutra">Sutra</button>');
+    expect(html).toContain('data-open="thinking-outside-the-skull"');
+  });
+
+  it('holds the long description, hidden, behind "More"', () => {
+    expect(html).toContain('aria-controls="card-long">More</button>');
+    expect(html).toContain('<div class="card-long" id="card-long" hidden><p>Borges');
+  });
+
+  it('presses the theme chips the filters press', () => {
+    const on = cardHtml(idx, get('shodo'), { ...OPTS, state: { ...EMPTY, themes: ['knowledge'] } });
+    expect(on).toContain('aria-pressed="true" data-category="themes" data-value="knowledge"');
+    expect(on).toContain('aria-pressed="false" data-category="themes" data-value="continuity"');
+  });
+});
+
+describe('the bar', () => {
+  it('offers the zoom for a work on the map, notes it while zoomed, and has none off the map', () => {
+    expect(cardBarHtml({ onMap: true, zoomed: false })).toContain(`data-action="zoom">${ZOOM_LABEL}</button>`);
+    expect(cardBarHtml({ onMap: true, zoomed: true })).toContain('Shown on the map at 2×');
+    expect(cardBarHtml({ onMap: true, zoomed: true })).not.toContain('data-action="zoom"');
+    const off = cardBarHtml({ onMap: false, zoomed: false });
+    expect(off).not.toContain('zoom');
+    expect(off).toContain(`data-action="close">${BACK_LABEL}</button>`);
+  });
+});
+
+describe('a part the catalog holds nothing for is left out', () => {
+  /** @type {any} */
+  const bare = {
+    id: 'bare', name: 'Bare <b>', native_script: null, native_translation: null, hero: null, door: 'nowhere', themes: [],
+    status: 'seed', deployment: [{ label: 'x', url: null }], relationships: [], short_description: '', substantive_description: [' '],
+    media: ['software'], last_updated: '2026-12-01',
+  };
+  const small = createIndexer(/** @type {any} */ ({ works: [bare], doors: [] }));
+
+  it('no Japanese name, hero, door, description, links, range, relations or themes', () => {
+    const html = cardHtml(small, bare, { onMap: false, zoomed: false, state: EMPTY });
+    expect(titleHtml(bare)).toBe(`<div class="card-title"><h2 class="card-name" id="${CARD_HEADING}" tabindex="-1">Bare &lt;b&gt;</h2></div>`);
+    expect(html).not.toContain('card-hero');
+    expect(html).not.toContain('card-door');
+    expect(descriptionHtml(bare)).toBe('');
+    expect(linksHtml(small, bare)).toBe('');
+    expect(rangeHtml(small, bare)).toBe('');
+    expect(relatedHtml(small, bare)).toBe('');
+    expect(themesHtml(small, bare, EMPTY)).toBe('');
+    expect(kindHtml(small, bare)).toBe('<div class="card-kind smallcaps"><span class="card-kind-text">software<span class="card-dot" aria-hidden="true"> · </span>seed</span></div>');
+    expect(html).toContain('Updated 1 December 2026');
+  });
+
+  it('a long description with no short one still has its "More"', () => {
+    const html = descriptionHtml({ ...bare, substantive_description: ['Long.'] });
+    expect(html).toBe('<p class="card-short"> <button type="button" class="link card-more" data-action="more" aria-expanded="false" aria-controls="card-long">More</button></p><div class="card-long" id="card-long" hidden><p>Long.</p></div>');
+  });
+
+  it('a theme with no label in the catalog is shown by its id', () => {
+    expect(themesHtml(small, { ...bare, themes: ['craft'] }, { ...EMPTY, themes: ['craft'] })).toContain('aria-pressed="true" data-category="themes" data-value="craft">craft</button>');
+  });
+
+  it('a short description with no long one has no "More"', () => {
+    expect(descriptionHtml({ ...bare, short_description: 'Short.', substantive_description: undefined })).toBe('<p class="card-short">Short.</p>');
+  });
+
+  it('a work with no outside link shows no "Where it goes"', () => {
+    for (const w of idx.works()) {
+      const html = cardHtml(idx, w, OPTS);
+      expect(html.includes('Where it goes'), w.id).toBe(idx.links(w.id).length > 0);
+    }
+  });
+});
+
+describe('Part of', () => {
+  it("a Sageframe tool's card names its range and turns to Sageframe's card", () => {
+    const html = rangeHtml(idx, get('keisaku'));
+    expect(html).toContain('Part of');
+    expect(html).toContain('<button type="button" class="row-name" data-open="sageframe">Sageframe</button>');
+    expect(html).toContain('<span class="row-type">range</span>');
+  });
+
+  it('a range named otherwise than its summit names the summit too', () => {
+    const html = rangeHtml(idx, get('hitoiki'));
+    expect(html).toContain('data-open="palana">Kṣetra-Ops</button>');
+    expect(html).toContain('<span class="row-type">range around Pālana</span>');
+  });
+
+  it("the summit's own card names the range and says it is its summit", () => {
+    const html = rangeHtml(idx, get('sageframe'));
+    expect(html).toContain('<span class="row-name-text">Sageframe</span>');
+    expect(html).toContain('this is its summit');
+    expect(html).not.toContain('data-open');
+  });
+});
+
+describe('every card', () => {
+  it('renders for every work in the catalog, its related works all in the catalog', () => {
+    for (const w of idx.works()) {
+      const html = cardHtml(idx, w, OPTS);
+      expect(html).toContain(`id="${CARD_HEADING}"`);
+      for (const m of html.matchAll(/data-open="([^"]+)"/g)) expect(idx.getWork(m[1]), m[1]).toBeTruthy();
+    }
+  });
+});

@@ -156,6 +156,31 @@ export function doorOrder(a, b) {
 }
 
 /**
+ * A relation in plain words (ho-08.58 Decision 2), as a work's card shows it:
+ * what the OTHER work is to the card's work. `out` reads an edge declared from
+ * the card's work to the other; `in` reads one from the other to it. A writing
+ * that argues for a work is "the essay that argues for it", as on the board.
+ * @type {Record<string, { out: string, in: string, inWriting?: string }>}
+ */
+export const RELATION_WORDS = Object.freeze({
+  paired_with: { out: 'paired with', in: 'paired with' },
+  companion_to: { out: 'its companion', in: 'its companion' },
+  argues_for: { out: 'what it argues for', in: 'argues for it', inWriting: 'the essay that argues for it' },
+  documents: { out: 'what it writes about', in: 'writes about it', inWriting: 'an essay about it' },
+  validates: { out: 'what it validates', in: 'validates it' },
+  descends_from: { out: 'what it descends from', in: 'descends from it' },
+  operationalizes: { out: 'what it puts into practice', in: 'puts it into practice' },
+  uses_pedagogy_of: { out: 'whose teaching it uses', in: 'uses its teaching' },
+  succeeded_by: { out: 'its successor', in: 'its predecessor' },
+});
+
+/**
+ * The plain words for an edge type the table does not hold: its name, spaced.
+ * @param {string} type @returns {string}
+ */
+const looseWords = (type) => type.replace(/_/g, ' ');
+
+/**
  * Fold text for search: lower case, accents off (Pālana answers "palana",
  * Hōzō "hozo"), and the joiners of tags and labels (`semantic-search`,
  * `human/AI`) read as spaces.
@@ -461,6 +486,68 @@ export function createIndexer(data) {
         const text = /** @type {string} */ (searchText.get(w.id));
         return words.every((word) => text.includes(word));
       });
+    },
+
+    /**
+     * Where a work goes (ho-08.58 Decision 2): its deployments that carry a
+     * link, in the catalog's order. The first is its main link — the
+     * catalog's primary call to action since the schema (`deployment[0].url`).
+     * Empty for a work with no outside link, or one the catalog does not hold.
+     * @param {string} id @returns {Deployment[]}
+     */
+    links(id) {
+      return (byId.get(id)?.deployment ?? []).filter((d) => d.url).map((d) => ({ ...d }));
+    },
+
+    /**
+     * A work's main link: the first of `links(id)`, or null.
+     * @param {string} id @returns {Deployment | null}
+     */
+    mainLink(id) {
+      return api.links(id)[0] ?? null;
+    },
+
+    /**
+     * The range a work is part of, with the range's summit (ho-08.58 Decision
+     * 2): the family's `peak_id` when it names a member, else the member of
+     * highest importance, the first in catalog order on a tie — the summit the
+     * range is drawn around (src/ranges.js). Null for a rangeless work.
+     * @param {string} id @returns {{ family: Family, summit: Work } | null}
+     */
+    rangeOf(id) {
+      const familyId = byId.get(id)?.family;
+      const family = familyId != null ? familyById.get(familyId) : undefined;
+      if (!family) return null;
+      // The work is a member of its own family, so the members are never none.
+      const members = /** @type {Work[]} */ (familyMembers.get(family.id));
+      const named = members.find((m) => m.id === family.peak_id);
+      const summit = named ?? members.reduce((best, m) => (m.importance > best.importance ? m : best));
+      return { family, summit };
+    },
+
+    /**
+     * The works related to a work, in both directions, each once, with the
+     * relation in plain words (ho-08.58 Decision 2): the edges from it first,
+     * then the edges to it, each in catalog order, as the index normalises
+     * them — a symmetric edge runs both ways, and `succeeds` is read as its
+     * canonical `succeeded_by`. A work reached by two edges keeps the first.
+     * @param {string} id @returns {{ work: Work, relation: string, type: string }[]}
+     */
+    related(id) {
+      /** @type {Map<string, { work: Work, relation: string, type: string }>} */
+      const seen = new Map();
+      /** @param {string} otherId @param {string} type @param {'out' | 'in'} way */
+      const add = (otherId, type, way) => {
+        const work = byId.get(otherId);
+        if (!work || otherId === id || seen.has(otherId)) return;
+        const words = RELATION_WORDS[type];
+        const writing = (work.type ?? []).includes('writing') || work.media.includes('writing');
+        const relation = !words ? looseWords(type) : way === 'in' && writing && words.inWriting ? words.inWriting : words[way];
+        seen.set(otherId, { work, relation, type });
+      };
+      for (const e of outgoing.get(id) ?? []) add(e.target, e.type, 'out');
+      for (const e of incoming.get(id) ?? []) add(e.source, e.type, 'in');
+      return [...seen.values()];
     },
 
     /** @param {string} theme @returns {Work[]} */

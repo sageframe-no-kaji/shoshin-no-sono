@@ -34,10 +34,15 @@ export const LABEL_LINE_HEIGHT = 14;
  * @property {number} labelRed label color dial 0..1.5 (ho-A-6.0)
  * @property {number} labelGlow halo weight — stroke width, or filter dilation when `hachure`
  * @property {boolean} hachure hachure layer on → labels halo via the textured glow filter
+ * @property {string} [glowId] the glow filter's id, default `lblglow`: the
+ *   zoomed name layer (ho-08.58) brings its own filter, dilated to its type
  */
 
 /** @typedef {LabelOpts & { townLabelScale: number, townLabelGap: number }} TownLabelOpts */
 /** @typedef {TownLabelOpts & { peakLabelScale: number, importanceScale: number, obstacles?: {x1:number,y1:number,x2:number,y2:number}[] }} PlaceNameOpts */
+
+/** The glow filter's id, as the resting plate defines it. */
+export const GLOW_ID = 'lblglow';
 
 /**
  * Textured cream glow filter (ho-A-6.0). Dilates the text alpha (feMorphology)
@@ -46,12 +51,13 @@ export const LABEL_LINE_HEIGHT = 14;
  * by-hand rather than geometric. The result composites cream-only outside the
  * text and leaves the original colored letters untouched.
  * @param {number} glow `labelGlow` value — scales dilation + roughness.
+ * @param {string} [id] the filter's id, default `lblglow`
  */
-export const labelGlowFilter = (glow) => {
+export const labelGlowFilter = (glow, id = GLOW_ID) => {
   const radius = Math.max(0.5, 4 * glow);
   const displace = Math.max(0.5, 2 * glow);
   return (
-    `<defs><filter id="lblglow" x="-40%" y="-40%" width="180%" height="180%">` +
+    `<defs><filter id="${id}" x="-40%" y="-40%" width="180%" height="180%">` +
     `<feMorphology in="SourceAlpha" operator="dilate" radius="${radius.toFixed(2)}" result="halo"/>` +
     `<feTurbulence type="fractalNoise" baseFrequency="0.55" numOctaves="2" seed="7" result="noise"/>` +
     `<feDisplacementMap in="halo" in2="noise" scale="${displace.toFixed(2)}" result="rough"/>` +
@@ -116,7 +122,7 @@ export const peakLabel = (x, y, name, native, scale, opts) => {
     return (
       `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" font-family="Spectral, Georgia, serif" ` +
       `font-size="${fs.toFixed(1)}" fill="${primary}" style="letter-spacing:0.16em;" ` +
-      `filter="url(#lblglow)">${(name || '').toUpperCase()}${nat}</text>`
+      `filter="url(#${opts.glowId ?? GLOW_ID})">${(name || '').toUpperCase()}${nat}</text>`
     );
   }
   return (
@@ -188,7 +194,7 @@ export const townLabel = (x, y, name, scale, opts, capital = false) => {
     return (
       `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" font-family="Spectral, Georgia, serif" ` +
       `${face} font-size="${fs.toFixed(1)}" fill="${ink}" ` +
-      `filter="url(#lblglow)">${tspans}</text>` +
+      `filter="url(#${opts.glowId ?? GLOW_ID})">${tspans}</text>` +
       mark
     );
   }
@@ -438,7 +444,7 @@ const bbox = (pts) => {
 /** The cream halo attributes labels use to read over ink. @param {LabelOpts} opts @param {number} w */
 const haloAttrs = (opts, w) =>
   opts.hachure
-    ? ` filter="url(#lblglow)"`
+    ? ` filter="url(#${opts.glowId ?? GLOW_ID})"`
     : ` paint-order="stroke" stroke="${REGISTER.paper}" stroke-width="${w.toFixed(1)}" stroke-linejoin="round"`;
 
 /**

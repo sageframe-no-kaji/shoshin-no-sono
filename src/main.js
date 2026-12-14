@@ -10,15 +10,24 @@
  * The map does not follow the filters in this ho: it is composed once, on the
  * empty state, at the landed dials and layers, so it is the plate the tester
  * draws at the same seed.
+ *
+ * Ho-08.58 adds the card and the zoom: a work's name turns the column over to
+ * its card (src/card.js), and the card can draw the map's ground at the zoom
+ * with the work at the centre (src/zoom.js), the furniture left in place. The
+ * selection rides in the URL through the Gate, so back and forward step
+ * through cards. Neither a card nor a zoom plays the opening again: it is
+ * played once, below, on arrival.
  */
 import { createIndexer, loadWorks } from './indexer.js';
 import { createGate } from './gate.js';
-import { createCartographer } from './cartographer.js';
+import { createCartographer, sampled } from './cartographer.js';
 import { LANDED_TUNERS } from './landed.js';
 import { LANDED_LAYERS } from './plate.js';
 import { playOpening } from './opening-player.js';
 import { filterWorks, filtersHtml, anyChip, onMapCount } from './filters.js';
 import { columnHtml, columnHeadHtml, indexHtml, shownIds } from './column.js';
+import { cardHtml, cardBarHtml, CARD_HEADING } from './card.js';
+import { WHOLE, ZOOM_MS, zoomView, zoomedReserves, viewTransform, typeScaleFor, zoomLabel } from './zoom.js';
 
 const indexer = createIndexer(await loadWorks('./works.json'));
 const gate = createGate(window, !!indexer.portfolio);
@@ -29,7 +38,15 @@ window.indexer = indexer;
 const byId = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
 const filtersEl = byId('filters');
 const columnEl = byId('column');
+const cardEl = byId('card');
+const turnEl = byId('turn');
+const zoomBar = byId('zoom-bar');
+const zoomNote = byId('zoom-note');
 const map = /** @type {SVGSVGElement} */ (/** @type {unknown} */ (byId('map')));
+const MAP_LABEL = map.getAttribute('aria-label') ?? '';
+
+/** The resting plate, once the opening has come to rest. @type {import('./plate.js').Plate | null} */
+let plate = null;
 
 /** The works listed with nothing narrowing: the count's M. */
 const listed = filterWorks(indexer, { themes: [], media: [], status: [] }).length;
@@ -87,18 +104,190 @@ const renderColumn = () => {
   }
   // A search the visitor did not type here (back, forward, Show all).
   if (parts.search.value.trim() !== view.q.trim()) parts.search.value = view.q;
-  parts.index.innerHTML = indexHtml(indexer, shownIds(indexer, state, view.q));
+  // The index is set afresh only when what it lists changes, so opening and
+  // closing a card leaves its rows, and the name that opened the card, as
+  // they were.
+  const key = JSON.stringify([state, view.q]);
+  if (key !== indexKey) {
+    indexKey = key;
+    parts.index.innerHTML = indexHtml(indexer, shownIds(indexer, state, view.q));
+  }
+};
+/** What the index last listed: the filters and the search. */
+let indexKey = '';
+
+// ── The card (ho-08.58 Decisions 1 and 2) ──────────────────────────────────
+
+/** Honour prefers-reduced-motion: the turn, the zoom and the opening are immediate. */
+function reduceMotion() {
+  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+/**
+ * The work the URL selects, if the catalog holds it. An id it does not hold
+ * is no selection, and does no harm.
+ * @returns {import('./indexer.js').Work | null}
+ */
+const selected = () => {
+  const id = gate.currentView().work;
+  return (id && indexer.getWork(id)) || null;
+};
+
+/**
+ * Does the map draw this work? The resting plate knows; before it rests, the
+ * Cartographer's own rule for what the map samples answers.
+ * @param {import('./indexer.js').Work} work
+ */
+const drawn = (work) => (plate ? plate.workPosition(work.id) != null : sampled(work));
+
+/** Is the map zoomed to the selected work, as the URL has it? */
+const zoomWanted = () => {
+  const work = selected();
+  return work != null && gate.currentView().zoom && drawn(work) ? work : null;
+};
+
+/** The card shown on the back, and the name in the column that opened it. */
+let shown = /** @type {string | null} */ (null);
+let opener = /** @type {HTMLElement | null} */ (null);
+let openerId = /** @type {string | null} */ (null);
+
+/**
+ * Where focus returns when the card closes: the name that opened it, or the
+ * same work's name in the column if that one was redrawn, or the column's
+ * heading row.
+ * @returns {HTMLElement | null}
+ */
+const returnTarget = () => {
+  if (opener?.isConnected && opener.offsetParent !== null) return opener;
+  if (openerId) {
+    for (const el of columnEl.querySelectorAll(`[data-open="${CSS.escape(openerId)}"]`)) {
+      if (el instanceof HTMLElement && el.offsetParent !== null) return el;
+    }
+  }
+  return columnEl.querySelector('[data-action="fold"]');
+};
+
+const renderCard = () => {
+  const work = selected();
+  const state = gate.currentState();
+  const turned = turnEl.hasAttribute('data-turned');
+  if (!work) {
+    if (!turned) return;
+    const hadFocus = cardEl.contains(document.activeElement) || document.activeElement === document.body;
+    turnEl.removeAttribute('data-turned');
+    cardEl.inert = true;
+    columnEl.inert = false;
+    shown = null;
+    if (hadFocus) returnTarget()?.focus({ preventScroll: true });
+    return;
+  }
+  const opts = { onMap: drawn(work), zoomed: zoomWanted() != null, state };
+  if (shown === work.id) {
+    // The same card: set its bar and its theme chips as the URL now has them,
+    // leaving "More" as the visitor left it.
+    const bar = /** @type {HTMLElement} */ (cardEl.querySelector('.card-bar'));
+    const hadFocus = bar.contains(document.activeElement);
+    bar.innerHTML = cardBarHtml(opts);
+    for (const chip of cardEl.querySelectorAll('.card-themes .chip')) {
+      if (chip instanceof HTMLElement) chip.setAttribute('aria-pressed', String(state.themes.includes(chip.dataset.value ?? '')));
+    }
+    if (hadFocus) {
+      const next = /** @type {HTMLElement | null} */ (zoomBar.hidden ? bar.querySelector('[data-action="zoom"]') : zoomBar.querySelector('button'));
+      next?.focus({ preventScroll: true });
+    }
+    return;
+  }
+  cardEl.innerHTML = cardHtml(indexer, work, opts);
+  cardEl.setAttribute('aria-label', work.name);
+  shown = work.id;
+  if (!turned) {
+    turnEl.setAttribute('data-turned', '');
+    columnEl.inert = true;
+    cardEl.inert = false;
+  }
+  /** @type {HTMLElement} */ (cardEl.querySelector(`#${CARD_HEADING}`)).focus({ preventScroll: true });
+};
+
+// ── The zoom (ho-08.58 Decision 3) ─────────────────────────────────────────
+
+/** The work the ground is drawn at, or null for the whole map. */
+let zoomedTo = /** @type {string | null} */ (null);
+/** The names' swap at the end of a move, while one is under way. */
+let settle = /** @type {ReturnType<typeof setTimeout> | null} */ (null);
+
+/**
+ * Draw the ground under a view: move `#plate-terrain`, eased unless motion is
+ * reduced, and set its names and elevation numerals afresh at the type scale
+ * that keeps them at their whole-map size. The names fade while the ground
+ * moves. `#plate-furniture` is never touched.
+ * @param {import('./plate.js').Plate} at @param {import('./zoom.js').TerrainView} view
+ */
+const drawGround = (at, view) => {
+  const terrain = map.querySelector('#plate-terrain');
+  const names = map.querySelector('#plate-names');
+  const elevations = map.querySelector('#plate-elevations');
+  if (!(terrain instanceof SVGGElement) || !(names instanceof SVGGElement)) return;
+  const s = typeScaleFor(view);
+  const swap = () => {
+    settle = null;
+    names.innerHTML = at.names(s, s === 1 ? undefined : zoomedReserves(at.reserves(), view));
+    names.style.opacity = '';
+    if (elevations instanceof SVGGElement) {
+      elevations.innerHTML = at.elevations(s);
+      elevations.style.opacity = '';
+    }
+  };
+  if (settle) clearTimeout(settle);
+  if (reduceMotion()) {
+    terrain.style.transform = viewTransform(view);
+    swap();
+    return;
+  }
+  names.style.opacity = '0';
+  if (elevations instanceof SVGGElement) elevations.style.opacity = '0';
+  terrain.style.transform = viewTransform(view);
+  settle = setTimeout(swap, ZOOM_MS);
+};
+
+const renderZoom = () => {
+  const work = zoomWanted();
+  const want = work?.id ?? null;
+  if (plate && want !== zoomedTo) {
+    const point = work ? plate.workPosition(work.id) : null;
+    drawGround(plate, point ? zoomView(point, { width: plate.width, height: plate.height }) : WHOLE);
+    zoomedTo = want;
+  }
+  zoomBar.hidden = !(plate && work);
+  zoomNote.textContent = work ? `${zoomLabel()} · ${work.name}` : '';
+  map.setAttribute('aria-label', plate && work ? `The map, drawn at ${zoomLabel()} around ${work.name}` : MAP_LABEL);
 };
 
 const render = () => {
+  const fromZoomBar = zoomBar.contains(document.activeElement);
   renderFilters();
   renderColumn();
+  renderZoom();
+  renderCard();
+  // "← Whole map" hides its bar: focus goes to the card's zoom, which is back.
+  if (fromZoomBar && zoomBar.hidden) {
+    const back = cardEl.inert ? null : cardEl.querySelector('[data-action="zoom"]');
+    if (back instanceof HTMLElement) back.focus({ preventScroll: true });
+  }
 };
 
 gate.onChange(render);
 render();
 
 // ── The controls ───────────────────────────────────────────────────────────
+
+/** Toggle a chip's value in the Gate's filters. @param {HTMLButtonElement} chip */
+const toggleChip = (chip) => {
+  const { category, value } = chip.dataset;
+  if ((category === 'types' || category === 'themes') && value) {
+    const current = gate.currentState()[category] ?? [];
+    gate.setState({ [category]: current.includes(value) ? current.filter((v) => v !== value) : [...current, value] });
+  }
+};
 
 filtersEl.addEventListener('click', (ev) => {
   const target = ev.target instanceof Element ? ev.target.closest('button') : null;
@@ -108,11 +297,7 @@ filtersEl.addEventListener('click', (ev) => {
     parts?.search.focus();
     return;
   }
-  const { category, value } = target.dataset;
-  if ((category === 'types' || category === 'themes') && value) {
-    const current = gate.currentState()[category] ?? [];
-    gate.setState({ [category]: current.includes(value) ? current.filter((v) => v !== value) : [...current, value] });
-  }
+  toggleChip(target);
 });
 
 /**
@@ -135,7 +320,44 @@ columnEl.addEventListener('click', (ev) => {
     gate.setView({ fold: !gate.currentView().fold });
     return;
   }
+  if (target.dataset.open) {
+    opener = target;
+    openerId = target.dataset.open;
+    gate.setView({ work: target.dataset.open, zoom: false });
+    return;
+  }
   if (target.dataset.jump) jumpTo(target.dataset.jump);
+});
+
+const closeCard = () => gate.setView({ work: null, zoom: false });
+
+cardEl.addEventListener('click', (ev) => {
+  const target = ev.target instanceof Element ? ev.target.closest('button') : null;
+  if (!(target instanceof HTMLButtonElement)) return;
+  const action = target.dataset.action;
+  if (action === 'close') closeCard();
+  else if (action === 'zoom') gate.setView({ zoom: true });
+  else if (action === 'more') {
+    const long = cardEl.querySelector('#card-long');
+    if (!(long instanceof HTMLElement)) return;
+    long.hidden = !long.hidden;
+    target.setAttribute('aria-expanded', String(!long.hidden));
+    target.textContent = long.hidden ? 'More' : 'Less';
+  } else if (target.dataset.open) {
+    // A related work, or the range's summit: the card turns to it, and the
+    // map follows it if it was zoomed and the map draws it.
+    const next = indexer.getWork(target.dataset.open);
+    gate.setView({ work: target.dataset.open, zoom: gate.currentView().zoom && next != null && drawn(next) });
+  } else if (target.dataset.category) toggleChip(target);
+});
+
+cardEl.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape') closeCard();
+});
+
+zoomBar.addEventListener('click', (ev) => {
+  const target = ev.target instanceof Element ? ev.target.closest('button') : null;
+  if (target instanceof HTMLButtonElement && target.dataset.action === 'whole') gate.setView({ zoom: false });
 });
 
 columnEl.addEventListener('input', (ev) => {
@@ -145,11 +367,6 @@ columnEl.addEventListener('input', (ev) => {
 });
 
 // ── The opening ────────────────────────────────────────────────────────────
-
-/** Honour prefers-reduced-motion: the opening goes straight to the resting plate. */
-function reduceMotion() {
-  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
 
 /** The page's clock, for the player. @type {import('./opening-player.js').OpeningClock} */
 const clock = {
@@ -189,8 +406,12 @@ requestAnimationFrame(() => {
       writing: true,
       reducedMotion: reduceMotion() || playedBefore(seed),
       clock,
-      onRest: (plate) => {
-        map.setAttribute('viewBox', `0 0 ${plate.width} ${plate.height}`);
+      onRest: (rest) => {
+        map.setAttribute('viewBox', `0 0 ${rest.width} ${rest.height}`);
+        plate = rest;
+        // A card or a zoom asked for during the opening, or by the URL on
+        // arrival, takes effect now the ground is there to move.
+        render();
         document.documentElement.dataset.opening = 'rest';
       },
     });

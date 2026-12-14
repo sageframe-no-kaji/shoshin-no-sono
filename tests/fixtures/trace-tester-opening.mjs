@@ -23,15 +23,24 @@ const sha = (s) => createHash('sha256').update(s).digest('hex');
 
 const OPEN = '<g id="plate-terrain">';
 const SEAM = '</g><g id="plate-furniture">';
+const NAMES = '<g id="plate-names">';
+const ELEVATIONS = /<g id="plate-elevations">([^<]*(?:<text[^>]*>[^<]*<\/text>)*)<\/g>/;
 /**
  * A frame as the tester drew it before ho-08.56: a plate from src/plate.js
- * loses exactly its two wrapping groups and its data-work attributes, as in
- * the identity proof; any other frame is left as written.
+ * loses exactly its two wrapping groups, the two groups ho-08.58 names inside
+ * the ground (the elevations and the names, which close the ground) and its
+ * data-work attributes, as in the identity proof; any other frame is left as
+ * written.
  * @param {string} v
  */
 export const unwrap = (v) =>
   v.startsWith(OPEN) && v.endsWith('</g>') && v.split(SEAM).length === 2
-    ? v.slice(OPEN.length, -'</g>'.length).replace(SEAM, '').replace(/ data-work="[^"]*"/g, '')
+    ? v
+        .slice(OPEN.length, -'</g>'.length)
+        .replace(`</g>${SEAM}`, '')
+        .replace(NAMES, '')
+        .replace(ELEVATIONS, '$1')
+        .replace(/ data-work="[^"]*"/g, '')
     : v;
 
 /**
