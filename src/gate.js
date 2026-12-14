@@ -25,6 +25,8 @@
  * ids the catalog holds is the page's to judge, not the URL's.
  */
 
+import { DIALS, dialValues } from './playground.js';
+
 /** @typedef {{ themes: string[], media: string[], status: string[], types?: string[], buckets?: string[] }} FilterState */
 
 /** State key ↔ URL param. @type {ReadonlyArray<readonly [keyof FilterState, string]>} */
@@ -371,9 +373,31 @@ export function createGate(win, portfolio = false) {
     listeners.push(cb);
   }
 
+  // The playground owns a distinct page and query grammar. Keep the seed
+  // explicit even on a reset so a copied door always identifies the ground.
+  function currentPlayground() {
+    const params = new URLSearchParams(win.location.search);
+    return dialValues(Object.fromEntries(DIALS.map(d => [d.key, params.get(d.key)])));
+  }
+
+  /** @param {import('./playground.js').Values} values */
+  function setPlayground(values) {
+    const clean = dialValues(values);
+    const params = new URLSearchParams();
+    for (const d of DIALS) {
+      if (d.key === 'seed' || clean[d.key] !== d.landed) params.set(d.key, String(clean[d.key]));
+    }
+    const url = `${win.location.pathname}?${params}`;
+    if (win.history.replaceState) win.history.replaceState(win.history.state ?? null, '', url);
+    else win.history.pushState(null, '', url);
+    notify();
+  }
+
   win.addEventListener('popstate', notify);
 
   return Object.freeze({
+    currentPlayground,
+    setPlayground,
     currentState,
     currentSeed,
     currentLayers,

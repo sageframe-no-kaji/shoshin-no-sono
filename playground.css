@@ -1,0 +1,103 @@
+.playground .map-well {
+  display: grid;
+  align-items: center;
+  margin: 0;
+}
+
+#draw-status, .dial-note, .dial-value {
+  color: var(--faded);
+  font-size: .85rem;
+}
+
+.dial-sheet {
+  flex: 0 0 24rem;
+  overflow-y: auto;
+  padding: 1.25rem 1.5rem;
+}
+
+.dial-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.dial-heading h2 {
+  font-size: 1.65rem;
+  font-weight: 500;
+  margin: 0 0 .4rem;
+}
+
+.dial-note {
+  margin-top: .6rem;
+  font-style: italic;
+}
+
+.dial-sheet h3 {
+  border-bottom: var(--sheet-edge);
+  padding-bottom: .35rem;
+  margin: 1.5rem 0 .75rem;
+  font-size: 1.18rem;
+  font-weight: 500;
+}
+
+.dial {
+  margin: 0 0 1rem;
+}
+
+.dial label {
+  font-weight: 500;
+}
+
+.dial-value {
+  float: right;
+}
+
+.dial[data-moved] .dial-value {
+  color: var(--link);
+}
+
+.dial p {
+  font-size: .9rem;
+  margin: .15rem 0 .35rem;
+}
+
+.dial input {
+  accent-color: var(--link);
+}
+
+.dial input[type=range] {
+  display: block;
+  width: 100%;
+  margin-inline: 0;
+}
+
+.dial input[type=number] {
+  width: 8rem;
+  margin-right: .75rem;
+  font: inherit;
+}
+
+@media (max-width: 1099px) {
+  body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .masthead-row {
+    flex-wrap: wrap;
+  }
+
+  .playground .map-sheet {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+
+  .playground .map-frame {
+    width: min(100%, 54dvh);
+  }
+
+  .dial-sheet {
+    flex: auto;
+    overflow: visible;
+  }
+}
