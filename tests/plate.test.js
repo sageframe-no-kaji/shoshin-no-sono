@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { createIndexer } from '../src/indexer.js';
+import { unwrapPlate, stripWorkAttributes } from './fixtures/unwrap-plate.mjs';
 import { ARCHIPELAGO } from '../src/cartographer.js';
 import { LANDED_TUNERS } from '../src/landed.js';
 import {
@@ -23,6 +24,7 @@ import {
   cartoucheLayerSvg,
   lakeNameAt,
   lakeNameLayerSvg,
+  floorLayerSvg,
   oneTownSvg,
   townsSvg,
   monasteriesSvg,
@@ -58,28 +60,16 @@ const SEAM = '</g><g id="plate-furniture">';
 /** sha256 hex. @param {string} s */
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 
-const NAMES = '<g id="plate-names">';
-const ELEVATIONS = /<g id="plate-elevations">([^<]*(?:<text[^>]*>[^<]*<\/text>)*)<\/g>/;
-
 /**
- * Strip exactly what the plate adds: the two wrapping groups, the two inner
- * groups ho-08.58 names in the ground — the elevations, which hold only
- * `<text>`, and the names, which close the ground — and the `data-work`
- * attributes.
+ * Strip exactly what the plate adds (tests/fixtures/unwrap-plate.mjs): the two
+ * wrapping groups, the three groups ho-08.58 names in the ground, each as an
+ * element, and the `data-work` attributes of opening tags.
  * @param {string} svg
  */
 const strip = (svg) => {
-  expect(svg.startsWith(OPEN)).toBe(true);
-  expect(svg.endsWith('</g>')).toBe(true);
-  expect(svg.split(SEAM)).toHaveLength(2);
-  expect(svg.split(NAMES)).toHaveLength(2);
-  expect(svg).toContain(`</g>${SEAM}`);
-  return svg
-    .slice(OPEN.length, -'</g>'.length)
-    .replace(`</g>${SEAM}`, '')
-    .replace(NAMES, '')
-    .replace(ELEVATIONS, '$1')
-    .replace(/ data-work="[^"]*"/g, '');
+  const bare = unwrapPlate(svg);
+  expect(bare).not.toBeNull();
+  return /** @type {string} */ (bare);
 };
 
 /** The work ids a plate's markup tags. @param {string} svg */
@@ -320,7 +310,8 @@ describe('the name layer at a type scale (ho-08.58)', () => {
     expect(ts.peakLabelScale).toBe(t.peakLabelScale / 2);
     expect(ts.townLabelScale).toBe(t.townLabelScale / 2);
     expect(ts.rangeNameScale).toBe(t.rangeNameScale / 2);
-    expect(ts.lakeName).toBe(t.lakeName / 2);
+    // The lake's name keeps its resting fit and is scaled as set (review F03).
+    expect(ts.lakeName).toBe(t.lakeName);
     expect(ts.labelGlow).toBe(t.labelGlow / 2);
     expect(ts.elevationScale).toBe(t.elevationScale / 2);
     expect(ts.interval).toBe(t.interval);
@@ -365,5 +356,65 @@ describe('the name layer at a type scale (ho-08.58)', () => {
     expect(r).toEqual(furnitureReserves(t).map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h })));
     r[0].x = -1;
     expect(plate42.reserves()[0].x).not.toBe(-1);
+  });
+});
+
+describe('the identity normaliser strips markup, never text (review F07)', () => {
+  const wrap = (/** @type {string} */ ground, floor = '', elevations = '') =>
+    `<g id="plate-terrain"><g id="plate-floor">${floor}</g>${elevations}<g id="plate-names">${ground}</g></g><g id="plate-furniture"><g/></g>`;
+
+  it('keeps letters that read like the attribute', () => {
+    const plain = unwrapPlate(wrap('<text data-work="shodo">Shodō</text>'));
+    const lettered = unwrapPlate(wrap('<text data-work="shodo">Shodō data-work="proof"</text>'));
+    expect(plain).toBe('<text>Shodō</text><g/>');
+    expect(lettered).toBe('<text>Shodō data-work="proof"</text><g/>');
+    expect(lettered).not.toBe(plain);
+    expect(stripWorkAttributes('<g data-work="a" x="1">data-work="b"</g>')).toBe('<g x="1">data-work="b"</g>');
+  });
+
+  it('removes the inner groups only as elements of the right shape', () => {
+    const floor = '<g opacity="0.45"><line x1="60"/><text x="60">Floor · 2025</text></g>';
+    const elev = '<g id="plate-elevations"><text x="1">1000</text></g>';
+    expect(unwrapPlate(wrap('<text>N</text>', floor, elev))).toBe(`${floor}<text x="1">1000</text><text>N</text><g/>`);
+    // An elevations group holding more than text is not a plate's.
+    expect(unwrapPlate(wrap('', '', '<g id="plate-elevations"><g/></g>'))).toBeNull();
+    // A floor group holding anything but the marker is not a plate's.
+    expect(unwrapPlate(wrap('', '<g><circle/></g>'))).toBeNull();
+    expect(unwrapPlate('<g id="plate-terrain"><g id="plate-floor"></g></g><g id="plate-furniture"></g>')).toBeNull();
+    expect(unwrapPlate('<svg/>')).toBeNull();
+    expect(unwrapPlate('<g id="plate-terrain"></g><g id="plate-furniture"></g></g><g id="plate-furniture"></g>')).toBeNull();
+    expect(unwrapPlate(wrap('<g id="plate-names"></g>'))).toBeNull();
+    expect(unwrapPlate(wrap('', '<g><line/>'))).toBeNull();
+    expect(unwrapPlate(wrap('', '', '<g id="plate-elevations"><text>1</text>'))).toBeNull();
+  });
+});
+
+describe('every letter in the ground keeps its resting size at a type scale (review F03)', () => {
+  const t = LANDED_TUNERS;
+
+  it('the corpus-floor caption is its own group, its caption scaled and its line not', () => {
+    expect(plate42.svg).toContain(`<g id="plate-floor">${plate42.floor()}</g>`);
+    expect(plate42.floor()).toBe(floorLayerSvg(t));
+    expect(plate42.floor()).toContain('font-size="9.5"');
+    const half = plate42.floor(0.5);
+    expect(half).toContain('font-size="4.75"');
+    expect(half).toContain('y="585"');
+    const line = (/** @type {string} */ svg) => /<line[^>]*\/>/.exec(svg)?.[0];
+    expect(line(half)).toBe(line(plate42.floor()));
+    expect(floorLayerSvg({ ...t, floorMarkerOpacity: 0 }, 0.5)).toBe('');
+  });
+
+  it("the lake's name keeps its resting fit where the water, not the dial, sets it (seed 99)", () => {
+    const plate99 = composePlate(indexer, UNFILTERED, 99);
+    const rest = lakeNameAt(plate99.field, t);
+    expect(rest).toBeTruthy();
+    if (!rest) return;
+    // At seed 99 the chord limits the name below the dial's 9 px.
+    expect(rest.size).toBeLessThan(9 * t.lakeName);
+    const half = lakeNameAt(plate99.field, t, 0.5);
+    expect(half).toEqual({ ...rest, size: rest.size / 2, length: rest.length / 2 });
+    expect(plate99.names(0.5)).toContain(`font-size="${(rest.size / 2).toFixed(2)}"`);
+    expect(plate99.names()).toContain(`font-size="${rest.size.toFixed(2)}"`);
+    expect(lakeNameLayerSvg(plate99.field, t, 0.5)).toContain(`font-size="${(rest.size / 2).toFixed(2)}"`);
   });
 });

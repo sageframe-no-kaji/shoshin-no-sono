@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { parseState, serializeState, parseSeed, parseRender, parseLayers, parseView, serializeView, createGate } from '../src/gate.js';
+import { parseState, serializeState, parseSeed, parseRender, parseLayers, parseView, serializeView, hasLayerKeys, createGate } from '../src/gate.js';
 
 describe('the URL grammar (parse/serialize)', () => {
   it('parses a full door', () => {
@@ -350,5 +350,21 @@ describe('the selection (ho-08.58 Decision 4): the card and the zoom', () => {
     gate.setState({ themes: ['craft'] });
     expect(win.location.search).toBe('?theme=craft&work=shodo&zoom');
     expect(gate.currentView()).toEqual({ fold: false, q: '', work: 'shodo', zoom: true });
+  });
+});
+
+describe('whether the URL names the layers (review F09)', () => {
+  it('reads iso, hachure and render by exact name', () => {
+    expect(hasLayerKeys('')).toBe(false);
+    expect(hasLayerKeys('?iso=0')).toBe(true);
+    expect(hasLayerKeys('?seed=1&hachure')).toBe(true);
+    expect(hasLayerKeys('?render=contour')).toBe(true);
+    expect(hasLayerKeys('?render-mode=x')).toBe(false);
+    expect(hasLayerKeys('?isolate=1&hachures=1')).toBe(false);
+  });
+
+  it('the Gate answers for its window', () => {
+    expect(createGate(stubWindow('?render-mode=x')).layersInURL()).toBe(false);
+    expect(createGate(stubWindow('?theme=care&iso=1')).layersInURL()).toBe(true);
   });
 });

@@ -85,19 +85,23 @@ export function beaconRadii(importance, opts) {
  * field's base with a small caption, marking 2025-11-11 — where the dense record
  * begins. Present from the first emergence frame and at rest; the 2022 floor work
  * (aspirational-intelligence) is a real peak and renders through the field. Weight
- * is by-feel (the `floorMarkerOpacity` opt); 0 hides it.
- * @param {{ floorMarkerOpacity: number }} opts
+ * is by-feel (the `floorMarkerOpacity` opt); 0 hides it. `typeScale` sets the
+ * caption's lettering, and its gap above the line, at that scale (ho-08.58: a
+ * zoomed ground sets its type at 1 / zoom so it reads at its resting size);
+ * the line is a stroke and keeps its weight.
+ * @param {{ floorMarkerOpacity: number, typeScale?: number }} opts
  */
 export const corpusFloorSvg = (opts) => {
   const op = opts.floorMarkerOpacity;
   if (op <= 0) return '';
+  const s = opts.typeScale ?? 1;
   // Pulled up off the bottom edge and given a readable caption so it can actually
   // be seen and judged (ho-07.6 Decision 6 — it was invisible at y≈610).
   const y = 588;
   return (
     `<g opacity="${op}">` +
     `<line x1="60" y1="${y}" x2="940" y2="${y}" stroke="${HORIZON_GREY}" stroke-width="0.8" stroke-dasharray="1 6" stroke-linecap="round"/>` +
-    `<text x="60" y="${y - 6}" font-family="Spectral, Georgia, serif" font-style="italic" font-size="9.5" fill="${HORIZON_GREY}" ` +
+    `<text x="60" y="${y - 6 * s}" font-family="Spectral, Georgia, serif" font-style="italic" font-size="${9.5 * s}" fill="${HORIZON_GREY}" ` +
     `style="letter-spacing:0.12em;">${CORPUS_FLOOR.label} · 2025</text>` +
     `</g>`
   );

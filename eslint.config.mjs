@@ -2,7 +2,9 @@ import js from '@eslint/js';
 import globals from 'globals';
 
 export default [
-  { ignores: ['node_modules/**', 'coverage/**'] },
+  // ho-process/pre-work/ is gitignored working material: the hos keep their
+  // capture scripts there, and they are not the project's code.
+  { ignores: ['node_modules/**', 'coverage/**', 'ho-process/pre-work/**'] },
   js.configs.recommended,
   {
     files: ['src/**/*.js'],

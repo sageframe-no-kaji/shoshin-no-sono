@@ -147,6 +147,22 @@ export function parseLayers(search) {
   return { iso, hachure };
 }
 
+/** The URL keys that name the terrain layers, exactly. */
+const LAYER_KEYS = ['iso', 'hachure', 'render'];
+
+/**
+ * Does the URL name the terrain layers itself — an `iso`, `hachure` or
+ * `render` parameter, by exact name? A page with a default of its own (the
+ * tester boots with both layers) applies it only when this is false. An
+ * unknown parameter such as `render-mode` is not a layer key.
+ * @param {string} search
+ * @returns {boolean}
+ */
+export function hasLayerKeys(search) {
+  const params = new URLSearchParams(search);
+  return LAYER_KEYS.some((k) => params.has(k));
+}
+
 /** Presence-truthy: '1', 'true', or empty (key present without a value). */
 function isTruthy(/** @type {string | null} */ v) {
   if (v == null) return false;
@@ -259,6 +275,11 @@ export function createGate(win, portfolio = false) {
     return parseLayers(win.location.search);
   }
 
+  /** Does the URL name the terrain layers itself? @returns {boolean} */
+  function layersInURL() {
+    return hasLayerKeys(win.location.search);
+  }
+
   /**
    * The column's fold and search (ho-08.57), and its card and the map's zoom
    * (ho-08.58).
@@ -334,6 +355,7 @@ export function createGate(win, portfolio = false) {
     currentState,
     currentSeed,
     currentLayers,
+    layersInURL,
     currentView,
     setState,
     setView,

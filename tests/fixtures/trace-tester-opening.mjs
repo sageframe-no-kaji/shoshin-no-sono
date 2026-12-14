@@ -15,33 +15,20 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
+import { unwrapPlate } from './unwrap-plate.mjs';
 
 const here = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 /** sha256 of a string, hex. @param {string} s */
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 
-const OPEN = '<g id="plate-terrain">';
-const SEAM = '</g><g id="plate-furniture">';
-const NAMES = '<g id="plate-names">';
-const ELEVATIONS = /<g id="plate-elevations">([^<]*(?:<text[^>]*>[^<]*<\/text>)*)<\/g>/;
 /**
  * A frame as the tester drew it before ho-08.56: a plate from src/plate.js
- * loses exactly its two wrapping groups, the two groups ho-08.58 names inside
- * the ground (the elevations and the names, which close the ground) and its
- * data-work attributes, as in the identity proof; any other frame is left as
- * written.
+ * loses exactly the markup the identity proof strips
+ * (tests/fixtures/unwrap-plate.mjs); any other frame is left as written.
  * @param {string} v
  */
-export const unwrap = (v) =>
-  v.startsWith(OPEN) && v.endsWith('</g>') && v.split(SEAM).length === 2
-    ? v
-        .slice(OPEN.length, -'</g>'.length)
-        .replace(`</g>${SEAM}`, '')
-        .replace(NAMES, '')
-        .replace(ELEVATIONS, '$1')
-        .replace(/ data-work="[^"]*"/g, '')
-    : v;
+export const unwrap = (v) => unwrapPlate(v) ?? v;
 
 /**
  * Trace one opening.

@@ -835,10 +835,11 @@ if (savedState?.tuners) {
   }
 }
 // The tester boots with BOTH terrain layers on — the practitioner's landed
-// working state (2026-07-18). An explicit ?iso/?hachure/?render URL key wins,
-// and a saved state (below) wins over this. The Gate's own default — iso-only,
-// the v1.0 visitor experience — is deliberately untouched; revisit at ship.
-if (!/[?&](iso|hachure|render)\b/.test(window.location.search)) {
+// working state (2026-07-18). An explicit ?iso/?hachure/?render URL key wins
+// (the Gate reads it, by exact name), and a saved state (below) wins over
+// this. The Gate's own default — iso-only, the v1.0 visitor experience — is
+// deliberately untouched; revisit at ship.
+if (!gate.layersInURL()) {
   gate.setLayers({ hachure: true });
 }
 if (savedState?.layers) gate.setLayers(savedState.layers);
