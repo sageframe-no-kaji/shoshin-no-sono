@@ -908,3 +908,31 @@ a:hover {
     flex-direction: column;
   }
 }
+
+/* The two ways in share the tagline's place between maker and masthead. */
+.header-middle {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: center;
+}
+.header-links {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: .2em 1.2em;
+  margin-top: .25rem;
+  font-size: .9375rem;
+}
+@media (max-width: 680px) {
+  .masthead-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: .8rem;
+  }
+  .masthead-row .masthead { grid-column: 2; grid-row: 1; width: min(100%, 15rem); }
+  .masthead-row .maker { gap: .5rem; }
+  .masthead-row .seal { width: 2.65rem; height: auto; }
+  .masthead-row .labs { font-size: 1.18rem; }
+  .masthead-row .author { font-size: .875rem; }
+  .header-middle { grid-column: 1 / -1; grid-row: 2; }
+}

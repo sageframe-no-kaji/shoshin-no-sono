@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>What is this? · 初心の園 — Shoshin no Sono</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@500&family=Spectral:ital,wght@0,400;0,500;1,400&display=swap"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./explainer.css" />
+  </head>
+  <body class="explainer-page">
+    <header class="masthead-row">
+      <div class="maker">
+        <img class="seal" src="./sf-chop.png" alt="The Sageframe seal" width="64" height="64" />
+        <div class="maker-names">
+          <p class="labs">Sageframe Labs</p>
+          <p class="author">Andrew Todd Marcus</p>
+        </div>
+      </div>
+      <div class="header-middle">
+        <p class="tagline">The garden has gates on every side.</p>
+        <nav class="header-links" aria-label="About the map">
+          <a href="what-is-this.html">What is this?</a>
+          <a href="playground.html">Play with the map</a>
+        </nav>
+      </div>
+      <h1 class="masthead">
+        <span class="masthead-ja" lang="ja" aria-hidden="true"><span>初</span><span>心</span><span>の</span><span>園</span></span>
+        <span class="masthead-romaji" aria-hidden="true"><span>S</span><span>H</span><span>O</span><span>S</span><span>H</span><span>I</span><span>N</span><span>&#160;</span><span>N</span><span>O</span><span>&#160;</span><span>S</span><span>O</span><span>N</span><span>O</span></span>
+        <span class="visually-hidden"><span lang="ja">初心の園</span>, Shoshin no Sono:</span>
+        <span class="masthead-rule" aria-hidden="true"></span>
+        <span class="masthead-english">The Garden of Beginner’s Mind</span>
+      </h1>
+    </header>
+    <main class="sheet explainer">
+      <section aria-labelledby="what">
+        <h2 id="what">What is this?</h2>
+        <p>This is a <a href="index.html">map of my work</a>. The mountains are works with their families gathered into ranges. The towns are pieces of writing, the islands are ventures, and the rivers, roads and trails show how the works relate. The map is drawn fresh from the catalog each time you visit. Follow a work through to its own site to read it or use it.</p>
+      </section>
+      <section aria-labelledby="reading">
+        <h2 id="reading">How to read the map</h2>
+        <dl class="marks">
+          <div><dt><span data-sample="peak"></span>Peak</dt>
+            <dd>Height is weight. A work I give more importance rises higher.</dd></div>
+          <div><dt><span data-sample="town"></span>Town</dt>
+            <dd>The writing stands at the foot of the works it discusses.</dd></div>
+          <div><dt><span data-sample="range"></span>Range</dt>
+            <dd>The mountains in a range belong to one family of works.</dd></div>
+          <div><dt><span data-sample="river"></span>River</dt>
+            <dd>Where a piece of writing makes the case for a work, a river rises on that work’s mountain and runs down to water.</dd></div>
+          <div><dt><span data-sample="road"></span>Road</dt>
+            <dd>A road joins companion pieces of writing.</dd></div>
+          <div><dt><span data-sample="trail"></span>Trail</dt>
+            <dd>Follow the trail out of a town to the work the writing documents.</dd></div>
+          <div><dt><span data-sample="island"></span>Island</dt>
+            <dd>Each of my ventures has an island in the Endeavor Archipelago.</dd></div>
+        </dl>
+      </section>
+      <section aria-labelledby="procedure">
+        <h2 id="procedure">Why draw it by procedure?</h2>
+        <p>An essay lives on Substack, a piece of software in its repository. Each belongs where it is. What’s hard to see from either place is that I’ve been working on one project across software, writing and method for years.</p>
+        <p>A map makes an argument about where things stand. An essay sits near a mountain because it discusses that work. If it discusses several, each has a pull on where the town goes. I can add an essay to the catalog and draw the map again.</p>
+        <p>I wanted the pen work of a survey map. Every contour has to follow the height of the ground the catalog produces. That’s what gives the drawing its character, even on a sheet I’ve never seen.</p>
+      </section>
+      <section aria-labelledby="build">
+        <h2 id="build">How I built it</h2>
+        <p>I worked on one question per design session. What does a peak look like? I compared variants, chose one and froze the line weights before moving on to the towns and their type. When I put the peaks together, the contours that worked on a single mountain were too heavy across a whole range.</p>
+        <p>I put the line weights on sliders so I could move them while looking at the map. That’s how I settled the weights the map draws with today.</p>
+        <p>I built the map in steps. Each ho (歩, “step”) has its own document.</p>
+        <ol id="timeline" aria-label="Build timeline"></ol>
+      </section>
+      <section aria-labelledby="companions">
+        <h2 id="companions">Its companions</h2>
+        <p>I built the map under the <a href="https://atmarcus.net/ho">Ho System</a>. I make the architectural decisions and work with AI on the implementation. Each step has a scope I can hold in one session and a record of what happened when we built it.</p>
+        <p><a href="https://github.com/sageframe-no-kaji/keisaku">Keisaku</a> reads what the work already produces. A project has a README and a commit history. An essay carries its publication date. Keisaku draws those records together and supplies the public catalog this map reads.</p>
+      </section>
+      <section aria-labelledby="play">
+        <h2 id="play">Play with the map</h2>
+        <p><a href="playground.html">Play with the map</a> to see what changes when you move a dial.</p>
+        <a href="playground.html" class="preview-link" aria-label="Open the map playground"><svg id="small-map" aria-hidden="true" viewBox="0 0 1000 620"></svg></a>
+      </section>
+    </main>
+    <script type="module" src="./src/explainer-page.js"></script>
+  </body>
+</html>

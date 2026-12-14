@@ -3,11 +3,17 @@
 repos:
   - repo: local
     hooks:
+      - id: build-timeline
+        name: derive the build timeline from the ho documents
+        entry: npm run timeline
+        language: system
+        files: ^(ho-process/hos/.*\.md|scripts/build-timeline\.mjs|timeline\.json)$
+        pass_filenames: false
       - id: validate-works
         name: validate works.json against the schema contract
         entry: npm run validate
         language: system
-        files: ^(works\.json|schema\.json|scripts/validate-works\.mjs)$
+        always_run: true
         pass_filenames: false
       - id: lint
         name: eslint

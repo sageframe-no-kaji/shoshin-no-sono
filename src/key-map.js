@@ -147,7 +147,7 @@ function roadSwatch(cx, cy) {
  * @param {string} kind @param {number} cx @param {number} cy @param {number} seed
  * @returns {string}
  */
-function swatch(kind, cx, cy, seed) {
+export function keySwatch(kind, cx, cy, seed) {
   if (kind === 'peak') return peakSwatch(cx, cy, seed);
   if (kind === 'town') return townSwatch(cx, cy, seed);
   if (kind === 'road') return roadSwatch(cx, cy);
@@ -208,7 +208,7 @@ export function faceKeySvg(opts = {}) {
   const dy = 25; // leading
   for (let i = 0; i < ENTRIES.length; i++) {
     const by = y0 + i * dy;
-    g += swatch(ENTRIES[i].swatch, gx, by - 2.4, (seed ^ (i * 0x9e37)) >>> 0);
+    g += keySwatch(ENTRIES[i].swatch, gx, by - 2.4, (seed ^ (i * 0x9e37)) >>> 0);
     g += entry(lx, by, ENTRIES[i].noun, ENTRIES[i].gloss);
   }
 

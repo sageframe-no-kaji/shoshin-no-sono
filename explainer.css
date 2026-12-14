@@ -1,0 +1,43 @@
+body.explainer-page {
+  display: block;
+  height: auto;
+  min-height: 100dvh;
+}
+.explainer {
+  margin: 0 auto;
+  max-width: 78ch;
+  padding: clamp(1.25rem, 4vw, 4rem);
+  font-size: max(17px, 1.125rem);
+  line-height: 1.55;
+}
+.explainer section + section { margin-top: 2rem; }
+.explainer h2 { margin: 0 0 .65rem; font-size: 1.4em; font-weight: 500; line-height: 1.15; }
+.explainer section:first-child h2 { font-size: 2em; }
+.explainer p + p { margin-top: .8em; }
+.marks { margin: 0; }
+.marks > div {
+  display: grid;
+  grid-template-columns: 7.2em 1fr;
+  align-items: center;
+  padding: .4em 0;
+  border-bottom: 1px solid var(--rule);
+}
+.marks dt { display: flex; align-items: center; gap: .7em; font-weight: 500; }
+.marks dt span { display: block; width: 2.7em; }
+.marks svg, #small-map { display: block; width: 100%; }
+.marks dd { margin: 0; }
+#timeline { padding: 0; margin: 1em 0 0; list-style: none; }
+#timeline time { color: var(--faded); font-size: .88em; font-variant-numeric: tabular-nums; }
+#timeline li { display: grid; grid-template-columns: 5.4em 1fr; align-items: baseline; padding: .5em 0; border-top: 1px solid var(--rule); }
+.preview-link { display: block; margin-top: 1rem; border: var(--map-edge); }
+@media (max-width: 500px) {
+  .marks > div { grid-template-columns: 1fr; gap: .2em; }
+  .marks dd { margin-left: 3.4em; }
+}
+@media print {
+  body.explainer-page { background: white; padding: 0; }
+  .explainer-page nav { display: none; }
+  .explainer { display: block; box-shadow: none; border: 0; padding: 0; max-width: 65ch; font-size: 11pt; }
+  .explainer h2 { break-after: avoid; }
+  .marks > div, #timeline li, .preview-link { break-inside: avoid; }
+}
