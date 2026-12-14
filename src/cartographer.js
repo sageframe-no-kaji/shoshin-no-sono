@@ -175,12 +175,16 @@ export const sampled = (work) => {
 const UNPUBLISHED = new Set(['in-development', 'scaffolded', 'near-publication']);
 
 /**
- * Whether a writing is published: a published status and a publication date.
- * What a venue is sized by (ho-08.2); independent of whether it is drawn.
+ * Whether a writing is published: a publication date, and a published status
+ * of its own or its producer's (`source_status: published`, as the validator
+ * reads it). What a venue counts as its publications (ho-08.2): its size, its
+ * residents, its collected essays drawn open and the capital's raised
+ * landmarks. Independent of whether the work is drawn (ho-08.55 review F9).
  * @param {Work} work
  * @returns {boolean}
  */
-export const isPublished = (work) => !UNPUBLISHED.has(work.status) && work.publication_date != null;
+export const isPublished = (work) =>
+  (!UNPUBLISHED.has(work.status) || work.source_status === 'published') && work.publication_date != null;
 
 /** Peak works the recto samples (the completion rule's). @param {Indexer} indexer @returns {Work[]} */
 export function peakWorks(indexer) {
@@ -1491,7 +1495,8 @@ export function computeSettlements(indexer, state, field, opts = {}) {
       seats.set(w.id, onBank ?? settle(bankPoint(line, o.riverSeat * lineLength(line), 0, 1)));
     } else if (indexer.getOutgoing(w.id).some((e) => peakPos.has(e.target))) {
       later.push(w); // leans on any edge to a peak (the ho-07 fallback)
-    } else if (capital && publishedBy(w.id).length === 0 && isTown.has(indexer.venue(w.id) ?? '')) {
+    } else if (capital && isPublished(w) && publishedBy(w.id).length === 0 && isTown.has(indexer.venue(w.id) ?? '')) {
+      // Only an essay the venue published lives in it; a draft placed on the map is a town of its own.
       residents.push(w);
     } else if (capital) {
       beside.push(w);
@@ -2288,7 +2293,8 @@ export function computeSettlements(indexer, state, field, opts = {}) {
     const tally = { houses: 0, landmarks: 0, moved: 0 };
     let blocks = keepDry(deform(grown.blocks, hf, seat, opts), seat, may, tally);
     if (hasCapital) {
-      const cities = works.filter((w, i) => indexer.venue(w.id) === CAPITAL && group[i] !== g && levels[i] >= 3);
+      // A landmark for each city the capital published (a draft is not its publication).
+      const cities = works.filter((w, i) => indexer.venue(w.id) === CAPITAL && isPublished(w) && group[i] !== g && levels[i] >= 3);
       // A raised landmark is larger than the house it replaces: check again.
       blocks = keepDry(addOpenLandmarks(blocks, cities.length), seat, may, tally);
     }
@@ -2317,7 +2323,8 @@ export function computeSettlements(indexer, state, field, opts = {}) {
       const i = members[k];
       const w = works[i];
       const venue = indexer.venue(w.id);
-      const open = venue != null && isTown.has(venue) && groupOf(venue) !== g;
+      // Drawn open: an essay its venue published, seated outside the venue. A draft is not collected.
+      const open = venue != null && isPublished(w) && isTown.has(venue) && groupOf(venue) !== g;
       const given = parts[k].length > 0 ? null : moveDry({ x: points[k].x, y: points[k].y, w: 6, h: 6, a: 0 }, seat, [], may);
       const own = parts[k].length > 0 ? parts[k] : given ? [given] : [];
       // The lead keeps the settlement's seat; a borough is seated on one of

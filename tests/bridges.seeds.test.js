@@ -56,25 +56,26 @@ function plate(seed, theme, dials = {}, catalog = real) {
     keepOuts,
   });
   const wet = drawnWet(field.water, hf, { lakes: t.rivers > 0, sea: t.waveThreshold > 0 });
+  const routes = [
+    ...roads.map((r) => ({
+      id: r.id,
+      kind: /** @type {const} */ ('road'),
+      pts: roadDrawnPts(r),
+    })),
+    ...trails.map((r) => ({ id: r.id, kind: /** @type {const} */ ('trail'), pts: r.pts })),
+  ];
+  const rivers = drawnRivers(field.water.rivers, {
+    ink: t.rivers,
+    spring: t.riverSpring,
+    mouth: t.riverMouth,
+    delta: t.riverDelta,
+    sheet: { width: hf.width, height: hf.height },
+  });
+  /** Every crossing the finder refused, and why (its own record). @type {{ routeId: string, reason: string, s: number }[]} */
+  const rejects = [];
   const bridges = findBridges(
-    [
-      ...roads.map((r) => ({
-        id: r.id,
-        kind: /** @type {const} */ ('road'),
-        pts: roadDrawnPts(r),
-      })),
-      ...trails.map((r) => ({ id: r.id, kind: /** @type {const} */ ('trail'), pts: r.pts })),
-    ],
-    {
-      rivers: drawnRivers(field.water.rivers, {
-        ink: t.rivers,
-        spring: t.riverSpring,
-        mouth: t.riverMouth,
-        delta: t.riverDelta,
-        sheet: { width: hf.width, height: hf.height },
-      }),
-      wet,
-    },
+    routes,
+    { rivers, wet },
     {
       pierSpacing: t.pierSpacing,
       minSpan: t.minSpan,
@@ -85,9 +86,157 @@ function plate(seed, theme, dials = {}, catalog = real) {
         trailClear: t.trailClear,
         trailWeight: t.trailWeight,
       }),
+      rejects,
     },
   );
-  return { bridges, wet, field };
+  return { bridges, wet, field, routes, rivers, rejects };
+}
+
+/**
+ * Every crossing on a plate, derived from its routes and its water alone — never from the finder's
+ * bridges (ho-08.55 review F6, pass 2): each wet run along a route (painted sea or standing water)
+ * at least a minimum span long, and each place a route crosses a drawn river's centreline on dry
+ * ground. Each carries its stretch of the route (`s0`..`s1`, px along it) and a point on it.
+ * @param {ReturnType<typeof plate>} p
+ * @returns {{ routeId: string, s0: number, s1: number, x: number, y: number, what: string }[]}
+ */
+function crossingsOf(p) {
+  const out = [];
+  for (const route of p.routes) {
+    // The route, sampled every 0.5 px of its length.
+    /** @type {{ x: number, y: number, s: number }[]} */
+    const samples = [];
+    let s = 0;
+    for (let i = 1; i < route.pts.length; i++) {
+      const a = route.pts[i - 1];
+      const b = route.pts[i];
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      for (let d = 0; d < len; d += 0.5) samples.push({ x: a.x + ((b.x - a.x) * d) / len, y: a.y + ((b.y - a.y) * d) / len, s: s + d });
+      s += len;
+    }
+    // A point at distance `at` along the route.
+    const cumulative = [0];
+    for (let i = 1; i < route.pts.length; i++) {
+      cumulative.push(cumulative[i - 1] + Math.hypot(route.pts[i].x - route.pts[i - 1].x, route.pts[i].y - route.pts[i - 1].y));
+    }
+    const pointAlong = (/** @type {number} */ at) => {
+      let i = 1;
+      while (i < cumulative.length - 1 && cumulative[i] < at) i++;
+      const seg = cumulative[i] - cumulative[i - 1];
+      const f = seg > 0 ? (at - cumulative[i - 1]) / seg : 0;
+      const a = route.pts[i - 1];
+      const b = route.pts[i];
+      return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
+    };
+    const wetAt = (/** @type {number} */ at) => {
+      const q = pointAlong(at);
+      return p.wet(q.x, q.y) !== null;
+    };
+    /** The water's edge between a dry and a wet distance, by bisection. @param {number} dry @param {number} wet */
+    const edge = (dry, wet) => {
+      for (let r = 0; r < 24; r++) {
+        const m = (dry + wet) / 2;
+        if (wetAt(m)) wet = m;
+        else dry = m;
+      }
+      return wet;
+    };
+    // Wet runs, their edges found between samples; a dry sliver under 3 px inside one crossing is mask
+    // noise, not an island (ho-08.8), so such runs join.
+    /** @type {{ s0: number, s1: number, mid: { x: number, y: number } }[]} */
+    const runs = [];
+    let start = -1;
+    for (let k = 0; k <= samples.length; k++) {
+      const inWater = k < samples.length && p.wet(samples[k].x, samples[k].y) !== null;
+      if (inWater && start < 0) start = k;
+      if (!inWater && start >= 0) {
+        const s0 = start > 0 ? edge(samples[start - 1].s, samples[start].s) : samples[start].s;
+        const s1 = k < samples.length ? edge(samples[k].s, samples[k - 1].s) : samples[k - 1].s;
+        const mid = samples[Math.floor((start + k - 1) / 2)];
+        const last = runs[runs.length - 1];
+        if (last && s0 - last.s1 < 3) last.s1 = s1;
+        else runs.push({ s0, s1, mid });
+        start = -1;
+      }
+    }
+    for (const r of runs) {
+      if (r.s1 - r.s0 >= BRIDGE_DEFAULTS.minSpan) {
+        out.push({ routeId: route.id, s0: r.s0, s1: r.s1, x: r.mid.x, y: r.mid.y, what: `${p.wet(r.mid.x, r.mid.y) ?? 'water'} run` });
+      }
+    }
+    // River crossings, by plain segment intersection.
+    let along = 0;
+    for (let i = 1; i < route.pts.length; i++) {
+      const P = route.pts[i - 1];
+      const P2 = route.pts[i];
+      const rx = P2.x - P.x;
+      const ry = P2.y - P.y;
+      for (const river of p.rivers) {
+        for (let j = 1; j < river.pts.length; j++) {
+          const Q = river.pts[j - 1];
+          const qx = river.pts[j].x - Q.x;
+          const qy = river.pts[j].y - Q.y;
+          const den = rx * qy - ry * qx;
+          if (Math.abs(den) < 1e-12) continue;
+          const t = ((Q.x - P.x) * qy - (Q.y - P.y) * qx) / den;
+          const u = ((Q.x - P.x) * ry - (Q.y - P.y) * rx) / den;
+          if (t < 0 || t > 1 || u < 0 || u > 1) continue;
+          const x = P.x + rx * t;
+          const y = P.y + ry * t;
+          if (p.wet(x, y) !== null) continue; // under standing water or the sea: the water's run, above
+          const at = along + t * Math.hypot(rx, ry);
+          out.push({ routeId: route.id, s0: at, s1: at, x, y, what: `river ${river.id}` });
+        }
+      }
+      along += Math.hypot(rx, ry);
+    }
+  }
+  return out;
+}
+
+/** How the finder refuses a run of water, and a river crossing (src/bridges.js findSpans, findRiverCrossings). */
+const SPAN_REFUSALS = ['open-end', 'short', 'tangent', 'parallel'];
+const RIVER_REFUSALS = ['under-water', 'parallel', 'open-end', 'tangent', 'in-span'];
+
+/** Distance from a point to a deck's centreline, px. @param {import('../src/bridges.js').Bridge} b @param {number} x @param {number} y */
+const onDeck = (b, x, y) => {
+  let least = Infinity;
+  for (let i = 1; i < b.pts.length; i++) {
+    const a = b.pts[i - 1];
+    const c = b.pts[i];
+    const dx = c.x - a.x;
+    const dy = c.y - a.y;
+    const l2 = dx * dx + dy * dy;
+    const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / l2)) : 0;
+    least = Math.min(least, Math.hypot(a.x + dx * t - x, a.y + dy * t - y));
+  }
+  return least;
+};
+
+/**
+ * The accounting (ho-08.55 review F6, pass 2): every crossing derived from the routes and the water
+ * has a deck over it, or the finder recorded why it refused that very stretch — a graze or a run
+ * along a channel (`tangent`, `parallel`), a bank off the route's end (`open-end`), a run too short
+ * (`short`), or a river crossing inside a span (`in-span`). A bridge the finder found and the plate
+ * then lost leaves a crossing with neither, and fails.
+ * @param {ReturnType<typeof plate>} p @param {string} where
+ * @returns {{ decked: Set<string>, refused: Record<string, number> }} the bridges some crossing stands under; the refusals by reason
+ */
+function account(p, where) {
+  const refused = /** @type {Record<string, number>} */ ({});
+  const decked = new Set();
+  for (const c of crossingsOf(p)) {
+    const over = p.bridges.filter((b) => b.routeId === c.routeId && onDeck(b, c.x, c.y) < 0.5);
+    for (const b of over) decked.add(b.id);
+    if (over.length > 0) continue;
+    // The refusal must be of this crossing: recorded where it starts, and a refusal of its kind (a run
+    // is refused as a span is, a river crossing as a river crossing is).
+    const kinds = c.what.startsWith('river') ? RIVER_REFUSALS : SPAN_REFUSALS;
+    const why = p.rejects.find((r) => r.routeId === c.routeId && kinds.includes(r.reason) && Math.abs(r.s - c.s0) <= 0.5);
+    expect(why, `${where}: ${c.routeId}, ${c.what} at (${c.x.toFixed(2)}, ${c.y.toFixed(2)}) has no deck and no refusal`).toBeDefined();
+    if (why) refused[why.reason] = (refused[why.reason] ?? 0) + 1;
+  }
+  return { decked, refused };
 }
 
 /** How near a deck's centreline comes to a point, px. @param {import('../src/bridges.js').Bridge} b @param {number} x @param {number} y */
@@ -219,9 +368,14 @@ describe('the imported catalog\'s bridges, across seeds (ho-08.55)', () => {
   const d = (/** @type {{x:number,y:number}} */ p, /** @type {{x:number,y:number}} */ q) => Math.hypot(p.x - q.x, p.y - q.y);
 
   describe.each(SEEDS)('seed %i', (seed) => {
-    it.each([null, 'craft'])('under %s: the crossings are bridged, every pier stands in the water its span crosses, a pier interval apart', (theme) => {
-      const { bridges, wet } = plate(seed, theme, {}, imported);
+    it.each([null, 'craft'])('under %s: every crossing is bridged or refused for a stated reason, every pier stands in the water its span crosses, a pier interval apart', (theme) => {
+      const p = plate(seed, theme, {}, imported);
+      const { bridges, wet } = p;
       expect(bridges.length, `no bridge at all (seed ${seed})`).toBeGreaterThan(0);
+      const { decked, refused } = account(p, `imported seed ${seed}, ${theme ?? 'no filter'}`);
+      // And the other way: every deck stands over a derived crossing, so none is unaccounted for.
+      expect(bridges.map((b) => b.id).filter((id) => !decked.has(id)), `seed ${seed}`).toEqual([]);
+      expect(Object.keys(refused).every((reason) => [...SPAN_REFUSALS, ...RIVER_REFUSALS].includes(reason))).toBe(true);
       for (const b of bridges) {
         for (const p of b.piers) expect(wet(p.x, p.y), `${b.id}: a pier at ${p.x},${p.y} (seed ${seed})`).toBe(b.water);
         for (let i = 1; i < b.piers.length; i++) expect(d(b.piers[i], b.piers[i - 1]), `${b.id} (seed ${seed})`).toBeLessThanOrEqual(LANDED_TUNERS.pierSpacing + 0.5);
@@ -240,6 +394,8 @@ describe('the imported catalog\'s bridges, across seeds (ho-08.55)', () => {
     a: [Number(b.a.x.toFixed(2)), Number(b.a.y.toFixed(2))],
     piers: b.piers.map((p) => [Number(p.x.toFixed(2)), Number(p.y.toFixed(2))]),
   });
+  /** The same, with the deck's far end. @param {import('../src/bridges.js').Bridge | undefined} b */
+  const seenEnds = (b) => b && ({ ...seen(b), end: [Number(b.b.x.toFixed(2)), Number(b.b.y.toFixed(2))] });
   const find = (/** @type {number} */ seed, /** @type {string} */ id) => plate(seed, null, {}, imported).bridges.find((x) => x.id === id);
 
   it('seed 12345, unfiltered: the Judgment at Scale–Glassroom trail over a river — 12 px deck, no pier', () => {
@@ -255,6 +411,38 @@ describe('the imported catalog\'s bridges, across seeds (ho-08.55)', () => {
 
   it('seed 5150, unfiltered: the road between The Empty Container and The Same Lever over a lake', () => {
     expect(seen(find(5150, 'the-empty-container|the-same-lever#0'))).toEqual({ kind: 'span', water: 'lake', length: 23, deckLength: 29, a: [119.53, 439.02], piers: [] });
+  });
+
+  it('seed 42, unfiltered: a lost crossing is caught — without the Three Hours–Ho System sea deck the accounting fails (review F6, pass 2)', () => {
+    const p = plate(42, null, {}, imported);
+    expect(() => account(p, 'seed 42')).not.toThrow();
+    const lost = p.bridges.filter((b) => b.routeId === 'three-hours→ho-system' && b.water === 'sea');
+    expect(lost.length).toBeGreaterThan(0);
+    for (const b of lost) {
+      expect(() => account({ ...p, bridges: p.bridges.filter((x) => x !== b) }, `seed 42 without ${b.id}`)).toThrow(/has no deck and no refusal/);
+    }
+  });
+
+  it('seed 7, unfiltered, 30 px fan: the delta\'s side channel lengthens the Three Hours–Hōzō river deck from 12.00 to 21.80 px, routes and water held', () => {
+    /** @type {Record<string, number>} the landed dials with the fan at 30 px, as `plate` reads them */
+    const t = { ...LANDED_TUNERS, riverDelta: 30 };
+    const p = plate(7, null, { riverDelta: 30 }, imported);
+    const opts = {
+      pierSpacing: t.pierSpacing,
+      minSpan: t.minSpan,
+      bank: t.bank,
+      riverDeck: t.riverDeck,
+      casing: casingFor({ roadClear: t.roadClear, trailClear: t.trailClear, trailWeight: t.trailWeight }),
+    };
+    const deck = (/** @type {typeof p.rivers} */ rivers) =>
+      seenEnds(findBridges(p.routes, { rivers, wet: p.wet }, opts).find((b) => b.routeId === 'three-hours→hozo'));
+    const fan = deck(p.rivers);
+    const main = deck(p.rivers.filter((r) => !r.id.includes(':delta-')));
+    expect(main).toMatchObject({ kind: 'river', deckLength: 12, a: [677.55, 102.1] });
+    expect(fan).toMatchObject({ kind: 'river', deckLength: 21.8, a: [677.55, 102.1] });
+    const end = (/** @type {any} */ b) => [Number(b.end[0]), Number(b.end[1])];
+    expect(end(main)).toEqual([667.13, 107.73]);
+    expect(end(fan)).toEqual([658.98, 113.1]);
   });
 
   it('seed 314, unfiltered: the Ho System–Hōzō trail over the sea — one pier, in the painted sea', () => {

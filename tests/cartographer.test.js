@@ -590,6 +590,27 @@ describe('computeTowns — the capital and the towns (ho-08.2)', () => {
     expect(isPublished(/** @type {any} */ ({ ...essay('undated', SUBSTACK), publication_date: null }))).toBe(false);
   });
 
+  it('a draft placed on the map is a town of its own: not a resident, not drawn open, no landmark; a producer-published essay is a resident (ho-08.55 review F9)', () => {
+    const draft = (/** @type {string} */ id, /** @type {any[]} */ rel = []) =>
+      ({ ...essay(id, SUBSTACK, rel), status: 'in-development', publication_date: null, status_bucket: 'in-development', plot: true });
+    const promoted = { ...essay('promoted', SUBSTACK), status: 'in-development', source_status: 'published', publication_date: '2026-12-13' };
+    const ix = createIndexer(catalog([...base, draft('placed-draft'), draft('draft-city', [doc('kanyo'), doc('ho-system'), doc('glassroom')]), promoted]));
+    const f = computeField(ix, empty, 42);
+    const list = computeTowns(ix, empty, f);
+    // The draft with nothing it writes about stands beside the capital, as a town of its own, solid.
+    expect(town('placed-draft', list).town).toBe('placed-draft');
+    expect(town('placed-draft', list).blocks.some((b) => b.open)).toBe(false);
+    // The draft that documents peaks is a city out by them, drawn solid, and earns the capital no landmark.
+    expect(town('draft-city', list).level).toBe(3);
+    expect(town('draft-city', list).open).toBe(false);
+    expect(town('draft-city', list).blocks.some((b) => b.open)).toBe(false);
+    expect(town(CAPITAL, list).blocks.filter((b) => b.terra && b.open)).toHaveLength(1); // city-essay's alone
+    // Published by its producer, though its local status lags: a resident.
+    expect(isPublished(/** @type {any} */ (promoted))).toBe(true);
+    expect(town('promoted', list).town).toBe(CAPITAL);
+    expect(town(CAPITAL, list).weight).toBeCloseTo(Math.log(7)); // the five, and the promoted essay
+  });
+
   it('essays with a venue and nothing they write about live in the capital, as its boroughs, solid', () => {
     for (const id of ['resident-a', 'resident-b']) {
       expect(town(id).town).toBe(CAPITAL);

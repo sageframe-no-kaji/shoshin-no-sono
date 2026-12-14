@@ -138,7 +138,8 @@ function orderPartition(entries, kind) {
     .sort((a, b) => a - b)
     .map((rank) => {
       const tier = /** @type {Array<{ work: Work, ord: number }>} */ (ranks.get(rank));
-      const date = tier.map((e) => e.work.conceived).reduce((a, b) => (b < a ? b : a));
+      // The same fallback as the unranked branch: an archived town may carry no `conceived` (ho-08.55 review F5).
+      const date = tier.map((e) => e.work.conceived ?? e.work.created).reduce((a, b) => (b < a ? b : a));
       return { index: 0, kind, ids: tier.map((e) => e.work.id), date, ordinal: rank };
     });
   return [...ranked, ...collapseToBeats(sortEvents(unranked))];

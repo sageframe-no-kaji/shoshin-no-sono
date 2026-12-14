@@ -648,8 +648,8 @@ describe('buildWorksNext — references (review F2, F3)', () => {
     pub.families[0].peak_id = 'brand-new';
     const { data, report } = buildWorksNext(miniLocal(), pub, miniOverlay(), { date: DATE });
     expect(data.families.map((/** @type {any} */ f) => f.peak_id)).toEqual([null, null]);
-    expect(report).toContain('cleared the summit of fresh-range: nowhere is not in the catalog');
-    expect(report).toContain('cleared the summit of range: brand-new is not a member');
+    expect(report).toContain('cleared the summit of fresh-range: no member of the range answers to nowhere');
+    expect(report).toContain('cleared the summit of range: no member of the range answers to brand-new');
   });
 });
 
@@ -662,10 +662,130 @@ describe('buildWorksNext — a draft the producer has published (review F4)', ()
     const { data, report } = buildWorksNext(local, pub, miniOverlay(), { date: DATE });
     expect(work(data, 'essay-local')).toMatchObject({ status: 'published', publication_date: '2026-12-13' });
     expect(work(data, 'essay-local')).not.toHaveProperty('source_status');
-    expect(report).toContain('published since the last import: essay/essay-local (2026-12-13)');
+    expect(report).toContain('published since the last import: essay/essay-local (date none → 2026-12-13)');
     delete pub.works[4].publication_date;
     expect(buildWorksNext(local, pub, miniOverlay(), { date: DATE }).report)
-      .toContain('published since the last import: essay/essay-local (no date)');
+      .toContain('published since the last import: essay/essay-local (date none → none)');
+  });
+
+  it('takes the producer\'s date over a local one, and names both (pass 2)', () => {
+    const local = miniLocal();
+    Object.assign(local.works[4], { status: 'in-development', publication_date: '2026-12-01' });
+    const pub = miniPublic();
+    Object.assign(pub.works[4], { status: 'published', status_bucket: 'production-published', publication_date: '2026-12-13' });
+    const { data, report } = buildWorksNext(local, pub, miniOverlay(), { date: DATE });
+    expect(work(data, 'essay-local').publication_date).toBe('2026-12-13');
+    expect(report).toContain('published since the last import: essay/essay-local (date 2026-12-01 → 2026-12-13)');
+    delete pub.works[4].publication_date;
+    expect(work(buildWorksNext(local, pub, miniOverlay(), { date: DATE }).data, 'essay-local').publication_date).toBe('2026-12-01');
+  });
+
+  it('applies the same rule to an overlay-authored draft (pass 2)', () => {
+    const overlay = miniOverlay();
+    Object.assign(overlay.new_works[0], { status: 'in-development', publication_date: null });
+    const pub = miniPublic();
+    Object.assign(pub.works[9], { status: 'published', publication_date: '2026-12-13' });
+    const { data, report } = buildWorksNext(miniLocal(), pub, overlay, { date: DATE });
+    expect(work(data, 'from-overlay')).toMatchObject({ status: 'published', publication_date: '2026-12-13' });
+    expect(report).toContain('published since the last import: catalog/from-overlay (date none → 2026-12-13)');
+  });
+
+  it('keeps an authored record\'s own status when nothing was published', () => {
+    const overlay = miniOverlay();
+    overlay.new_works[0].status = 'scaffolded';
+    expect(work(buildWorksNext(miniLocal(), miniPublic(), overlay, { date: DATE }).data, 'from-overlay').status).toBe('scaffolded');
+    delete overlay.new_works[0].status;
+    expect(work(buildWorksNext(miniLocal(), miniPublic(), overlay, { date: DATE }).data, 'from-overlay').status).toBe('live');
+  });
+});
+
+describe('buildWorksNext — a retired catalog id (review F1, pass 2)', () => {
+  /** The local catalog after an earlier import dropped `gone`; the overlay still remembers it. @returns {any} */
+  const afterDrop = () => {
+    const local = miniLocal();
+    local.works = local.works.filter((/** @type {any} */ w) => w.id !== 'gone');
+    return local;
+  };
+  /** @param {any} rec @returns {any} */
+  const withRecord = (rec) => {
+    const pub = miniPublic();
+    pub.works.push({ media: ['writing'], status: 'published', door: 'writing', publication_date: '2026-12-13', ...rec });
+    return pub;
+  };
+
+  it('stops when a new producer\'s record lands on an id the overlay remembers, naming both', () => {
+    const overlay = miniOverlay();
+    overlay.patch.gone = { name: 'Gone, as it was', importance: 9 };
+    expect(() => buildWorksNext(afterDrop(), withRecord({ id: 'gone', name: 'Unrelated essay', source_kind: 'essay' }), overlay, { date: DATE }))
+      .toThrow(/The catalog id gone was published for repo\/gone \(the overlay keeps its producer kind\), and the export's essay\/gone now resolves to it/);
+  });
+
+  it('stops on a remembered patch whose producer the overlay does not record', () => {
+    const overlay = miniOverlay();
+    overlay.patch.unknown = { name: 'Old name' };
+    expect(() => buildWorksNext(afterDrop(), withRecord({ id: 'unknown', name: 'New', source_kind: 'essay' }), overlay, { date: DATE }))
+      .toThrow(/was published for a producer the overlay does not record\/unknown \(the overlay keeps its patch\)/);
+  });
+
+  it('lets the same producer return to its id, patch and all', () => {
+    const overlay = miniOverlay();
+    overlay.patch.gone = { name: 'Gone, returned' };
+    const { data, report } = buildWorksNext(afterDrop(), withRecord({ id: 'gone', name: 'Gone', source_kind: 'repo', media: ['software'], door: 'software' }), overlay, { date: DATE });
+    expect(report).toContain('scaffolded: repo/gone');
+    expect(work(data, 'gone').name).toBe('Gone, returned');
+  });
+
+  it('stops the reviewer\'s case: a new essay/interference over the committed catalog and the real overlay', () => {
+    const local = real();
+    /** @type {any} */
+    const overlay = JSON.parse(readFileSync(new URL('../metadata/corpus-overlay.json', import.meta.url), 'utf8'));
+    const pub = {
+      ...envelope(),
+      families: [],
+      works: [
+        ...local.works.map((/** @type {any} */ w) => ({ id: w.source_id, name: w.name, source_kind: w.source_kind, door: 'software', media: w.media, status: w.status })),
+        { id: 'interference', name: 'Unrelated essay', source_kind: 'essay', door: 'writing', media: ['writing'], status: 'in-development' },
+      ],
+    };
+    expect(() => buildWorksNext(local, pub, overlay, { date: DATE }))
+      .toThrow(/The catalog id interference was published for repo\/interference/);
+  });
+});
+
+describe('buildWorksNext — references resolve against the final catalog (review F2, pass 2)', () => {
+  it('finds the writing by the media the catalog keeps, not the producer\'s', () => {
+    const pub = miniPublic();
+    pub.works[3].media = ['writing']; // the repo `shared` arrives as a writing; the catalog keeps its own media
+    pub.works[5].relationships = [{ target: 'kept', type: 'validates', articulated_in: 'shared' }];
+    const { data } = buildWorksNext(miniLocal(), pub, miniOverlay(), { date: DATE });
+    expect(work(data, 'shared').media).toEqual(['software']);
+    expect(work(data, 'brand-new').relationships[0].articulated_in).toBe('shared-essay');
+  });
+
+  it('clears an annotation no writing answers to, and reports it', () => {
+    const pub = miniPublic();
+    pub.works[5].relationships = [{ target: 'kept', type: 'validates', articulated_in: 'sub' }];
+    const { data, report } = buildWorksNext(miniLocal(), pub, miniOverlay(), { date: DATE });
+    expect(work(data, 'brand-new').relationships[0].articulated_in).toBeNull();
+    expect(report).toContain('cleared articulated_in sub (no writing answers to it): brand-new -> kept (validates)');
+  });
+
+  it('clears a summit no member answers to, even with two aliased candidates; stops only when two members do', () => {
+    const pub = miniPublic();
+    pub.works.push(
+      { id: 'twin', name: 'Twin repo', source_kind: 'repo', media: ['software'], status: 'shipped', door: 'software', family: null },
+      { id: 'twin', name: 'Twin essay', source_kind: 'essay', media: ['writing'], status: 'published', door: 'writing', family: null, publication_date: '2026-01-01' },
+    );
+    pub.families[1].peak_id = 'twin';
+    const overlay = miniOverlay();
+    overlay.id_map = { ...overlay.id_map, 'repo/twin': 'twin-repo', 'essay/twin': 'twin-essay' };
+    const { data, report } = buildWorksNext(miniLocal(), pub, overlay, { date: DATE });
+    expect(data.families[1].peak_id).toBeNull();
+    expect(report).toContain('cleared the summit of fresh-range: no member of the range answers to twin');
+    pub.works.at(-1).family = 'fresh-range';
+    pub.works.at(-2).family = 'fresh-range';
+    expect(() => buildWorksNext(miniLocal(), pub, overlay, { date: DATE }))
+      .toThrow(/The reference twin \(the summit of fresh-range\) can mean repo\/twin as twin-repo or essay\/twin as twin-essay/);
   });
 });
 

@@ -150,4 +150,14 @@ describe('an archived writing Keisaku places on the map (review F5)', () => {
     expect(last?.towns.has(eureka.id)).toBe(true);
     expect(last?.peakScale.has(eureka.id)).toBe(false);
   });
+
+  it('carries its creation date on its beat, ranked or not (review F5)', () => {
+    for (const ordinal of [undefined, 1]) {
+      const placed = structuredClone(data);
+      const eureka = placed.works.find((/** @type {any} */ w) => w.id === 'a-talk-given-to-the-honors-program-students-of-eureka-college-2010');
+      Object.assign(eureka, { plot: true, ...(ordinal ? { ordinal } : {}) });
+      const beat = buildEmergenceTimeline(createIndexer(placed)).writing.find((b) => b.ids.includes(eureka.id));
+      expect(beat?.date, `ordinal ${ordinal}`).toBe('2010-11-01');
+    }
+  });
 });

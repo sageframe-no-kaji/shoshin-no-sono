@@ -385,38 +385,44 @@ export function buildWorksNext(local, pub, overlay, opts = {}) {
   }
 
   /**
-   * Resolve a producer id named in a reference to a catalog id (review F2),
-   * the way records are resolved: every record with that producer id (or the
-   * record a plain alias names), narrowed to those the reference can mean.
-   * One candidate is the answer. Of several, the one that kept the bare id is
-   * the answer, because a kind-qualified alias moved the others off it — that
-   * alias is the editorial resolution. Otherwise the import stops. An id no
-   * record carries is returned as it stands, for the reconciliation to report.
-   * @param {string} raw @param {string} what for the diagnostic
-   * @param {(r: any) => boolean} [eligible] the candidates the reference can mean
-   * @returns {string}
+   * The records a producer id names: every record with that producer id, or
+   * the record a plain alias names.
+   * @param {string} raw @returns {any[]}
    */
-  const resolveRef = (raw, what, eligible) => {
-    let candidates = bySource.get(raw) ?? [];
-    if (candidates.length === 0 && idMap[raw] != null && records.has(idMap[raw])) candidates = [records.get(idMap[raw])];
-    if (candidates.length === 0) return raw;
-    const fit = eligible ? candidates.filter(eligible) : candidates;
-    const pool = fit.length > 0 ? fit : candidates;
+  const candidatesOf = (raw) => {
+    const named = bySource.get(raw) ?? [];
+    if (named.length > 0) return named;
+    return idMap[raw] != null && records.has(idMap[raw]) ? [records.get(idMap[raw])] : [];
+  };
+  /**
+   * Of several candidates, the one that kept the bare id is the answer,
+   * because a kind-qualified alias moved the others off it — that alias is
+   * the editorial resolution. Otherwise the import stops.
+   * @param {any[]} pool @param {string} raw @param {string} what @returns {string}
+   */
+  const settle = (pool, raw, what) => {
     if (pool.length === 1) return pool[0].id;
     const bare = pool.filter((r) => r.id === raw);
     if (bare.length === 1) return bare[0].id;
     throw new Error(`The reference ${raw} (${what}) can mean ${pool.map((r) => `${r.source_kind}/${r.source_id} as ${r.id}`).join(' or ')}. ` +
       'Resolve it in the overlay with a kind-qualified id_map entry.');
   };
-  const isWriting = (/** @type {any} */ r) => r.source_kind === 'essay' || (r.media ?? []).includes('writing');
+  // Edge targets resolve now: any work may be a target. An articulating essay
+  // must be a writing and a range summit a member of the range, which only
+  // the final catalog can say (its editorial media, Keisaku's ranges), so
+  // those resolve after the works are built (review F2, pass 2): until then
+  // an annotation carries its producer id in a marker.
   for (const rec of records.values()) {
     if (!Array.isArray(rec.relationships)) continue;
-    rec.relationships = rec.relationships.map((/** @type {any} */ r) => ({
-      ...r,
-      target: resolveRef(r.target, `an edge of ${rec.source_kind}/${rec.source_id}`),
-      articulated_in: r.articulated_in == null ? r.articulated_in
-        : resolveRef(r.articulated_in, `the essay articulating an edge of ${rec.source_kind}/${rec.source_id}`, isWriting),
-    }));
+    rec.relationships = rec.relationships.map((/** @type {any} */ r) => {
+      const named = candidatesOf(r.target);
+      return {
+        ...r,
+        target: named.length === 0 ? r.target : settle(named, r.target, `an edge of ${rec.source_kind}/${rec.source_id}`),
+        articulated_in: r.articulated_in == null ? r.articulated_in
+          : { ref: r.articulated_in, what: `the essay articulating an edge of ${rec.source_kind}/${rec.source_id}` },
+      };
+    });
   }
 
   const counts = { in: pub.works.length, kept: 0, dropped: 0, scaffolded: 0, authored: 0, defaulted: 0 };
@@ -424,6 +430,21 @@ export function buildWorksNext(local, pub, overlay, opts = {}) {
   const works = [];
   /** @type {Set<string>} */
   const claimed = new Set();
+
+  /**
+   * The one promotion rule, for local and overlay-authored records alike
+   * (review F4): a draft the producer has published takes the producer's
+   * status and the producer's publication date, over any local date; the
+   * report names the old date and the new.
+   * @param {any} work @param {any} base the editorial record @param {any} rec
+   */
+  const promote = (work, base, rec) => {
+    if (!UNPUBLISHED.has(base.status) || rec.status !== 'published') return;
+    const before = base.publication_date ?? null;
+    work.status = rec.status;
+    work.publication_date = rec.publication_date ?? before;
+    report.push(`published since the last import: ${rec.source_kind}/${rec.source_id} (date ${before ?? 'none'} → ${work.publication_date ?? 'none'})`);
+  };
 
   // Local works, in local order: kept when the export holds the same producer
   // record (kind and producer id) under the work's catalog id. A published id
@@ -449,12 +470,7 @@ export function buildWorksNext(local, pub, overlay, opts = {}) {
     }
     const merged = mergeSharedWork({ ...w }, rec);
     merged.status = w.status; // the local editorial status stands; source_status records the producer's
-    // A draft the producer has since published takes the producer's status and its date (review F4).
-    if (UNPUBLISHED.has(w.status) && rec.status === 'published') {
-      merged.status = rec.status;
-      merged.publication_date = w.publication_date ?? rec.publication_date ?? null;
-      report.push(`published since the last import: ${rec.source_kind}/${rec.source_id} (${merged.publication_date ?? 'no date'})`);
-    }
+    promote(merged, w, rec);
     works.push(merged);
     claimed.add(rec.id);
     counts.kept++;
@@ -469,8 +485,21 @@ export function buildWorksNext(local, pub, overlay, opts = {}) {
       report.push(`overlay-authored ${base.id} is not ${rec.source_kind}/${rec.source_id}: not used`);
       base = undefined;
     }
+    // A catalog id the overlay remembers (its producer kind, or a patch) was
+    // published before, perhaps by a work an earlier import dropped. It passes
+    // to a record only on a positive producer match (review F1, pass 2).
+    const remembered = overlay.source_kinds?.[rec.id] ?? null;
+    if (!base && (remembered != null || overlay.patch?.[rec.id] != null) && !sameProducer({ id: rec.id }, remembered, rec, idMap)) {
+      throw new Error(`The catalog id ${rec.id} was published for ${remembered ?? 'a producer the overlay does not record'}/${rec.id} ` +
+        `(the overlay keeps its ${remembered != null ? 'producer kind' : 'patch'}), and the export's ${rec.source_kind}/${rec.source_id} ` +
+        'now resolves to it. A published id cannot pass to another producer: give the newcomer a kind-qualified id_map entry, ' +
+        'or retire the old entries deliberately.');
+    }
     if (base) {
-      works.push(mergeSharedWork({ ...base }, rec));
+      const merged = mergeSharedWork({ ...base }, rec);
+      if (base.status != null) merged.status = base.status;
+      promote(merged, base, rec);
+      works.push(merged);
       report.push(`authored from the overlay: ${rec.source_kind}/${rec.source_id}`);
       counts.authored++;
     } else {
@@ -530,6 +559,25 @@ export function buildWorksNext(local, pub, overlay, opts = {}) {
     }
   }
 
+  /**
+   * Resolve a producer id among the final catalog's works that can answer to
+   * it (review F2, pass 2): none is null, for the caller to clear and report;
+   * several stop the import unless an alias settled the bare id.
+   * @param {string} raw @param {string} what @param {(w: any) => boolean} eligible @returns {string | null}
+   */
+  const resolveAmong = (raw, what, eligible) => {
+    const pool = candidatesOf(raw).filter((r) => eligible(byId.get(r.id)));
+    return pool.length === 0 ? null : settle(pool, raw, what);
+  };
+  for (const w of works) {
+    for (const r of w.relationships ?? []) {
+      if (r.articulated_in == null || typeof r.articulated_in === 'string') continue;
+      const { ref, what } = r.articulated_in;
+      r.articulated_in = resolveAmong(ref, what, (x) => (x.media ?? []).includes('writing'));
+      if (r.articulated_in == null) report.push(`cleared articulated_in ${ref} (no writing answers to it): ${w.id} -> ${r.target} (${r.type})`);
+    }
+  }
+
   // Every reference reconciled against the final membership (review F3): an
   // edge whose target left is dropped; an edge whose articulating essay left,
   // or is not a writing, keeps itself and loses the annotation. Each is named.
@@ -575,10 +623,9 @@ export function buildWorksNext(local, pub, overlay, opts = {}) {
     const parent = ed?.parent != null && (pub.families ?? []).some((/** @type {any} */ p) => p.id === ed.parent) ? ed.parent : null;
     const deployment = mergeDeployments(ed?.deployment ?? [], f.deployment);
     // The summit resolves among the range's own members (review F2) and must be one of them (F3).
-    let peakId = f.peak_id == null ? null : resolveRef(f.peak_id, `the summit of ${f.id}`, (r) => r.family === f.id);
-    if (peakId != null && byId.get(peakId)?.family !== f.id) {
-      report.push(`cleared the summit of ${f.id}: ${peakId} is ${byId.has(peakId) ? 'not a member' : 'not in the catalog'}`);
-      peakId = null;
+    const peakId = f.peak_id == null ? null : resolveAmong(f.peak_id, `the summit of ${f.id}`, (w) => w.family === f.id);
+    if (f.peak_id != null && peakId == null) {
+      report.push(`cleared the summit of ${f.id}: no member of the range answers to ${f.peak_id}`);
     }
     return {
       id: f.id,

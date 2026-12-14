@@ -48,7 +48,7 @@ function fixture() {
   /** @type {any} */
   const overlay = {
     // The essay shares its producer id with the repo; the catalog keeps the repo on the bare id.
-    id_map: { 'old-essay': 'local-essay', 'essay/same-id': 'same-id-essay' }, source_kinds: { 'same-id': 'repo', private: 'repo', tool: 'repo', retired: 'repo', archived: 'essay', catalog: 'catalog' },
+    id_map: { 'old-essay': 'local-essay', 'essay/same-id': 'same-id-essay' }, source_kinds: { 'same-id': 'repo', private: 'repo', tool: 'repo', retired: 'repo', archived: 'essay', catalog: 'catalog', 'local-essay': 'essay' },
     new_works: [work('catalog'), work('unlisted')],
     patch: {
       tool: { hero: 'Editorial', themes: ['infrastructure'], type: ['site'], deployment: [], status_bucket: 'seed',
