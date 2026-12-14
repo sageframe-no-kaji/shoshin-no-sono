@@ -20,6 +20,7 @@ import {
   placeLabels,
   placeNameLayer,
   elevationLabelsSvg,
+  tagWork,
 } from '../src/label-map.js';
 
 /** Baseline label opts — the page's landed tuner values, hachure layer off. */
@@ -274,6 +275,15 @@ describe('placeNameLayer', () => {
     ...over,
   });
 
+  it('tags each label with its work when given an id, and only then (ho-08.56)', () => {
+    const plain = placeNameLayer([peak], [town()], nameOpts);
+    const tagged = placeNameLayer([{ ...peak, id: 'alpha' }], [town({ id: 'on-alpha' })], nameOpts);
+    expect(plain).not.toContain('data-work');
+    expect(tagged).toContain('<text data-work="alpha"');
+    expect(tagged).toContain('<g data-work="on-alpha">');
+    expect(tagged.replace(/ data-work="[^"]*"/g, '')).toBe(plain);
+  });
+
   it('renders peak caps and town italic together', () => {
     const out = placeNameLayer([peak], [town()], nameOpts);
     expect(out).toContain('ALPHA');
@@ -521,5 +531,24 @@ describe('the capital’s name (ho-08.2)', () => {
     const at = Number(/** @type {RegExpMatchArray} */ (blocked.match(/<text x="100.0" y="([\d.]+)"/))[1]);
     expect(Math.abs(at - y)).toBeLessThan(60);
     expect(at).not.toBe(Number(y.toFixed(1)));
+  });
+});
+
+// ── tagWork ──────────────────────────────────────────────────────────────────
+
+describe('tagWork', () => {
+  it("sets data-work on the markup's first element", () => {
+    expect(tagWork('<g transform="x"><text/></g>', 'shodo')).toBe('<g data-work="shodo" transform="x"><text/></g>');
+    expect(tagWork('<text x="1">A</text>', 'a')).toBe('<text data-work="a" x="1">A</text>');
+  });
+
+  it('leaves the markup as it was with no id, and empty markup empty', () => {
+    expect(tagWork('<g></g>')).toBe('<g></g>');
+    expect(tagWork('<g></g>', '')).toBe('<g></g>');
+    expect(tagWork('', 'a')).toBe('');
+  });
+
+  it('escapes the id', () => {
+    expect(tagWork('<g/>', 'a"b&c<d')).toBe('<g data-work="a&quot;b&amp;c&lt;d"/>');
   });
 });

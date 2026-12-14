@@ -214,7 +214,8 @@ export const CAPITAL_LABEL_SCALE = 1.3;
  * A town as the place-name layer consumes it — the geometry plus the filter
  * match flag and the underlying work's importance (label priority). The page
  * resolves `importance` via the Indexer before calling in.
- * @typedef {TownLabelGeom & { match: boolean, importance: number }} TownLabelInput
+ * `id`, when given, tags the label with its work (ho-08.56).
+ * @typedef {TownLabelGeom & { match: boolean, importance: number, id?: string }} TownLabelInput
  */
 
 /**
@@ -279,11 +280,24 @@ export const placeLabels = (items, obstacles = []) => {
 };
 
 /**
+ * Tag a mark with the work it draws (ho-08.56): `data-work="<id>"` set on the
+ * markup's first element. No id leaves the markup as it was.
+ * @param {string} svg @param {string} [id]
+ * @returns {string}
+ */
+export const tagWork = (svg, id) => {
+  if (!id) return svg;
+  const safe = id.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  return svg.replace(/^<([a-zA-Z]+)/, `<$1 data-work="${safe}"`);
+};
+
+/**
  * A peak as the place-name layer consumes it — position, name, native script,
  * and importance. The page resolves the work via the Indexer (skipping peaks
  * with no catalog entry) before calling in.
- * @typedef {{ x: number, y: number, name: string, native: string | null, importance: number, scale?: number }} PeakLabelInput
+ * @typedef {{ x: number, y: number, name: string, native: string | null, importance: number, scale?: number, id?: string }} PeakLabelInput
  * `scale` multiplies the size the importance gives (ho-08.3: an island work's name is set small).
+ * `id`, when given, tags the label with its work (ho-08.56).
  */
 
 /**
@@ -312,7 +326,7 @@ export const placeNameLayer = (peaks, towns, opts) => {
     const at = (/** @type {number} */ x, /** @type {number} */ y) => ({
       cx: x,
       top: y - fs,
-      svg: peakLabel(x, y, p.name, p.native, sc, opts),
+      svg: tagWork(peakLabel(x, y, p.name, p.native, sc, opts), p.id),
     });
     const main = at(p.x, p.y - 12);
     items.push({
@@ -343,7 +357,7 @@ export const placeNameLayer = (peaks, towns, opts) => {
     const at = (/** @type {number} */ x, /** @type {number} */ y) => ({
       cx: x,
       top: y - fs,
-      svg: `<g>${townLabel(x, y, t.name, opts.townLabelScale, opts, t.capital)}</g>`,
+      svg: tagWork(`<g>${townLabel(x, y, t.name, opts.townLabelScale, opts, t.capital)}</g>`, t.id),
     });
     const mainY = townLabelY(t, opts.townLabelGap, opts.townLabelScale);
     const boxH = h + 6 + 2 * townCardPad;
