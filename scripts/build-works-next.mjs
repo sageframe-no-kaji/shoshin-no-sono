@@ -45,6 +45,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { validateWorks } from './validate-works.mjs';
+import { isCodeLink } from '../src/indexer.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -108,6 +109,32 @@ const laterDate = (a, b) => {
   if (b == null) return a;
   return a >= b ? a : b;
 };
+
+/**
+ * No endeavor lists its code (Andrew, 14 December 2026). A work in the
+ * Endeavors door shows its own site and no code link anywhere, and because
+ * works.json is public the code is not in the served catalog at all: its
+ * `repo` is written null, and every deployment that is a source repository
+ * or a container image (`isCodeLink`) is dropped. Returns what it removed,
+ * for the report; other doors are left as they are.
+ * @param {any} w a catalog work, its door set
+ * @returns {string[]} one line per removal
+ */
+export function withoutEndeavorCode(w) {
+  if (w.door !== 'endeavors') return [];
+  /** @type {string[]} */
+  const removed = [];
+  if (w.repo != null) {
+    removed.push(`endeavor repo cleared: ${w.id} (${w.repo})`);
+    w.repo = null;
+  }
+  w.deployment = (w.deployment ?? []).filter((/** @type {any} */ d) => {
+    if (!isCodeLink(d)) return true;
+    removed.push(`endeavor code link dropped: ${w.id} "${d.label}" (${d.url})`);
+    return false;
+  });
+  return removed;
+}
 
 /**
  * Merge deployment lists, deduplicating by URL and dropping URL-less entries
@@ -547,6 +574,9 @@ export function buildWorksNext(local, pub, overlay, opts = {}) {
       const link = links.find((/** @type {any} */ l) => l.url === d.url);
       return link ? { ...d, role: link.role } : d;
     });
+    // No endeavor lists its code: the rule runs after the links are merged, so
+    // neither the producer nor a scaffold can bring a repository back.
+    report.push(...withoutEndeavorCode(w));
     // Dates the emergence and the validator need. Each fallback is named.
     if (w.created == null) {
       w.created = w.conceived ?? w.last_updated ?? date;

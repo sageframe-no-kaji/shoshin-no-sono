@@ -4541,13 +4541,9 @@
         "11ty-eleventy",
         "rss-parser"
       ],
-      "repo": "https://github.com/sageframe-dharma/atmarcus.net",
+      "repo": null,
       "license": null,
       "deployment": [
-        {
-          "label": "GitHub repo",
-          "url": "https://github.com/sageframe-dharma/atmarcus.net"
-        },
         {
           "label": "atmarcus.net",
           "url": "https://atmarcus.net"
@@ -4598,7 +4594,7 @@
       ],
       "status": "shipped",
       "tags": [],
-      "repo": "https://github.com/sageframe-dharma/maitri-massage",
+      "repo": null,
       "license": null,
       "deployment": [
         {
@@ -4712,13 +4708,9 @@
       ],
       "status": "in-development",
       "tags": [],
-      "repo": "https://github.com/alone-together-inc/alone-together",
+      "repo": null,
       "license": null,
       "deployment": [
-        {
-          "label": "GitHub repo",
-          "url": "https://github.com/alone-together-inc/alone-together"
-        },
         {
           "label": "Alone Together",
           "url": "https://alonetogethercommunity.org"
@@ -4771,7 +4763,7 @@
       ],
       "status": "in-development",
       "tags": [],
-      "repo": "https://github.com/sageframe-dharma/blueprint",
+      "repo": null,
       "license": null,
       "deployment": [
         {

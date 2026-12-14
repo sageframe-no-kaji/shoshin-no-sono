@@ -10,6 +10,7 @@ import {
   catalogId,
   chicago,
   CLASSIFICATION,
+  withoutEndeavorCode,
 } from '../scripts/build-works-next.mjs';
 
 /** @returns {any} a fresh parse of the real corpus — mutations stay test-local */
@@ -873,5 +874,71 @@ describe('the committed overlay', () => {
       expect(w).not.toHaveProperty('sort_order_within_group');
     }
     expect(overlay.id_map['essay/destructive-interference']).toBe('destructive-interference-essay');
+  });
+});
+
+describe("no endeavor lists its code (Andrew's ruling, 14 December)", () => {
+  it('clears an endeavor\'s repo and drops its repository and registry links, naming each', () => {
+    const w = {
+      id: 'venture', door: 'endeavors', repo: 'https://github.com/x/venture',
+      deployment: [
+        { label: 'GitHub repo', url: 'https://github.com/x/venture' },
+        { label: 'Image', url: 'https://ghcr.io/x/venture' },
+        { label: 'Its site', url: 'https://venture.example' },
+        { label: 'none', url: null },
+      ],
+    };
+    expect(withoutEndeavorCode(w)).toEqual([
+      'endeavor repo cleared: venture (https://github.com/x/venture)',
+      'endeavor code link dropped: venture "GitHub repo" (https://github.com/x/venture)',
+      'endeavor code link dropped: venture "Image" (https://ghcr.io/x/venture)',
+    ]);
+    expect(w.repo).toBeNull();
+    expect(w.deployment).toEqual([{ label: 'Its site', url: 'https://venture.example' }, { label: 'none', url: null }]);
+  });
+
+  it('leaves every other door alone, and an endeavor with no code says nothing', () => {
+    const tool = { id: 'tool', door: 'software', repo: 'https://github.com/x/tool', deployment: [{ label: 'GitHub repo', url: 'https://github.com/x/tool' }] };
+    expect(withoutEndeavorCode(tool)).toEqual([]);
+    expect(tool.repo).toBe('https://github.com/x/tool');
+    expect(tool.deployment).toHaveLength(1);
+    const site = { id: 'site', door: 'endeavors', repo: null };
+    expect(withoutEndeavorCode(site)).toEqual([]);
+    expect(site).toEqual({ id: 'site', door: 'endeavors', repo: null, deployment: [] });
+  });
+
+  it('runs in the import after the links merge, so neither the producer nor a scaffold brings code back', () => {
+    const pub = miniPublic();
+    pub.doors.push({ id: 'endeavors', number: 3, name: 'Endeavors', intro: null });
+    pub.works.push({
+      id: 'venture', name: 'Venture', source_kind: 'repo', media: ['software'], status: 'live', door: 'endeavors',
+      type: ['utility'], themes: ['craft'], status_bucket: 'production-published', importance: 3, created: '2026-01-01',
+      repo: 'git@github-dharma:x/venture.git',
+      deployment: [{ label: 'Its site', url: 'https://venture.example', role: 'live' }, { label: 'Image', url: 'https://ghcr.io/x/venture', role: 'image' }],
+    });
+    const { data, report } = buildWorksNext(miniLocal(), pub, miniOverlay(), { date: DATE });
+    const venture = data.works.find((/** @type {any} */ w) => w.id === 'venture');
+    expect(venture.repo).toBeNull();
+    expect(venture.deployment.map((/** @type {any} */ d) => d.url)).toEqual(['https://venture.example']);
+    expect(report).toContain('endeavor repo cleared: venture (https://github.com/x/venture)');
+    expect(report).toContain('endeavor code link dropped: venture "Image" (https://ghcr.io/x/venture)');
+    // A work in another door keeps its code.
+    expect(data.works.find((/** @type {any} */ w) => w.id === 'kept').deployment.map((/** @type {any} */ d) => d.url)).toContain('https://kept.example');
+  });
+
+  it('the real catalog: no Endeavors work carries a repo or a github.com link', () => {
+    const endeavors = real().works.filter((/** @type {any} */ w) => w.door === 'endeavors');
+    expect(endeavors.map((/** @type {any} */ w) => w.id).sort()).toEqual(['alone-together', 'atmarcus-net', 'blueprint-for-creativity', 'maitri-massage']);
+    for (const w of endeavors) {
+      expect(w.repo, w.id).toBeNull();
+      for (const d of w.deployment) expect(d.url ?? '', w.id).not.toMatch(/github\.com|ghcr\.io/);
+    }
+    const urls = Object.fromEntries(endeavors.map((/** @type {any} */ w) => [w.id, w.deployment.map((/** @type {any} */ d) => d.url)]));
+    expect(urls).toEqual({
+      'atmarcus-net': ['https://atmarcus.net'],
+      'alone-together': ['https://alonetogethercommunity.org'],
+      'blueprint-for-creativity': ['https://blueprintforcreativity.com'],
+      'maitri-massage': ['https://maitrimassage.com'],
+    });
   });
 });
