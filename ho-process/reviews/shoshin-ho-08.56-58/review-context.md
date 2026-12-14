@@ -49,3 +49,12 @@ Challenge in particular:
 ## Pass 1
 
 - Dispatch `shoshin-ho-08.56-58/pass-1/49ccea2`. Endpoint `49ccea2`. Full scope of the three hos.
+
+## Pass 2
+
+- Dispatch `shoshin-ho-08.56-58/pass-2/1bc01e8`. The same review worktree is detached at `1bc01e8`, clean. Repair range `49ccea2..1bc01e8` (`a0b846c` plate, proofs, tester and lint; `4961eac` page, card and Indexer; `1bc01e8` Reflects, the F08 sentence and the response; `de64a9d` between is records only).
+- Read, in this order: [pass 1 report](pass-1-report.md), [the coordinator's rulings](pass-1-builder-response-handoff.md), [the builder's response](pass-1-builder-response.md). Verify the response against the changed implementation. Scope: the ten findings and the direct consequences of their repair. This is the final pass.
+- Reviewer: a fresh GPT-family Codex session, not the pass 1 session. Builder of the repairs: Claude Opus 5.5, hc t187.
+- **Coordinator rulings to weigh, not to take as settled:** F02 was repaired under an interim rule (a summit is claimed only where the catalog's `peak_id` or an owner ruling names it; otherwise the row names the range in plain words). Andrew has been asked what a range without a summit should link to and has not yet answered; treat the interim rule as the requirement and say only whether it is met. F08 was ruled a clarification of the ho, with no code change.
+- **Known and left:** with an empty search the door headings come into view but cannot scroll to the column's top, because the emptied index is shorter than the column. Say whether that meets "See all reaches its door".
+- Reports: `pass-2-report.md` and `pass-2-handoff.md` in the cycle directory. Then `hc send t162 "shoshin-ho-08.56-58 pass 2: <assessment>, <report path>"`.
