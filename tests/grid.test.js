@@ -8,8 +8,8 @@ const idx = createIndexer(data);
 const EMPTY = { themes: [], media: [], status: [] };
 
 describe('filterWorks — the filter_composition rule', () => {
-  it('empty state matches everything but the archived essays (re-pinned at ho-08.55: 112 works, 4 archived essays)', () => {
-    expect(filterWorks(idx, EMPTY)).toHaveLength(108);
+  it('empty state matches everything but the archived essays (re-pinned at the ho-08.55 re-import: 79 works, 4 archived essays)', () => {
+    expect(filterWorks(idx, EMPTY)).toHaveLength(75);
   });
 
   it('single theme narrows (additive within not triggered)', () => {
@@ -80,7 +80,7 @@ describe('renderCatalog', () => {
     expect(html).toContain('data-work="dandori"');
     expect(html).toContain('Dandori');
     expect(html).toContain('段取り');
-    expect(html).toContain('108 of 112 works');
+    expect(html).toContain('75 of 79 works');
     const doors = [...html.matchAll(/data-door="([^"]+)"/g)].map((m) => m[1]);
     expect(doors).toEqual(['software', 'human-ai-collaboration', 'method', 'writing', 'endeavors']);
   });

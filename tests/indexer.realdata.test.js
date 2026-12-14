@@ -67,7 +67,7 @@ describe('the Indexer against the real corpus', () => {
 
   it('worksByDoor("writing") leads with the feature, then Keisaku\'s ranks, then name A–Z', () => {
     const writing = idx.worksByDoor('writing');
-    expect(writing).toHaveLength(65);
+    expect(writing).toHaveLength(32); // re-pinned at the re-import: the 33 drafts left the catalog
     expect(writing.slice(0, 3).map((w) => w.id)).toEqual(['constructive-interference', 'medium-outlet', 'aspirational-intelligence']);
     const rest = writing.slice(3).map((w) => w.name);
     expect(rest).toEqual([...rest].sort((a, b) => a.localeCompare(b, 'en')));
@@ -138,11 +138,10 @@ describe('the Indexer against the real corpus', () => {
     }
   });
 
-  it('the venues: the Substack carries 29 essays, Medium 3 — published or not (re-pinned at ho-08.55)', () => {
-    expect(idx.venueWorks('constructive-interference')).toHaveLength(29);
+  it('the venues: the Substack carries 17 essays, Medium 2 (re-pinned at the ho-08.55 re-import: 16 published and the Destructive Interference draft)', () => {
+    expect(idx.venueWorks('constructive-interference')).toHaveLength(17);
     expect(idx.venueWorks('medium-outlet').map((w) => w.id).sort()).toEqual([
       'everybody-is-lying',
-      'google-gave-schools-an-empty-lot-the-schools-called-it-a-classroom',
       'i-just-want-to-own-my-audiobooks',
     ]);
     expect(idx.venue('the-wrong-rand')).toBeNull();
@@ -151,8 +150,8 @@ describe('the Indexer against the real corpus', () => {
 });
 
 describe('the completion rule on the imported catalog (ho-08.55 Decision 3)', () => {
-  it('holds the export\'s 112 public works and none of the retired fields', () => {
-    expect(idx.works()).toHaveLength(112);
+  it('holds the export\'s 79 public works and none of the retired fields (re-pinned at the re-import)', () => {
+    expect(idx.works()).toHaveLength(79);
     expect(data).not.toHaveProperty('work_groups');
     for (const w of data.works) {
       expect(w, w.id).not.toHaveProperty('group');

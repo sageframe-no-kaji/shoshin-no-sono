@@ -124,15 +124,15 @@ describe('validateWorks catches corruption', () => {
 
   it('a writing its producer has published needs its date, whatever its local status (review F4)', () => {
     const errors = corrupt((d) => {
-      const essay = d.works.find((/** @type {any} */ w) => w.id === 'the-tool-talks-back');
+      const essay = d.works.find((/** @type {any} */ w) => w.id === 'destructive-interference-essay');
       essay.source_status = 'published';
     });
-    expect(errors.join('\n')).toContain('the-tool-talks-back: published writing requires publication_date');
+    expect(errors.join('\n')).toContain('destructive-interference-essay: published writing requires publication_date');
   });
 
   it('unpublished writing may wait for its publication date', () => {
     expect(corrupt((d) => {
-      const essay = d.works.find((/** @type {any} */ w) => w.id === 'the-tool-talks-back');
+      const essay = d.works.find((/** @type {any} */ w) => w.id === 'destructive-interference-essay');
       expect(essay.status).toBe('in-development');
       essay.publication_date = null;
     })).toEqual([]);
