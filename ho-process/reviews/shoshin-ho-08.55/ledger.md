@@ -24,3 +24,7 @@ Later on 13 December Andrew told the coordinator to continue. Repair round 2 of 
 Repair round 2 returned as `db83bbc..979e7c9` (`e354a7b` code, hook passed). [Builder response](pass-2-builder-response.md). The catalog's bytes are unchanged. Pass 3, authorised by Andrew above, was dispatched to a fresh Codex session.
 
 Pass 3 finished 13 December. All three passes and both authorised repair rounds are spent. F2, F5 and F9 are resolved; F3, F7, F8 were resolved at pass 2; F10 is ratified. Open: F1 (an id dropped by one import can be taken by a different producer on a later one), F4 (a standing overlay date patch overwrites the producer's publication date after promotion), F6 (the bridge proof accepts a crossing the finder wrongly refuses as too short). The committed catalog is unaffected by all three. Ho-08.55 stays open for Andrew: authorise separately scoped work, or accept the named limitations.
+
+### Owner disposition · 2026-12-13
+
+Andrew accepted ho-08.55 with F1, F4 and F6 as named limitations: "Accept - log them as issues." They are issues [1](https://github.com/sageframe-no-kaji/shoshin-no-sono/issues/1), [2](https://github.com/sageframe-no-kaji/shoshin-no-sono/issues/2) and [3](https://github.com/sageframe-no-kaji/shoshin-no-sono/issues/3). The reviewer's assessment at pass 3 stands as Return; the acceptance is the owner's. After acceptance the builder re-imported Keisaku's 79-work export inside the ho; that step was not independently reviewed. F11 and the eight held seed cases remain Andrew's to rule.

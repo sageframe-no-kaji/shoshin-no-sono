@@ -763,3 +763,10 @@ Andrew rescinded the pending removal of Reading Instrument. It stays shipped wit
 ## Build record — 2026-12-10 · ho-08.7, 08.8, 08.9 and ho-08
 
 Lake Coherence holds its shore under filters. Roads and trails bridge crossings of rivers, lakes and the sea. The opening raises rivers with their source peaks and fills the lake before towns appear. Andrew accepted the slimmer 6.8 px road deck with piers spaced at 28 px. The joint independent review covered `99711ff`. Opus repaired its findings at `8cedbbc`, and all 1,489 tests passed. The three hos and their parent are closed. The verso (08.5) starts with design session 14. [Review and repair record](../ho-process/reviews/shoshin-ho-08-finish/ledger.md).
+
+## Build record — 2026-12-13 · ho-08.55
+
+- **COMPLETED** — 2026-12-13. The catalog takes its membership and five doors from Keisaku's public export; group is retired from the schema, the validator, the Indexer, the grid and the map. The Cartographer's `sampled` applies the completion rule (finished and in progress; published writing only; Keisaku's placement wins). `works.json` holds 79 works, 67 drawn, imported from export `07d578a2…b985`. Opus built it (`afa99a0`..`12b7879`); three Codex passes returned it and two repair rounds followed; Andrew accepted it with three findings open as issues 1, 2 and 3 on the repository. The re-import after acceptance was not independently reviewed.
+- **NEXT** — The ho for the session 14 and 15 interface: the Five Roads In column, the work card and its flip, the sheet edges, the filter chips and the zoom, authored when the design discussion closes.
+- **ACTION ITEMS / BLOCKS** — Held for Andrew: eight seed cases on the new catalog and the fewer-houses question, proposed as one follow-up ho on town spacing; F11, whether a work hidden from the map keeps its river. In Keisaku: the Constructive Interference family sits on the Destructive Interference essay, not the repo, and that essay's draft is still exported.
+- **PROJECT LIFECYCLE** — dev
