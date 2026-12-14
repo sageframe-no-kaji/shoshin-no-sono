@@ -1,88 +1,212 @@
 /**
- * The identity proof's normaliser (ho-08.56 Decision 4, tightened in the
- * ho-08.56–58 review, F07): a plate from src/plate.js, less exactly the markup
- * the move and ho-08.58 introduced, is the markup the tester drew before the
- * move. It removes
+ * The identity proof's normaliser (ho-08.56 Decision 4, rebuilt in the
+ * ho-08.56–58 review: F07, passes 1 and 2). A plate from src/plate.js, less
+ * exactly the markup the move and ho-08.58 introduced, is the markup the
+ * tester drew before the move. The markup is read as structure, not text:
+ * a small tokenizer finds the tags, reads each start tag's attributes with
+ * their quoting, and matches every start tag to its own end tag by nesting.
+ * It then removes
  *
- * - the two wrapping groups, `#plate-terrain` and `#plate-furniture`, at the
- *   ends of the plate and at the one seam between them;
- * - the three groups ho-08.58 names inside the ground, each as an element:
- *   `#plate-floor` (the corpus-floor marker, one group or nothing),
- *   `#plate-elevations` (only `<text>` elements) and `#plate-names` (the
- *   last child of the ground);
- * - the `data-work` attribute, from opening tags only.
+ * - the two wrapping groups, `<g id="plate-terrain">` and
+ *   `<g id="plate-furniture">`, which must be the plate's only two top-level
+ *   elements, in that order;
+ * - the three groups ho-08.58 names inside the ground — `#plate-floor`,
+ *   `#plate-elevations` and `#plate-names` — each only as a direct child of
+ *   the terrain group, matched to its own end tag; the names group must be
+ *   the terrain's last child, and the elevations group may hold only `<text>`;
+ * - the `data-work` attribute, only as an attribute of a start tag — never
+ *   from text, and never from inside another attribute's quoted value.
  *
- * Text is never touched: a name whose letters read `data-work="…"` survives.
- * Anything that is not a plate in this shape answers null.
+ * Every other byte is kept, in order. Anything that is not a plate in this
+ * shape answers null.
  */
-
-const OPEN = '<g id="plate-terrain">';
-const SEAM = '</g><g id="plate-furniture">';
-const CLOSE = '</g>';
-const NAMES = '<g id="plate-names">';
-const ELEVATIONS = '<g id="plate-elevations">';
-const FLOOR = '<g id="plate-floor">';
-
-/** Elevation numerals: text elements and nothing else. */
-const ONLY_TEXT = /^(?:<text\b[^<>]*>[^<>]*<\/text>)*$/;
-/** The corpus-floor marker: one group of a line and a caption, or nothing. */
-const FLOOR_BODY = /^(?:<g\b[^<>]*><line\b[^<>]*\/><text\b[^<>]*>[^<>]*<\/text><\/g>)?$/;
 
 /**
- * Remove one named group, as an element, whose body the test accepts.
- * @param {string} s @param {string} open @param {(body: string) => number | null} end
- *   where the group's own close tag starts in the text after `open`, or null
- * @returns {string | null}
+ * @typedef {{ kind: 'start', start: number, end: number, name: string, attrs: Attr[], selfClosing: boolean }
+ *   | { kind: 'end', start: number, end: number, name: string }
+ *   | { kind: 'text', start: number, end: number }} Token
+ * @typedef {{ name: string, value: string, start: number, end: number }} Attr
+ *   `start` is where the whitespace before the attribute begins, so removing
+ *   [start, end) removes the attribute and nothing else.
  */
-const unwrapGroup = (s, open, end) => {
-  const at = s.indexOf(open);
-  if (at < 0 || s.indexOf(open, at + 1) >= 0) return null;
-  const rest = s.slice(at + open.length);
-  const close = end(rest);
-  if (close == null) return null;
-  return s.slice(0, at) + rest.slice(0, close) + rest.slice(close + CLOSE.length);
+
+/**
+ * Tokenize markup into start tags (with attributes), end tags and text.
+ * Comments and declarations count as text: the plate holds none.
+ * @param {string} s @returns {Token[] | null} null where a tag does not close
+ */
+export function tokenize(s) {
+  /** @type {Token[]} */
+  const tokens = [];
+  let i = 0;
+  const n = s.length;
+  while (i < n) {
+    if (s[i] !== '<' || !/[A-Za-z/]/.test(s[i + 1] ?? '')) {
+      const next = s.indexOf('<', i + 1);
+      const end = next < 0 ? n : next;
+      tokens.push({ kind: 'text', start: i, end });
+      i = end;
+      continue;
+    }
+    if (s[i + 1] === '/') {
+      const close = s.indexOf('>', i);
+      if (close < 0) return null;
+      tokens.push({ kind: 'end', start: i, end: close + 1, name: s.slice(i + 2, close).trim() });
+      i = close + 1;
+      continue;
+    }
+    let j = i + 1;
+    while (j < n && !/[\s/>]/.test(s[j])) j++;
+    const name = s.slice(i + 1, j);
+    /** @type {Attr[]} */
+    const attrs = [];
+    let selfClosing = false;
+    for (;;) {
+      const ws = j;
+      while (j < n && /\s/.test(s[j])) j++;
+      if (j >= n) return null;
+      if (s[j] === '>') { j++; break; }
+      if (s[j] === '/' && s[j + 1] === '>') { selfClosing = true; j += 2; break; }
+      const nameStart = j;
+      while (j < n && !/[\s=/>]/.test(s[j])) j++;
+      const attrName = s.slice(nameStart, j);
+      let value = '';
+      if (s[j] === '=') {
+        j++;
+        const q = s[j];
+        if (q === '"' || q === "'") {
+          const close = s.indexOf(q, j + 1);
+          if (close < 0) return null;
+          value = s.slice(j + 1, close);
+          j = close + 1;
+        } else {
+          const from = j;
+          while (j < n && !/[\s>]/.test(s[j])) j++;
+          value = s.slice(from, j);
+        }
+      }
+      if (attrName === '') return null;
+      attrs.push({ name: attrName, value, start: ws, end: j });
+    }
+    tokens.push({ kind: 'start', start: i, end: j, name, attrs, selfClosing });
+    i = j;
+  }
+  return tokens;
+}
+
+/**
+ * Each start tag's matching end token, by nesting; null where tags do not
+ * nest.
+ * @param {Token[]} tokens @returns {Map<number, number> | null} start index → end index
+ */
+const matchTags = (tokens) => {
+  /** @type {Map<number, number>} */
+  const match = new Map();
+  /** @type {number[]} */
+  const stack = [];
+  for (let k = 0; k < tokens.length; k++) {
+    const t = tokens[k];
+    if (t.kind === 'start' && !t.selfClosing) stack.push(k);
+    else if (t.kind === 'end') {
+      const open = stack.pop();
+      if (open == null) return null;
+      const o = tokens[open];
+      if (o.kind !== 'start' || o.name !== t.name) return null;
+      match.set(open, k);
+    }
+  }
+  return stack.length === 0 ? match : null;
+};
+
+/** Is this token a `<g>` start tag whose only attribute is the given id? @param {Token} t @param {string} id */
+const isWrapper = (t, id) => t.kind === 'start' && t.name === 'g' && !t.selfClosing && t.attrs.length === 1 && t.attrs[0].name === 'id' && t.attrs[0].value === id;
+
+/**
+ * The markup with the given tokens dropped and `data-work` removed from every
+ * remaining start tag; every other byte kept.
+ * @param {string} s @param {Token[]} tokens @param {Set<number>} drop
+ */
+const rebuild = (s, tokens, drop) => {
+  let out = '';
+  for (let k = 0; k < tokens.length; k++) {
+    if (drop.has(k)) continue;
+    const t = tokens[k];
+    if (t.kind !== 'start' || !t.attrs.some((a) => a.name === 'data-work')) {
+      out += s.slice(t.start, t.end);
+      continue;
+    }
+    let at = t.start;
+    for (const a of t.attrs) {
+      if (a.name !== 'data-work') continue;
+      out += s.slice(at, a.start);
+      at = a.end;
+    }
+    out += s.slice(at, t.end);
+  }
+  return out;
 };
 
 /**
- * Remove `data-work` from opening tags only.
- * @param {string} s
+ * Remove `data-work` from start tags only, by structure.
+ * @param {string} s @returns {string | null}
  */
-export const stripWorkAttributes = (s) => s.replace(/<[A-Za-z][^<>]*>/g, (tag) => tag.replace(/ data-work="[^"]*"/g, ''));
+export const stripWorkAttributes = (s) => {
+  const tokens = tokenize(s);
+  return tokens ? rebuild(s, tokens, new Set()) : null;
+};
 
 /**
  * A plate's markup as the tester drew it before ho-08.56, or null when the
- * markup is not a plate.
+ * markup is not a plate in the plate's shape.
  * @param {string} svg
  * @returns {string | null}
  */
 export function unwrapPlate(svg) {
-  if (!svg.startsWith(OPEN) || !svg.endsWith(CLOSE)) return null;
-  const seam = svg.indexOf(SEAM);
-  if (seam < 0 || svg.indexOf(SEAM, seam + 1) >= 0) return null;
-  let ground = svg.slice(OPEN.length, seam);
-  const furniture = svg.slice(seam + SEAM.length, -CLOSE.length);
-  // The names close the ground: their group's close is the ground's last tag.
-  const names = ground.lastIndexOf(NAMES);
-  if (names < 0 || ground.indexOf(NAMES) !== names || !ground.endsWith(CLOSE)) return null;
-  ground = ground.slice(0, names) + ground.slice(names + NAMES.length, -CLOSE.length);
-  const elevationsEnd = (/** @type {string} */ rest) => {
-    const close = rest.indexOf(CLOSE);
-    return close >= 0 && ONLY_TEXT.test(rest.slice(0, close)) ? close : null;
-  };
-  const floorEnd = (/** @type {string} */ rest) => {
-    // Empty, or one inner group: its close, then the wrapper's.
-    if (rest.startsWith(CLOSE)) return 0;
-    const inner = rest.indexOf(CLOSE);
-    if (inner < 0) return null;
-    const close = inner + CLOSE.length;
-    return rest.startsWith(CLOSE, close) && FLOOR_BODY.test(rest.slice(0, close)) ? close : null;
-  };
-  if (ground.includes(ELEVATIONS)) {
-    const next = unwrapGroup(ground, ELEVATIONS, elevationsEnd);
-    if (next == null) return null;
-    ground = next;
+  if (!svg.startsWith('<g id="plate-terrain">')) return null;
+  const tokens = tokenize(svg);
+  if (!tokens) return null;
+  const match = matchTags(tokens);
+  if (!match) return null;
+  // The two wrappers are the only top-level elements: terrain, then furniture.
+  const terrainEnd = match.get(0);
+  const furniture = terrainEnd == null ? -1 : terrainEnd + 1;
+  const furnitureEnd = match.get(furniture);
+  if (!isWrapper(tokens[0], 'plate-terrain') || furnitureEnd == null || !isWrapper(tokens[furniture], 'plate-furniture') || furnitureEnd !== tokens.length - 1) {
+    return null;
   }
-  const floored = unwrapGroup(ground, FLOOR, floorEnd);
-  if (floored == null) return null;
-  return stripWorkAttributes(floored + furniture);
+  /** @type {Set<number>} */
+  const drop = new Set([0, /** @type {number} */ (terrainEnd), furniture, furnitureEnd]);
+  // The terrain's direct children, by nesting.
+  /** @type {number[]} */
+  const children = [];
+  for (let k = 1; k < /** @type {number} */ (terrainEnd); k++) {
+    children.push(k);
+    const t = tokens[k];
+    if (t.kind === 'start' && !t.selfClosing) k = /** @type {number} */ (match.get(k));
+  }
+  /** @type {Record<string, number>} */
+  const named = {};
+  for (let k = 1; k < tokens.length; k++) {
+    const t = tokens[k];
+    if (t.kind !== 'start') continue;
+    const id = t.attrs.find((a) => a.name === 'id')?.value;
+    if (id !== 'plate-names' && id !== 'plate-elevations' && id !== 'plate-floor') continue;
+    // Named once, as a bare wrapper, a direct child of the terrain.
+    if (id in named || !isWrapper(t, id) || !children.includes(k)) return null;
+    named[id] = k;
+  }
+  const names = named['plate-names'];
+  if (names == null || children[children.length - 1] !== names) return null;
+  const elevations = named['plate-elevations'];
+  if (elevations != null) {
+    for (let k = elevations + 1; k < /** @type {number} */ (match.get(elevations)); k++) {
+      const t = tokens[k];
+      if ((t.kind === 'start' || t.kind === 'end') && t.name !== 'text') return null;
+    }
+  }
+  for (const k of Object.values(named)) {
+    drop.add(k);
+    drop.add(/** @type {number} */ (match.get(k)));
+  }
+  return rebuild(svg, tokens, drop);
 }

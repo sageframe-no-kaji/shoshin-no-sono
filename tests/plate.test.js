@@ -359,9 +359,11 @@ describe('the name layer at a type scale (ho-08.58)', () => {
   });
 });
 
-describe('the identity normaliser strips markup, never text (review F07)', () => {
+describe('the identity normaliser reads structure, not text (review F07, passes 1 and 2)', () => {
   const wrap = (/** @type {string} */ ground, floor = '', elevations = '') =>
     `<g id="plate-terrain"><g id="plate-floor">${floor}</g>${elevations}<g id="plate-names">${ground}</g></g><g id="plate-furniture"><g/></g>`;
+  /** A terrain of the given children, with an empty floor and furniture. @param {string} children */
+  const terrain = (children) => `<g id="plate-terrain"><g id="plate-floor"></g>${children}</g><g id="plate-furniture"><g/></g>`;
 
   it('keeps letters that read like the attribute', () => {
     const plain = unwrapPlate(wrap('<text data-work="shodo">Shodō</text>'));
@@ -372,20 +374,60 @@ describe('the identity normaliser strips markup, never text (review F07)', () =>
     expect(stripWorkAttributes('<g data-work="a" x="1">data-work="b"</g>')).toBe('<g x="1">data-work="b"</g>');
   });
 
-  it('removes the inner groups only as elements of the right shape', () => {
+  it('never strips from inside another attribute\'s quoted value', () => {
+    const label = `<text aria-label='Open data-work="Example"'>X</text>`;
+    expect(stripWorkAttributes(label)).toBe(label);
+    expect(unwrapPlate(wrap(label))).toBe(`${label}<g/>`);
+    expect(stripWorkAttributes(`<text data-work='a' aria-label="data-work='b'">X</text>`)).toBe(`<text aria-label="data-work='b'">X</text>`);
+  });
+
+  it('matches each group to its own end tag: a moved boundary is a different plate', () => {
+    // Only A is dimmed in the first; in the second the names group sits inside
+    // the dimmed group, so both labels inherit its opacity.
+    const first = unwrapPlate(terrain('<g opacity="0.2"><text>A</text></g><g id="plate-names"><text>B</text></g>'));
+    const second = unwrapPlate(terrain('<g opacity="0.2"><g id="plate-names"><text>A</text></g><text>B</text></g>'));
+    expect(first).toBe('<g opacity="0.2"><text>A</text></g><text>B</text><g/>');
+    expect(second).toBeNull();
+    expect(second).not.toBe(first);
+  });
+
+  it('removes the inner groups only as direct children of the terrain, the names last', () => {
     const floor = '<g opacity="0.45"><line x1="60"/><text x="60">Floor · 2025</text></g>';
     const elev = '<g id="plate-elevations"><text x="1">1000</text></g>';
     expect(unwrapPlate(wrap('<text>N</text>', floor, elev))).toBe(`${floor}<text x="1">1000</text><text>N</text><g/>`);
+    // The names not last.
+    expect(unwrapPlate(terrain('<g id="plate-names"><text>B</text></g><text>A</text>'))).toBeNull();
     // An elevations group holding more than text is not a plate's.
     expect(unwrapPlate(wrap('', '', '<g id="plate-elevations"><g/></g>'))).toBeNull();
-    // A floor group holding anything but the marker is not a plate's.
-    expect(unwrapPlate(wrap('', '<g><circle/></g>'))).toBeNull();
+    // A named group with more than its id is not a bare wrapper.
+    expect(unwrapPlate(terrain('<g id="plate-names" opacity="0.2"><text>B</text></g>'))).toBeNull();
     expect(unwrapPlate('<g id="plate-terrain"><g id="plate-floor"></g></g><g id="plate-furniture"></g>')).toBeNull();
     expect(unwrapPlate('<svg/>')).toBeNull();
     expect(unwrapPlate('<g id="plate-terrain"></g><g id="plate-furniture"></g></g><g id="plate-furniture"></g>')).toBeNull();
+    expect(unwrapPlate('<g id="plate-terrain"><g id="plate-names"></g></g><g id="plate-furniture"></g><g/>')).toBeNull();
+    expect(unwrapPlate('<g id="plate-terrain"><g id="plate-names"></g></g><g id="plate-other"></g>')).toBeNull();
     expect(unwrapPlate(wrap('<g id="plate-names"></g>'))).toBeNull();
     expect(unwrapPlate(wrap('', '<g><line/>'))).toBeNull();
     expect(unwrapPlate(wrap('', '', '<g id="plate-elevations"><text>1</text>'))).toBeNull();
+    expect(unwrapPlate(wrap('<text>A</g>'))).toBeNull();
+    expect(unwrapPlate(wrap('<text x="1>A</text>'))).toBeNull();
+    expect(unwrapPlate(wrap('<text =1>A</text>'))).toBeNull();
+    expect(stripWorkAttributes('<text')).toBeNull();
+  });
+
+  it('reads unquoted values and bare attributes, and keeps comments as text', () => {
+    expect(stripWorkAttributes('<g data-work=a hidden x=1>t</g><!-- c -->')).toBe('<g hidden x=1>t</g><!-- c -->');
+    expect(stripWorkAttributes('a < b')).toBe('a < b');
+  });
+
+  it('rejects the real seed-42 plate with its names group moved inside an earlier group', () => {
+    const svg = plate42.svg;
+    const at = svg.indexOf('<g id="plate-names">');
+    const prior = svg.lastIndexOf('</g>', at - 1);
+    const moved = svg.slice(0, prior) + '<g id="plate-names">' + svg.slice(prior, at) + svg.slice(at + '<g id="plate-names">'.length);
+    expect(moved.length).toBe(svg.length);
+    expect(unwrapPlate(svg)).not.toBeNull();
+    expect(unwrapPlate(moved)).toBeNull();
   });
 });
 
