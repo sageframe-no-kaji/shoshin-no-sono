@@ -43,7 +43,8 @@ describe('Five Roads In', () => {
     const shodo = html.slice(html.indexOf('data-door="human-ai-collaboration"'), html.indexOf('data-door="method"'));
     expect(shodo).toContain('<span class="smallcaps">Human/AI Collaboration</span>');
     expect(shodo).toContain('<button type="button" class="road-name" data-open="shodo">Shodō</button>');
-    expect(shodo).toContain('<a class="road-dest" href="https://github.com/sageframe-no-kaji/shodo">GitHub repo</a>');
+    // Its own site leads its road (Andrew's ruling, 14 December).
+    expect(shodo).toContain('<a class="road-dest" href="https://shodo.sageframe.net">Live demo</a>');
     expect(shodo).toContain('<p class="road-hero">A map to the library of your AI universe.</p>');
   });
 
@@ -85,7 +86,7 @@ describe('the folded roads and the heading', () => {
   });
 
   it('the fold button says what it does and whether the roads are open', () => {
-    expect(columnHeadHtml(OPEN)).toContain(`<h2 class="column-title">${HEADING}</h2>`);
+    expect(columnHeadHtml(OPEN)).toContain(`<h2 class="column-title" tabindex="-1">${HEADING}</h2>`);
     expect(columnHeadHtml(OPEN)).toContain('aria-expanded="true" aria-controls="roads">Fold away');
     expect(columnHeadHtml({ fold: true, q: '' })).toContain('aria-expanded="false" aria-controls="roads">Unfold');
     expect(HEADING).toBe('Five Roads In');

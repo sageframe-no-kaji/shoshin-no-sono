@@ -50,7 +50,7 @@ describe("Shodō's card, as on the board", () => {
     const marks = [
       BACK_LABEL, ZOOM_LABEL, `id="${CARD_HEADING}"`, '書道', 'The Way of Writing', 'A map to the library of your AI universe.',
       'Instrument'.toLowerCase(), 'In development', 'Human/AI Collaboration', 'A search-and-visualization engine', '>More<',
-      'Where it goes', 'GitHub repo', 'sageframe-no-kaji/shodo', 'Live demo', 'shodo.sageframe.net',
+      'Where it goes', 'Live demo', 'shodo.sageframe.net', 'GitHub repo', 'sageframe-no-kaji/shodo',
       'Related', 'Sutra', 'paired with', 'Thinking Outside the Skull', 'the essay that argues for it',
       'Themes', 'continuity', 'knowledge', 'Updated 12 December 2026',
     ];

@@ -463,6 +463,15 @@ a:hover {
   align-items: baseline;
 }
 
+.column-title:focus {
+  outline: none;
+}
+
+.column-title:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 3px;
+}
+
 .column-title {
   margin: 0;
   font-size: 1.375rem;

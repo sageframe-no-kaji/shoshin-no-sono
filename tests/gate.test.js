@@ -51,6 +51,9 @@ describe('the seed channel (parseSeed)', () => {
   });
 });
 
+/** A history state carrying a visit id, as the Gate pushes it. */
+const VISIT = expect.objectContaining({ shoshinVisit: expect.any(String) });
+
 /** A stub window whose history actually updates location, like the real one. */
 function stubWindow(initialSearch = '') {
   /** @type {Record<string, Array<() => void>>} */
@@ -58,7 +61,10 @@ function stubWindow(initialSearch = '') {
   const win = {
     location: { pathname: '/', search: initialSearch, href: `http://local/${initialSearch}` },
     history: {
-      pushState: vi.fn((_data, _unused, /** @type {string} */ url) => {
+      /** @type {unknown} */
+      state: undefined,
+      pushState: vi.fn((/** @type {unknown} */ data, _unused, /** @type {string} */ url) => {
+        win.history.state = data;
         const q = url.indexOf('?');
         win.location.search = q === -1 ? '' : url.slice(q);
         win.location.href = `http://local${url}`;
@@ -86,7 +92,7 @@ describe('createGate over a stub window', () => {
 
     gate.setState({ media: ['writing'] });
 
-    expect(win.history.pushState).toHaveBeenCalledWith(null, '', '/?theme=craft&media=writing');
+    expect(win.history.pushState).toHaveBeenCalledWith(VISIT, '', '/?theme=craft&media=writing');
     expect(seen).toHaveBeenCalledWith({ themes: ['craft'], media: ['writing'], status: [] });
   });
 
@@ -286,7 +292,7 @@ describe('createGate view state (ho-08.57)', () => {
     const win = stubWindow('');
     const gate = createGate(win);
     gate.setView({ q: 'ho' }, { replace: true });
-    expect(win.history.pushState).toHaveBeenCalledWith(null, '', '/?q=ho');
+    expect(win.history.pushState).toHaveBeenCalledWith(VISIT, '', '/?q=ho');
   });
 
   it('filter and layer changes keep the view', () => {
@@ -366,5 +372,58 @@ describe('whether the URL names the layers (review F09)', () => {
   it('the Gate answers for its window', () => {
     expect(createGate(stubWindow('?render-mode=x')).layersInURL()).toBe(false);
     expect(createGate(stubWindow('?theme=care&iso=1')).layersInURL()).toBe(true);
+  });
+});
+
+describe('each history entry carries its own visit (review F04, pass 2)', () => {
+  it('a push names a fresh visit; the arrival has none', () => {
+    const win = stubWindow('?seed=99');
+    const gate = createGate(win);
+    expect(gate.currentVisit()).toBeNull();
+    gate.setView({ work: 'sutra' });
+    const first = gate.currentVisit();
+    gate.setView({ work: null });
+    gate.setView({ work: 'sutra' });
+    const second = gate.currentVisit();
+    expect(first).toEqual(expect.any(String));
+    expect(second).toEqual(expect.any(String));
+    expect(second).not.toBe(first);
+  });
+
+  it('a replace keeps the visit of its entry', () => {
+    /** @type {any} */
+    const win = stubWindow('');
+    win.history.replaceState = vi.fn((/** @type {unknown} */ data, _u, /** @type {string} */ url) => {
+      win.history.state = data;
+      win.location.search = url.slice(url.indexOf('?'));
+    });
+    const gate = createGate(win);
+    gate.setView({ work: 'shodo' });
+    const visit = gate.currentVisit();
+    gate.setView({ q: 'h' }, { replace: true });
+    expect(gate.currentVisit()).toBe(visit);
+    expect(win.location.search).toBe('?q=h&work=shodo');
+  });
+
+  it('back brings back the visit of its entry, with its state', () => {
+    const win = stubWindow('');
+    const gate = createGate(win);
+    gate.setView({ work: 'a' });
+    const a = /** @type {any} */ (win.history.state);
+    gate.setView({ work: 'b' });
+    // The browser restores the entry's state on popstate.
+    win.history.state = a;
+    win.location.search = '?work=a';
+    win.firePopstate();
+    expect(gate.currentVisit()).toBe(a.shoshinVisit);
+  });
+
+  it('a state the Gate did not write names no visit', () => {
+    const win = stubWindow('');
+    const gate = createGate(win);
+    win.history.state = { other: 1 };
+    expect(gate.currentVisit()).toBeNull();
+    win.history.state = { shoshinVisit: 7 };
+    expect(gate.currentVisit()).toBeNull();
   });
 });

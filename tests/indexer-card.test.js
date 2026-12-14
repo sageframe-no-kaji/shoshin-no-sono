@@ -5,7 +5,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { createIndexer, RELATION_WORDS, RULED_SUMMITS } from '../src/indexer.js';
+import { createIndexer, RELATION_WORDS, RULED_SUMMITS, isCodeLink } from '../src/indexer.js';
 
 const real = createIndexer(JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 'utf8')));
 
@@ -64,8 +64,9 @@ const idx = createIndexer(small);
 
 describe('links and the main link', () => {
   it('lists the deployments that carry a link, in order, the first the main', () => {
-    expect(idx.links('a').map((d) => d.label)).toEqual(['Repo', 'Site']);
-    expect(idx.mainLink('a')).toEqual({ label: 'Repo', url: 'https://github.com/x/a' });
+    // The work's own site leads its repository (Andrew's ruling, 14 December).
+    expect(idx.links('a').map((d) => d.label)).toEqual(['Site', 'Repo']);
+    expect(idx.mainLink('a')).toEqual({ label: 'Site', url: 'https://a.example' });
   });
 
   it('a work with no link, or none the catalog holds, has none', () => {
@@ -78,12 +79,38 @@ describe('links and the main link', () => {
   it('answers copies', () => {
     const first = idx.links('a')[0];
     first.label = 'changed';
-    expect(idx.links('a')[0].label).toBe('Repo');
+    expect(idx.links('a')[0].label).toBe('Site');
   });
 
-  it("Shodō's main link is its first deployment with one", () => {
-    expect(real.mainLink('shodo')?.url).toBe('https://github.com/sageframe-no-kaji/shodo');
-    expect(real.links('shodo').map((d) => d.label)).toEqual(['GitHub repo', 'Live demo']);
+  it("a work's own site leads and its code follows (Andrew's ruling, 14 December), on the real catalog", () => {
+    expect(real.mainLink('atmarcus-net')?.url).toBe('https://atmarcus.net');
+    expect(real.mainLink('alone-together')?.url).toBe('https://alonetogethercommunity.org');
+    expect(real.mainLink('shodo')?.url).toBe('https://shodo.sageframe.net');
+    expect(real.links('shodo').map((d) => d.label)).toEqual(['Live demo', 'GitHub repo']);
+    expect(real.mainLink('edelmore-diary')?.url).toBe('https://edelmore.sageframe.net');
+    expect(real.links('edelmore-diary').map((d) => d.url)).toEqual([
+      'https://edelmore.sageframe.net',
+      'https://github.com/sageframe-no-kaji/edelmore-diary',
+      'https://ghcr.io/sageframe-no-kaji/edelmore-diary',
+    ]);
+    expect(real.mainLink('blueprint-for-creativity')?.url).toBe('https://blueprintforcreativity.com');
+    expect(real.mainLink('maitri-massage')?.url).toBe('https://maitrimassage.com');
+    expect(real.mainLink('keisaku')?.url).toBe('https://github.com/sageframe-no-kaji/keisaku');
+  });
+
+  it('no work leads with code while it has a site of its own', () => {
+    for (const w of real.works()) {
+      const links = real.links(w.id);
+      if (links.some((d) => !isCodeLink(d))) expect(isCodeLink(links[0]), w.id).toBe(false);
+    }
+  });
+
+  it('reads code links by host', () => {
+    expect(isCodeLink({ url: 'https://github.com/a/b' })).toBe(true);
+    expect(isCodeLink({ url: 'https://GHCR.io/a/b' })).toBe(true);
+    expect(isCodeLink({ url: 'https://a.example' })).toBe(false);
+    expect(isCodeLink({ url: null })).toBe(false);
+    expect(isCodeLink({ url: 'not a url' })).toBe(false);
   });
 });
 

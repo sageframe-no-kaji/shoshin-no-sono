@@ -164,33 +164,37 @@ const zoomWanted = () => {
   return work != null && gate.currentView().zoom && drawn(work) ? work : null;
 };
 
-/** The card shown on the back. */
+/** The card shown on the back, and the history entry (the visit) that shows it. */
 let shown = /** @type {string | null} */ (null);
+let shownVisit = /** @type {string | null} */ (null);
 
 /**
- * The name in the column that opened each card, by the card's work id (review
- * F04). A card reached from another card — a related work, a range's summit —
- * keeps the name that opened the first, since that is where the visitor left
- * the column. Kept per card, so a card that back or forward brings back
- * returns focus to its own name when it closes, not to the last one pressed.
+ * The control that opened each visit's card, by the visit — the history entry
+ * the Gate names (review F04, pass 2). The return target belongs to the visit,
+ * not to the work: a work opened twice, from two places, has two openers.
+ * A card reached from another card — a related work, a range's summit —
+ * inherits the opener of the visit it was reached from, and so does an entry
+ * that keeps the same card (a zoom, a chip). Back and forward bring a visit
+ * back with its entry, so its card closes to its own opener.
  * @type {Map<string, HTMLElement>}
  */
 const openers = new Map();
 
 /**
- * Where focus returns when a card closes: the name that opened that card, or,
- * if that one was redrawn or is hidden, the same work's name elsewhere in the
- * column, or the column's fold button.
+ * Where focus returns when a visit's card closes (ho-08.58 Decision 1, as
+ * ruled after review F04): the control that opened that visit's card; if it
+ * no longer stands (a search has since hidden it), the work's name in the
+ * index, if the index lists it; otherwise the column's heading.
  * @param {string} closing the work whose card is closing
+ * @param {string | null} visit the visit that showed it
  * @returns {HTMLElement | null}
  */
-const returnTarget = (closing) => {
-  const opener = openers.get(closing);
+const returnTarget = (closing, visit) => {
+  const opener = visit ? openers.get(visit) : undefined;
   if (opener?.isConnected && opener.offsetParent !== null) return opener;
-  for (const el of columnEl.querySelectorAll(`[data-open="${CSS.escape(closing)}"]`)) {
-    if (el instanceof HTMLElement && el.offsetParent !== null) return el;
-  }
-  return columnEl.querySelector('[data-action="fold"]');
+  const row = parts?.index.querySelector(`[data-open="${CSS.escape(closing)}"]`);
+  if (row instanceof HTMLElement && row.offsetParent !== null) return row;
+  return columnEl.querySelector('.column-title');
 };
 
 const renderCard = () => {
@@ -201,13 +205,22 @@ const renderCard = () => {
     if (!turned) return;
     const hadFocus = cardEl.contains(document.activeElement) || document.activeElement === document.body;
     const closing = shown;
+    const closingVisit = shownVisit;
     turnEl.removeAttribute('data-turned');
     cardEl.inert = true;
     columnEl.inert = false;
     shown = null;
-    if (hadFocus && closing) returnTarget(closing)?.focus({ preventScroll: true });
+    shownVisit = null;
+    if (hadFocus && closing) returnTarget(closing, closingVisit)?.focus({ preventScroll: true });
     return;
   }
+  // An entry that keeps the card it came from (a zoom, a chip) keeps its opener.
+  const visit = gate.currentVisit();
+  if (visit && !openers.has(visit) && shown === work.id && shownVisit) {
+    const kept = openers.get(shownVisit);
+    if (kept) openers.set(visit, kept);
+  }
+  shownVisit = visit;
   const opts = { onMap: drawn(work), zoomed: zoomWanted() != null, state };
   if (shown === work.id) {
     // The same card: set its bar and its theme chips as the URL now has them,
@@ -354,8 +367,9 @@ columnEl.addEventListener('click', (ev) => {
     return;
   }
   if (target.dataset.open) {
-    openers.set(target.dataset.open, target);
     gate.setView({ work: target.dataset.open, zoom: false });
+    const visit = gate.currentVisit();
+    if (visit) openers.set(visit, target);
     return;
   }
   if (target.dataset.jump) jumpTo(target.dataset.jump);
@@ -379,9 +393,11 @@ cardEl.addEventListener('click', (ev) => {
     // A related work, or the range's summit: the card turns to it, and the
     // map follows it if it was zoomed and the map draws it.
     const next = indexer.getWork(target.dataset.open);
-    const origin = shown ? openers.get(shown) : undefined;
-    if (origin) openers.set(target.dataset.open, origin);
+    const from = gate.currentVisit();
+    const origin = from ? openers.get(from) : undefined;
     gate.setView({ work: target.dataset.open, zoom: gate.currentView().zoom && next != null && drawn(next) });
+    const visit = gate.currentVisit();
+    if (origin && visit) openers.set(visit, origin);
   } else if (target.dataset.category) toggleChip(target);
 });
 

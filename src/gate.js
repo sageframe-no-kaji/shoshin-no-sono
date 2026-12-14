@@ -147,6 +147,9 @@ export function parseLayers(search) {
   return { iso, hachure };
 }
 
+/** The history-state key under which the Gate keeps an entry's visit id. */
+const VISIT_KEY = 'shoshinVisit';
+
 /** The URL keys that name the terrain layers, exactly. */
 const LAYER_KEYS = ['iso', 'hachure', 'render'];
 
@@ -243,8 +246,9 @@ function serializeURL(state, seed, layers, view = { fold: false, q: '' }) {
  * @typedef {Object} GateWindow
  * @property {{ pathname: string, search: string, href: string }} location
  * @property {{ pushState: (data: unknown, unused: string, url: string) => void,
- *   replaceState?: (data: unknown, unused: string, url: string) => void }} history
- *   replaceState is used, where the window has it, for a search as it is typed
+ *   replaceState?: (data: unknown, unused: string, url: string) => void, state?: unknown }} history
+ *   replaceState is used, where the window has it, for a search as it is typed;
+ *   `state` is the current entry's state, where the Gate keeps its visit id
  * @property {(type: string, cb: () => void) => void} addEventListener
  */
 
@@ -253,6 +257,10 @@ function serializeURL(state, seed, layers, view = { fold: false, q: '' }) {
  * @param {boolean} [portfolio]
  */
 export function createGate(win, portfolio = false) {
+  // Visit ids are unique within the tab's history: a prefix per page load, a
+  // count within it. Not a secret and not a seed — only a name for an entry.
+  const visitPrefix = Math.random().toString(36).slice(2, 10);
+  let visits = 0;
   /** @type {Array<(s: FilterState) => void>} */
   const listeners = [];
   const notify = () => {
@@ -301,9 +309,23 @@ export function createGate(win, portfolio = false) {
       next.layers ?? currentLayers(),
       next.view ?? currentView(),
     )}`;
-    if (replace && win.history.replaceState) win.history.replaceState(null, '', url);
-    else win.history.pushState(null, '', url);
+    if (replace && win.history.replaceState) win.history.replaceState(win.history.state ?? null, '', url);
+    else win.history.pushState({ [VISIT_KEY]: `${visitPrefix}.${++visits}` }, '', url);
     notify();
+  }
+
+  /**
+   * The current history entry's visit id (ho-08.58, review F04): every entry
+   * the Gate pushes carries a fresh one in its history state, and a replace
+   * keeps the entry's own, so back and forward bring back the visit with the
+   * entry. The page keeps per visit what belongs to it — the name that opened
+   * a card. Null for an entry the Gate did not push (the arrival).
+   * @returns {string | null}
+   */
+  function currentVisit() {
+    const state = /** @type {Record<string, unknown> | null | undefined} */ (win.history.state);
+    const visit = state && typeof state === 'object' ? state[VISIT_KEY] : undefined;
+    return typeof visit === 'string' ? visit : null;
   }
 
   /**
@@ -357,6 +379,7 @@ export function createGate(win, portfolio = false) {
     currentLayers,
     layersInURL,
     currentView,
+    currentVisit,
     setState,
     setView,
     setLayers,

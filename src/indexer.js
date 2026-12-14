@@ -155,6 +155,24 @@ export function doorOrder(a, b) {
   return (a.name ?? a.id).localeCompare(b.name ?? b.id, 'en');
 }
 
+/** Where code lives, not a work: source hosts and container registries. */
+const CODE_HOSTS = new Set(['github.com', 'www.github.com', 'ghcr.io', 'docker.io', 'hub.docker.com', 'quay.io']);
+
+/**
+ * Is this link to a work's code — a repository or a container image — rather
+ * than to the work itself? Read from its host (Andrew's ruling, 14 December
+ * 2026: a work's main link is its own site, not its code).
+ * @param {{ url: string | null }} d @returns {boolean}
+ */
+export function isCodeLink(d) {
+  if (!d.url) return false;
+  try {
+    return CODE_HOSTS.has(new URL(d.url).hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Summits an owner has ruled where the catalog names none (`peak_id` null):
  * the family id → its summit's work id. Sageframe is the summit of its range
@@ -499,13 +517,18 @@ export function createIndexer(data) {
 
     /**
      * Where a work goes (ho-08.58 Decision 2): its deployments that carry a
-     * link, in the catalog's order. The first is its main link — the
-     * catalog's primary call to action since the schema (`deployment[0].url`).
-     * Empty for a work with no outside link, or one the catalog does not hold.
+     * link. A work's main link is its own site, not its code (Andrew, 14
+     * December 2026, after review): the links that are its own site or demo
+     * lead, in the catalog's order, and its repositories and container images
+     * (`isCodeLink`) follow, in theirs. A work with only a repository leads
+     * with it. The first is the main link: the road shows it, and it heads
+     * the card's "Where it goes". Empty for a work with no outside link, or one
+     * the catalog does not hold.
      * @param {string} id @returns {Deployment[]}
      */
     links(id) {
-      return (byId.get(id)?.deployment ?? []).filter((d) => d.url).map((d) => ({ ...d }));
+      const linked = (byId.get(id)?.deployment ?? []).filter((d) => d.url).map((d) => ({ ...d }));
+      return [...linked.filter((d) => !isCodeLink(d)), ...linked.filter((d) => isCodeLink(d))];
     },
 
     /**

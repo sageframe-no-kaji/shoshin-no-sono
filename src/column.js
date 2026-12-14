@@ -62,11 +62,15 @@ export function typeText(indexer, work) {
   return (work.type ?? work.media).map((t) => labels[t] ?? t).join(', ');
 }
 
-/** The heading row and the fold button. @param {ColumnView} view @returns {string} */
+/**
+ * The heading row and the fold button. The heading takes focus when a card
+ * closes and the name that opened it no longer stands (review F04).
+ * @param {ColumnView} view @returns {string}
+ */
 export function columnHeadHtml(view) {
   const label = view.fold ? 'Unfold' : 'Fold away';
   const chevron = view.fold ? 'M1 3 L5 7 L9 3' : 'M1 7 L5 3 L9 7';
-  return `<h2 class="column-title">${HEADING}</h2>
+  return `<h2 class="column-title" tabindex="-1">${HEADING}</h2>
 <button type="button" class="fold" data-action="fold" aria-expanded="${!view.fold}" aria-controls="roads">${label} <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="${chevron}" fill="none" stroke="currentColor" stroke-width="1.2"></path></svg></button>`;
 }
 
