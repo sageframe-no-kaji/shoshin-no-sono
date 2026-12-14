@@ -21,6 +21,47 @@
   --map-glow: 0 0 0 3px rgb(96 84 66 / calc(var(--map-border) / 5));
 }
 
+/* ── The roads' fit (ho-08.59 Decision 2). One block; every road measure
+   below reads from it. The five roads share the column's height equally.
+   Each measure is its drawn size at 1280 × 800 (in rem, so it grows with the
+   page's type) or, in a shorter column, that size scaled by the roads'
+   height over --roads-ref, whichever is smaller; and never below its floor.
+   The scaling is by container units on the roads (cqh), not by script. ── */
+:root {
+  --roads-ref: 37.25; /* the roads' height at 1280 × 800, in rem: at or above it every size is as drawn */
+  --roads-floor: 13px; /* running text: the hero line, "See all" and the link */
+  --roads-name-floor: 17px; /* a road's work name */
+  --roads-label-floor: 10px; /* the door's name in small caps */
+  /* Where the hero lines give way. A container query cannot read a custom
+     property, so these two heights of the roads are written in the two
+     @container rules that follow this block, and named here:
+       520px — the hero line reaches the floor (13 px × 37.25 ÷ 0.9375); below
+               it the hero holds to one line;
+       390px — one line of hero no longer fits beside a two-line name at the
+               floors; below it the hero lines are dropped. */
+
+  /* The drawn sizes, in rem, as on the board Card-Flip. */
+  --road-name: 1.4375;
+  --road-hero: 0.9375;
+  --road-link: 0.875;
+  --road-label: 0.6875;
+  --road-pad: 0.25;
+}
+
+/* Written as `.roads .road-hero` to outrank the road's own rules below. */
+@container roads (height < 520px) {
+  .roads .road-hero {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
+}
+
+@container roads (height < 390px) {
+  .roads .road-hero {
+    display: none;
+  }
+}
+
 /* ── The page's own words: ink, the faded greys and the terracotta. ─────── */
 :root {
   --ink: #2b2b2b;
@@ -50,7 +91,9 @@
 body {
   margin: 0;
   height: 100dvh;
-  min-height: 40rem;
+  /* Low enough that the column fits Andrew's 620 px window and the ho's 520
+     (ho-08.59); the roads hold at their floors down to it. */
+  min-height: 32rem;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   padding: 1.25rem 2.1875rem 1.875rem;
@@ -153,6 +196,17 @@ a:hover {
   color: var(--ink-soft);
 }
 
+/* The line the garden is entered by (ho-08.59 Decision 7): in the header,
+   between the maker and the masthead, on the header's own height. */
+.masthead-row .tagline {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: center;
+  font-size: 1rem;
+  font-style: italic;
+  color: var(--faded);
+}
+
 .masthead {
   margin: 0 0 0 auto;
   width: 15rem;
@@ -236,18 +290,12 @@ a:hover {
   padding: 0.875rem 1rem 0.75rem;
 }
 
-.tagline {
-  font-size: 1rem;
-  font-style: italic;
-  color: var(--faded);
-}
-
 /* The map keeps its sheet proportions, 1000 × 620, as large as the well
-   allows in either direction; what is left over stands above the filters. */
+   allows in either direction; what is left over stands above the filters.
+   The well starts at the sheet's top padding (ho-08.59 Decision 7). */
 .map-well {
   flex: 1 1 auto;
   min-height: 0;
-  margin-top: 0.75rem;
   container-type: size;
 }
 
@@ -412,10 +460,13 @@ a:hover {
   font-style: normal;
 }
 
-/* ── The turn (ho-08.58 Decision 1): the column and the work's card are the
-   two faces of one sheet. Selecting a work turns it over about its vertical
-   axis; the way back turns it again. The column's face keeps its fold, its
-   search and its scroll while it is turned away. ─────────────────────── */
+/* ── The turn (ho-08.58 Decision 1, ho-08.59 Decision 1): the column has
+   three sides — the roads, the index and a work's card — on a sheet that
+   turns about its vertical axis. src/main.js sets the sheet's turn and each
+   side's own, so the arriving side stands on the face turned away; here are
+   only the speed, the reduced-motion rule and the arrival: the roads showing,
+   the other two hidden. A side keeps its search and its scroll while it is
+   turned away. ───────────────────────────────────────────────────────── */
 .turn {
   flex: 0 0 29rem;
   min-width: 0;
@@ -430,10 +481,6 @@ a:hover {
   transition: transform 650ms cubic-bezier(0.3, 0.1, 0.2, 1);
 }
 
-.turn-inner[data-turned] {
-  transform: rotateY(180deg);
-}
-
 .face {
   position: absolute;
   inset: 0;
@@ -442,15 +489,20 @@ a:hover {
   -webkit-backface-visibility: hidden;
 }
 
+.index-side,
+.card {
+  visibility: hidden;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .turn-inner {
     transition: none;
   }
 }
 
-/* ── The column (Decision 4) ──────────────────────────────────────────── */
+/* ── The column's two sides of its own: the roads and the index ───────── */
 .column {
-  padding: 0.75rem 1.375rem 0.875rem;
+  padding: 0.75rem 1.375rem 0.625rem;
 }
 
 .column-loading {
@@ -459,6 +511,7 @@ a:hover {
 }
 
 .column-head {
+  flex: none;
   display: flex;
   align-items: baseline;
 }
@@ -480,42 +533,44 @@ a:hover {
   color: var(--faded);
 }
 
-.fold {
+.side-turn {
   margin-left: auto;
   display: flex;
   align-items: center;
   gap: 0.375rem;
   background: none;
   border: 0;
-  padding: 0.5rem 0;
+  padding: 0.25rem 0;
   font: inherit;
   font-size: 0.875rem;
   color: var(--link);
   cursor: pointer;
 }
 
-.fold:hover {
+.side-turn:hover {
   color: var(--link-hover);
 }
 
-/* The roads, the search and the index scroll together; the search (and,
-   folded, the line of doors above it) holds at the top as the index runs. */
-.column-body {
+/* The roads share the height left below the heading equally (Decision 2). */
+.roads {
   flex: 1 1 auto;
   min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  margin-right: -0.875rem;
-  padding-right: 0.875rem;
+  display: flex;
+  flex-direction: column;
+  container: roads / size;
 }
 
 .road {
-  padding: 0.5rem 0;
-  border-bottom: 1px solid var(--rule);
+  flex: 1 1 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  padding-block: max(2px, min(calc(var(--road-pad) * 1rem), calc(var(--road-pad) * 100cqh / var(--roads-ref))));
+  border-bottom: 1px solid var(--rule);
+}
+
+.road:last-child {
+  border-bottom: 0;
 }
 
 .road-head,
@@ -525,10 +580,19 @@ a:hover {
   gap: 1rem;
 }
 
+.road-head {
+  line-height: 1.3;
+}
+
+.road-head .smallcaps {
+  font-size: max(var(--roads-label-floor), min(calc(var(--road-label) * 1rem), calc(var(--road-label) * 100cqh / var(--roads-ref))));
+}
+
 .road-head .see-all,
 .road-dest {
   margin-left: auto;
-  font-size: 0.875rem;
+  font-size: max(var(--roads-floor), min(calc(var(--road-link) * 1rem), calc(var(--road-link) * 100cqh / var(--roads-ref))));
+  line-height: 1.3;
   white-space: nowrap;
 }
 
@@ -555,18 +619,15 @@ a:hover {
 }
 
 .road-name {
-  font-size: 1.4375rem;
-  line-height: 1.3;
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: max(var(--roads-name-floor), min(calc(var(--road-name) * 1rem), calc(var(--road-name) * 100cqh / var(--roads-ref))));
+  line-height: 1.1;
 }
 
-.road-hero {
-  font-size: 0.9375rem;
-  line-height: 1.45;
-}
-
-/* A road's line is a hero line, one line on the board. Where a work has none
-   its short description stands in, and that can run to four; two lines keep
-   the search on the first screen at 1280 × 800. */
+/* A road's name and its hero line each hold to two lines and end in an
+   ellipsis beyond that (Decision 2). */
+.road-name-text,
 .road-hero {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -575,23 +636,46 @@ a:hover {
   overflow: hidden;
 }
 
-.column-fixed {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: var(--sheet-paper);
-  padding-top: 0.625rem;
+/* In a short column the hero holds to one line, then is dropped, before
+   anything overlaps (the two @container rules beside the fit's block). */
+.road-hero {
+  font-size: max(var(--roads-floor), min(calc(var(--road-hero) * 1rem), calc(var(--road-hero) * 100cqh / var(--roads-ref))));
+  line-height: 1.35;
+}
+
+/* The index's side: the way back, the search and the line of doors stand
+   still at the top; the index scrolls beneath them. */
+.index-head {
+  padding-bottom: 0.25rem;
+}
+
+.side-back {
+  padding: 0.25rem 0;
+  font-size: 0.875rem;
+  text-decoration: none;
 }
 
 .door-line {
+  flex: none;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0.25rem 0.5rem;
-  padding: 0.25rem 0 0.625rem;
+  padding: 0.5rem 0 0.625rem;
   border-bottom: 1px solid var(--rule);
-  margin-bottom: 0.25rem;
   font-size: 0.9375rem;
+}
+
+.index-body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  margin-right: -0.875rem;
+  padding-right: 0.875rem;
+  padding-bottom: 0.5rem;
 }
 
 .door-sep {
@@ -599,6 +683,7 @@ a:hover {
 }
 
 .search {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 0.625rem;
@@ -622,6 +707,15 @@ a:hover {
 .search input::placeholder {
   color: var(--label);
   font-style: italic;
+}
+
+.index-door-name:focus {
+  outline: none;
+}
+
+.index-door-name:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 3px;
 }
 
 .index-door-name {
@@ -682,7 +776,6 @@ a:hover {
 
 /* ── The work's card (ho-08.58 Decision 2), as on the board Card-Shodo ── */
 .card {
-  transform: rotateY(180deg);
   display: flex;
   flex-direction: column;
   padding: 0.75rem 1.375rem 1rem;

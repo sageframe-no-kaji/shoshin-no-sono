@@ -22,8 +22,14 @@ import { zoomLabel } from './zoom.js';
 /** The card's heading id: focus moves to it when the card opens. */
 export const CARD_HEADING = 'card-heading';
 
-/** The way back, named for where it goes. */
+/** The way back, named for where it goes: the roads, as ho-08.58 built it. */
 export const BACK_LABEL = '← Five Roads In';
+
+/**
+ * The way back to the index (ho-08.59 Decision 4): a card opened from the
+ * index closes to the index, and its way back says so.
+ */
+export const BACK_TO_INDEX = '← Index';
 
 /** The zoom control's words. */
 export const ZOOM_LABEL = 'Zoom to it on the map';
@@ -98,17 +104,18 @@ const sectionHtml = (title, rows, cls) =>
     : `<section class="card-part ${cls}"><h3 class="smallcaps card-part-title">${title}</h3><ul class="rows">${rows.join('')}</ul></section>`;
 
 /**
- * The card's top bar: the way back and, for a work the map draws, the zoom —
- * a control while the map shows the whole territory, a note while zoomed.
- * @param {{ onMap: boolean, zoomed: boolean }} opts @returns {string}
+ * The card's top bar: the way back, named for the side it returns to, and,
+ * for a work the map draws, the zoom — a control while the map shows the
+ * whole territory, a note while zoomed.
+ * @param {{ onMap: boolean, zoomed: boolean, back?: import('./gate.js').Side }} opts @returns {string}
  */
-export function cardBarHtml({ onMap, zoomed }) {
+export function cardBarHtml({ onMap, zoomed, back = 'roads' }) {
   const zoom = !onMap
     ? ''
     : zoomed
       ? `<span class="card-shown">Shown on the map at ${zoomLabel()}</span>`
       : `<button type="button" class="link card-zoom" data-action="zoom">${ZOOM_LABEL}</button>`;
-  return `<button type="button" class="link card-back" data-action="close">${BACK_LABEL}</button>${zoom}`;
+  return `<button type="button" class="link card-back" data-action="close">${back === 'index' ? BACK_TO_INDEX : BACK_LABEL}</button>${zoom}`;
 }
 
 /**
@@ -225,7 +232,7 @@ export function themesHtml(indexer, work, state) {
 /**
  * The whole card for a work, in Decision 2's order.
  * @param {Indexer} indexer @param {Work} work
- * @param {{ onMap: boolean, zoomed: boolean, state: FilterState }} opts
+ * @param {{ onMap: boolean, zoomed: boolean, state: FilterState, back?: import('./gate.js').Side }} opts
  *   whether the map draws the work, whether it is zoomed to it, and the
  *   filters (for the theme chips)
  * @returns {string}

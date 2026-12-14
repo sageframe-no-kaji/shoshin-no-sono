@@ -5,7 +5,7 @@ import { validateWorks } from '../scripts/validate-works.mjs';
 import { createIndexer } from '../src/indexer.js';
 import { parseState, serializeState } from '../src/gate.js';
 import { filterWorks, filtersHtml } from '../src/filters.js';
-import { columnHtml } from '../src/column.js';
+import { indexSideHtml } from '../src/column.js';
 import { cardHtml } from '../src/card.js';
 import { sampled } from '../src/cartographer.js';
 
@@ -174,11 +174,11 @@ describe('classified browse and shared URLs', () => {
     const counts = { shown: 1, listed: 1, onMap: 0, narrowed: false };
     const html = filtersHtml(idx, parseState(''), counts);
     for (const label of ['human/AI collaboration', 'application', 'utility']) expect(html).toContain(`>${label}</button>`);
-    const column = columnHtml(idx, parseState(''), { fold: false, q: '' });
+    const column = indexSideHtml(idx, parseState(''), { side: 'index', q: '' });
     expect(column).toContain('data-work="tool"');
     expect(column).not.toContain('data-work="retired"');
     expect(column).not.toContain('data-work="archived"');
-    expect(columnHtml(idx, parseState('?status=archived', true), { fold: false, q: '' })).toContain('data-work="archived"');
+    expect(indexSideHtml(idx, parseState('?status=archived', true), { side: 'index', q: '' })).toContain('data-work="archived"');
   });
   it("keeps both companion routes: the work's own site and its family's (review F01)", () => {
     const tool = /** @type {import('../src/indexer.js').Work} */ (idx.getWork('tool'));

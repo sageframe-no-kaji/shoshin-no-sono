@@ -1,10 +1,12 @@
 /**
- * The column (ho-08.57 Decision 4) — a windowshade beside the map. Open, on
- * arrival, it reads "Five Roads In", one road per door; folded, the roads roll
- * up into one line of door names. Beneath either sits the search, and below
- * that one index sorted by door. Pure: every function maps the Indexer and the
- * Gate's state and view to an HTML string or a list; src/main.js owns the DOM,
- * the scrolling and the fold's toggling.
+ * The column (ho-08.57, ho-08.59) — the sheet beside the map, with three
+ * sides (ho-08.59 Decision 1). Five Roads In, on arrival: the heading, a
+ * Search button, and one road per door, sized to share the column's height.
+ * The index: the way back to the roads, the search, a line of the doors that
+ * jump to their sections, and one index sorted by door. The third side, a
+ * work's card, is src/card.js's. Pure: every function maps the Indexer and
+ * the Gate's state and view to an HTML string or a list; src/main.js owns the
+ * DOM, the turning between sides, the scrolling and the focus.
  *
  * Typeset in the map's register: rules, small caps, dotted leaders and
  * underlined text links, as on the board Card-Flip.
@@ -19,6 +21,12 @@ import { escapeHtml, filterWorks } from './filters.js';
 
 /** The column's heading, ruled 12 December 2026. */
 export const HEADING = 'Five Roads In';
+
+/** The index's way back to the roads (ho-08.59 Decision 4), named for where it goes. */
+export const ROADS_BACK = `← ${HEADING}`;
+
+/** The roads' button that turns the column to the index (ho-08.59 Decision 3). */
+export const SEARCH_LABEL = 'Search';
 
 /**
  * The works the index lists: those the chips pass and the search matches.
@@ -62,20 +70,24 @@ export function typeText(indexer, work) {
   return (work.type ?? work.media).map((t) => labels[t] ?? t).join(', ');
 }
 
+/** The magnifier beside "Search" and in the field. @param {number} size */
+const magnifier = (size) =>
+  `<svg width="${size}" height="${size}" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="5" fill="none" stroke="currentColor" stroke-width="1.2"></circle><path d="M10.2 10.2 L15 15" stroke="currentColor" stroke-width="1.2"></path></svg>`;
+
 /**
- * The heading row and the fold button. The heading takes focus when a card
- * closes and the name that opened it no longer stands (review F04).
- * @param {ColumnView} view @returns {string}
+ * The roads' heading row: "Five Roads In" and, at its right, Search. The
+ * heading takes focus when a card closes and the name that opened it no
+ * longer stands (review F04).
+ * @returns {string}
  */
-export function columnHeadHtml(view) {
-  const label = view.fold ? 'Unfold' : 'Fold away';
-  const chevron = view.fold ? 'M1 3 L5 7 L9 3' : 'M1 7 L5 3 L9 7';
+export function roadsHeadHtml() {
   return `<h2 class="column-title" tabindex="-1">${HEADING}</h2>
-<button type="button" class="fold" data-action="fold" aria-expanded="${!view.fold}" aria-controls="roads">${label} <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="${chevron}" fill="none" stroke="currentColor" stroke-width="1.2"></path></svg></button>`;
+<button type="button" class="side-turn" data-action="search">${magnifier(13)} ${SEARCH_LABEL}</button>`;
 }
 
 /**
- * The "See all" control that scrolls the index to a door.
+ * A control that turns to the index at a door: "See all" on a road, a door's
+ * name in the index's line of doors.
  * @param {{ id: string, name: string }} door @param {string} text @param {string} cls
  */
 const jumpHtml = (door, text, cls) =>
@@ -84,8 +96,9 @@ const jumpHtml = (door, text, cls) =>
 /**
  * Five Roads In: one road per door, in the doors' order. A road shows the
  * door's name and "See all", then its leading feature's name, a button that
- * opens its card, with its main link, then the feature's hero line. A door with no feature shows its
- * name and "See all" alone.
+ * opens its card, with its main link, then the feature's hero line. The name
+ * sits in its own span, so the styles can hold it to two lines (Decision 2).
+ * A door with no feature shows its name and "See all" alone.
  * @param {Indexer} indexer @returns {string}
  */
 export function roadsHtml(indexer) {
@@ -98,13 +111,17 @@ export function roadsHtml(indexer) {
       const dest = indexer.mainLink(lead.id);
       const link = dest ? `<a class="road-dest" href="${escapeHtml(dest.url)}">${escapeHtml(dest.label)}</a>` : '';
       return `<section class="road" data-door="${escapeHtml(door.id)}" data-work="${escapeHtml(lead.id)}">${head}
-<div class="road-work">${openHtml(lead, 'road-name')}${link}</div>
+<div class="road-work"><button type="button" class="road-name" data-open="${escapeHtml(lead.id)}"><span class="road-name-text">${escapeHtml(lead.name)}</span></button>${link}</div>
 <p class="road-hero">${escapeHtml(heroLine(lead))}</p></section>`;
     })
     .join('');
 }
 
-/** The folded roads: one line of door names, each a jump. @param {Indexer} indexer @returns {string} */
+/**
+ * The index's line of door names, each a jump to its section (ho-08.59
+ * Decision 1); it was the folded roads in ho-08.57.
+ * @param {Indexer} indexer @returns {string}
+ */
 export function doorLineHtml(indexer) {
   return indexer
     .doors()
@@ -115,7 +132,7 @@ export function doorLineHtml(indexer) {
 /** The search field, holding the search as typed. @param {string} q @returns {string} */
 export function searchHtml(q) {
   return `<label class="search">
-<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="5" fill="none" stroke="currentColor" stroke-width="1.2"></circle><path d="M10.2 10.2 L15 15" stroke="currentColor" stroke-width="1.2"></path></svg>
+${magnifier(16)}
 <span class="visually-hidden">Search the works</span>
 <input type="search" id="q" name="q" autocomplete="off" spellcheck="false" placeholder="Search by name, tool or topic" value="${escapeHtml(q)}">
 </label>`;
@@ -136,7 +153,8 @@ function rowHtml(indexer, work) {
  * index order as far as `shown` lists them. Every door keeps its heading so
  * "See all" always lands, even when nothing is shown at all (review F05); a
  * door with nothing shown says so, and with nothing shown anywhere one line
- * above the doors says so first.
+ * above the doors says so first. A door's heading takes focus when "See all"
+ * turns to it (ho-08.59 Decision 3).
  * @param {Indexer} indexer @param {Set<string>} shown @returns {string}
  */
 export function indexHtml(indexer, shown) {
@@ -148,27 +166,30 @@ export function indexHtml(indexer, shown) {
       const body = rows.length > 0
         ? `<ul class="rows">${rows.map((w) => rowHtml(indexer, w)).join('')}</ul>`
         : '<p class="none">None here match.</p>';
-      return `<section class="index-door" id="door-${escapeHtml(door.id)}" data-door="${escapeHtml(door.id)}" aria-label="${escapeHtml(door.name)}"><h3 class="smallcaps index-door-name">${escapeHtml(door.name)}</h3>${body}</section>`;
+      return `<section class="index-door" id="door-${escapeHtml(door.id)}" data-door="${escapeHtml(door.id)}" aria-label="${escapeHtml(door.name)}"><h3 class="smallcaps index-door-name" tabindex="-1">${escapeHtml(door.name)}</h3>${body}</section>`;
     })
     .join('');
 }
 
 /**
- * The column, whole, as it first renders: the heading row; then, in the
- * scrolling body, the roads (hidden when folded), the door line (hidden when
- * open) with the search beneath it, held at the top as the index scrolls, and
- * the index.
+ * The roads' side, whole: the heading row, then the five roads.
+ * @param {Indexer} indexer @returns {string}
+ */
+export function roadsSideHtml(indexer) {
+  return `<div class="column-head">${roadsHeadHtml()}</div>
+<div class="roads" id="roads">${roadsHtml(indexer)}</div>`;
+}
+
+/**
+ * The index's side, whole: the way back to the roads, the search holding
+ * what was typed, the line of doors, and the index answering the chips and
+ * the search. The top stands still; the index scrolls beneath it.
  * @param {Indexer} indexer @param {FilterState} state @param {ColumnView} view
  * @returns {string}
  */
-export function columnHtml(indexer, state, view) {
-  return `<div class="column-head">${columnHeadHtml(view)}</div>
-<div class="column-body" id="column-body">
-<div class="roads" id="roads"${view.fold ? ' hidden' : ''}>${roadsHtml(indexer)}</div>
-<div class="column-fixed">
-<nav class="door-line" id="door-line" aria-label="Doors"${view.fold ? '' : ' hidden'}>${doorLineHtml(indexer)}</nav>
+export function indexSideHtml(indexer, state, view) {
+  return `<div class="column-head index-head"><button type="button" class="link side-back" data-action="roads">${escapeHtml(ROADS_BACK)}</button></div>
 ${searchHtml(view.q)}
-</div>
-<div class="index" id="index">${indexHtml(indexer, shownIds(indexer, state, view.q))}</div>
-</div>`;
+<nav class="door-line" id="door-line" aria-label="Doors">${doorLineHtml(indexer)}</nav>
+<div class="index-body" id="index-body"><div class="index" id="index">${indexHtml(indexer, shownIds(indexer, state, view.q))}</div></div>`;
 }

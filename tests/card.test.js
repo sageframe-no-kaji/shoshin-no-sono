@@ -6,7 +6,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createIndexer, RULED_SUMMITS } from '../src/indexer.js';
 import {
-  CARD_HEADING, BACK_LABEL, ZOOM_LABEL, longDate, destination, statusText, cardBarHtml, titleHtml, kindHtml,
+  CARD_HEADING, BACK_LABEL, BACK_TO_INDEX, ZOOM_LABEL, longDate, destination, statusText, cardBarHtml, titleHtml, kindHtml,
   descriptionHtml, linksHtml, rangeHtml, relatedHtml, themesHtml, cardHtml,
 } from '../src/card.js';
 
@@ -91,6 +91,13 @@ describe('the bar', () => {
     const off = cardBarHtml({ onMap: false, zoomed: false });
     expect(off).not.toContain('zoom');
     expect(off).toContain(`data-action="close">${BACK_LABEL}</button>`);
+  });
+
+  it('names the side the card returns to (ho-08.59 Decision 4)', () => {
+    expect(cardBarHtml({ onMap: false, zoomed: false, back: 'roads' })).toContain(`data-action="close">${BACK_LABEL}</button>`);
+    expect(cardBarHtml({ onMap: false, zoomed: false, back: 'index' })).toContain(`data-action="close">${BACK_TO_INDEX}</button>`);
+    expect(cardHtml(idx, get('shodo'), { ...OPTS, back: 'index' })).toContain(BACK_TO_INDEX);
+    expect(BACK_LABEL).toBe('← Five Roads In');
   });
 });
 

@@ -18,11 +18,13 @@
  * writes a seed into the URL (exposing/locking the seed is deferred polish).
  *
  * The view channel (ho-08.57) is a third, beside the filters and the seed: the
- * column's fold (`?fold=1`) and the search typed in it (`?q=…`). Like the seed
- * it stays out of FilterState, and every write preserves it. Ho-08.58 adds the
- * selected work to it (`?work=<id>`, the card the column shows) and the zoom
- * (`?zoom`, the map drawn at the work). The Gate holds them as written: which
- * ids the catalog holds is the page's to judge, not the URL's.
+ * search typed in the column (`?q=…`). Like the seed it stays out of
+ * FilterState, and every write preserves it. Ho-08.58 adds the selected work
+ * to it (`?work=<id>`, the card the column shows) and the zoom (`?zoom`, the
+ * map drawn at the work). Ho-08.59 adds the column's side (`?side=index`;
+ * absent, the roads) and retires the fold: `?fold=1` is read as nothing and
+ * never written. The Gate holds the ids as written: which ids the catalog
+ * holds is the page's to judge, not the URL's.
  */
 
 /** @typedef {{ themes: string[], media: string[], status: string[], types?: string[], buckets?: string[] }} FilterState */
@@ -173,46 +175,57 @@ function isTruthy(/** @type {string | null} */ v) {
 }
 
 /**
- * The column's view (ho-08.57 Decision 4): whether Five Roads In is folded,
- * and the search typed beneath it; and (ho-08.58 Decision 4) the work whose
- * card the column shows, and whether the map is zoomed to it. `work` and
- * `zoom` may be left out where a caller has no card to speak of; left out
- * they read as no card and no zoom.
- * @typedef {{ fold: boolean, q: string, work?: string | null, zoom?: boolean }} ColumnView
+ * The column's sides (ho-08.59 Decision 1): Five Roads In, on arrival, and
+ * the index with its search. A work's card is the third side, named by
+ * `work`, over whichever of these opened it.
+ * @typedef {'roads' | 'index'} Side
  */
 
 /**
- * Parse the column's view. `fold` and `zoom` are presence-truthy, as the
- * layer flags are, so `?work=shodo&zoom` zooms; `q` is the search as typed,
- * trimmed of nothing but the URL's encoding; `work` is the id as written, or
- * null when the URL names none.
+ * The column's view: the side it shows (ho-08.59 Decision 5) and the search
+ * typed on the index (ho-08.57); and (ho-08.58 Decision 4) the work whose
+ * card it shows, and whether the map is zoomed to it. `side`, `work` and
+ * `zoom` may be left out where a caller has nothing to say of them; left out
+ * they read as the roads, no card and no zoom. A search implies the index, so
+ * a view on the roads carries none: the page clears it on the way back.
+ * @typedef {{ side?: Side, q: string, work?: string | null, zoom?: boolean }} ColumnView
+ */
+
+/**
+ * Parse the column's view. `side` is the index for `?side=index`, or for any
+ * search, and otherwise the roads; `zoom` is presence-truthy, as the layer
+ * flags are, so `?work=shodo&zoom` zooms; `q` is the search as typed, trimmed
+ * of nothing but the URL's encoding; `work` is the id as written, or null
+ * when the URL names none. The retired `fold` is not read.
  * @param {string} search
- * @returns {{ fold: boolean, q: string, work: string | null, zoom: boolean }}
+ * @returns {{ side: Side, q: string, work: string | null, zoom: boolean }}
  */
 export function parseView(search) {
   const params = new URLSearchParams(search);
+  const q = params.get('q') ?? '';
   const work = params.get('work')?.trim() || null;
   return {
-    fold: params.has('fold') && isTruthy(params.get('fold')),
-    q: params.get('q') ?? '',
+    side: params.get('side') === 'index' || q.trim() !== '' ? 'index' : 'roads',
+    q,
     work,
     zoom: params.has('zoom') && isTruthy(params.get('zoom')),
   };
 }
 
 /**
- * The view's URL parts: `q` while a search is typed (a search of blanks is
- * none), `fold=1` while folded, `work=<id>` while a card is open and a bare
- * `zoom` while the map is zoomed. The open column with no search and no card
- * emits nothing, so the arrival door stays clean.
+ * The view's URL parts: `side=index` while the index shows (and so with any
+ * search), `q` while a search is typed (a search of blanks is none),
+ * `work=<id>` while a card is open and a bare `zoom` while the map is zoomed.
+ * The roads with no card emit nothing, so the arrival door stays clean.
  * @param {ColumnView} view
  * @returns {string[]}
  */
 export function serializeView(view) {
   /** @type {string[]} */
   const parts = [];
-  if (view.q.trim() !== '') parts.push(`q=${encodeURIComponent(view.q)}`);
-  if (view.fold) parts.push('fold=1');
+  const searched = view.q.trim() !== '';
+  if (view.side === 'index' || searched) parts.push('side=index');
+  if (searched) parts.push(`q=${encodeURIComponent(view.q)}`);
   if (view.work) parts.push(`work=${encodeURIComponent(view.work)}`);
   if (view.zoom) parts.push('zoom');
   return parts;
@@ -228,7 +241,7 @@ export function serializeView(view) {
  * @param {ColumnView} [view]
  * @returns {string}
  */
-function serializeURL(state, seed, layers, view = { fold: false, q: '' }) {
+function serializeURL(state, seed, layers, view = { q: '' }) {
   /** @type {string[]} */
   const tail = serializeView(view);
   if (seed != null) tail.push(`seed=${seed}`);
@@ -289,9 +302,9 @@ export function createGate(win, portfolio = false) {
   }
 
   /**
-   * The column's fold and search (ho-08.57), and its card and the map's zoom
-   * (ho-08.58).
-   * @returns {{ fold: boolean, q: string, work: string | null, zoom: boolean }}
+   * The column's side (ho-08.59) and search (ho-08.57), and its card and the
+   * map's zoom (ho-08.58).
+   * @returns {{ side: Side, q: string, work: string | null, zoom: boolean }}
    */
   function currentView() {
     return parseView(win.location.search);
@@ -342,8 +355,8 @@ export function createGate(win, portfolio = false) {
 
   /**
    * Merge a partial view and write the URL; filters, seed and layers are
-   * preserved. A fold, a card and a zoom are each a step in history, so back
-   * and forward step through cards; a search as it is typed passes
+   * preserved. A side, a card and a zoom are each a step in history, so back
+   * and forward step through sides and cards; a search as it is typed passes
    * `{ replace: true }`, so back does not walk it a letter at a time.
    * @param {Partial<ColumnView>} partial
    * @param {{ replace?: boolean }} [opts]

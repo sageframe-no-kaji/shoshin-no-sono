@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createIndexer } from '../src/indexer.js';
 import {
-  escapeHtml, filterWorks, chipVocabulary, TYPE_ORDER, TIPS, anyChip, countHtml, onMapCount, filtersHtml, listedCount,
+  escapeHtml, filterWorks, chipVocabulary, TYPE_ORDER, TIPS, anyChip, countHtml, onMapCount, filtersHtml, listedCount, packChips, wrapRows,
 } from '../src/filters.js';
 
 const data = JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 'utf8'));
@@ -193,5 +193,101 @@ describe("the count's whole (review F06)", () => {
       const state = { ...EMPTY, status: [s] };
       expect(filterWorks(idx, state).length, s).toBeLessThanOrEqual(listedCount(idx, state));
     }
+  });
+});
+
+describe('chips pack their rows (ho-08.59 Decision 8)', () => {
+  // The Theme chips as the page measured them at 1500 × 900, in vocabulary
+  // order: agency, attention, care, continuity, craft, human/AI
+  // collaboration, knowledge, learning, sovereignty, tending.
+  const THEMES_1500 = [81, 107, 59, 115, 68, 227, 114, 96, 123, 88];
+  const GAP = 6;
+
+  /** The room a row leaves after its chips. @param {number[]} row @param {number[]} w @param {number} width */
+  const room = (row, w, width) => width - row.reduce((a, i) => a + w[i], 0) - GAP * (row.length - 1);
+
+  /** No row ends with room for a chip set on a later row. @param {number[][]} rows @param {number[]} w @param {number} width */
+  const settled = (rows, w, width) =>
+    rows.every((row, r) => rows.slice(r + 1).flat().every((i) => room(row, w, width) < GAP + w[i]));
+
+  /** The fewest rows any order allows, by trying every assignment. @param {number[]} w @param {number} width */
+  const fewest = (w, width) => {
+    for (let k = 1; k <= w.length; k++) {
+      const used = new Array(k).fill(-GAP);
+      const go = (/** @type {number} */ i) => {
+        if (i === w.length) return true;
+        for (let r = 0; r < k; r++) {
+          if (used[r] + GAP + w[i] > width) continue;
+          used[r] += GAP + w[i];
+          if (go(i + 1)) return true;
+          used[r] -= GAP + w[i];
+        }
+        return false;
+      };
+      if (go(0)) return k;
+    }
+    return w.length;
+  };
+
+  /** A small seeded generator, so the cases are the same every run. @param {number} seed */
+  const rng = (seed) => () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+
+  it('Tending goes beside Craft: four rows become three', () => {
+    expect(wrapRows(THEMES_1500.map((_, i) => i), THEMES_1500, 407, GAP)).toHaveLength(4);
+    const order = packChips(THEMES_1500, 407, GAP);
+    const rows = wrapRows(order, THEMES_1500, 407, GAP);
+    expect(rows).toHaveLength(3);
+    expect(rows.find((row) => row.includes(4))).toContain(9);
+    expect([...order].sort((a, b) => a - b)).toEqual(THEMES_1500.map((_, i) => i));
+    expect(settled(rows, THEMES_1500, 407)).toBe(true);
+    // Only Tending moves: the rows above it stand as they did.
+    expect(rows).toEqual([[0, 1, 2, 3], [4, 5, 9], [6, 7, 8]]);
+  });
+
+  it('searches where moving chips up does not reach the fewest rows', () => {
+    // In order: [60, 60] then [90] then [90] — three rows, and neither 90
+    // fits beside the two 60s; but 60 + 90 twice is two rows.
+    const w = [60, 60, 90, 90];
+    expect(wrapRows(w.map((_, i) => i), w, 160, GAP)).toHaveLength(3);
+    const rows = wrapRows(packChips(w, 160, GAP), w, 160, GAP);
+    expect(rows).toHaveLength(2);
+    expect(rows).toEqual([[0, 2], [1, 3]]);
+  });
+
+  it('keeps the vocabulary order where it already packs', () => {
+    const w = [100, 100, 100, 50, 50, 50];
+    expect(packChips(w, 320, GAP)).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(packChips([10, 20, 30], 1000, GAP)).toEqual([0, 1, 2]);
+  });
+
+  it('a chip wider than the row stands alone, and nothing is lost', () => {
+    const order = packChips([50, 500, 40], 200, GAP);
+    expect([...order].sort()).toEqual([0, 1, 2]);
+    expect(wrapRows(order, [50, 500, 40], 200, GAP)).toEqual([[0, 2], [1]]);
+    expect(packChips([], 200, GAP)).toEqual([]);
+  });
+
+  it('a chip that fits exactly fits', () => {
+    expect(wrapRows(packChips([97, 97], 200, GAP), [97, 97], 200, GAP)).toHaveLength(1);
+    expect(wrapRows(packChips([97, 97.5], 200, GAP), [97, 97.5], 200, GAP)).toHaveLength(2);
+  });
+
+  it('always the fewest rows, set as the browser wraps them, none ending with room for a later chip', () => {
+    const next = rng(8059);
+    for (let c = 0; c < 300; c++) {
+      const n = 1 + Math.floor(next() * 8);
+      const width = 150 + Math.floor(next() * 300);
+      const w = Array.from({ length: n }, () => 40 + Math.floor(next() * 200));
+      const order = packChips(w, width, GAP);
+      expect([...order].sort((a, b) => a - b)).toEqual(w.map((_, i) => i));
+      const rows = wrapRows(order, w, width, GAP);
+      expect(rows.length, JSON.stringify({ w, width })).toBe(fewest(w.map((x) => Math.min(x, width)), width));
+      expect(settled(rows, w.map((x) => Math.min(x, width)), width), JSON.stringify({ w, width })).toBe(true);
+    }
+  });
+
+  it('within a row the chips keep their vocabulary order', () => {
+    const rows = wrapRows(packChips(THEMES_1500, 407, GAP), THEMES_1500, 407, GAP);
+    for (const row of rows) expect(row).toEqual([...row].sort((a, b) => a - b));
   });
 });

@@ -174,3 +174,131 @@ export function filtersHtml(indexer, state, counts) {
     groupHtml('themes', 'Theme', vocab.themes, state.themes, labels.themes, count)
   );
 }
+
+/**
+ * How far a measured width may run past the row and still count as fitting:
+ * the browser lays out in fractions of a pixel, and the widths are measured
+ * as it laid them out.
+ */
+const FIT_SLACK = 0.01;
+
+/**
+ * Wrap chips in a given order the way the browser's flex-wrap does: as many
+ * as fit on a row, then the next row. A chip wider than the row stands alone.
+ * @param {number[]} order the chips' indices, in the order they are set
+ * @param {number[]} widths each chip's width @param {number} rowWidth @param {number} gap
+ * @returns {number[][]} the rows, each its chips' indices in order
+ */
+export function wrapRows(order, widths, rowWidth, gap) {
+  /** @type {number[][]} */
+  const rows = [];
+  let used = 0;
+  for (const i of order) {
+    const row = rows.at(-1);
+    if (row && used + gap + widths[i] <= rowWidth + FIT_SLACK) {
+      row.push(i);
+      used += gap + widths[i];
+    } else {
+      rows.push([i]);
+      used = widths[i];
+    }
+  }
+  return rows;
+}
+
+/**
+ * The order to set a group's chips in (ho-08.59 Decision 8): into the fewest
+ * rows the width allows, with no row ending in room for a chip set below it.
+ * Pure: from the chips' widths, in their vocabulary order, the row's width
+ * and the gap between chips, to an order of their indices.
+ *
+ * The change is kept as small as it can be. The chips are wrapped in
+ * vocabulary order, as they first stand; then a chip on a later row that fits
+ * in an earlier row's room moves up, the last row's first, until none
+ * does — so Tending, alone at the foot, joins Craft's row. Where that does not reach the
+ * fewest rows, the rows are found by search instead (a group holds ten chips
+ * or so): each chip, in vocabulary order, on the earliest row with room for
+ * it, backtracking where that fails, and then moved up as before. Within a
+ * row the chips stand in vocabulary order, so where the vocabulary order
+ * already packs, it is kept. Set in the returned order, the browser's own
+ * wrapping makes exactly these rows: each row's chips fit together, and no
+ * later chip fits after them.
+ * @param {number[]} widths each chip's width, in vocabulary order
+ * @param {number} rowWidth @param {number} gap
+ * @returns {number[]}
+ */
+export function packChips(widths, rowWidth, gap) {
+  const n = widths.length;
+  const w = widths.map((x) => Math.min(x, rowWidth));
+  const fits = (/** @type {number} */ room, /** @type {number} */ x) => x <= room + FIT_SLACK;
+  const inOrder = (/** @type {number[][]} */ rows) => rows.flatMap((row) => [...row].sort((a, b) => a - b));
+  const moved = settle(wrapRows(w.map((_, i) => i), w, rowWidth, gap), w, rowWidth, gap, fits);
+  for (let k = 1; k <= n; k++) {
+    if (k === moved.length) return inOrder(moved);
+    const rows = placeAll(w, rowWidth, gap, k, fits);
+    if (rows) return inOrder(settle(rows, w, rowWidth, gap, fits));
+  }
+  return [];
+}
+
+/**
+ * Place every chip on at most `k` rows, each on the earliest row with room,
+ * backtracking where that fails; null when `k` rows cannot hold them.
+ * @param {number[]} w @param {number} rowWidth @param {number} gap @param {number} k
+ * @param {(room: number, x: number) => boolean} fits
+ * @returns {number[][] | null}
+ */
+function placeAll(w, rowWidth, gap, k, fits) {
+  const used = new Array(k).fill(0);
+  /** @type {number[][]} */
+  const rows = Array.from({ length: k }, () => []);
+  let left = w.reduce((a, b) => a + b, 0);
+  /** @param {number} i @param {number} opened @returns {boolean} */
+  const place = (i, opened) => {
+    if (i === w.length) return true;
+    // Every chip left needs its width on some row: give up when the rows
+    // left cannot hold that much.
+    const room = used.reduce((a, u, r) => a + (r < opened ? Math.max(0, rowWidth - u - gap) : rowWidth), 0);
+    if (left > room + FIT_SLACK * w.length) return false;
+    for (let r = 0; r < Math.min(opened + 1, k); r++) {
+      const next = rows[r].length === 0 ? w[i] : used[r] + gap + w[i];
+      if (!fits(rowWidth, next)) continue;
+      const before = used[r];
+      used[r] = next;
+      rows[r].push(i);
+      left -= w[i];
+      if (place(i + 1, Math.max(opened, r + 1))) return true;
+      left += w[i];
+      rows[r].pop();
+      used[r] = before;
+    }
+    return false;
+  };
+  return place(0, 0) ? rows.filter((row) => row.length > 0) : null;
+}
+
+/**
+ * Move a chip from a later row to the earliest row with room for it, until no
+ * chip can move. The last row is looked at first, so a chip left alone at the
+ * foot is the one that moves. A chip only ever moves up, so this ends.
+ * @param {number[][]} rows @param {number[]} w @param {number} rowWidth @param {number} gap
+ * @param {(room: number, x: number) => boolean} fits
+ * @returns {number[][]}
+ */
+function settle(rows, w, rowWidth, gap, fits) {
+  const width = (/** @type {number[]} */ row) => row.reduce((a, i) => a + w[i], 0) + gap * Math.max(0, row.length - 1);
+  for (let moved = true; moved; ) {
+    moved = false;
+    for (let r = rows.length - 1; r >= 1 && !moved; r--) {
+      for (const i of rows[r]) {
+        const to = rows.slice(0, r).findIndex((row) => fits(rowWidth, width(row) + gap + w[i]));
+        if (to === -1) continue;
+        rows[to].push(i);
+        rows[r] = rows[r].filter((j) => j !== i);
+        moved = true;
+        break;
+      }
+    }
+  }
+  return rows.filter((row) => row.length > 0);
+}

@@ -237,27 +237,40 @@ describe('createGate layers state (ho-A-6.1)', () => {
   });
 });
 
-describe('the view channel (ho-08.57): the fold and the search', () => {
-  it('parses the fold presence-truthy and the search as typed', () => {
-    expect(parseView('')).toEqual({ fold: false, q: '', work: null, zoom: false });
-    expect(parseView('?fold=1&q=semantic%20search')).toEqual({ fold: true, q: 'semantic search', work: null, zoom: false });
-    expect(parseView('?fold')).toEqual({ fold: true, q: '', work: null, zoom: false });
-    expect(parseView('?fold=0&q=a+b')).toEqual({ fold: false, q: 'a b', work: null, zoom: false });
+describe('the view channel (ho-08.57, ho-08.59): the side and the search', () => {
+  it('parses the side, the search as typed, and reads the retired fold as nothing', () => {
+    expect(parseView('')).toEqual({ side: 'roads', q: '', work: null, zoom: false });
+    expect(parseView('?side=index')).toEqual({ side: 'index', q: '', work: null, zoom: false });
+    expect(parseView('?side=index&q=semantic%20search')).toEqual({ side: 'index', q: 'semantic search', work: null, zoom: false });
+    expect(parseView('?side=roads')).toMatchObject({ side: 'roads' });
+    expect(parseView('?side=nowhere')).toMatchObject({ side: 'roads' });
+    expect(parseView('?fold=1')).toEqual({ side: 'roads', q: '', work: null, zoom: false });
+    expect(parseView('?fold')).toEqual(parseView(''));
   });
 
-  it('serializes only what departs from the open column with no search', () => {
-    expect(serializeView({ fold: false, q: '' })).toEqual([]);
-    expect(serializeView({ fold: false, q: '   ' })).toEqual([]);
-    expect(serializeView({ fold: true, q: 'hōzō & co' })).toEqual([`q=${encodeURIComponent('hōzō & co')}`, 'fold=1']);
-    expect(parseView(`?${serializeView({ fold: true, q: 'hōzō & co' }).join('&')}`)).toEqual({ fold: true, q: 'hōzō & co', work: null, zoom: false });
+  it('a search implies the index (Decision 5)', () => {
+    expect(parseView('?q=a+b')).toEqual({ side: 'index', q: 'a b', work: null, zoom: false });
+    expect(parseView('?side=roads&q=zfs')).toMatchObject({ side: 'index', q: 'zfs' });
+    // A search of blanks is none, and implies nothing.
+    expect(parseView('?q=%20%20')).toMatchObject({ side: 'roads' });
+  });
+
+  it('serializes only what departs from the roads with no search', () => {
+    expect(serializeView({ q: '' })).toEqual([]);
+    expect(serializeView({ side: 'roads', q: '   ' })).toEqual([]);
+    expect(serializeView({ side: 'index', q: '' })).toEqual(['side=index']);
+    expect(serializeView({ side: 'index', q: 'hōzō & co' })).toEqual(['side=index', `q=${encodeURIComponent('hōzō & co')}`]);
+    // A search names the index even where the caller did not.
+    expect(serializeView({ q: 'zfs' })).toEqual(['side=index', 'q=zfs']);
+    expect(parseView(`?${serializeView({ side: 'index', q: 'hōzō & co' }).join('&')}`)).toEqual({ side: 'index', q: 'hōzō & co', work: null, zoom: false });
   });
 
   it('the view stays out of the filter state', () => {
-    expect(parseState('?fold=1&q=craft&theme=care')).toEqual({ themes: ['care'], media: [], status: [] });
+    expect(parseState('?side=index&fold=1&q=craft&theme=care')).toEqual({ themes: ['care'], media: [], status: [] });
   });
 });
 
-describe('createGate view state (ho-08.57)', () => {
+describe('createGate view state (ho-08.57, ho-08.59)', () => {
   /** A stub window with replaceState too. @param {string} [search] */
   const withReplace = (search = '') => {
     const win = stubWindow(search);
@@ -266,56 +279,83 @@ describe('createGate view state (ho-08.57)', () => {
   };
 
   it('currentView reads the URL', () => {
-    expect(createGate(stubWindow('?fold=1&q=zfs')).currentView()).toEqual({ fold: true, q: 'zfs', work: null, zoom: false });
+    expect(createGate(stubWindow('?side=index&q=zfs')).currentView()).toEqual({ side: 'index', q: 'zfs', work: null, zoom: false });
   });
 
-  it('a fold is a step in history, and notifies', () => {
+  it('a turn to a side is a step in history, and notifies', () => {
     const win = withReplace('?theme=care&seed=7');
     const gate = createGate(win);
     const seen = vi.fn();
     gate.onChange(seen);
-    gate.setView({ fold: true });
+    gate.setView({ side: 'index' });
     expect(win.history.replaceState).not.toHaveBeenCalled();
-    expect(win.location.search).toBe('?theme=care&fold=1&seed=7');
+    expect(win.location.search).toBe('?theme=care&side=index&seed=7');
     expect(seen).toHaveBeenCalledTimes(1);
+    gate.setView({ side: 'roads', q: '' });
+    expect(win.location.search).toBe('?theme=care&seed=7');
+    expect(win.history.pushState).toHaveBeenCalledTimes(2);
+  });
+
+  it('a link to the index, searched, opens on it (Decision 5)', () => {
+    const gate = createGate(stubWindow('?side=index&q=zfs'));
+    expect(gate.currentView()).toMatchObject({ side: 'index', q: 'zfs' });
+  });
+
+  it('the retired fold does no harm, and is not written again', () => {
+    const win = stubWindow('?fold=1&seed=3');
+    const gate = createGate(win);
+    expect(gate.currentView()).toEqual({ side: 'roads', q: '', work: null, zoom: false });
+    gate.setView({ work: 'shodo' });
+    expect(win.location.search).toBe('?work=shodo&seed=3');
   });
 
   it('a search as typed replaces the history entry where the window can', () => {
-    const win = withReplace('?fold=1');
+    const win = withReplace('?side=index');
     const gate = createGate(win);
     gate.setView({ q: 'ho' }, { replace: true });
-    expect(win.history.replaceState).toHaveBeenCalledWith(null, '', '/?q=ho&fold=1');
-    expect(gate.currentView()).toEqual({ fold: true, q: 'ho', work: null, zoom: false });
+    expect(win.history.replaceState).toHaveBeenCalledWith(null, '', '/?side=index&q=ho');
+    expect(gate.currentView()).toEqual({ side: 'index', q: 'ho', work: null, zoom: false });
+    // Emptying the field keeps the index: the side is written, not inferred.
+    gate.setView({ q: '' }, { replace: true });
+    expect(gate.currentView()).toEqual({ side: 'index', q: '', work: null, zoom: false });
   });
 
   it('a window without replaceState pushes instead', () => {
     const win = stubWindow('');
     const gate = createGate(win);
     gate.setView({ q: 'ho' }, { replace: true });
-    expect(win.history.pushState).toHaveBeenCalledWith(VISIT, '', '/?q=ho');
+    expect(win.history.pushState).toHaveBeenCalledWith(VISIT, '', '/?side=index&q=ho');
   });
 
   it('filter and layer changes keep the view', () => {
-    const win = stubWindow('?q=zfs&fold=1');
+    const win = stubWindow('?side=index&q=zfs');
     const gate = createGate(win);
     gate.setState({ types: ['utility'] });
-    expect(win.location.search).toBe('?type=utility&q=zfs&fold=1');
+    expect(win.location.search).toBe('?type=utility&side=index&q=zfs');
     gate.setLayers({ hachure: true });
-    expect(gate.currentView()).toEqual({ fold: true, q: 'zfs', work: null, zoom: false });
+    expect(gate.currentView()).toEqual({ side: 'index', q: 'zfs', work: null, zoom: false });
   });
 
-  it('"Show all" clears the chips and the search in one step, keeping the fold', () => {
-    const win = stubWindow('?type=utility&theme=care&q=zfs&fold=1');
+  it('a chip pressed on the roads leaves the roads showing (Decision 3)', () => {
+    const win = stubWindow('');
+    const gate = createGate(win);
+    gate.setState({ types: ['utility'] });
+    expect(gate.currentView().side).toBe('roads');
+    expect(win.location.search).toBe('?type=utility');
+  });
+
+  it('"Show all" clears the chips and the search in one step, keeping the side', () => {
+    const win = stubWindow('?type=utility&theme=care&side=index&q=zfs');
     const gate = createGate(win);
     gate.setState({ types: [], themes: [] }, { q: '' });
     expect(win.history.pushState).toHaveBeenCalledTimes(1);
-    expect(win.location.search).toBe('?fold=1');
+    expect(win.location.search).toBe('?side=index');
   });
 });
 
 describe('the selection (ho-08.58 Decision 4): the card and the zoom', () => {
   it('parses the work as written and the zoom presence-truthy', () => {
-    expect(parseView('?work=shodo&zoom')).toEqual({ fold: false, q: '', work: 'shodo', zoom: true });
+    expect(parseView('?work=shodo&zoom')).toEqual({ side: 'roads', q: '', work: 'shodo', zoom: true });
     expect(parseView('?work=shodo&zoom=1')).toMatchObject({ work: 'shodo', zoom: true });
     expect(parseView('?work=shodo&zoom=0')).toMatchObject({ work: 'shodo', zoom: false });
     expect(parseView('?work=')).toMatchObject({ work: null });
@@ -324,10 +364,10 @@ describe('the selection (ho-08.58 Decision 4): the card and the zoom', () => {
     expect(parseView('?work=no-such-work')).toMatchObject({ work: 'no-such-work' });
   });
 
-  it('serializes the card and a bare zoom after the fold, and round-trips', () => {
-    expect(serializeView({ fold: false, q: '', work: 'shodo', zoom: true })).toEqual(['work=shodo', 'zoom']);
-    expect(serializeView({ fold: true, q: 'x', work: null, zoom: false })).toEqual(['q=x', 'fold=1']);
-    const view = { fold: true, q: 'ho', work: 'a&b', zoom: true };
+  it('serializes the card and a bare zoom after the side and the search, and round-trips', () => {
+    expect(serializeView({ q: '', work: 'shodo', zoom: true })).toEqual(['work=shodo', 'zoom']);
+    expect(serializeView({ side: 'index', q: 'x', work: null, zoom: false })).toEqual(['side=index', 'q=x']);
+    const view = { side: /** @type {const} */ ('index'), q: 'ho', work: 'a&b', zoom: true };
     expect(parseView(`?${serializeView(view).join('&')}`)).toEqual(view);
   });
 
@@ -335,19 +375,20 @@ describe('the selection (ho-08.58 Decision 4): the card and the zoom', () => {
     expect(parseState('?work=shodo&zoom&theme=care')).toEqual({ themes: ['care'], media: [], status: [] });
   });
 
-  it('opening a card is a step in history, keeping the filters, the view and the seed', () => {
-    const win = stubWindow('?theme=care&fold=1&seed=7');
+  it('opening a card is a step in history, keeping the filters, the side and the seed', () => {
+    const win = stubWindow('?theme=care&side=index&seed=7');
     const gate = createGate(win);
     const seen = vi.fn();
     gate.onChange(seen);
     gate.setView({ work: 'shodo' });
-    expect(win.location.search).toBe('?theme=care&fold=1&work=shodo&seed=7');
+    expect(win.location.search).toBe('?theme=care&side=index&work=shodo&seed=7');
     gate.setView({ zoom: true });
-    expect(win.location.search).toBe('?theme=care&fold=1&work=shodo&zoom&seed=7');
+    expect(win.location.search).toBe('?theme=care&side=index&work=shodo&zoom&seed=7');
     expect(win.history.pushState).toHaveBeenCalledTimes(2);
     expect(seen).toHaveBeenCalledTimes(2);
+    // Closing the card returns to the side that opened it (Decision 4).
     gate.setView({ work: null, zoom: false });
-    expect(win.location.search).toBe('?theme=care&fold=1&seed=7');
+    expect(win.location.search).toBe('?theme=care&side=index&seed=7');
   });
 
   it('a chip keeps the open card', () => {
@@ -355,7 +396,7 @@ describe('the selection (ho-08.58 Decision 4): the card and the zoom', () => {
     const gate = createGate(win);
     gate.setState({ themes: ['craft'] });
     expect(win.location.search).toBe('?theme=craft&work=shodo&zoom');
-    expect(gate.currentView()).toEqual({ fold: false, q: '', work: 'shodo', zoom: true });
+    expect(gate.currentView()).toEqual({ side: 'roads', q: '', work: 'shodo', zoom: true });
   });
 });
 
@@ -402,7 +443,7 @@ describe('each history entry carries its own visit (review F04, pass 2)', () => 
     const visit = gate.currentVisit();
     gate.setView({ q: 'h' }, { replace: true });
     expect(gate.currentVisit()).toBe(visit);
-    expect(win.location.search).toBe('?q=h&work=shodo');
+    expect(win.location.search).toBe('?side=index&q=h&work=shodo');
   });
 
   it('back brings back the visit of its entry, with its state', () => {

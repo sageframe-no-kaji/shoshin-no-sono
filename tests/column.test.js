@@ -3,14 +3,14 @@ import { readFileSync } from 'node:fs';
 import { createIndexer } from '../src/indexer.js';
 import { escapeHtml } from '../src/filters.js';
 import {
-  HEADING, shownIds, indexOrder, openHtml, heroLine, typeText,
-  columnHeadHtml, roadsHtml, doorLineHtml, searchHtml, indexHtml, columnHtml,
+  HEADING, ROADS_BACK, SEARCH_LABEL, shownIds, indexOrder, openHtml, heroLine, typeText,
+  roadsHeadHtml, roadsHtml, doorLineHtml, searchHtml, indexHtml, roadsSideHtml, indexSideHtml,
 } from '../src/column.js';
 
 const data = JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 'utf8'));
 const idx = createIndexer(data);
 const EMPTY = { themes: [], media: [], status: [] };
-const OPEN = { fold: false, q: '' };
+const INDEX = { side: /** @type {const} */ ('index'), q: '' };
 const DOORS = ['software', 'human-ai-collaboration', 'method', 'writing', 'endeavors'];
 
 /** The work ids of the index rows, in order. @param {string} html */
@@ -42,7 +42,7 @@ describe('Five Roads In', () => {
     const html = roadsHtml(idx);
     const shodo = html.slice(html.indexOf('data-door="human-ai-collaboration"'), html.indexOf('data-door="method"'));
     expect(shodo).toContain('<span class="smallcaps">Human/AI Collaboration</span>');
-    expect(shodo).toContain('<button type="button" class="road-name" data-open="shodo">Shodō</button>');
+    expect(shodo).toContain('<button type="button" class="road-name" data-open="shodo"><span class="road-name-text">Shodō</span></button>');
     // Its own site leads its road (Andrew's ruling, 14 December).
     expect(shodo).toContain('<a class="road-dest" href="https://shodo.sageframe.net">Live demo</a>');
     expect(shodo).toContain('<p class="road-hero">A map to the library of your AI universe.</p>');
@@ -76,20 +76,24 @@ describe('Five Roads In', () => {
   });
 });
 
-describe('the folded roads and the heading', () => {
-  it('folded, the doors are one line of jumps', () => {
+describe('the roads\' heading (ho-08.59 Decision 1)', () => {
+  it('is "Five Roads In" with Search at its right, and nothing to fold', () => {
+    const html = roadsHeadHtml();
+    expect(html).toContain(`<h2 class="column-title" tabindex="-1">${HEADING}</h2>`);
+    expect(html).toMatch(new RegExp(`data-action="search">.*${SEARCH_LABEL}</button>$`));
+    expect(html.indexOf('column-title')).toBeLessThan(html.indexOf('data-action="search"'));
+    expect(html).not.toContain('fold');
+    expect(HEADING).toBe('Five Roads In');
+  });
+});
+
+describe('the index\'s line of doors', () => {
+  it('is one line of jumps, by name', () => {
     const html = doorLineHtml(idx);
     expect([...html.matchAll(/data-jump="([^"]+)"/g)].map((m) => m[1])).toEqual(DOORS);
     expect(html).toContain('>Human/AI Collaboration</button>');
     expect(html).not.toContain('aria-label');
     expect([...html.matchAll(/class="door-sep"/g)]).toHaveLength(4);
-  });
-
-  it('the fold button says what it does and whether the roads are open', () => {
-    expect(columnHeadHtml(OPEN)).toContain(`<h2 class="column-title" tabindex="-1">${HEADING}</h2>`);
-    expect(columnHeadHtml(OPEN)).toContain('aria-expanded="true" aria-controls="roads">Fold away');
-    expect(columnHeadHtml({ fold: true, q: '' })).toContain('aria-expanded="false" aria-controls="roads">Unfold');
-    expect(HEADING).toBe('Five Roads In');
   });
 });
 
@@ -158,7 +162,7 @@ describe('a name opens its card (ho-08.58)', () => {
   });
 
   it('every road and every index row carries one', () => {
-    const html = columnHtml(idx, EMPTY, OPEN);
+    const html = roadsSideHtml(idx) + indexSideHtml(idx, EMPTY, INDEX);
     const opens = [...html.matchAll(/data-open="([^"]+)"/g)].map((m) => m[1]);
     const rows = rowIds(html);
     expect(rows.length).toBeGreaterThan(0);
@@ -170,34 +174,42 @@ describe('a name opens its card (ho-08.58)', () => {
   });
 });
 
-describe('the column, whole', () => {
-  it('open: the roads show, the door line is hidden, the search is empty', () => {
-    const html = columnHtml(idx, EMPTY, OPEN);
-    expect(html).toContain('<div class="roads" id="roads">');
-    expect(html).toContain('aria-label="Doors" hidden>');
-    expect(html).toContain('value=""');
-    expect(html.indexOf('id="roads"')).toBeLessThan(html.indexOf('type="search"'));
-    expect(html.indexOf('type="search"')).toBeLessThan(html.indexOf('id="index"'));
+describe('the two sides, whole (ho-08.59 Decision 1)', () => {
+  it('the roads\' side holds the heading, Search and the five roads, and nothing else', () => {
+    const html = roadsSideHtml(idx);
+    expect(html).toContain('data-action="search"');
+    expect([...html.matchAll(/<section class="road" /g)]).toHaveLength(DOORS.length);
+    for (const absent of ['type="search"', 'id="index"', 'door-line', 'class="row"', 'fold']) expect(html).not.toContain(absent);
   });
 
-  it('folded: the roads hide, the door line shows above the search', () => {
-    const html = columnHtml(idx, EMPTY, { fold: true, q: '' });
-    expect(html).toContain('<div class="roads" id="roads" hidden>');
-    expect(html).toContain('aria-label="Doors">');
-    expect(html.indexOf('id="door-line"')).toBeLessThan(html.indexOf('type="search"'));
+  it('the index\'s side: the way back, the search, the line of doors, then the index', () => {
+    const html = indexSideHtml(idx, EMPTY, INDEX);
+    expect(html).toContain(`data-action="roads">${escapeHtml(ROADS_BACK)}</button>`);
+    expect(ROADS_BACK).toBe('← Five Roads In');
+    const at = ['data-action="roads"', 'type="search"', 'id="door-line"', 'id="index-body"', 'id="index"'].map((m) => html.indexOf(m));
+    expect(at.every((x) => x >= 0)).toBe(true);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+    expect(rowIds(html)).toHaveLength(75);
+    expect(html).not.toContain('class="road"');
   });
 
   it('the search holds what was typed, escaped, and the index answers it', () => {
-    const html = columnHtml(idx, EMPTY, { fold: false, q: 'zfs "x' });
+    const html = indexSideHtml(idx, EMPTY, { side: 'index', q: 'zfs "x' });
     expect(html).toContain('value="zfs &quot;x"');
     expect(searchHtml('a<b')).toContain('value="a&lt;b"');
-    expect(rowIds(columnHtml(idx, EMPTY, { fold: false, q: 'zfs' })).length).toBeGreaterThan(0);
+    expect(rowIds(indexSideHtml(idx, EMPTY, { q: 'zfs' })).length).toBeGreaterThan(0);
+    expect(rowIds(indexSideHtml(idx, EMPTY, { q: 'zfs' })).length).toBeLessThan(75);
+  });
+
+  it('a door\'s heading can take focus, for "See all" (Decision 3)', () => {
+    const html = indexHtml(idx, shownIds(idx, EMPTY, ''));
+    expect([...html.matchAll(/<h3 class="smallcaps index-door-name" tabindex="-1">/g)]).toHaveLength(DOORS.length);
   });
 });
 
 describe('an empty search keeps every door reachable (review F05)', () => {
-  it('every road and folded door jump has its section', () => {
-    const html = columnHtml(idx, EMPTY, { fold: false, q: 'zzzz-no-such-word' });
+  it('every road\'s "See all" and every door in the line has its section', () => {
+    const html = roadsSideHtml(idx) + indexSideHtml(idx, EMPTY, { side: 'index', q: 'zzzz-no-such-word' });
     expect(rowIds(html)).toEqual([]);
     const jumps = [...html.matchAll(/data-jump="([^"]+)"/g)].map((m) => m[1]);
     expect(new Set(jumps)).toEqual(new Set(DOORS));
