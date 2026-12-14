@@ -1,6 +1,6 @@
 import { createGate } from './gate.js';
-import { createIndexer, loadWorks } from './indexer.js';
-import { DIALS, dialValues, plateOptions, clampDial } from './playground.js';
+import { loadWorks } from './indexer.js';
+import { createPlaygroundIndexer, DIALS, dialValues, plateOptions, clampDial } from './playground.js';
 import { playOpening } from './opening-player.js';
 
 /** @param {string} id */
@@ -9,7 +9,7 @@ const map = byId('map');
 const panel = byId('dials');
 const status = byId('draw-status');
 const gate = createGate(window);
-const indexer = createIndexer(await loadWorks());
+const indexer = createPlaygroundIndexer(await loadWorks());
 const worker = new Worker('./src/playground-worker.js', { type: 'module' });
 
 for (const group of new Set(DIALS.map(d => d.group))) {
@@ -67,6 +67,7 @@ function refresh() {
     input.closest('.dial')?.toggleAttribute('data-moved', moved);
     input.value = String(v);
     input.checked = Boolean(v);
+    input.disabled = d.group === 'The water' && d.key !== 'sea' && d.key !== 'water' && values.water === 0;
     const value = input.type === 'checkbox' ? (v ? 'On' : 'Off') : d.key === 'seed' ? '' : String(v);
     byId('value-' + d.key).textContent = [value, moved ? 'Changed' : ''].filter(Boolean).join(' · ');
   }
