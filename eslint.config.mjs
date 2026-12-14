@@ -13,7 +13,7 @@ export default [
     },
   },
   {
-    files: ['scripts/**/*.mjs', 'tests/**/*.js', '*.mjs'],
+    files: ['scripts/**/*.mjs', 'tests/**/*.js', 'tests/**/*.mjs', '*.mjs'],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',

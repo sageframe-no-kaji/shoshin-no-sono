@@ -1,0 +1,22 @@
+{
+  "note": "The tester resting #map markup (sha256 of the string assigned to innerHTML), captured by tests/fixtures/capture-tester-map.mjs from src/cartography-page.js at e69c30d, before ho-08.56 moved the plate into src/plate.js. Landed dials (LANDED_TUNERS), iso and hachure layers on (the tester boot state), writing on, debug dots off. Keys: seed, and seed:craft for ?theme=craft.",
+  "captured_at": "e69c30d",
+  "hashes": {
+    "1": "c1ffef6a8f5ffe14cbb661a5aa4084bd7c5c44b1c8eb82986e0d5eaf299ce480",
+    "7": "cc232507ed929a8ad453fe7fdcadd0bee8b64406e81501bacd04b9ab95b5dd28",
+    "42": "b63aac429266d2d9837329113595ffb8b5fb30575303af6c49b072661d5f01d7",
+    "99": "c800ac80a954d22d1ff4fb260f9b24df0bdef7c92b1d598190a1bbb2fa2cea83",
+    "314": "6869de2883b3aeaa5e38c0ef03997e187ccd4d1e84a3c24f9cc83c84b23b8adb",
+    "2026": "8e839194f82c5eddd7a4650ef61ef78913a9a7cceb9c71da5c81f944ea82a804",
+    "5150": "52e75c8de43e9ee88318fbe70c0f515cd80ea8b300f06522b4d243e1cb60ac67",
+    "12345": "33deabb8700cdb6a6232708ab9a264c8a63898f4ea0794cb83e09a0284feda53",
+    "12345:craft": "17824567c3d05d0da0305d0e3426d8d4ac61e57a175dc2d62838118737f49dd5",
+    "7:craft": "2ec845447c407ba96366505918a292dc3c69e7b22217d6c21b299ad80070da97",
+    "2026:craft": "7bf6d9ab0f20b9b6b5794614ed89f2289e74b85b60dddc7f881d0e9f59675a93",
+    "1:craft": "11a2383479a9de6050abf5365f1c511eb7079c4767ff2632ea69d3dc9b41d30c",
+    "42:craft": "18997feca3de106496781277cc992ef0b2257a97efc62afad1c8bcefb785272c",
+    "99:craft": "c177b6548c0060e9b3a743c9f52605cafadf62d559884021193da42ec190c3c7",
+    "314:craft": "80b8aa76bd0deea9ffbd5dcdd9ea6fbc8c838019b3008c4b2660ab891b092d24",
+    "5150:craft": "76542bdc164e43f0bbe9ec5cdcf6bb9b6c3d319a602e16f35d612b00b236b32f"
+  }
+}
