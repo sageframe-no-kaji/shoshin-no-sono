@@ -776,3 +776,10 @@ Lake Coherence holds its shore under filters. Roads and trails bridge crossings 
 - **NEXT** — The ho for the session 14 and 15 interface: the Five Roads In column, the work card and its flip, the sheet edges, the filter chips and the zoom, authored when the design discussion closes.
 - **ACTION ITEMS / BLOCKS** — Held for Andrew: eight seed cases on the new catalog and the fewer-houses question, proposed as one follow-up ho on town spacing; F11, whether a work hidden from the map keeps its river. In Keisaku: the Constructive Interference family sits on the Destructive Interference essay, not the repo, and that essay's draft is still exported.
 - **PROJECT LIFECYCLE** — dev
+
+## Build record — 2026-12-14 · ho-08.56, 08.57 and 08.58
+
+- **COMPLETED** — 2026-12-14. The front page exists. Ho-08.56 moved the map's assembly and the opening out of the tester into `src/plate.js` and `src/opening-player.js`, with sixteen plates and three opening traces proven identical. Ho-08.57 made `index.html` the page: the map on its sheet, the Five Roads In column, search, an index sorted by door, type and theme chips, the landed sheet edges, the opening on arrival. Ho-08.58 added the work card with its flip, the zoom to a work at 2× with the furniture fixed and names at reading size, and the selection in the URL. Three fresh Opus builders built them (`4f9dc25`..`2930921`); one Codex review took two passes and two repair rounds; Andrew accepted on the builder's evidence for the last two repairs. After the review: a work's own site leads its links, and no Endeavors work carries its repository.
+- **NEXT** — The map discussion with Andrew: how the map shows a selected work and a chosen type or theme. Then its ho.
+- **ACTION ITEMS / BLOCKS** — For Andrew: the index does not show on arrival because the roads' text runs long; the index ignores Keisaku's within-door ordering; the four archived essays are hidden from the index; only 1280 wide is designed. Held from ho-08.55: eight seed cases and fewer houses, F11. In Keisaku: hero lines and link labels, the Destructive Interference family and draft.
+- **PROJECT LIFECYCLE** — dev
