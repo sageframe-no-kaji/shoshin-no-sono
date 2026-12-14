@@ -130,13 +130,14 @@ function rowHtml(indexer, work) {
 /**
  * The index: one section per door, in the doors' order, each its works in
  * index order as far as `shown` lists them. Every door keeps its heading so
- * "See all" always lands; a door with nothing shown says so. With nothing
- * shown at all, one line says so instead.
+ * "See all" always lands, even when nothing is shown at all (review F05); a
+ * door with nothing shown says so, and with nothing shown anywhere one line
+ * above the doors says so first.
  * @param {Indexer} indexer @param {Set<string>} shown @returns {string}
  */
 export function indexHtml(indexer, shown) {
-  if (shown.size === 0) return '<p class="none">No works match.</p>';
-  return indexer
+  const none = shown.size === 0 ? '<p class="none">No works match.</p>' : '';
+  return none + indexer
     .doors()
     .map((door) => {
       const rows = indexOrder(indexer, door.id).filter((w) => shown.has(w.id));

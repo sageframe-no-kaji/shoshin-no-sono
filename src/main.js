@@ -24,7 +24,7 @@ import { createCartographer, sampled } from './cartographer.js';
 import { LANDED_TUNERS } from './landed.js';
 import { LANDED_LAYERS } from './plate.js';
 import { playOpening } from './opening-player.js';
-import { filterWorks, filtersHtml, anyChip, onMapCount } from './filters.js';
+import { filtersHtml, anyChip, onMapCount, listedCount } from './filters.js';
 import { columnHtml, columnHeadHtml, indexHtml, shownIds } from './column.js';
 import { cardHtml, cardBarHtml, CARD_HEADING } from './card.js';
 import { WHOLE, ZOOM_MS, zoomView, zoomedReserves, viewTransform, typeScaleFor, zoomLabel } from './zoom.js';
@@ -48,26 +48,44 @@ const MAP_LABEL = map.getAttribute('aria-label') ?? '';
 /** The resting plate, once the opening has come to rest. @type {import('./plate.js').Plate | null} */
 let plate = null;
 
-/** The works listed with nothing narrowing: the count's M. */
-const listed = filterWorks(indexer, { themes: [], media: [], status: [] }).length;
 const onMap = onMapCount(indexer);
 
 // ── The filters and the column ─────────────────────────────────────────────
 
-/** Re-render the filters, keeping focus on the control that had it. */
+/** What the filters last showed: the chips and the search. */
+let filtersKey = '';
+
+/**
+ * Re-render the filters when what they show changes — the chips or the
+ * search — and only then, so a render that changes nothing of theirs (the
+ * opening coming to rest, a card, a zoom) leaves their controls, the focus
+ * and an open "i" note exactly as they were (review F04). When they are
+ * re-rendered, focus stays on the control that had it: a chip by its
+ * category and value, an "i" by the note it describes.
+ */
 const renderFilters = () => {
   const state = gate.currentState();
   const view = gate.currentView();
+  const key = JSON.stringify([state, view.q]);
+  if (key === filtersKey) return;
+  filtersKey = key;
   const shown = shownIds(indexer, state, view.q).size;
   const narrowed = anyChip(state) || view.q.trim() !== '';
   const focused = document.activeElement;
-  const keep = focused instanceof HTMLButtonElement && filtersEl.contains(focused) ? focused.dataset : null;
-  filtersEl.innerHTML = filtersHtml(indexer, state, { shown, listed, onMap, narrowed });
+  const keep = focused instanceof HTMLButtonElement && filtersEl.contains(focused) ? focused : null;
+  // The count's whole is the listing under this state, so its part cannot exceed it (review F06).
+  filtersEl.innerHTML = filtersHtml(indexer, state, { shown, listed: listedCount(indexer, state), onMap, narrowed });
   if (keep) {
-    const selector = keep.category && keep.value
-      ? `[data-category="${CSS.escape(keep.category)}"][data-value="${CSS.escape(keep.value)}"]`
-      : '[data-category]';
-    const next = filtersEl.querySelector(selector);
+    const { category, value } = keep.dataset;
+    const note = keep.getAttribute('aria-describedby');
+    const selector = category && value
+      ? `[data-category="${CSS.escape(category)}"][data-value="${CSS.escape(value)}"]`
+      : note
+        ? `[aria-describedby="${CSS.escape(note)}"]`
+        : keep.dataset.action
+          ? `[data-action="${CSS.escape(keep.dataset.action)}"]`
+          : null;
+    const next = selector ? filtersEl.querySelector(selector) : null;
     if (next instanceof HTMLButtonElement) next.focus();
   }
 };
@@ -146,23 +164,31 @@ const zoomWanted = () => {
   return work != null && gate.currentView().zoom && drawn(work) ? work : null;
 };
 
-/** The card shown on the back, and the name in the column that opened it. */
+/** The card shown on the back. */
 let shown = /** @type {string | null} */ (null);
-let opener = /** @type {HTMLElement | null} */ (null);
-let openerId = /** @type {string | null} */ (null);
 
 /**
- * Where focus returns when the card closes: the name that opened it, or the
- * same work's name in the column if that one was redrawn, or the column's
- * heading row.
+ * The name in the column that opened each card, by the card's work id (review
+ * F04). A card reached from another card — a related work, a range's summit —
+ * keeps the name that opened the first, since that is where the visitor left
+ * the column. Kept per card, so a card that back or forward brings back
+ * returns focus to its own name when it closes, not to the last one pressed.
+ * @type {Map<string, HTMLElement>}
+ */
+const openers = new Map();
+
+/**
+ * Where focus returns when a card closes: the name that opened that card, or,
+ * if that one was redrawn or is hidden, the same work's name elsewhere in the
+ * column, or the column's fold button.
+ * @param {string} closing the work whose card is closing
  * @returns {HTMLElement | null}
  */
-const returnTarget = () => {
+const returnTarget = (closing) => {
+  const opener = openers.get(closing);
   if (opener?.isConnected && opener.offsetParent !== null) return opener;
-  if (openerId) {
-    for (const el of columnEl.querySelectorAll(`[data-open="${CSS.escape(openerId)}"]`)) {
-      if (el instanceof HTMLElement && el.offsetParent !== null) return el;
-    }
+  for (const el of columnEl.querySelectorAll(`[data-open="${CSS.escape(closing)}"]`)) {
+    if (el instanceof HTMLElement && el.offsetParent !== null) return el;
   }
   return columnEl.querySelector('[data-action="fold"]');
 };
@@ -174,11 +200,12 @@ const renderCard = () => {
   if (!work) {
     if (!turned) return;
     const hadFocus = cardEl.contains(document.activeElement) || document.activeElement === document.body;
+    const closing = shown;
     turnEl.removeAttribute('data-turned');
     cardEl.inert = true;
     columnEl.inert = false;
     shown = null;
-    if (hadFocus) returnTarget()?.focus({ preventScroll: true });
+    if (hadFocus && closing) returnTarget(closing)?.focus({ preventScroll: true });
     return;
   }
   const opts = { onMap: drawn(work), zoomed: zoomWanted() != null, state };
@@ -217,24 +244,31 @@ let settle = /** @type {ReturnType<typeof setTimeout> | null} */ (null);
 
 /**
  * Draw the ground under a view: move `#plate-terrain`, eased unless motion is
- * reduced, and set its names and elevation numerals afresh at the type scale
- * that keeps them at their whole-map size. The names fade while the ground
- * moves. `#plate-furniture` is never touched.
+ * reduced, and set every letter in it afresh at the type scale that keeps it
+ * at its whole-map size — the names, the elevation numerals and the
+ * corpus-floor caption. The lettering fades while the ground moves.
+ * `#plate-furniture` is never touched.
  * @param {import('./plate.js').Plate} at @param {import('./zoom.js').TerrainView} view
  */
 const drawGround = (at, view) => {
   const terrain = map.querySelector('#plate-terrain');
-  const names = map.querySelector('#plate-names');
-  const elevations = map.querySelector('#plate-elevations');
-  if (!(terrain instanceof SVGGElement) || !(names instanceof SVGGElement)) return;
+  if (!(terrain instanceof SVGGElement)) return;
   const s = typeScaleFor(view);
+  /** The lettered groups, each with its markup at this scale. @type {[string, () => string][]} */
+  const lettered = [
+    ['#plate-names', () => at.names(s, s === 1 ? undefined : zoomedReserves(at.reserves(), view))],
+    ['#plate-elevations', () => at.elevations(s)],
+    ['#plate-floor', () => at.floor(s)],
+  ];
+  const groups = lettered.flatMap(([sel, markup]) => {
+    const g = map.querySelector(sel);
+    return g instanceof SVGGElement ? [{ g, markup }] : [];
+  });
   const swap = () => {
     settle = null;
-    names.innerHTML = at.names(s, s === 1 ? undefined : zoomedReserves(at.reserves(), view));
-    names.style.opacity = '';
-    if (elevations instanceof SVGGElement) {
-      elevations.innerHTML = at.elevations(s);
-      elevations.style.opacity = '';
+    for (const { g, markup } of groups) {
+      g.innerHTML = markup();
+      g.style.opacity = '';
     }
   };
   if (settle) clearTimeout(settle);
@@ -243,8 +277,7 @@ const drawGround = (at, view) => {
     swap();
     return;
   }
-  names.style.opacity = '0';
-  if (elevations instanceof SVGGElement) elevations.style.opacity = '0';
+  for (const { g } of groups) g.style.opacity = '0';
   terrain.style.transform = viewTransform(view);
   settle = setTimeout(swap, ZOOM_MS);
 };
@@ -321,8 +354,7 @@ columnEl.addEventListener('click', (ev) => {
     return;
   }
   if (target.dataset.open) {
-    opener = target;
-    openerId = target.dataset.open;
+    openers.set(target.dataset.open, target);
     gate.setView({ work: target.dataset.open, zoom: false });
     return;
   }
@@ -347,6 +379,8 @@ cardEl.addEventListener('click', (ev) => {
     // A related work, or the range's summit: the card turns to it, and the
     // map follows it if it was zoomed and the map draws it.
     const next = indexer.getWork(target.dataset.open);
+    const origin = shown ? openers.get(shown) : undefined;
+    if (origin) openers.set(target.dataset.open, origin);
     gate.setView({ work: target.dataset.open, zoom: gate.currentView().zoom && next != null && drawn(next) });
   } else if (target.dataset.category) toggleChip(target);
 });

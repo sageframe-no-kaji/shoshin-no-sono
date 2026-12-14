@@ -135,7 +135,11 @@ describe('the index', () => {
     const html = indexHtml(idx, shownIds(idx, EMPTY, 'shodo'));
     expect(html).toContain('id="door-endeavors"');
     expect(html).toContain('<p class="none">None here match.</p>');
-    expect(indexHtml(idx, new Set())).toBe('<p class="none">No works match.</p>');
+    // Nothing shown: one line says so, and every door keeps its section (review F05).
+    const empty = indexHtml(idx, new Set());
+    expect(empty.startsWith('<p class="none">No works match.</p>')).toBe(true);
+    for (const door of DOORS) expect(empty).toContain(`id="door-${door}" data-door="${door}"`);
+    expect(empty.match(/None here match\./g)).toHaveLength(DOORS.length);
   });
 
   it('an unclassified work ends on its media', () => {
@@ -187,5 +191,15 @@ describe('the column, whole', () => {
     expect(html).toContain('value="zfs &quot;x"');
     expect(searchHtml('a<b')).toContain('value="a&lt;b"');
     expect(rowIds(columnHtml(idx, EMPTY, { fold: false, q: 'zfs' })).length).toBeGreaterThan(0);
+  });
+});
+
+describe('an empty search keeps every door reachable (review F05)', () => {
+  it('every road and folded door jump has its section', () => {
+    const html = columnHtml(idx, EMPTY, { fold: false, q: 'zzzz-no-such-word' });
+    expect(rowIds(html)).toEqual([]);
+    const jumps = [...html.matchAll(/data-jump="([^"]+)"/g)].map((m) => m[1]);
+    expect(new Set(jumps)).toEqual(new Set(DOORS));
+    for (const door of DOORS) expect(html).toContain(`id="door-${door}"`);
   });
 });

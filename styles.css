@@ -837,7 +837,8 @@ a:hover {
 }
 
 #plate-names,
-#plate-elevations {
+#plate-elevations,
+#plate-floor {
   transition: opacity 150ms ease;
 }
 
@@ -863,7 +864,8 @@ a:hover {
 @media (prefers-reduced-motion: reduce) {
   #plate-terrain,
   #plate-names,
-  #plate-elevations {
+  #plate-elevations,
+  #plate-floor {
     transition: none;
   }
 }

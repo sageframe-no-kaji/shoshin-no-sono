@@ -165,24 +165,34 @@ export function linksHtml(indexer, work) {
 }
 
 /**
- * Part of: the range, by its name, a button that turns the card to the
- * range's summit; where the summit is named otherwise than the range, the
- * leader ends on it ("range around Pālana"), so the visitor knows whose card
- * the range opens. The summit's own card names the range as text and says it
- * is its summit. Nothing for a rangeless work.
+ * Part of (ho-08.58 Decision 2, as repaired after review F01 and F02): the
+ * range, by its name. Where the catalog or an owner's ruling names the range's
+ * summit, the name is a button that turns the card to the summit's, and the
+ * leader ends on "range" — "range around Pālana" where the summit is named
+ * otherwise; the summit's own card names the range as text and says it is its
+ * summit. Where no summit is named, the range is named in plain words and no
+ * member is called its summit. Where the family has a destination of its own,
+ * the leader ends on that link instead, so the family's site is reachable from
+ * every member. Nothing for a rangeless work.
  * @param {Indexer} indexer @param {Work} work @returns {string}
  */
 export function rangeHtml(indexer, work) {
   const range = indexer.rangeOf(work.id);
   if (!range) return '';
-  const { family, summit } = range;
-  const row = summit.id === work.id
-    ? rowHtml(`<span class="row-name-text">${escapeHtml(family.name)}</span>`, 'this is its summit')
-    : rowHtml(
-        `<button type="button" class="row-name" data-open="${escapeHtml(summit.id)}">${escapeHtml(family.name)}</button>`,
-        summit.name === family.name ? 'range' : `range around ${summit.name}`,
-      );
-  return sectionHtml('Part of', [row], 'card-range');
+  const { family, summit, links } = range;
+  const name = escapeHtml(family.name);
+  const left = summit && summit.id !== work.id
+    ? `<button type="button" class="row-name" data-open="${escapeHtml(summit.id)}">${name}</button>`
+    : `<span class="row-name-text">${name}</span>`;
+  const words = !summit
+    ? 'range'
+    : summit.id === work.id
+      ? 'this is its summit'
+      : summit.name === family.name ? 'range' : `range around ${summit.name}`;
+  const right = links.length > 0
+    ? links.map((d) => `<a class="card-link" href="${escapeHtml(d.url)}">${escapeHtml(destination(/** @type {string} */ (d.url)))}</a>`).join(' ')
+    : `<span class="row-type">${escapeHtml(words)}</span>`;
+  return sectionHtml('Part of', [`<li class="row">${left}<span class="leader" aria-hidden="true"></span>${right}</li>`], 'card-range');
 }
 
 /**

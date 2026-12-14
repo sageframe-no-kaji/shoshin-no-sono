@@ -4,7 +4,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { createIndexer } from '../src/indexer.js';
+import { createIndexer, RULED_SUMMITS } from '../src/indexer.js';
 import {
   CARD_HEADING, BACK_LABEL, ZOOM_LABEL, longDate, destination, statusText, cardBarHtml, titleHtml, kindHtml,
   descriptionHtml, linksHtml, rangeHtml, relatedHtml, themesHtml, cardHtml,
@@ -146,17 +146,46 @@ describe('Part of', () => {
     expect(html).toContain('<span class="row-type">range</span>');
   });
 
-  it('a range named otherwise than its summit names the summit too', () => {
+  it('a range named otherwise than its named summit names the summit too', () => {
     const html = rangeHtml(idx, get('hitoiki'));
     expect(html).toContain('data-open="palana">Kṣetra-Ops</button>');
     expect(html).toContain('<span class="row-type">range around Pālana</span>');
   });
 
   it("the summit's own card names the range and says it is its summit", () => {
-    const html = rangeHtml(idx, get('sageframe'));
-    expect(html).toContain('<span class="row-name-text">Sageframe</span>');
-    expect(html).toContain('this is its summit');
-    expect(html).not.toContain('data-open');
+    for (const id of ['sageframe', 'star-actually']) {
+      const html = rangeHtml(idx, get(id));
+      expect(html).toContain('this is its summit');
+      expect(html).not.toContain('data-open');
+    }
+  });
+
+  it('a range of peers is named in plain words, and no member is called its summit (review F02)', () => {
+    for (const id of ['blueprint-for-creativity', 'atmarcus-net', 'edelmore-diary', 'edelmore-reader']) {
+      const html = rangeHtml(idx, get(id));
+      expect(html, id).toContain('<span class="row-name-text">');
+      expect(html, id).toContain('<span class="row-type">range</span>');
+      expect(html, id).not.toContain('summit');
+      expect(html, id).not.toContain('data-open');
+    }
+  });
+
+  it("every Constructive Interference member's card reaches the Interference site (review F01)", () => {
+    const members = idx.familyMembers('constructive-interference');
+    expect(members.length).toBeGreaterThan(0);
+    for (const w of members) {
+      const html = cardHtml(idx, w, OPTS);
+      expect(html, w.id).toContain('<a class="card-link" href="https://interference.sageframe.net">interference.sageframe.net</a>');
+      expect(rangeHtml(idx, w), w.id).not.toContain('summit');
+    }
+  });
+
+  it('no card calls a work the summit unless the catalog or a ruling names it', () => {
+    for (const w of idx.works()) {
+      if (!cardHtml(idx, w, OPTS).includes('this is its summit')) continue;
+      const family = idx.getFamily(/** @type {string} */ (w.family));
+      expect(family?.peak_id === w.id || (family && RULED_SUMMITS[family.id] === w.id), w.id).toBe(true);
+    }
   });
 });
 

@@ -156,6 +156,15 @@ export function doorOrder(a, b) {
 }
 
 /**
+ * Summits an owner has ruled where the catalog names none (`peak_id` null):
+ * the family id → its summit's work id. Sageframe is the summit of its range
+ * (session 14 decisions, Ruling 3, 12 December 2026). When Keisaku carries the
+ * family's `peak_id`, the entry is retired and no caller changes.
+ * @type {Readonly<Record<string, string>>}
+ */
+export const RULED_SUMMITS = Object.freeze({ sageframe: 'sageframe' });
+
+/**
  * A relation in plain words (ho-08.58 Decision 2), as a work's card shows it:
  * what the OTHER work is to the card's work. `out` reads an edge declared from
  * the card's work to the other; `in` reads one from the other to it. A writing
@@ -508,21 +517,23 @@ export function createIndexer(data) {
     },
 
     /**
-     * The range a work is part of, with the range's summit (ho-08.58 Decision
-     * 2): the family's `peak_id` when it names a member, else the member of
-     * highest importance, the first in catalog order on a tie — the summit the
-     * range is drawn around (src/ranges.js). Null for a rangeless work.
-     * @param {string} id @returns {{ family: Family, summit: Work } | null}
+     * The range a work is part of (ho-08.58 Decision 2), with its summit where
+     * the catalog names one — the family's `peak_id`, when it names a member —
+     * or an owner's ruling does (`RULED_SUMMITS`); else no summit. A family
+     * with no named summit is a range of peers (schema.json): no member is
+     * guessed to lead it. `links` are the family's own destinations, its
+     * deployments that carry a link. Null for a rangeless work.
+     * @param {string} id @returns {{ family: Family, summit: Work | null, links: Deployment[] } | null}
      */
     rangeOf(id) {
       const familyId = byId.get(id)?.family;
       const family = familyId != null ? familyById.get(familyId) : undefined;
       if (!family) return null;
-      // The work is a member of its own family, so the members are never none.
-      const members = /** @type {Work[]} */ (familyMembers.get(family.id));
-      const named = members.find((m) => m.id === family.peak_id);
-      const summit = named ?? members.reduce((best, m) => (m.importance > best.importance ? m : best));
-      return { family, summit };
+      const members = familyMembers.get(family.id) ?? [];
+      const summitId = family.peak_id ?? RULED_SUMMITS[family.id] ?? null;
+      const summit = members.find((m) => m.id === summitId) ?? null;
+      const links = (family.deployment ?? []).filter((d) => d.url).map((d) => ({ ...d }));
+      return { family, summit, links };
     },
 
     /**

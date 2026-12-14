@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createIndexer } from '../src/indexer.js';
 import {
-  escapeHtml, filterWorks, chipVocabulary, TYPE_ORDER, TIPS, anyChip, countHtml, onMapCount, filtersHtml,
+  escapeHtml, filterWorks, chipVocabulary, TYPE_ORDER, TIPS, anyChip, countHtml, onMapCount, filtersHtml, listedCount,
 } from '../src/filters.js';
 
 const data = JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 'utf8'));
@@ -168,5 +168,30 @@ describe('escapeHtml', () => {
     expect(escapeHtml(`<img src=x onerror="alert('&')">`)).toBe(
       '&lt;img src=x onerror=&quot;alert(&#39;&amp;&#39;)&quot;&gt;',
     );
+  });
+});
+
+describe("the count's whole (review F06)", () => {
+  it('is the 75 the listing admits with no chip on', () => {
+    expect(listedCount(idx, EMPTY)).toBe(75);
+    expect(listedCount(idx, { ...EMPTY, themes: ['craft'] })).toBe(75);
+  });
+
+  it('counts the archived essays on both sides when the URL asks for them', async () => {
+    const { parseState } = await import('../src/gate.js');
+    const state = parseState('?status=shipped,in-development,live,near-publication,published,scaffolded,archived', true);
+    const shown = filterWorks(idx, state).length;
+    const whole = listedCount(idx, state);
+    expect(whole).toBe(79);
+    expect(shown).toBeLessThanOrEqual(whole);
+    expect(countHtml({ shown, listed: whole, onMap: 67, narrowed: true })).toMatch(/^79 of 79 · /);
+  });
+
+  it('never lets the part exceed the whole, for any one status asked for', () => {
+    const statuses = [...new Set(idx.works().map((w) => w.status))];
+    for (const s of statuses) {
+      const state = { ...EMPTY, status: [s] };
+      expect(filterWorks(idx, state).length, s).toBeLessThanOrEqual(listedCount(idx, state));
+    }
   });
 });

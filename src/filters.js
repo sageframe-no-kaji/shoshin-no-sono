@@ -33,11 +33,28 @@ export function escapeHtml(value) {
  * @returns {Work[]}
  */
 export function filterWorks(indexer, state) {
-  return indexer.works().filter(w => {
-    const archivedEssay = w.source_kind === 'essay' && (w.source_status ?? w.status) === 'archived';
-    return (!archivedEssay || state.status.includes(w.status)) && matchesFilter(w, state);
-  });
+  return indexer.works().filter((w) => admitted(w, state) && matchesFilter(w, state));
 }
+
+/**
+ * Does the listing admit this work at all, before any chip narrows it? Every
+ * work but an archived essay; an archived essay only when a status filter asks
+ * for its status.
+ * @param {Work} w @param {FilterState} state @returns {boolean}
+ */
+const admitted = (w, state) => {
+  const archivedEssay = w.source_kind === 'essay' && (w.source_status ?? w.status) === 'archived';
+  return !archivedEssay || state.status.includes(w.status);
+};
+
+/**
+ * The count's whole (review F06): the works the listing admits under this
+ * state, with no chip narrowing them. "N of M" counts N within this M, so N
+ * can never exceed it: a URL that asks for the archived essays counts them on
+ * both sides.
+ * @param {Indexer} indexer @param {FilterState} state @returns {number}
+ */
+export const listedCount = (indexer, state) => indexer.works().filter((w) => admitted(w, state)).length;
 
 /**
  * The order the type chips are set in, as Andrew approved them on the board

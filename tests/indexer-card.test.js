@@ -5,7 +5,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { createIndexer, RELATION_WORDS } from '../src/indexer.js';
+import { createIndexer, RELATION_WORDS, RULED_SUMMITS } from '../src/indexer.js';
 
 const real = createIndexer(JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 'utf8')));
 
@@ -94,8 +94,21 @@ describe('the range a work is part of', () => {
     expect(r?.summit?.id).toBe('n2');
   });
 
-  it('else the member of highest importance, the first on a tie', () => {
-    expect(idx.rangeOf('p1')?.summit?.id).toBe('p2');
+  it('names no summit for a family of peers: no member is guessed to lead it', () => {
+    expect(idx.rangeOf('p1')).toEqual({ family: small.families[1], summit: null, links: [] });
+    expect(idx.rangeOf('p2')?.summit).toBeNull();
+  });
+
+  it("answers the family's own destinations, the ones with a link, as copies", () => {
+    const withSite = createIndexer({
+      ...small,
+      families: [{ ...small.families[1], deployment: [{ label: 'none', url: null }, { label: 'Site', url: 'https://peers.example' }] }],
+      works: small.works.filter((/** @type {any} */ w) => w.family === 'peers'),
+    });
+    const r = withSite.rangeOf('p1');
+    expect(r?.links).toEqual([{ label: 'Site', url: 'https://peers.example' }]);
+    if (r) r.links[0].label = 'changed';
+    expect(withSite.rangeOf('p1')?.links[0].label).toBe('Site');
   });
 
   it('a rangeless work, or one the catalog does not hold, has none', () => {
@@ -103,7 +116,21 @@ describe('the range a work is part of', () => {
     expect(idx.rangeOf('no-such-work')).toBeNull();
   });
 
-  it("a Sageframe tool's range is Sageframe's, its summit Sageframe", () => {
+  it('names no summit for the real families of peers: Constructive Interference, Edelmore, Endeavors', () => {
+    expect(real.rangeOf('impedance')?.summit).toBeNull();
+    expect(real.rangeOf('constructive-interference')?.summit).toBeNull();
+    expect(real.rangeOf('edelmore-reader')?.summit).toBeNull();
+    expect(real.rangeOf('blueprint-for-creativity')?.summit).toBeNull();
+    expect(RULED_SUMMITS).toEqual({ sageframe: 'sageframe' });
+  });
+
+  it("answers the Interference family's site for its members", () => {
+    for (const w of real.familyMembers('constructive-interference')) {
+      expect(real.rangeOf(w.id)?.links.map((d) => d.url)).toEqual(['https://interference.sageframe.net']);
+    }
+  });
+
+  it("a Sageframe tool's range is Sageframe's, its summit Sageframe by the owner's ruling", () => {
     const r = real.rangeOf('keisaku');
     expect(r?.family.name).toBe('Sageframe');
     expect(r?.summit?.id).toBe('sageframe');

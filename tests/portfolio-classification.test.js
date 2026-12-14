@@ -6,6 +6,7 @@ import { createIndexer } from '../src/indexer.js';
 import { parseState, serializeState } from '../src/gate.js';
 import { filterWorks, filtersHtml } from '../src/filters.js';
 import { columnHtml } from '../src/column.js';
+import { cardHtml } from '../src/card.js';
 import { sampled } from '../src/cartographer.js';
 
 const read = (/** @type {string} */ path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
@@ -178,5 +179,11 @@ describe('classified browse and shared URLs', () => {
     expect(column).not.toContain('data-work="retired"');
     expect(column).not.toContain('data-work="archived"');
     expect(columnHtml(idx, parseState('?status=archived', true), { fold: false, q: '' })).toContain('data-work="archived"');
+  });
+  it("keeps both companion routes: the work's own site and its family's (review F01)", () => {
+    const tool = /** @type {import('../src/indexer.js').Work} */ (idx.getWork('tool'));
+    const card = cardHtml(idx, tool, { onMap: false, zoomed: false, state: parseState('') });
+    expect(card).toContain('href="https://example.org/site"');
+    expect(card).toContain('href="https://example.org/family"');
   });
 });
