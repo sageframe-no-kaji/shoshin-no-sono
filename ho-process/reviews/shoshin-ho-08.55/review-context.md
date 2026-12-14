@@ -60,3 +60,13 @@ Challenge in particular:
 - **Held for Andrew, with no code change, and not findings against the repair:** F11, and the seed properties in pass 1's table. Check only that each hold is now as narrow as F7 required and that nothing else is skipped.
 - **The export moved.** Keisaku regenerated `public.json` at 05:16 on 13 December; it is now SHA-256 `c75e2c78f159956792644d63528cd585847ecd86e7516126745f66c4859f2c71`, with the same 112 identities. The bytes pinned at pass 1 (`22f30a94…ba2e`) no longer exist on disk. The committed `works.json` is unchanged from pass 1, where it was verified byte-identical to an import of the pinned export. Do not treat the catalog's difference from the current export as a defect; do check the builder's claim that the old and the repaired importers write the same candidate from the current export.
 - Reports: `pass-2-report.md` and `pass-2-handoff.md` in the cycle directory. Then `hc send t162 "shoshin-ho-08.55 pass 2: <assessment>, <report path>"`.
+
+## Pass 3
+
+- **Authority.** On 13 December Andrew authorised a third cumulative pass for this cycle only ("that is fine"), and ratified the F10 opening-frame guard ("I am sure that it is fine"). Both are recorded in `ledger.md` under "Owner rulings". The limit is three; there is no fourth.
+- Dispatch `shoshin-ho-08.55/pass-3/979e7c9`. The same review worktree is detached at `979e7c9`, clean. Repair range `db83bbc..979e7c9` (`e354a7b` code and tests, `979e7c9` Reflect; `ad0a56f` between them is review records only).
+- Read, in this order: [pass 2 report](pass-2-report.md), [the round 2 repair handoff](pass-2-builder-response-handoff.md), [the builder's response](pass-2-builder-response.md). Verify the response against the changed implementation. Scope: the six findings pass 2 left open (F1, F2, F4, F5, F6, F9), and direct regressions from their repair. This is the final pass.
+- Reviewer: a fresh GPT-family Codex session that wrote neither earlier pass. Builder of the repairs: Claude Opus 5.5, hc t16v.
+- **Settled or held, not for this pass:** F10 (ratified by Andrew); F3, F7, F8 (verified at pass 2); F11 and the eight seed cases (held for Andrew). Check only that nothing in this range disturbed them.
+- `works.json` is unchanged since pass 1 (SHA-256 `65762d27…7f5d`). Keisaku's export has moved again on Andrew's rulings and now holds 79 works; the catalog has not been re-imported. Probe the importer with copies of an export, as the earlier passes did; do not treat the catalog's difference from today's export as a defect.
+- Reports: `pass-3-report.md` and `pass-3-handoff.md` in the cycle directory. Then `hc send t162 "shoshin-ho-08.55 pass 3: <assessment>, <report path>"`.
