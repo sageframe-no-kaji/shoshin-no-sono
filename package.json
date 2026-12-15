@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "validate": "node scripts/validate-works.mjs",
     "serve": "python3 scripts/serve.py",
-    "timeline": "node scripts/build-timeline.mjs"
+    "timeline": "node scripts/build-timeline.mjs",
+    "stage": "node scripts/stage-site.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

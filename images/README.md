@@ -10,3 +10,7 @@ It appears in the figure under "An imagined geography" on `about.html`, with her
 
 - `end-of-the-world-map.png` — the original as supplied, 1588 × 1149, kept unaltered.
 - `end-of-the-world-map.jpg` — the copy the page serves: the same pixels re-encoded as JPEG at quality 85 (about 0.8 MB against 4.4 MB), since the figure displays at most 864 CSS px wide.
+
+## shared-link
+
+The picture a shared link to the site shows: the front page’s own map at seed 42, whole, 1200 × 630. Drawn by the site and captured on 15 December 2026, from the catalog imported that day (ho-08.66).

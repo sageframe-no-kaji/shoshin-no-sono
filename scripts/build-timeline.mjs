@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parse } from 'yaml';
 
-// Switch to main when the build record ships at v1.0.
-const DOCUMENT_BRANCH = 'labs';
+// The branch the essay's links open: the build record ships on main (ho-08.66).
+const DOCUMENT_BRANCH = 'main';
 const DOCUMENT_BASE = 'https://github.com/sageframe-no-kaji/shoshin-no-sono/blob';
 
 /** @param {string} markdown @param {string} file */

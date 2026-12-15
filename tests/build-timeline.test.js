@@ -9,7 +9,7 @@ describe('the build record', () => {
     expect(rows.map(row => row.created)).toEqual(rows.map(row => row.created).sort());
     expect(new Set(rows.map(row => row.ho)).size).toBe(rows.length);
     for (const row of rows) {
-      expect(row.href).toMatch(/^https:\/\/github\.com\/sageframe-no-kaji\/shoshin-no-sono\/blob\/labs\/ho-process\/hos\/.+\.md$/);
+      expect(row.href).toMatch(/^https:\/\/github\.com\/sageframe-no-kaji\/shoshin-no-sono\/blob\/main\/ho-process\/hos\/.+\.md$/);
     }
   });
   it('takes missing copy from the heading and excludes supporting notes', () => {
