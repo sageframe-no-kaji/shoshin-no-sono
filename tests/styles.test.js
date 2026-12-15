@@ -1,8 +1,7 @@
 /**
  * The chips' colour against what they stand on (ho-08.64 Decision 6), and the
  * one value the turn takes (Decision 10); the pointer's rules on a turning
- * sheet (ho-08.65 Decision 1); the fade to About the Garden and back (Decision
- * 5). All read from styles.css itself.
+ * sheet (ho-08.65 Decision 1); the turn to About the Garden and back (ho-08.66). All read from styles.css itself.
  */
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
@@ -36,7 +35,7 @@ it('a chip is the link colour, and reads at 4.5:1 or better at rest, hovered and
 
 it('every turn takes one named time', () => {
   expect(value('--turn')).toMatch(/^900ms/);
-  expect(css.match(/var\(--turn\)/g)).toHaveLength(1);
+  expect(css.match(/transition: transform var\(--turn\)/g)).toHaveLength(1);
 });
 
 it('a turn is half round at half its time', () => {
@@ -44,7 +43,7 @@ it('a turn is half round at half its time', () => {
   const [x1, y1, x2, y2] = /** @type {string[]} */ (value('--turn-ease').match(/[\d.]+/g)).map(Number);
   expect(x1 + x2).toBeCloseTo(1);
   expect(y1 + y2).toBeCloseTo(1);
-  expect(css.match(/var\(--turn-ease\)/g)).toHaveLength(1);
+  expect(css.match(/transition: transform var\(--turn\) var\(--turn-ease\)/g)).toHaveLength(1);
 });
 
 it('the frame that turns ignores the pointer and its faces answer it', () => {
@@ -56,7 +55,7 @@ it('the frame that turns ignores the pointer and its faces answer it', () => {
   expect(css.match(/pointer-events:/g)).toHaveLength(2);
 });
 
-it('the way to About the Garden fades, and only where motion is welcome', () => {
+it('the way to About the Garden is the turn to Cartography, and only where motion is welcome', () => {
   // Asked for in each page's own head: Chrome drops the transition if it has to wait for a stylesheet to learn of it.
   for (const page of ['index.html', 'about.html']) {
     const html = readFileSync(page, 'utf8');
@@ -64,14 +63,20 @@ it('the way to About the Garden fades, and only where motion is welcome', () => 
     expect(html.indexOf('@view-transition')).toBeLessThan(html.indexOf('rel="stylesheet"'));
   }
   expect(css).not.toContain('@view-transition');
-  // Out, and only then in: each takes the named time, so the whole change takes twice it, 900 ms (Andrew, 15 December).
-  expect(value('--page-fade')).toBe('450ms');
-  expect(css).toContain('animation: garden-fade-out var(--page-fade) ease both;');
-  expect(css).toContain('animation: garden-fade-in var(--page-fade) ease var(--page-fade) both;');
-  // The header is the same on both pages and stays; the sheets and the essay are named apart, so neither turns into the other.
-  for (const [selector, name] of [['masthead-row', 'garden-header'], ['sheets', 'garden-sheets'], ['explainer', 'garden-essay']]) {
-    expect(css).toMatch(new RegExp(`^\\.${selector} \\{\\s*view-transition-name: ${name};`, 'm'));
+  // One half turn each way, on the turn's own time and easing, with the back hidden.
+  for (const way of ['away', 'in']) expect(css).toContain(`  backface-visibility: hidden;\n  animation: garden-turn-${way} var(--turn) var(--turn-ease) both;`);
+  expect(css).not.toMatch(/garden-fade|--page-fade/);
+  // The perspectives are the sheets' own.
+  expect(css.match(/perspective: \d+px/g)).toEqual(['perspective: 1800px', 'perspective: 3000px']);
+  expect(css.match(/--eye: \d+px/g)).toEqual(['--eye: 3000px', '--eye: 1800px']);
+});
+
+it('each thing that turns has a name of its own, and the essay turns by its window and not its length', () => {
+  for (const [selector, name] of [['\\.masthead-row', 'garden-header'], ['\\.map-turn', 'garden-map'], ['\\.turn:not\\(\\.map-turn\\)', 'garden-column']]) {
+    expect(css).toMatch(new RegExp(`^${selector} \\{\\s*view-transition-name: ${name};`, 'm'));
   }
+  expect(readFileSync('explainer.css', 'utf8')).toContain('html:root { view-transition-name: garden-essay; }');
+  expect(css).toMatch(/:root \{\s*view-transition-name: garden-page;/);
 });
 
 it('nothing that turns the sheets reaches into every element of a map', () => {

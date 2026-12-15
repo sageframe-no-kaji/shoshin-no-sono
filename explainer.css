@@ -1,3 +1,7 @@
+/* The essay turns in as one sheet, by its window's picture (styles.css, To
+   About the Garden and back). At every width: this outranks the front page's
+   own name for its root. */
+html:root { view-transition-name: garden-essay; }
 body.explainer-page {
   display: block;
   height: auto;

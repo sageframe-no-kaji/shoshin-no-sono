@@ -16,7 +16,7 @@
   --turn: 900ms; /* how long a sheet takes to turn over (ho-08.64 Decision 10) */
   --turn-ease: cubic-bezier(0.37, 0, 0.63, 1); /* how it moves: symmetrical, half round at half its time (ho-08.65 Decision 2) */
 
-  --page-fade: 450ms; /* how long what is leaving takes to fade, and then what is coming: the change between the garden and About the Garden is twice this, 900 ms (ho-08.65 Decision 5; Andrew, 15 December) */
+  --map-fade: 450ms; /* how long the map of a garden already drawn takes to fade in, once its page is there (ho-08.65) */
 
   --sheet-edge: 1px solid rgb(60 52 40 / var(--edge-strength));
   --sheet-shadow: 0 1px 2px rgb(60 52 40 / calc(var(--shadow-strength) * 0.9)),
@@ -280,9 +280,20 @@ a:hover {
   line-height: 1.4;
 }
 
-/* ── To About the Garden and back (ho-08.65 Decision 5): the header stays, the
-   sheets fade out and then the essay fades in, one after the other so each is
-   seen, and the reverse on the way back.
+/* ── To About the Garden and back (Andrew, 15 December, ho-08.66): the map
+   sheet and the column turn over together, each about its own axis, and the
+   essay turns in as one sheet to complete the turn; coming back, the essay
+   turns away and the two sheets turn in, the other way round. It is the turn
+   to Cartography, carried from one page to the other: its time, its easing
+   and its perspective. The header stays.
+
+   Each sheet makes one half turn with its back hidden, so one gives way to
+   the other edge on, and the easing runs over the whole turn. The essay is
+   taller than the window, and would be skewed by a turn about its own
+   middle: the essay's page gives its name to its root (explainer.css), whose
+   picture is the window's. Where the front page stacks its sheets, its root
+   turns whole, the same way.
+
    Each page asks for the transition in its own head, and only where motion is
    welcome; a browser without cross-document view transitions, or with reduced
    motion, changes the page at once. ──────────────────────────────────── */
@@ -290,37 +301,90 @@ a:hover {
   view-transition-name: garden-header;
 }
 
-.sheets {
-  view-transition-name: garden-sheets;
+.map-turn {
+  view-transition-name: garden-map;
 }
 
-.explainer {
-  view-transition-name: garden-essay;
+.turn:not(.map-turn) {
+  view-transition-name: garden-column;
+}
+
+::view-transition {
+  background: var(--page-ground);
 }
 
 ::view-transition-group(*) {
-  animation-duration: var(--page-fade);
+  animation-duration: var(--turn);
 }
 
-::view-transition-old(garden-sheets),
-::view-transition-old(garden-essay) {
-  animation: garden-fade-out var(--page-fade) ease both;
+/* The front page's bare ground lies beneath everything, or it would pale the
+   essay as it comes up over it. */
+::view-transition-group(root) {
+  z-index: -1;
 }
 
-::view-transition-new(garden-sheets),
+/* The essay's picture is as large as the window, its ground with it: the
+   header stands over it. */
+::view-transition-group(garden-header) {
+  z-index: 1;
+}
+
+::view-transition-old(garden-map),
+::view-transition-old(garden-column),
+::view-transition-old(garden-page),
 ::view-transition-new(garden-essay) {
-  animation: garden-fade-in var(--page-fade) ease var(--page-fade) both;
+  --way: 1;
 }
 
-@keyframes garden-fade-out {
+::view-transition-new(garden-map),
+::view-transition-new(garden-column),
+::view-transition-new(garden-page),
+::view-transition-old(garden-essay) {
+  --way: -1;
+}
+
+::view-transition-old(garden-map),
+::view-transition-old(garden-column),
+::view-transition-old(garden-page),
+::view-transition-old(garden-essay) {
+  backface-visibility: hidden;
+  animation: garden-turn-away var(--turn) var(--turn-ease) both;
+}
+
+::view-transition-new(garden-map),
+::view-transition-new(garden-column),
+::view-transition-new(garden-page),
+::view-transition-new(garden-essay) {
+  backface-visibility: hidden;
+  animation: garden-turn-in var(--turn) var(--turn-ease) both;
+}
+
+/* The perspective each sheet has on its own page. */
+::view-transition-image-pair(garden-map),
+::view-transition-image-pair(garden-essay) {
+  --eye: 3000px;
+}
+
+::view-transition-image-pair(garden-column),
+::view-transition-image-pair(garden-page) {
+  --eye: 1800px;
+}
+
+@keyframes garden-turn-away {
+  from {
+    transform: perspective(var(--eye)) rotateY(0deg);
+  }
   to {
-    opacity: 0;
+    transform: perspective(var(--eye)) rotateY(calc(var(--way) * 180deg));
   }
 }
 
-@keyframes garden-fade-in {
+@keyframes garden-turn-in {
   from {
-    opacity: 0;
+    transform: perspective(var(--eye)) rotateY(calc(var(--way) * -180deg));
+  }
+  to {
+    transform: perspective(var(--eye)) rotateY(0deg);
   }
 }
 
@@ -398,7 +462,7 @@ a:hover {
 /* The map of a garden already seen comes straight to rest, a moment after its
    page: it fades in, so it does not snap onto an empty sheet (ho-08.65). */
 #map[data-arriving] {
-  animation: emgIn var(--page-fade) ease both;
+  animation: emgIn var(--map-fade) ease both;
 }
 
 @keyframes emgBeacon {
@@ -1238,6 +1302,16 @@ a:hover {
 /* ── Below about 1100 px the page stacks the map above the column; it is
    not otherwise designed here (the 1024 and phone compositions are later). */
 @media (max-width: 1099px) {
+  /* Stacked, the sheets are taller than the window together: the page turns whole. */
+  :root {
+    view-transition-name: garden-page;
+  }
+
+  .map-turn,
+  .turn:not(.map-turn) {
+    view-transition-name: none;
+  }
+
   body {
     height: auto;
     padding: 1rem 1rem 2rem;

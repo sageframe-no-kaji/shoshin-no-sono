@@ -556,6 +556,20 @@ const fullView = createFullView({
   },
 });
 byId('full-close').addEventListener('click', () => fullView.close());
+// Left by the browser's back or forward, the page turns with the map in its place.
+window.addEventListener('pageswap', () => fullView.close(true));
+// Coming back by the browser's own back, the page is as it was left, its map
+// drawn; Safari paints the whole of it as the turn begins, and the turn's
+// clock would run meanwhile. So the turn is held at its start until then.
+window.addEventListener('pagereveal', (/** @type {any} TypeScript's DOM types do not carry the event's `viewTransition` everywhere */ ev) => {
+  ev.viewTransition?.ready.then(() => {
+    const turning = document.getAnimations().filter((a) => a.effect instanceof KeyframeEffect && a.effect.pseudoElement?.startsWith('::view-transition'));
+    for (const a of turning) a.pause();
+    paintedBy(clock)(() => {
+      for (const a of turning) a.play();
+    });
+  }, () => undefined); // skipped: there is no turn to hold
+});
 
 // ── The pin (ho-08.65 Decision 4) ───────────────────────────────────────────
 
