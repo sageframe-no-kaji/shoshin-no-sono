@@ -44,3 +44,8 @@ it('places Guo’s credited figure immediately after the first Murakami paragrap
   expect(page).toMatch(/<p>In <em>Hard-Boiled Wonderland and the End of the World<\/em>, Haruki Murakami[^<]+<\/p>\s*<figure class="reference-map">/);
   expect(page).toMatch(/<figcaption>[^\n]+Beidi \(Betty\) Guo[^\n]+https:\/\/www\.guobetty\.com\/end-of-the-world/);
 });
+
+it('the title block takes the whole measure, as the sections do, however little is in it', () => {
+  const css = readFileSync('explainer.css', 'utf8');
+  expect(css).toContain('.explainer-title, .explainer section { width: 100%; max-width: 65ch; margin-inline: auto; }');
+});

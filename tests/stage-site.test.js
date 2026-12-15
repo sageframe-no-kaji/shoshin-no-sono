@@ -60,8 +60,9 @@ describe('the list of published files', () => {
   });
 
   it('one page alone is reached by no link, and it asks for nothing the others do not', () => {
-    expect(reached([ARRIVAL])).not.toContain(UNLINKED);
-    expect(reached([ARRIVAL, UNLINKED]).filter((path) => !reached([ARRIVAL]).includes(path))).toEqual([UNLINKED]);
+    const linked = reached([ARRIVAL]);
+    expect(linked).not.toContain(UNLINKED);
+    expect(reached([ARRIVAL, UNLINKED]).filter((path) => !linked.includes(path))).toEqual([UNLINKED]);
   });
 
   it('that page stands at any depth: no script, and every path of its own absolute', () => {

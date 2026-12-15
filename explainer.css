@@ -15,7 +15,9 @@ body.explainer-page {
   font-size: max(17px, 1.125rem);
   line-height: 1.55;
 }
-.explainer-title, .explainer section { max-width: 65ch; margin-inline: auto; }
+/* The sheet is a flex column, where a centred block is only as wide as what is
+   in it: without a width the short title block stood inside the text's edge. */
+.explainer-title, .explainer section { width: 100%; max-width: 65ch; margin-inline: auto; }
 .explainer section { margin-top: 2.5rem; }
 .explainer h2, .explainer h3 { margin: 0 0 .65rem; font-weight: 500; line-height: 1.15; }
 .explainer h2 { font-size: clamp(1.7rem, 4vw, 2.6rem); }
