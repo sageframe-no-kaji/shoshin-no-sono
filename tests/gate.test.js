@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import { parseState, serializeState, parseSeed, parseRender, parseLayers, parseView, serializeView, hasLayerKeys, createGate, createPlaygroundGate } from '../src/gate.js';
+import { dialValues } from '../src/playground.js';
+import { parseState, serializeState, parseSeed, parseRender, parseLayers, parseView, serializeView, parseDials, serializeDials, hasLayerKeys, createGate, createPlaygroundGate } from '../src/gate.js';
 
 describe('the URL grammar (parse/serialize)', () => {
   it('parses a full door', () => {
@@ -239,17 +240,17 @@ describe('createGate layers state (ho-A-6.1)', () => {
 
 describe('the view channel (ho-08.57, ho-08.59): the side and the search', () => {
   it('parses the side, the search as typed, and reads the retired fold as nothing', () => {
-    expect(parseView('')).toEqual({ side: 'roads', q: '', work: null, zoom: false });
-    expect(parseView('?side=index')).toEqual({ side: 'index', q: '', work: null, zoom: false });
-    expect(parseView('?side=index&q=semantic%20search')).toEqual({ side: 'index', q: 'semantic search', work: null, zoom: false });
+    expect(parseView('')).toEqual({ side: 'roads', q: '', work: null, zoom: false, table: false });
+    expect(parseView('?side=index')).toEqual({ side: 'index', q: '', work: null, zoom: false, table: false });
+    expect(parseView('?side=index&q=semantic%20search')).toEqual({ side: 'index', q: 'semantic search', work: null, zoom: false, table: false });
     expect(parseView('?side=roads')).toMatchObject({ side: 'roads' });
     expect(parseView('?side=nowhere')).toMatchObject({ side: 'roads' });
-    expect(parseView('?fold=1')).toEqual({ side: 'roads', q: '', work: null, zoom: false });
+    expect(parseView('?fold=1')).toEqual({ side: 'roads', q: '', work: null, zoom: false, table: false });
     expect(parseView('?fold')).toEqual(parseView(''));
   });
 
   it('a search implies the index (Decision 5)', () => {
-    expect(parseView('?q=a+b')).toEqual({ side: 'index', q: 'a b', work: null, zoom: false });
+    expect(parseView('?q=a+b')).toEqual({ side: 'index', q: 'a b', work: null, zoom: false, table: false });
     expect(parseView('?side=roads&q=zfs')).toMatchObject({ side: 'index', q: 'zfs' });
     // A search of blanks is none, and implies nothing.
     expect(parseView('?q=%20%20')).toMatchObject({ side: 'roads' });
@@ -262,7 +263,7 @@ describe('the view channel (ho-08.57, ho-08.59): the side and the search', () =>
     expect(serializeView({ side: 'index', q: 'hōzō & co' })).toEqual(['side=index', `q=${encodeURIComponent('hōzō & co')}`]);
     // A search names the index even where the caller did not.
     expect(serializeView({ q: 'zfs' })).toEqual(['side=index', 'q=zfs']);
-    expect(parseView(`?${serializeView({ side: 'index', q: 'hōzō & co' }).join('&')}`)).toEqual({ side: 'index', q: 'hōzō & co', work: null, zoom: false });
+    expect(parseView(`?${serializeView({ side: 'index', q: 'hōzō & co' }).join('&')}`)).toEqual({ side: 'index', q: 'hōzō & co', work: null, zoom: false, table: false });
   });
 
   it('the view stays out of the filter state', () => {
@@ -279,7 +280,7 @@ describe('createGate view state (ho-08.57, ho-08.59)', () => {
   };
 
   it('currentView reads the URL', () => {
-    expect(createGate(stubWindow('?side=index&q=zfs')).currentView()).toEqual({ side: 'index', q: 'zfs', work: null, zoom: false });
+    expect(createGate(stubWindow('?side=index&q=zfs')).currentView()).toEqual({ side: 'index', q: 'zfs', work: null, zoom: false, table: false });
   });
 
   it('a turn to a side is a step in history, and notifies', () => {
@@ -304,7 +305,7 @@ describe('createGate view state (ho-08.57, ho-08.59)', () => {
   it('the retired fold does no harm, and is not written again', () => {
     const win = stubWindow('?fold=1&seed=3');
     const gate = createGate(win);
-    expect(gate.currentView()).toEqual({ side: 'roads', q: '', work: null, zoom: false });
+    expect(gate.currentView()).toEqual({ side: 'roads', q: '', work: null, zoom: false, table: false });
     gate.setView({ work: 'shodo' });
     expect(win.location.search).toBe('?work=shodo&seed=3');
   });
@@ -314,10 +315,10 @@ describe('createGate view state (ho-08.57, ho-08.59)', () => {
     const gate = createGate(win);
     gate.setView({ q: 'ho' }, { replace: true });
     expect(win.history.replaceState).toHaveBeenCalledWith(null, '', '/?side=index&q=ho');
-    expect(gate.currentView()).toEqual({ side: 'index', q: 'ho', work: null, zoom: false });
+    expect(gate.currentView()).toEqual({ side: 'index', q: 'ho', work: null, zoom: false, table: false });
     // Emptying the field keeps the index: the side is written, not inferred.
     gate.setView({ q: '' }, { replace: true });
-    expect(gate.currentView()).toEqual({ side: 'index', q: '', work: null, zoom: false });
+    expect(gate.currentView()).toEqual({ side: 'index', q: '', work: null, zoom: false, table: false });
   });
 
   it('a window without replaceState pushes instead', () => {
@@ -333,7 +334,7 @@ describe('createGate view state (ho-08.57, ho-08.59)', () => {
     gate.setState({ types: ['utility'] });
     expect(win.location.search).toBe('?type=utility&side=index&q=zfs');
     gate.setLayers({ hachure: true });
-    expect(gate.currentView()).toEqual({ side: 'index', q: 'zfs', work: null, zoom: false });
+    expect(gate.currentView()).toEqual({ side: 'index', q: 'zfs', work: null, zoom: false, table: false });
   });
 
   it('a chip pressed on the roads leaves the roads showing (Decision 3)', () => {
@@ -355,7 +356,7 @@ describe('createGate view state (ho-08.57, ho-08.59)', () => {
 
 describe('the selection (ho-08.58 Decision 4): the card and the zoom', () => {
   it('parses the work as written and the zoom presence-truthy', () => {
-    expect(parseView('?work=shodo&zoom')).toEqual({ side: 'roads', q: '', work: 'shodo', zoom: true });
+    expect(parseView('?work=shodo&zoom')).toEqual({ side: 'roads', q: '', work: 'shodo', zoom: true, table: false });
     expect(parseView('?work=shodo&zoom=1')).toMatchObject({ work: 'shodo', zoom: true });
     expect(parseView('?work=shodo&zoom=0')).toMatchObject({ work: 'shodo', zoom: false });
     expect(parseView('?work=')).toMatchObject({ work: null });
@@ -367,7 +368,7 @@ describe('the selection (ho-08.58 Decision 4): the card and the zoom', () => {
   it('serializes the card and a bare zoom after the side and the search, and round-trips', () => {
     expect(serializeView({ q: '', work: 'shodo', zoom: true })).toEqual(['work=shodo', 'zoom']);
     expect(serializeView({ side: 'index', q: 'x', work: null, zoom: false })).toEqual(['side=index', 'q=x']);
-    const view = { side: /** @type {const} */ ('index'), q: 'ho', work: 'a&b', zoom: true };
+    const view = { side: /** @type {const} */ ('index'), q: 'ho', work: 'a&b', zoom: true, table: true };
     expect(parseView(`?${serializeView(view).join('&')}`)).toEqual(view);
   });
 
@@ -396,7 +397,7 @@ describe('the selection (ho-08.58 Decision 4): the card and the zoom', () => {
     const gate = createGate(win);
     gate.setState({ themes: ['craft'] });
     expect(win.location.search).toBe('?theme=craft&work=shodo&zoom');
-    expect(gate.currentView()).toEqual({ side: 'roads', q: '', work: 'shodo', zoom: true });
+    expect(gate.currentView()).toEqual({ side: 'roads', q: '', work: 'shodo', zoom: true, table: false });
   });
 });
 
@@ -503,4 +504,102 @@ it('tells the playground of a dial change and of back, replacing in place where 
   expect(win.location.search).toBe('?seed=6');
   win.firePopstate();
   expect(heard).toHaveBeenCalledTimes(2);
+});
+
+describe('the doors that choose (ho-08.64 Decision 8)', () => {
+  it('ride beside the type and theme chips, and only when chosen', () => {
+    expect(parseState('?doors=software,method&type=utility')).toEqual({ themes: [], media: [], status: [], types: ['utility'], doors: ['software', 'method'] });
+    expect(parseState('')).not.toHaveProperty('doors');
+    expect(serializeState({ themes: ['care'], media: [], status: [], doors: ['writing'] })).toBe('?theme=care&doors=writing');
+    expect(serializeState({ themes: [], media: [], status: [], doors: [] })).toBe('');
+  });
+
+  it('are chosen in the same step as the turn to the index, and cleared by "Show all"', () => {
+    const win = stubWindow('?theme=care');
+    const gate = createGate(win);
+    gate.setState({ doors: ['method'] }, { side: 'index' });
+    expect(win.history.pushState).toHaveBeenCalledTimes(1);
+    expect(win.location.search).toBe('?theme=care&doors=method&side=index');
+    gate.setState({ types: [], themes: [], doors: [] }, { q: '' });
+    expect(win.location.search).toBe('?side=index');
+  });
+});
+
+describe("the Cartographer's Table in the URL (ho-08.64 Decision 5)", () => {
+  /** A stub window whose replaceState keeps the entry's state, as a browser's does. @param {string} [search] */
+  const withReplace = (search = '') => {
+    /** @type {any} */
+    const win = stubWindow(search);
+    win.history.replaceState = vi.fn((/** @type {unknown} */ data, _u, /** @type {string} */ url) => {
+      win.history.state = data;
+      win.location.search = url.slice(url.indexOf('?'));
+    });
+    return win;
+  };
+
+  it('reads the Table presence-truthy, over whatever the front faces say', () => {
+    expect(parseView('?table')).toMatchObject({ table: true, side: 'roads', work: null });
+    expect(parseView('?table=0')).toMatchObject({ table: false });
+    expect(parseView('?side=index&work=shodo&zoom&table')).toEqual({ side: 'index', q: '', work: 'shodo', zoom: true, table: true });
+    expect(serializeView({ side: 'index', q: '', work: 'shodo', zoom: true, table: true })).toEqual(['side=index', 'work=shodo', 'zoom', 'table']);
+  });
+
+  it('turning to the Table and back is two steps in history and changes nothing else', () => {
+    const win = stubWindow('?theme=craft&side=index&work=shodo&zoom&seed=42');
+    const gate = createGate(win);
+    gate.openTable();
+    expect(win.location.search).toBe('?theme=craft&side=index&work=shodo&zoom&table&seed=42');
+    gate.setView({ table: false });
+    expect(win.location.search).toBe('?theme=craft&side=index&work=shodo&zoom&seed=42');
+    expect(win.history.pushState).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the Table's seed apart from the map's", () => {
+    const win = withReplace('?table&seed=42');
+    const gate = createGate(win);
+    expect(gate.currentDials().seed).toBe(11);
+    gate.setDials({ ...gate.currentDials(), seed: 987, gap: 0.3 });
+    expect(win.location.search).toBe('?table&seed=42&t.seed=987&t.gap=0.3');
+    expect(gate.currentSeed()).toBe(42);
+    expect(gate.currentDials()).toMatchObject({ seed: 987, gap: 0.3 });
+    // A dial is set in place: back does not walk it stop by stop.
+    expect(win.history.pushState).not.toHaveBeenCalled();
+  });
+
+  it('turning back leaves the dials, and so does every other write', () => {
+    const win = withReplace('?table&t.seed=5&t.water=0');
+    const gate = createGate(win);
+    gate.setView({ table: false });
+    expect(win.location.search).toBe('?t.seed=5&t.water=0');
+    gate.setState({ themes: ['care'] });
+    gate.setView({ work: 'shodo' });
+    gate.setLayers({ hachure: true });
+    expect(win.location.search).toBe('?theme=care&work=shodo&hachure=1&t.seed=5&t.water=0');
+    gate.openTable();
+    expect(gate.currentDials()).toEqual({ ...dialValues(), seed: 5, water: 0 });
+  });
+
+  it('a dial away from its stops reads as it landed, and a reset still names the seed', () => {
+    expect(parseDials('?seed=5&gap=0.3')).toBeNull();
+    expect(parseDials('?t.seed=-1&t.rough=Infinity&t.sea=99')).toEqual(dialValues());
+    expect(serializeDials(null)).toEqual([]);
+    expect(serializeDials(dialValues())).toEqual(['t.seed=11']);
+    expect(serializeDials({ ...dialValues(), seed: 9, strokes: 0 })).toEqual(['t.seed=9', 't.strokes=0']);
+    const moved = { ...dialValues(), seed: 9, 'river-width': 1.5 };
+    expect(parseDials(`?${serializeDials(moved).join('&')}`)).toEqual(moved);
+  });
+
+  it('opens where it was left when its entry is from before the dials moved', () => {
+    const left = { ...dialValues(), gap: 0.3 };
+    const back = stubWindow('?theme=care');
+    createGate(back).openTable(left);
+    expect(back.location.search).toBe('?theme=care&table&t.seed=11&t.gap=0.3');
+    // Dials in the URL win; a Table left as it landed writes none.
+    const named = stubWindow('?t.seed=8');
+    createGate(named).openTable(left);
+    expect(named.location.search).toBe('?table&t.seed=8');
+    const fresh = stubWindow('');
+    createGate(fresh).openTable(dialValues());
+    expect(fresh.location.search).toBe('?table');
+  });
 });

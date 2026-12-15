@@ -25,11 +25,18 @@
  * absent, the roads) and retires the fold: `?fold=1` is read as nothing and
  * never written. The Gate holds the ids as written: which ids the catalog
  * holds is the page's to judge, not the URL's.
+ *
+ * Ho-08.64 adds the Cartographer's Table (`?table`, present while the two
+ * sheets are turned to it) to the view, the chosen doors (`?doors=method`) to
+ * the filters, and a fourth channel: the Table's seed and dials, each under a
+ * `t.` prefix (`?table&t.seed=11&t.gap=0.3`) so none can be taken for the
+ * map's own `seed`. Like the seed they survive every other write, so the
+ * Table opens as it was left.
  */
 
 import { DIALS, dialValues } from './playground.js';
 
-/** @typedef {{ themes: string[], media: string[], status: string[], types?: string[], buckets?: string[] }} FilterState */
+/** @typedef {{ themes: string[], media: string[], status: string[], types?: string[], buckets?: string[], doors?: string[] }} FilterState */
 
 /** State key ↔ URL param. @type {ReadonlyArray<readonly [keyof FilterState, string]>} */
 const CATEGORY_PARAMS = [
@@ -38,6 +45,7 @@ const CATEGORY_PARAMS = [
   ['buckets', 'bucket'],
   ['media', 'media'],
   ['status', 'status'],
+  ['doors', 'doors'],
 ];
 
 /**
@@ -186,21 +194,23 @@ function isTruthy(/** @type {string | null} */ v) {
 /**
  * The column's view: the side it shows (ho-08.59 Decision 5) and the search
  * typed on the index (ho-08.57); and (ho-08.58 Decision 4) the work whose
- * card it shows, and whether the map is zoomed to it. `side`, `work` and
- * `zoom` may be left out where a caller has nothing to say of them; left out
- * they read as the roads, no card and no zoom. A search implies the index, so
+ * card it shows, and whether the map is zoomed to it; and (ho-08.64 Decision
+ * 5) whether both sheets are turned to the Cartographer's Table, over all of
+ * the others, which keep what they say beneath it. `side`, `work`, `zoom` and
+ * `table` may be left out where a caller has nothing to say of them; left out
+ * they read as the roads, no card, no zoom and no Table. A search implies the index, so
  * a view on the roads carries none: the page clears it on the way back.
- * @typedef {{ side?: Side, q: string, work?: string | null, zoom?: boolean }} ColumnView
+ * @typedef {{ side?: Side, q: string, work?: string | null, zoom?: boolean, table?: boolean }} ColumnView
  */
 
 /**
  * Parse the column's view. `side` is the index for `?side=index`, or for any
- * search, and otherwise the roads; `zoom` is presence-truthy, as the layer
- * flags are, so `?work=shodo&zoom` zooms; `q` is the search as typed, trimmed
+ * search, and otherwise the roads; `zoom` and `table` are presence-truthy, as
+ * the layer flags are, so `?work=shodo&zoom` zooms and `?table` opens the Table; `q` is the search as typed, trimmed
  * of nothing but the URL's encoding; `work` is the id as written, or null
  * when the URL names none. The retired `fold` is not read.
  * @param {string} search
- * @returns {{ side: Side, q: string, work: string | null, zoom: boolean }}
+ * @returns {{ side: Side, q: string, work: string | null, zoom: boolean, table: boolean }}
  */
 export function parseView(search) {
   const params = new URLSearchParams(search);
@@ -210,14 +220,16 @@ export function parseView(search) {
     side: params.get('side') === 'index' || q.trim() !== '' ? 'index' : 'roads',
     q,
     work,
-    zoom: params.has('zoom') && isTruthy(params.get('zoom')),
+    zoom: isTruthy(params.get('zoom')),
+    table: isTruthy(params.get('table')),
   };
 }
 
 /**
  * The view's URL parts: `side=index` while the index shows (and so with any
  * search), `q` while a search is typed (a search of blanks is none),
- * `work=<id>` while a card is open and a bare `zoom` while the map is zoomed.
+ * `work=<id>` while a card is open, a bare `zoom` while the map is zoomed and
+ * a bare `table` while the Cartographer's Table is up.
  * The roads with no card emit nothing, so the arrival door stays clean.
  * @param {ColumnView} view
  * @returns {string[]}
@@ -230,26 +242,57 @@ export function serializeView(view) {
   if (searched) parts.push(`q=${encodeURIComponent(view.q)}`);
   if (view.work) parts.push(`work=${encodeURIComponent(view.work)}`);
   if (view.zoom) parts.push('zoom');
+  if (view.table) parts.push('table');
   return parts;
+}
+
+/** What every key of the Table's dials begins with (ho-08.64 Decision 5). */
+const DIAL_PREFIX = 't.';
+
+/**
+ * The Table's seed and dials, each read only at one of its own stops, or null
+ * when the URL names none of them.
+ * @param {string} search
+ * @returns {import('./playground.js').Values | null}
+ */
+export function parseDials(search) {
+  const params = new URLSearchParams(search);
+  if (!DIALS.some((d) => params.has(DIAL_PREFIX + d.key))) return null;
+  return dialValues(Object.fromEntries(DIALS.map((d) => [d.key, params.get(DIAL_PREFIX + d.key)])));
+}
+
+/**
+ * The dials' URL parts: the seed always, so a copied door names its ground
+ * even after a reset, and each dial that stands away from where it landed.
+ * @param {import('./playground.js').Values | null} values
+ * @returns {string[]}
+ */
+export function serializeDials(values) {
+  if (!values) return [];
+  const clean = dialValues(values);
+  return DIALS.filter((d) => d.key === 'seed' || clean[d.key] !== d.landed).map((d) => `${DIAL_PREFIX}${d.key}=${clean[d.key]}`);
 }
 
 /**
  * Compose the query string for a URL: filters + view + seed + the layer flags
- * when they diverge from the default ({iso: true, hachure: false}). Default
- * state emits no layer keys, keeping shareable URLs clean.
+ * when they diverge from the default ({iso: true, hachure: false}) + the
+ * Table's dials where it has any. Default state emits no layer keys, keeping
+ * shareable URLs clean.
  * @param {FilterState} state
  * @param {number | null} seed
  * @param {TerrainLayers} layers
- * @param {ColumnView} [view]
+ * @param {ColumnView} view
+ * @param {import('./playground.js').Values | null} dials
  * @returns {string}
  */
-function serializeURL(state, seed, layers, view = { q: '' }) {
+function serializeURL(state, seed, layers, view, dials) {
   /** @type {string[]} */
   const tail = serializeView(view);
   if (seed != null) tail.push(`seed=${seed}`);
   // Default is iso-only; emit keys only when state differs.
   if (!layers.iso) tail.push('iso=0');
   if (layers.hachure) tail.push('hachure=1');
+  tail.push(...serializeDials(dials));
   const filters = serializeState(state);
   if (tail.length === 0) return filters;
   return filters ? `${filters}&${tail.join('&')}` : `?${tail.join('&')}`;
@@ -304,17 +347,22 @@ export function createGate(win, portfolio = false) {
   }
 
   /**
-   * The column's side (ho-08.59) and search (ho-08.57), and its card and the
-   * map's zoom (ho-08.58).
-   * @returns {{ side: Side, q: string, work: string | null, zoom: boolean }}
+   * The column's side (ho-08.59) and search (ho-08.57), its card and the
+   * map's zoom (ho-08.58), and whether the Table is up (ho-08.64).
+   * @returns {{ side: Side, q: string, work: string | null, zoom: boolean, table: boolean }}
    */
   function currentView() {
     return parseView(win.location.search);
   }
 
+  /** The Table's seed and dials; where the URL names none, as they landed. @returns {import('./playground.js').Values} */
+  function currentDials() {
+    return parseDials(win.location.search) ?? dialValues();
+  }
+
   /**
    * Write a URL built from the current one with the given parts replaced.
-   * @param {{ state?: FilterState, layers?: TerrainLayers, view?: ColumnView }} next
+   * @param {{ state?: FilterState, layers?: TerrainLayers, view?: ColumnView, dials?: import('./playground.js').Values }} next
    * @param {boolean} [replace] replace the history entry rather than push one
    */
   function write(next, replace = false) {
@@ -323,6 +371,7 @@ export function createGate(win, portfolio = false) {
       currentSeed(),
       next.layers ?? currentLayers(),
       next.view ?? currentView(),
+      next.dials ?? parseDials(win.location.search),
     )}`;
     if (replace && win.history.replaceState) win.history.replaceState(win.history.state ?? null, '', url);
     else win.history.pushState({ [VISIT_KEY]: `${visitPrefix}.${++visits}` }, '', url);
@@ -368,6 +417,28 @@ export function createGate(win, portfolio = false) {
   }
 
   /**
+   * Turn both sheets to the Cartographer's Table (ho-08.64 Decision 5): a step
+   * in history. The URL's own dials stand. An entry from before the dials were
+   * moved carries none, as after back from the Table; there the Table opens at
+   * `left`, the values it was left at, if it was left away from where it landed.
+   * @param {import('./playground.js').Values | null} [left]
+   */
+  function openTable(left = null) {
+    const moved = left != null && serializeDials(left).join('&') !== serializeDials(dialValues()).join('&');
+    const dials = parseDials(win.location.search) ?? (moved ? left : undefined);
+    write({ view: { ...currentView(), table: true }, ...(dials ? { dials } : {}) });
+  }
+
+  /**
+   * Set the Table's seed and dials, everything else in the URL preserved. The
+   * history entry is replaced, so back does not walk a dial stop by stop.
+   * @param {import('./playground.js').Values} values
+   */
+  function setDials(values) {
+    write({ dials: values }, true);
+  }
+
+  /**
    * Merge a partial layer config and push the new URL; filters and seed are
    * preserved. Listeners notify so the page re-renders.
    * @param {Partial<TerrainLayers>} partial
@@ -395,8 +466,11 @@ export function createGate(win, portfolio = false) {
     layersInURL,
     currentView,
     currentVisit,
+    currentDials,
     setState,
     setView,
+    openTable,
+    setDials,
     setLayers,
     shareableURL,
     onChange,

@@ -28,4 +28,12 @@ describe('matchesFilter', () => {
     expect(matchesFilter(work, { ...empty, status: ['shipped', 'published'] })).toBe(true);
     expect(matchesFilter(work, { ...empty, status: ['published'] })).toBe(false);
   });
+
+  it('treats the door as a single-valued category, like the status (ho-08.64)', () => {
+    const inside = { ...work, door: 'method' };
+    expect(matchesFilter(inside, { ...empty, doors: [] })).toBe(true);
+    expect(matchesFilter(inside, { ...empty, doors: ['method', 'writing'] })).toBe(true);
+    expect(matchesFilter(inside, { ...empty, doors: ['writing'] })).toBe(false);
+    expect(matchesFilter(inside, { ...empty, themes: ['somatic'], doors: ['method'] })).toBe(false);
+  });
 });
