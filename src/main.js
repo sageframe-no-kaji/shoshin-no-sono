@@ -42,12 +42,19 @@ import { playOpening } from './opening-player.js';
 import { filtersHtml, anyChip, knownDoors, onMapCount, listedCount, packChips } from './filters.js';
 import { roadsSideHtml, indexSideHtml, indexHtml, shownIds } from './column.js';
 import { cardHtml, cardBarHtml, turnsBack, CARD_HEADING } from './card.js';
+import { createKeptMap } from './kept-map.js';
 import { WHOLE, zoomView, viewTransform, zoomLabel } from './zoom.js';
 
 const data = await loadWorks('./works.json');
 const indexer = createIndexer(data);
 const gate = createGate(window, !!indexer.portfolio);
-const carto = createCartographer(indexer, gate);
+/**
+ * Within a visit the garden is drawn once (src/kept-map.js): an address that
+ * names no seed means the garden this tab has drawn already, if it has.
+ */
+const keptMap = createKeptMap(() => window.sessionStorage);
+const kept = keptMap.seed();
+const carto = createCartographer(indexer, gate, kept === null ? {} : { randomSeed: () => kept });
 window.indexer = indexer;
 
 /** @param {string} id @returns {HTMLElement} */
@@ -712,29 +719,13 @@ indexEl.addEventListener('input', (ev) => {
 
 // ── The opening ────────────────────────────────────────────────────────────
 
-/**
- * Within a visit the opening plays once per seed (Decision 3): a reload on the
- * same seed comes straight to rest. The visit is the tab's session storage;
- * where storage is refused, every load plays.
- * @param {number} seed @returns {boolean} whether this seed has played already
- */
-const playedBefore = (seed) => {
-  const key = `shoshin:opening:${seed}`;
-  try {
-    const seen = window.sessionStorage.getItem(key) === '1';
-    window.sessionStorage.setItem(key, '1');
-    return seen;
-  } catch {
-    return false;
-  }
-};
-
 const seed = carto.activeSeed();
 let opened = false;
 
 /**
- * Play the opening, once, when the garden is first seen: on arrival, or for a
- * visitor who arrives at the Table, as the sheets first turn back from it.
+ * Play the opening, once in a visit, when the garden is first seen: on arrival, or for a
+ * visitor who arrives at the Table, as the sheets first turn back from it. A
+ * garden drawn before is set at rest on arrival, beneath the Table too.
  */
 function playOnce() {
   if (opened) return;
@@ -742,7 +733,8 @@ function playOnce() {
   // Let the column and the filters paint before the first frame is composed.
   requestAnimationFrame(() => {
     setTimeout(() => {
-      const seen = playedBefore(seed);
+      const seen = keptMap.drawn(seed);
+      keptMap.keep(seed);
       playOpening(map, {
         indexer,
         state: { themes: [], media: [], status: [] },
@@ -769,6 +761,6 @@ function playOnce() {
 
 gate.onChange(() => render());
 render(true);
-if (!tableUp) playOnce();
+if (!tableUp || keptMap.drawn(seed)) playOnce();
 
 console.log(`初心の園 — Shoshin no Sono. Indexer ready: ${indexer.works().length} works indexed; seed ${seed}.`);
