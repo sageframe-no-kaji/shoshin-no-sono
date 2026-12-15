@@ -14,6 +14,7 @@
   --corner: 11px; /* the sheet's corner, before the squircle */
   --map-border: 0.4; /* the line tight to the drawing */
   --turn: 900ms; /* how long a sheet takes to turn over (ho-08.64 Decision 10) */
+  --turn-ease: cubic-bezier(0.37, 0, 0.63, 1); /* how it moves: symmetrical, half round at half its time (ho-08.65 Decision 2) */
 
   --sheet-edge: 1px solid rgb(60 52 40 / var(--edge-strength));
   --sheet-shadow: 0 1px 2px rgb(60 52 40 / calc(var(--shadow-strength) * 0.9)),
@@ -506,7 +507,7 @@ a:hover {
    only the reduced-motion rule and the arrival: the roads showing, the others
    hidden. A side keeps its search and its scroll while it is turned away. The
    map sheet turns with it to the Table's map (ho-08.64 Decision 3). How long a
-   turn takes is --turn, with the sheets' edges. ───────────────────────── */
+   turn takes is --turn and how it moves --turn-ease, with the sheets' edges. ── */
 .turn {
   flex: 0 0 29rem;
   min-width: 0;
@@ -518,7 +519,7 @@ a:hover {
   position: relative;
   flex: 1 1 auto;
   transform-style: preserve-3d;
-  transition: transform var(--turn) cubic-bezier(0.3, 0.1, 0.2, 1);
+  transition: transform var(--turn) var(--turn-ease);
   pointer-events: none;
 }
 

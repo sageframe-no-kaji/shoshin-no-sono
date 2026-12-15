@@ -4,9 +4,11 @@
  * island behind the map, its dials behind the column. The instrument itself
  * (its island, its dials, their sentences, its worker) is unchanged; what is
  * here is its markup and its life. `createTable` returns a controller with a
- * beginning and an end: `mount` sets the dials and listens, `start` draws,
- * `stop` ends every timer, worker job and opening it has under way. The page
- * starts it as the sheets turn to it and stops it as they turn back.
+ * beginning and an end: `mount` sets the dials and listens, `show` sets them
+ * to the URL's values, `start` draws, `stop` ends every timer, worker job and
+ * opening it has under way. The page shows it as the sheets begin to turn to
+ * it, starts it once they have turned, so the drawing never holds up the turn
+ * (ho-08.65 Decision 2), and stops it as they turn back.
  *
  * Two maps now stand in one document, so every id in the Table's drawing is
  * prefixed on its way in (`scopeIds`), and its drawing refers to its own
@@ -132,6 +134,8 @@ export function createTable({ gate, indexer, worker: makeWorker, clock, reducedM
   /** @type {TableElements | null} */
   let els = null;
   let running = false;
+  /** Are the dials in sight, from the moment the sheets begin to turn to them? */
+  let shown = false;
   let values = dialValues();
   /** The values the dials show, and those the map was last drawn at. */
   let shownKey = '';
@@ -201,8 +205,16 @@ export function createTable({ gate, indexer, worker: makeWorker, clock, reducedM
     text.textContent = [value, moved ? 'Changed' : ''].filter(Boolean).join(' · ');
   }
 
-  /** Show the URL's dials, and draw the island again if it does not stand at them. */
-  function refresh() {
+  /** Set every dial to the URL's value, and draw nothing. */
+  function showDials() {
+    if (!els) return;
+    values = gate.currentDials();
+    for (const d of DIALS) showDial(d, els.side);
+    say(JSON.stringify(values) === drawnKey ? `Seed ${values.seed}` : 'Drawing the garden…');
+  }
+
+  /** Show the URL's dials, and draw the island again if it does not stand at them. @param {number} [wait] how long the dials rest first */
+  function refresh(wait = SETTLE_MS) {
     if (!els) return;
     values = gate.currentDials();
     const key = JSON.stringify(values);
@@ -221,7 +233,7 @@ export function createTable({ gate, indexer, worker: makeWorker, clock, reducedM
     timer = clock.later(() => {
       timer = null;
       draw();
-    }, SETTLE_MS);
+    }, wait);
   }
 
   /** A dial moved: a range or a switch as it moves, the seed once it is typed. @param {Event} event */
@@ -278,7 +290,15 @@ export function createTable({ gate, indexer, worker: makeWorker, clock, reducedM
       els.side.addEventListener('click', press);
       gate.onChange(() => {
         if (running) refresh();
+        else if (shown) showDials();
       });
+    },
+
+    /** The sheets begin to turn to the Table: its dials stand at the URL's values. Nothing is drawn. */
+    show() {
+      if (running || !els) return;
+      shown = true;
+      showDials();
     },
 
     /** Begin: show the URL's dials, and draw the island unless it already stands at them. */
@@ -287,7 +307,7 @@ export function createTable({ gate, indexer, worker: makeWorker, clock, reducedM
       running = true;
       els.map.removeAttribute('data-stopped');
       shownKey = '';
-      refresh();
+      refresh(0);
     },
 
     /**
@@ -296,6 +316,7 @@ export function createTable({ gate, indexer, worker: makeWorker, clock, reducedM
      * kept, so the next turn draws at once. The island stays on the sheet.
      */
     stop() {
+      shown = false;
       if (!running || !els) return;
       running = false;
       clearTimer();

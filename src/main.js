@@ -27,8 +27,8 @@
  * Ho-08.64 puts the Cartographer's Table (src/table.js) behind both sheets:
  * the header's button, or the Table chip that every side of the column
  * carries, turns the map sheet and the column over together, and the front
- * faces wait beneath, untouched. The instrument is made on the first turn and
- * stopped on every turn back. A card opened from a card now turns too, and a
+ * faces wait beneath, untouched. The instrument is made on the first turn,
+ * draws once the sheets have turned, and is stopped on every turn back. A card opened from a card now turns too, and a
  * press on a blank part of a card turns it back.
  */
 import { createIndexer, loadWorks } from './indexer.js';
@@ -304,6 +304,22 @@ const turnColumn = (face, forward, immediate) => {
   facing = face;
 };
 
+/** Counts the turns to the Table and back, so what waits for one is dropped by the next. */
+let turns = 0;
+
+/**
+ * Do some work once the sheets have turned, so nothing heavy is done while
+ * they move (ho-08.65 Decision 2): at once where no turn is played, and never
+ * if they are turned again first.
+ * @param {() => void} work
+ */
+const afterTurn = (work) => {
+  const turn = ++turns;
+  const moving = [mapTurnEl, turnEl].flatMap((sheet) => sheet.getAnimations()).map((a) => a.finished);
+  if (moving.length === 0) work();
+  else void Promise.allSettled(moving).then(() => turn === turns && work());
+};
+
 /** Turn the map sheet to the Table's map, or back to the garden's. @param {boolean} up @param {boolean} immediate */
 const turnMap = (up, immediate) => {
   mapAngle = up ? 180 : 0;
@@ -345,7 +361,8 @@ const clock = {
 /** The instrument, made on the first turn to it. @type {ReturnType<typeof createTable> | null} */
 let table = null;
 
-const startTable = () => {
+/** Set the instrument on the face about to arrive, its dials at the URL's values. */
+const showTable = () => {
   if (!table) {
     table = createTable({
       gate,
@@ -356,7 +373,7 @@ const startTable = () => {
     });
     table.mount({ map: byId('table-map'), side: tableEl, status: byId('table-status') });
   }
-  table.start();
+  table.show();
 };
 
 // ── The sides, as the URL has them ─────────────────────────────────────────
@@ -390,11 +407,11 @@ const renderSide = (first) => {
   if (view.table !== tableUp) {
     tableUp = view.table;
     tableLink.setAttribute('aria-pressed', String(tableUp));
-    if (tableUp) startTable();
+    if (tableUp) showTable();
     else table?.stop();
     turnMap(tableUp, first);
     turnColumn(tableUp ? tableEl : faceOf(front.side), tableUp, first);
-    if (!tableUp) playOnce();
+    afterTurn(() => (tableUp ? table?.start() : playOnce()));
     if (!first) (tableUp ? byId(TABLE_HEADING) : tableLink).focus({ preventScroll: true });
     return;
   }

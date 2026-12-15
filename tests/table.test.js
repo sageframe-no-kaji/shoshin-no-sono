@@ -166,6 +166,36 @@ describe("the Table's life", () => {
     expect(p.status.textContent).toBe('Seed 11');
   });
 
+  it('shows the dials as the sheets begin to turn, and draws nothing until they have turned', () => {
+    const p = page({ ...dialValues(), gap: 0.3 });
+    p.table.show();
+    expect(p.status.textContent).toBe('');
+    p.mount();
+    p.table.show();
+    expect(p.inputs.gap).toMatchObject({ value: '0.3', row: { moved: true } });
+    expect(p.status.textContent).toBe('Drawing the garden…');
+    // A dial moved during the turn keeps the one moved before it.
+    p.inputs.sea.value = '0.09';
+    p.fire('input', p.inputs.sea);
+    p.inputs.rough.value = '0.4';
+    p.fire('input', p.inputs.rough);
+    expect(p.table.values()).toMatchObject({ gap: 0.3, sea: 0.09, rough: 0.4 });
+    expect(p.timers.size).toBe(0);
+    expect(p.workers).toHaveLength(0);
+    p.table.start();
+    p.tick();
+    expect(p.workers[0].jobs).toEqual([{ ...dialValues(), gap: 0.3, sea: 0.09, rough: 0.4 }]);
+    p.workers[0].onmessage({ data: 'island' });
+    p.table.show(); // already running: nothing to do
+    p.table.stop();
+    p.table.show();
+    expect(p.status.textContent).toBe('Seed 11');
+    // Turned back before the turn was done: the dials stand as they were.
+    p.table.stop();
+    p.go({ gap: 0.4 });
+    expect(p.table.values().gap).toBe(0.3);
+  });
+
   it('keeps one job under way and draws only the latest request after it', () => {
     const p = page();
     p.mount();

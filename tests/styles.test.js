@@ -37,6 +37,14 @@ it('every turn takes one named time', () => {
   expect(css.match(/var\(--turn\)/g)).toHaveLength(1);
 });
 
+it('a turn is half round at half its time', () => {
+  // A cubic Bézier easing is symmetrical when its two handles mirror each other.
+  const [x1, y1, x2, y2] = /** @type {string[]} */ (value('--turn-ease').match(/[\d.]+/g)).map(Number);
+  expect(x1 + x2).toBeCloseTo(1);
+  expect(y1 + y2).toBeCloseTo(1);
+  expect(css.match(/var\(--turn-ease\)/g)).toHaveLength(1);
+});
+
 it('the frame that turns ignores the pointer and its faces answer it', () => {
   /** A rule's declarations, where the selector stands alone at the line's start. @param {string} selector */
   const rule = (selector) => css.match(new RegExp(`^\\${selector} \\{([^}]*)\\}`, 'm'))?.[1] ?? '';
