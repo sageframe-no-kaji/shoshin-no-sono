@@ -790,3 +790,10 @@ Lake Coherence holds its shore under filters. Roads and trails bridge crossings 
 - **NEXT** — The map discussion with Andrew: how the map shows a selected work and a chosen type or theme. Then its ho.
 - **ACTION ITEMS / BLOCKS** — For Andrew: the index does not show on arrival because the roads' text runs long; the index ignores Keisaku's within-door ordering; the four archived essays are hidden from the index; only 1280 wide is designed. Held from ho-08.55: eight seed cases and fewer houses, F11. In Keisaku: hero lines and link labels, the Destructive Interference family and draft.
 - **PROJECT LIFECYCLE** — dev
+
+## Build record — 2026-12-15 · ho-08.59 to 08.66, and launch
+
+- **COMPLETED** — 2026-12-15. The site is live at https://sageframe.net (`cfee2ae`, 15:00). Andrew accepted ho-08.59, 08.61, 08.62, 08.63, 08.635, 08.64, 08.65 and 08.66 without an antagonist review. Ho-08.65: every control answers in Safari, where half the column went dead after a full turn; the zoom magnifies the names; a pin on the selected work; one map for a visit. Ho-08.66: the catalog imported afresh, 78 works, with no link a visitor cannot open; the phone and its notice; Full view; the turn to the essay; the published list and the deploy.
+- **NEXT** — The chips acting on the map, together with a map that can be clicked: both need each mark to know its work. Its own ho and branch, after a design talk with Andrew. Then the cards and navigation.
+- **ACTION ITEMS / BLOCKS** — none blocking. Carried: in Safari some turns are first seen late (a paired film is ready); 11 to 18 works a map have no room for a name, and range names can be covered; the LinkedIn address of "I Knew the Exact Day I'd Get Dumber" is wanted from Andrew; the map drawn to its sheet's shape; ho-08.5's legend and colophon; F11; issues 1 to 3.
+- **PROJECT LIFECYCLE** — production

@@ -244,7 +244,7 @@
     "title": "Three sides",
     "description": "The column has three sides, Five Roads In, search with the index, and a work's card, and the roads always fit the column's height.",
     "created": "2026-12-14",
-    "status": "draft",
+    "status": "complete",
     "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/main/ho-process/hos/ho-08.59-three-sides.md"
   },
   {
@@ -252,7 +252,7 @@
     "title": "What is this",
     "description": "A page that says what the map is, why it is drawn procedurally and how it was built, reached from the header.",
     "created": "2026-12-14",
-    "status": "draft",
+    "status": "complete",
     "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/main/ho-process/hos/ho-08.61-what-is-this.md"
   },
   {
@@ -260,7 +260,7 @@
     "title": "The playground",
     "description": "A public instrument with a small set of explained dials that redraw the map, so a visitor can see how it is made.",
     "created": "2026-12-14",
-    "status": "draft",
+    "status": "complete",
     "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/main/ho-process/hos/ho-08.62-the-playground.md"
   },
   {
@@ -268,7 +268,7 @@
     "title": "The pages come home",
     "description": "The About page, the playground and the recursive landscape, finished by Andrew with their builders in two worktrees, are committed and merged into labs with nothing dropped.",
     "created": "2026-12-14",
-    "status": "draft",
+    "status": "complete",
     "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/main/ho-process/hos/ho-08.63-the-pages-come-home.md"
   },
   {
@@ -276,7 +276,7 @@
     "title": "Two tiers of verification",
     "description": "A commit runs the fast checks in about a minute, and the map proofs with coverage run before a ho closes and before any push.",
     "created": "2026-12-14",
-    "status": "draft",
+    "status": "complete",
     "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/main/ho-process/hos/ho-08.635-two-tiers.md"
   },
   {
@@ -284,7 +284,7 @@
     "title": "About the Garden and the Cartographer's Table",
     "description": "The header carries two buttons; About the Garden opens the essay, and the Cartographer's Table turns the map sheet and the column over together to the instrument.",
     "created": "2026-12-14",
-    "status": "draft",
+    "status": "complete",
     "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/main/ho-process/hos/ho-08.64-about-the-garden-and-the-cartographers-table.md"
   },
   {
@@ -292,7 +292,7 @@
     "title": "The page in Safari",
     "description": "Every control answers in Safari; the zoom magnifies the names with the map, a pin stands on the selected work, and About the Garden fades.",
     "created": "2026-12-15",
-    "status": "draft",
+    "status": "complete",
     "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/main/ho-process/hos/ho-08.65-the-page-in-safari.md"
   },
   {
@@ -300,7 +300,7 @@
     "title": "Open the gates",
     "description": "The catalog is imported afresh, the page works on a phone with a notice that it is made for a desktop, the README says what the site is, and one command gathers exactly the files that are published.",
     "created": "2026-12-15",
-    "status": "draft",
+    "status": "complete",
     "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/main/ho-process/hos/ho-08.66-open-the-gates.md"
   }
 ]

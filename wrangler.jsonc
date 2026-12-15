@@ -1,0 +1,14 @@
+// The live site, https://sageframe.net (ho-08.66), in the Sageframe Cloudflare account.
+//   npm run stage && CLOUDFLARE_ACCOUNT_ID=<the Sageframe account> npx wrangler deploy
+// `npm run stage` refuses a `_site/` that is not empty: move the old one away first.
+// Only `_site/` is published. This Worker lies over the older site, the Worker
+// `sageframe-website` (repository sageframe-dharma/sageframe.net), which still answers
+// /camping* and /sageframe-mcp* by routes of its own. To go back to the older site,
+// remove the one route below from this Worker.
+{
+  "name": "shoshin-no-sono",
+  "compatibility_date": "2026-12-08",
+  "workers_dev": false,
+  "assets": { "directory": "./_site", "not_found_handling": "404-page" },
+  "routes": [{ "pattern": "sageframe.net/*", "zone_name": "sageframe.net" }]
+}

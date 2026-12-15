@@ -16,7 +16,7 @@
 >
 > *Click through. The work lives elsewhere; this is the map.*
 
-**Status.** The garden is built and ready to open at `sageframe.net`, as of December 2026. It is made for a desktop and works on a phone. It holds 78 works behind five doors, 67 of them drawn on the map. The tools for tending it from a browser, the Steward, the Founder and the Scribe, are designed and not built; the catalog is imported and edited by hand. The table under Current State shows the arc, and `kamae/kamae-2-shoshin-no-sono-system-design.md` holds the architecture.
+**Status.** The garden is open at [sageframe.net](https://sageframe.net), since 15 December 2026. It is made for a desktop and works on a phone. It holds 78 works behind five doors, 67 of them drawn on the map. The tools for tending it from a browser, the Steward, the Founder and the Scribe, are designed and not built; the catalog is imported and edited by hand. The table under Current State shows the arc, and `kamae/kamae-2-shoshin-no-sono-system-design.md` holds the architecture.
 
 ---
 
@@ -144,7 +144,7 @@ Full architectural detail is in [`kamae/kamae-2-shoshin-no-sono-system-design.md
 | Schema validation | Descriptive `schema.json` contract and `scripts/validate-works.mjs` |
 | Catalog import | `scripts/build-works-next.mjs`, run by hand |
 | Verification | ESLint, strict `tsc` over JSDoc types, and Vitest, as development tools only |
-| Static hosting | Cloudflare Pages, from the files `scripts/stage-site.mjs` gathers |
+| Static hosting | Cloudflare Workers static assets, from the files `scripts/stage-site.mjs` gathers (`wrangler.jsonc`) |
 | Designed, not built | Sveltia CMS, an admin page at `/admin/new/`, GitHub OAuth, a Cloudflare Worker calling the Anthropic Claude API |
 
 ## Current State

@@ -56,8 +56,8 @@ ho-process/hos/       per-ho documents — the bounded scope for each session
 
 ## Process
 
-- Work happens on the `labs` branch. `main` ships at v1.0 (ho-16).
+- `main` is what is live. `labs` closed at launch, 15 December 2026; each change has its own short branch from `main`, named for its ho.
 - Each session is bounded by a per-ho document in `ho-process/hos/` — read it first; it is the session's scope. The ho overview (`kamae/kamae-4-shoshin-no-sono-ho-overview.md`) is the map of the whole build.
 - Closed hos are immutable (forward-only): respond to discoveries with new hos, not edits to closed ones. Surfacings worth keeping go in the ho's surfacings log.
 - Commits are atomic with descriptive messages, prefixed by the ho: `ho-02: ...`.
-- Cloudflare Pages / deploy pipeline: deferred until the ho-03 era. Local serving is the development surface.
+- The site is live at https://sageframe.net, deployed by hand from `main` with `npm run stage` and `wrangler deploy`; `wrangler.jsonc` says how, and how to go back. Deploys and pushes wait for Andrew's word. After a deploy, fetch `/.git/HEAD` and `/ho-process/` from the live address and confirm a 404.
