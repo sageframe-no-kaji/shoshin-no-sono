@@ -16,7 +16,7 @@
 >
 > *Click through. The work lives elsewhere; this is the map.*
 
-**Status.** In active build as of July 2026, on the `labs` branch (`main` holds the pre-build baseline). Shipped so far: the `works.json` data model and schema validator (29 works), the Indexer, the grid catalog with filter chips and shareable filter URLs, and the procedural cartography pipeline — seeded peak positions, heightfield, marching-squares contours, an independent hachure layer, town placement with grown settlement morphology, and the emergence load animation. Current work is relationship features as map marks (roads, trails, water), with the interaction layer next. The authoring subsystem, mobile, and deployment are not yet built; the site is not deployed, and local serving is the development surface. v1.0 ships at the end of the ho sequence — see the Current State table below for the arc, and `kamae/kamae-2-shoshin-no-sono-system-design.md` for the architectural extract.
+**Status.** The garden is built and ready to open at `sageframe.net`, as of December 2026. It is made for a desktop and works on a phone. It holds 78 works behind five doors, 67 of them drawn on the map. The tools for tending it from a browser, the Steward, the Founder and the Scribe, are designed and not built; the catalog is imported and edited by hand. The table under Current State shows the arc, and `kamae/kamae-2-shoshin-no-sono-system-design.md` holds the architecture.
 
 ---
 
@@ -32,27 +32,27 @@ The dispersal of the work across surfaces is correct. Each piece belongs at the 
 
 Shoshin no Sono catalogs the body of work as a single navigable artifact at `sageframe.net`. The visualization is a procedurally generated topographic map — interference cartography — where each work is a peak and each piece of writing is a town placed near the works it documents. The relationships between works render as cartographic features: ridges for lineage, trails for validation, twin peaks for paired works, roads between towns for writing-to-writing reference.
 
-The catalog has many gates. A URL like `sageframe.net/?theme=craft` lands a visitor on the *craft* Venice — a filtered map where the works most concerned with craft are the prominent peaks and the writing about craft sits in their valleys. A URL like `sageframe.net/?theme=relationship` produces a different Venice from the same body of work — same data, different cartography, both honest. The visitor follows the gate they were sent through; the map renders accordingly.
+The catalog has many gates. A URL like `sageframe.net/?side=index&theme=craft` lands a visitor on the works concerned with craft, gathered in the index beside the map. A URL like `sageframe.net/?work=shodo&zoom` opens one work's card, with the map drawn close around it and a pin on its summit. The visitor follows the gate they were sent through.
 
-Each render is fresh. Same filter, different visit, different map — the constraints are stable but the realization is novel each time. Visitors don't memorize positions; they read the territory.
+Each visit draws its own map. The constraints are stable but the realization is novel each time, and within a visit the map is drawn once and stays. Visitors don't memorize positions; they read the territory.
 
 Click-through is the goal. The catalog routes; the work itself lives at its canonical home — the project's subdomain, its GitHub repo, the Substack essay that articulates the argument. The map shows you where to go. The work happens elsewhere.
 
 ## Your First Session
 
-You receive a link from someone — a DM, a footnote in an essay, a line in a job application. The URL has a filter on it.
+You receive a link from someone, in a DM, a footnote in an essay or a line in a job application.
 
-You click. The page loads. A topographic map in pen-and-ink contour lines on cream paper renders in front of you. Peaks emerge from the terrain at varying heights — the tallest in the center, smaller ranges to the sides. The labels are restrained: short names, native scripts where they exist, the occasional elevation figure.
+You click. Two sheets of paper lie side by side. On the left one a topographic map in pen and ink begins to draw itself. Mountains rise in the order the work was made, each with its name. A lake fills. Then the writing arrives, town by town and house by house, on the slopes near what it describes. It takes about half a minute, and nothing waits for it: every control answers while the map draws.
 
-You watch the writing arrive. Small terracotta settlements fade in one by one across the territory in the order they were written — the early essays settling in the western foothills, more recent pieces appearing near the higher peaks. You can follow the chronological motion if you want; it's slow enough to read but quick enough not to detain you.
+On the right are *Five Roads In*, one featured work for each door: Software, Human/AI Collaboration, Method, Writing, Endeavors. You press a name and the sheet turns over. Its back is that work's card, with its Japanese name where it has one, a line on what it is, a longer account behind *More*, and the places it lives. A pin stands on its mountain. *Zoom to it on the map* draws the map at twice its size around it.
 
-You hover. A peak highlights, the others dim. A one-line description appears. You read it. You hover the next peak over.
+You follow the link to the work. You leave.
 
-You click. A small card opens in place — the work's name, its native script, a single line, a primary action: *Visit Kanyō*, *Read on Substack*, *Open Glassroom*. You take the action. You leave.
+Or you stay. The card lists its relations in plain words, *paired with*, *the essay that argues for it*, and each turns the sheet to another card. You press a theme, and the sheet turns to the index with only the works that carry it. You type a word and the list narrows again.
 
-Or you stay. You click a ridge running between two peaks. The card that opens links to the essay that articulates the lineage — *Three Hours*, say, which traces how Hōzō descends from the Ho System. You click. You read.
+Two buttons stand at the top of the page. *About the Garden* is an essay on what the map is and how it came to be made. *The Cartographer's Table* turns both sheets over together: on the left a small island drawn from a few of the works, on the right the dials that make it. You raise the sea and the coast breaks into islands.
 
-You come back. You change the filter. The map rearranges into a different Venice. The works you were just reading about have changed position — same works, same relationships, different drawing of the same territory. You read the new shape. You leave through a different gate.
+You turn back. The garden is as you left it.
 
 ## What Shoshin no Sono Is Not
 
@@ -67,7 +67,7 @@ You come back. You change the filter. The map rearranges into a different Venice
 
 A small number of personal-work sites occupy adjacent territory. Bret Victor's *worrydream.com* curates a body of work with philosophical through-line and hand-built lineage, made through prose rather than data. Andy Matuschak's *notes.andymatuschak.org* renders intellectual work as a navigable network of bidirectionally linked notes. Maggie Appleton's *digital garden* cross-links Notes, Essays, and Patterns through explicit relationships. Glenn McDonald's *Every Noise at Once* (now retired) rendered music genres as a typed-adjacency map with click-through to canonical sources.
 
-Each of these does part of what Shoshin no Sono does. None does the combination: typed relationships *and* network-first navigation *and* always-link click-out architecture *and* procedurally generated visualization that responds to filter as a fresh survey of the same territory *and* a visible architectural argument about how the work coheres.
+Each of these does part of what Shoshin no Sono does. None does the combination: typed relationships *and* network-first navigation *and* always-link click-out architecture *and* procedurally generated visualization that surveys the same territory afresh at each visit *and* a visible architectural argument about how the work coheres.
 
 The honest claim is not that the combination is unprecedented in any single element. The claim is that this combination, for this body of work, makes the coherence legible in a way the dispersed sources can't.
 
@@ -102,24 +102,35 @@ Sibling surfaces in the ecosystem:
 
 ## How It Works
 
-The visualization is procedurally generated, not authored. Given the body of work and a filter state, the system computes peak positions via force simulation, generates a continuous heightfield by summing radial functions centered at each work (amplitude proportional to editorial importance and filter relevance), extracts contour lines from the heightfield via marching squares, places writing-piece settlements at barycentric positions weighted by their relationship strengths, and renders the result as SVG in a pen-and-ink topographic register.
+The map is computed in the browser from the catalog and a seed. Works that belong to a family are laid out as a range, and the ranges and single works are scattered across the sheet. Each work raises the ground around it by its importance, and the sum of those hills, with some roughness added, is one continuous field of heights.
 
-Each render is fresh. The constraints are stable — same works, same relationships, same themes — but the spatial realization differs visit to visit. The system can be seeded via URL parameter to reproduce a specific layout; absent a seed, the map is novel each time.
+Everything else is read from that field. Contours are traced through it by marching squares, and short hachure strokes follow its fall. The sea covers the lowest ground. A lake fills a basin, and rivers run downhill to the lake or the sea. Each piece of writing is a town, grown building by building near the works it documents. Roads join companion writings, trails lead from a writing to what it is about, and both bridge the water they cross. The Endeavors stand offshore as an archipelago. The result is SVG, in a pen-and-ink register.
 
-Adding a new work updates the territory. The next visitor to any filtered view sees a map that includes the new peak in its proper context, with the relationships it has to existing works rendered as cartographic features. The body of work is alive in time; the map keeps up.
+A first visit draws a new map. Within a visit, which is the browser's tab, the map is drawn once: a reload, the essay and back, or a turn to the Table all return to the same one. `?seed=` in the address asks for a particular map.
+
+The chips for type, theme and door, and the search, narrow the index. They do not yet change the map; that is the next piece of work.
+
+A new work changes the territory. The next first visit shows its peak or its town in context, with the relationships it has to existing works.
 
 ## Architecture
 
-Six components. Three visitor-facing, two practitioner-facing, one shared substrate.
+Six components. Three are built and face the visitor; three are designed for the practitioner and are not built.
 
-- **The Cartographer** renders the map. Computes positions, generates the heightfield, extracts contours, places towns, renders relationship features as terrain, composes the SVG.
-- **The Garden Gate** handles URL state, deep linking, filter chips, and the "share this view" mechanic. Every URL is a door.
-- **The Indexer** is the runtime view over the data. Builds the inverse edge index, settlement weights, theme membership, importance values. Exposes a query API.
-- **The Steward** is the CMS for general editing — Sveltia, configured against the schema, authenticated via GitHub OAuth.
-- **The Founder** is the custom new-work admin tool. Form for the partial entry, AI-assist diff review, single transactional commit.
-- **The Scribe** is the Cloudflare Worker that powers AI-assist. Receives a partial entry plus the full catalog, returns proposed relationships, themes, tags, and reverse-direction edges.
+Built:
 
-The shared substrate is `works.json` — the single source of truth, version-controlled in the repo, edited only through the Steward, the Founder, or direct text editing. The visualization is regenerated from this file on every visit.
+- **The Indexer** is the only component that knows the shape of `works.json`. It answers for doors, ranges, links, relationships in both directions, and the vocabularies.
+- **The Garden Gate** is the only component that touches the URL. The filters, the search, the side of the column, the open card, the zoom, the seed and the Table's dials all live in the address, so every state is a link, and back and forward step through them.
+- **The Cartographer** turns the Indexer's answers into ground, water, towns and routes. The plate composes them into the finished map, and the opening plays them in order.
+
+The front page wires these to the two sheets: the map with its filters, and the column with its sides, the roads, the index and a work's card. The Cartographer's Table lies on the back of both.
+
+Designed, not built:
+
+- **The Steward** is the CMS for general editing: Sveltia, configured against the schema, authenticated via GitHub OAuth.
+- **The Founder** is the admin tool for adding a new work.
+- **The Scribe** is the Cloudflare Worker that would propose relationships, themes and tags for it.
+
+The shared substrate is `works.json`, the single source of truth, version-controlled in the repo. Until the Steward and the Founder exist it is brought up to date by `scripts/build-works-next.mjs`, which joins [Keisaku](https://github.com/sageframe-no-kaji/keisaku)'s public export to the editorial judgment kept here. It is run by hand, its report is read, and the result is checked against the schema.
 
 Full architectural detail is in [`kamae/kamae-2-shoshin-no-sono-system-design.md`](kamae/kamae-2-shoshin-no-sono-system-design.md).
 
@@ -127,51 +138,48 @@ Full architectural detail is in [`kamae/kamae-2-shoshin-no-sono-system-design.md
 
 | Layer | Choice |
 |---|---|
-| Static hosting | Cloudflare Pages |
-| Frontend | Vanilla HTML/JS/CSS |
-| Visualization library | Hand-rolled SVG cartography, no runtime dependencies |
-| Data | Single `works.json` file in repo |
-| Schema validation | Descriptive `schema.json` contract + `scripts/validate-works.mjs` |
-| CMS (general editing) | Sveltia CMS |
-| Custom admin (new-work) | Hand-rolled at `/admin/new/` |
-| Auth | GitHub OAuth |
-| AI-assist endpoint | Cloudflare Worker |
-| LLM | Anthropic Claude API |
-| Build pipeline | GitHub Action |
+| Frontend | Vanilla HTML, CSS and JavaScript modules, with no build step |
+| Visualization | Hand-rolled SVG cartography, no runtime dependencies |
+| Data | A single `works.json` in the repo |
+| Schema validation | Descriptive `schema.json` contract and `scripts/validate-works.mjs` |
+| Catalog import | `scripts/build-works-next.mjs`, run by hand |
+| Verification | ESLint, strict `tsc` over JSDoc types, and Vitest, as development tools only |
+| Static hosting | Cloudflare Pages, from the files `scripts/stage-site.mjs` gathers |
+| Designed, not built | Sveltia CMS, an admin page at `/admin/new/`, GitHub OAuth, a Cloudflare Worker calling the Anthropic Claude API |
 
 ## Current State
 
-| Now | Next | Later |
+| Built | Next | Later |
 |---|---|---|
-| Data model, schema validator, and hydrated `works.json` — 29 works (Hos 0-1) | Relationship features as map marks: roads, trails, water (Ho 8, in progress) | Authoring infrastructure: Steward, Scribe, Founder (Hos 10-12) |
-| The Indexer (Ho 2) | Interaction layer (Ho 9) | Mobile, accessibility, polish (Hos 13-14) |
-| Grid view and Garden Gate — filter chips, shareable filter URLs (Ho 3) | | Deployment — the site is not yet deployed; local serving is the dev surface |
-| Cartography pipeline: seeded peaks, heightfield, contours, hachure layer, town placement, emergence animation (Hos 4-7) | | Companion essay and ship (Hos 15-16) |
-| `labs` branch holds the build; `main` holds the ho-00 baseline; `v0-legacy` tag preserves the prior `sageframe.net` prototype | | |
+| The catalog: 78 works behind five doors, imported from Keisaku and validated | The chips acting on the map | Authoring: the Steward, the Founder, the Scribe |
+| The map: ranges, contours, hachures, lake, rivers, sea, towns, roads, trails, bridges, the archipelago, and the opening that draws them | A map that can be clicked | The companion essay |
+| The page: two sheets, Five Roads In, the index and its search, cards that turn, the zoom and the pin | | |
+| About the Garden, and the Cartographer's Table | | |
+| The phone, with a notice that the site is made for a desktop | | |
 
 ## What's Ahead
 
-The architecture is committed to leave room for these without redesign. None are built at v1.
+The architecture leaves room for these without redesign. None are built.
 
 **Visitor-as-Marco-Polo.** The position system supports interactive drag-to-rearrange — the underlying physics is there. Whether to expose the interaction in the UI is deferred. Cost to enable later is small.
 
-**Animation between filter changes.** Filter changes currently swap maps cleanly. A morphing transition between Venices could be added without changing the data model or the render pipeline. Held back to keep the discipline of "each Venice is whole" visible.
+**Animation between filter changes.** Once the chips act on the map, a morphing transition between one map and the next could be added without changing the data model or the render pipeline.
 
 **Multi-language internationalization.** Sveltia has first-class i18n support; the schema fields can be made multi-locale without restructure. Not built; the path is open.
 
 **Additional view modes.** The Indexer's query interface supports views the Cartographer does not yet render — a lineage tree, a chronological timeline, a focused single-work neighborhood. New views can be added without changing data or auth.
 
-**Programmatic export of a Venice as a static asset.** The render pipeline is pure; given inputs, it produces deterministic output. A build-time export of canonical Venices (PNG or SVG) for social cards, print, or archive is straightforward.
+**Programmatic export of a map as a static asset.** The render pipeline is pure; given inputs, it produces deterministic output. An export of chosen maps (PNG or SVG) for social cards, print, or archive is straightforward.
 
 **The companion essay.** *"Planting the Garden,"* the writing that articulates Shoshin no Sono in the way *The Empty Container* articulates Glassroom and *Three Hours* articulates the Ho System. To be written and published alongside the v1 release.
 
 ## Installation
 
-*Not yet. Installation instructions will appear here as the v1 components ship. Shoshin no Sono is a hosted site — for visitors there is no installation. For the practitioner maintaining the catalog, setup will involve cloning the repo, configuring environment variables for the Cloudflare Worker, registering the GitHub OAuth app, and deploying through Cloudflare Pages.*
+For visitors there is none: Shoshin no Sono is a hosted site. To run it locally, see Development.
 
 ## Usage
 
-*Not yet. For visitors, usage will be: visit `sageframe.net`, navigate the cartography or grid view, follow gates via shared URLs, click through to the work itself. For the practitioner, usage will be: log in to `/admin/`, edit existing entries through the Steward or add new works through the Founder with AI-assist.*
+Visit the garden, press a name, and follow it to the work. Any address you reach can be shared: it opens on the same card, the same filters and the same search. The map is the visitor's own unless the address carries a `seed`.
 
 ## Development
 
@@ -180,13 +188,13 @@ git clone https://github.com/sageframe-no-kaji/shoshin-no-sono.git
 cd shoshin-no-sono
 ```
 
-There is no build step — the served site is no-build vanilla ESM, and the `.js` files in `src/` are both the source and the deployed artifact. `npm install` brings in verification tooling only: `npm run validate` (the `works.json` contract), `npm run lint`, `npm run typecheck` (strict `tsc` over JSDoc types), and `npm test` (the fast vitest specs) run at every commit via pre-commit, and `npm run test:proofs` (every spec, with the 90% coverage floor) runs before a ho closes and before any push; `npm run serve` serves the site at `:8788`. Each ho in the build sequence is committed independently against its bounded scope document under `ho-process/hos/`. See `kamae/` for the project's framing documents — seed, system design, README, and ho overview.
+There is no build step — the served site is no-build vanilla ESM, and the `.js` files in `src/` are both the source and the deployed artifact. `npm install` brings in verification tooling only: `npm run validate` (the `works.json` contract), `npm run lint`, `npm run typecheck` (strict `tsc` over JSDoc types), and `npm test` (the fast vitest specs) run at every commit via pre-commit, and `npm run test:proofs` (every spec, with the 90% coverage floor) runs before a ho closes and before any push; `npm run serve` serves the site at `:8788`, and `npm run stage` copies exactly the published files into an empty `_site/`. Each ho in the build sequence is committed independently against its bounded scope document under `ho-process/hos/`. See `kamae/` for the project's framing documents — seed, system design, README, and ho overview.
 
 ## Requirements
 
-For visitors: a modern browser. The cartography uses SVG and ES modules; supported in current versions of Safari, Chrome, Firefox, and Edge. Mobile devices drop to a simplified decorative cartography with grid navigation.
+For visitors: a modern browser. The cartography uses SVG and ES modules; supported in current versions of Safari, Chrome, Firefox, and Edge. It is made for a desktop screen. On a phone the map stands above the column and every control works, but the names on the map are small.
 
-For the practitioner maintaining the catalog: a GitHub account with commit access to this repo, an Anthropic API key configured as a Cloudflare Worker environment variable, and a Cloudflare account for hosting.
+For the practitioner maintaining the catalog: Node, commit access to this repo, and a Cloudflare account for hosting.
 
 ## License
 
@@ -197,4 +205,4 @@ The MIT license covers the code, schema, prompt template, and other project arti
 ---
 
 *Andrew T. Marcus — Cambridge, MA*
-*Last meaningful update: 2026-07-10*
+*Last meaningful update: 2026-12-15*
