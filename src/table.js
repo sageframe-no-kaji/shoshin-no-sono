@@ -164,6 +164,12 @@ export function createTable({ gate, indexer, worker: makeWorker, clock, reducedM
     worker = null;
     pending = false;
   };
+  /**
+   * The beacons breathe only while the Table is up. Each is held by itself: a
+   * mark on the map that a style rule carries to all of it would have WebKit
+   * work through the whole drawing as the sheets begin to turn (ho-08.65).
+   */
+  const beacons = () => els?.map.getAnimations({ subtree: true }) ?? [];
   const say = (/** @type {string} */ text) => {
     if (els) els.status.textContent = text;
   };
@@ -305,7 +311,7 @@ export function createTable({ gate, indexer, worker: makeWorker, clock, reducedM
     start() {
       if (running || !els) return;
       running = true;
-      els.map.removeAttribute('data-stopped');
+      for (const b of beacons()) b.play();
       shownKey = '';
       refresh(0);
     },
@@ -323,7 +329,7 @@ export function createTable({ gate, indexer, worker: makeWorker, clock, reducedM
       cancelOpening();
       if (pending) dropWorker();
       ++revision;
-      els.map.setAttribute('data-stopped', '');
+      for (const b of beacons()) b.pause();
     },
 
     /** The seed and dials the Table was last showing. @returns {Values} */

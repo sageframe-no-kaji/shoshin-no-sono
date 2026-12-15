@@ -93,9 +93,8 @@ function page(url = dialValues()) {
       return what === 'dial' ? inputs[key] : texts[key];
     },
   };
-  /** @type {Set<string>} */
-  const marks = new Set();
-  const map = { innerHTML: '', setAttribute: (/** @type {string} */ n) => marks.add(n), removeAttribute: (/** @type {string} */ n) => marks.delete(n) };
+  const beacon = { held: false, play: () => { beacon.held = false; }, pause: () => { beacon.held = true; } };
+  const map = { innerHTML: '', getAnimations: (/** @type {any} */ o) => (o.subtree ? [beacon] : []) };
   const status = { textContent: '' };
 
   let dials = url;
@@ -121,7 +120,7 @@ function page(url = dialValues()) {
   const table = createTable({ gate: /** @type {any} */ (gate), indexer: /** @type {any} */ ({}), worker, clock, reducedMotion: () => false, random: () => 0.5 });
   const mount = () => table.mount(/** @type {any} */ ({ map, side, status }));
   return {
-    table, mount, gate, map, side, status, inputs, texts, timers, tick, workers, marks,
+    table, mount, gate, map, side, status, inputs, texts, timers, tick, workers, beacon,
     fire: (/** @type {string} */ type, /** @type {any} */ target) => handlers[type]({ type, target }),
     press: (/** @type {string} */ action) => handlers.click({ type: 'click', target: { closest: () => ({ dataset: { action } }) } }),
     go: (/** @type {any} */ next) => { dials = dialValues(next); heard.forEach((fn) => fn()); },
@@ -224,9 +223,9 @@ describe("the Table's life", () => {
     p.table.stop();
     expect(p.workers[0].ended).toBe(true);
     expect(p.timers.size).toBe(0);
-    expect(p.marks.has('data-stopped')).toBe(true);
+    expect(p.beacon.held).toBe(true);
     p.table.start();
-    expect(p.marks.has('data-stopped')).toBe(false);
+    expect(p.beacon.held).toBe(false);
     p.tick();
     expect(p.workers).toHaveLength(2);
     p.workers[1].onmessage({ data: 'again' });

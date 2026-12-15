@@ -420,12 +420,6 @@ a:hover {
   }
 }
 
-/* While the Table is turned away its beacons hold their breath (ho-08.64
-   Decision 4): nothing of the instrument's is left running. */
-#table-map[data-stopped] * {
-  animation-play-state: paused !important;
-}
-
 /* ── The filters, at the foot of the map sheet ────────────────────────── */
 .filters {
   margin-top: 0.625rem;

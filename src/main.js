@@ -328,11 +328,20 @@ const afterTurn = (work) => {
   else void Promise.allSettled(moving).then(() => turn === turns && work());
 };
 
-/** Turn the map sheet to the Table's map, or back to the garden's. @param {boolean} up @param {boolean} immediate */
+/**
+ * Turn the map sheet to the Table's map, or back to the garden's. The face
+ * turned away is kept from a reader and its controls from the keyboard, but
+ * the sheet itself is never made inert: that would have WebKit work through
+ * every element of the drawing before the turn's first frame, and Safari then
+ * shows only the end of the turn (ho-08.65 Decision 2, measured).
+ * @param {boolean} up @param {boolean} immediate
+ */
 const turnMap = (up, immediate) => {
   mapAngle = up ? 180 : 0;
-  mapSheetEl.inert = up;
-  tableSheetEl.inert = !up;
+  mapSheetEl.ariaHidden = String(up);
+  tableSheetEl.ariaHidden = String(!up);
+  filtersEl.inert = up;
+  zoomBar.inert = up;
   turnSheet(mapTurnEl, mapAngle, immediate);
 };
 

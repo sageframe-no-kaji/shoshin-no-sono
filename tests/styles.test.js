@@ -68,3 +68,11 @@ it('the way to About the Garden fades, and only where motion is welcome', () => 
     expect(css).toMatch(new RegExp(`^\\.${selector} \\{\\s*view-transition-name: ${name};`, 'm'));
   }
 });
+
+it('nothing that turns the sheets reaches into every element of a map', () => {
+  // Either would have Safari work through some 17,000 elements before the turn's first frame (ho-08.65 Decision 2).
+  const main = readFileSync('src/main.js', 'utf8');
+  expect(main).not.toMatch(/(mapSheetEl|tableSheetEl)\.inert/);
+  expect(readFileSync('index.html', 'utf8')).not.toMatch(/id="(map|table)-sheet"[^>]*\sinert/);
+  expect(css).not.toMatch(/#(table-)?map\[[^\]]*\]\s+\*/);
+});
