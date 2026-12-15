@@ -1,19 +1,17 @@
 /**
  * The zoom to a work (ho-08.58 Decision 3): the ground at ZOOM with the work
- * centred, stopped at the sheet's edge; the furniture's boxes carried onto the
- * zoomed ground; the transform as CSS.
+ * centred, stopped at the sheet's edge; the transform as CSS.
  */
 import { describe, it, expect } from 'vitest';
 import {
-  ZOOM, ZOOM_MS, ZOOM_BAR, WHOLE, zoomView, onSheet, viewCentre, toGround, zoomedReserves, viewTransform, typeScaleFor, zoomLabel,
+  ZOOM, WHOLE, zoomView, onSheet, viewCentre, viewTransform, zoomLabel,
 } from '../src/zoom.js';
 
 const SHEET = { width: 1000, height: 620 };
 
 describe('the landed zoom', () => {
-  it('is 2×, eased over half a second', () => {
+  it('is 2×', () => {
     expect(ZOOM).toBe(2);
-    expect(ZOOM_MS).toBe(500);
     expect(zoomLabel()).toBe('2×');
     expect(zoomLabel(2.5)).toBe('2.5×');
   });
@@ -49,31 +47,9 @@ describe('zoomView', () => {
   });
 });
 
-describe('the furniture over a zoomed ground', () => {
-  it('carries a sheet box into the ground under the view', () => {
-    const v = { scale: 2, tx: -200, ty: -100 };
-    expect(toGround({ x: 0, y: 0, w: 100, h: 40 }, v)).toEqual({ x: 100, y: 50, w: 50, h: 20 });
-    expect(toGround({ x: 10, y: 20, w: 30, h: 40 }, WHOLE)).toEqual({ x: 10, y: 20, w: 30, h: 40 });
-  });
-
-  it('reserves the furniture and the whole-map bar', () => {
-    const v = { scale: 2, tx: -200, ty: -100 };
-    const boxes = zoomedReserves([{ x: 600, y: 0, w: 400, h: 200 }], v);
-    expect(boxes).toEqual([
-      { x: 400, y: 50, w: 200, h: 100 },
-      toGround(ZOOM_BAR, v),
-    ]);
-  });
-});
-
-describe('the transform and the type', () => {
+describe('the transform', () => {
   it('writes the view as CSS, and the whole map as none', () => {
     expect(viewTransform(WHOLE)).toBe('none');
     expect(viewTransform({ scale: 2, tx: -123.4567, ty: 0 })).toBe('translate(-123.457px, 0px) scale(2)');
-  });
-
-  it('counter-scales the type by the zoom', () => {
-    expect(typeScaleFor(zoomView({ x: 1, y: 1 }, SHEET))).toBe(0.5);
-    expect(typeScaleFor(WHOLE)).toBe(1);
   });
 });

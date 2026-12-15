@@ -13,8 +13,9 @@
  * the ground, `#plate-furniture` the face key, the wind rose and the
  * cartouche. Inside the ground, `#plate-floor` holds the corpus-floor marker,
  * `#plate-elevations` the iso numerals and `#plate-names` the lake's, ranges'
- * and places' names, so a zoomed map can set every letter afresh (ho-08.58). Each drawn work's marks — a peak's label and beacon, a town's
- * buildings and label — carry `data-work="<id>"`.
+ * and places' names. The public page's zoom draws the whole ground larger,
+ * its letters with it (ho-08.65). Each drawn work's marks — a peak's label and
+ * beacon, a town's buildings and label — carry `data-work="<id>"`.
  *
  * Pure: no DOM, no URL, no storage, no timers.
  */
@@ -83,29 +84,27 @@ export const NO_SETTLEMENTS = Object.freeze({ towns: [], monasteries: [], except
 
 /**
  * The label opts every label renderer reads (src/label-map.js): the label
- * dials and the hachure-layer flag, and the glow filter's id where it is not
- * the plate's own.
- * @param {Dials} t @param {TerrainLayers} layers @param {string} [glowId]
+ * dials and the hachure-layer flag.
+ * @param {Dials} t @param {TerrainLayers} layers
  * @returns {import('./label-map.js').LabelOpts}
  */
-export const labelOpts = (t, layers, glowId) => ({
+export const labelOpts = (t, layers) => ({
   labelRed: t.labelRed,
   labelGlow: t.labelGlow,
   hachure: layers.hachure,
-  ...(glowId ? { glowId } : {}),
 });
 
-/** The opts for the place-name layer and town labels. @param {Dials} t @param {TerrainLayers} layers @param {string} [glowId] @returns {import('./label-map.js').PlaceNameOpts} */
-export const nameLayerOpts = (t, layers, glowId) => ({
-  ...labelOpts(t, layers, glowId),
+/** The opts for the place-name layer and town labels. @param {Dials} t @param {TerrainLayers} layers @returns {import('./label-map.js').PlaceNameOpts} */
+export const nameLayerOpts = (t, layers) => ({
+  ...labelOpts(t, layers),
   peakLabelScale: t.peakLabelScale,
   importanceScale: t.importanceScale,
   townLabelScale: t.townLabelScale,
   townLabelGap: t.townLabelGap,
 });
 
-/** The range-name opts. @param {Dials} t @param {TerrainLayers} layers @param {string} [glowId] */
-const rangeNameOpts = (t, layers, glowId) => ({ ...labelOpts(t, layers, glowId), rangeNameScale: t.rangeNameScale, rangeNameInk: t.rangeNameInk });
+/** The range-name opts. @param {Dials} t @param {TerrainLayers} layers */
+const rangeNameOpts = (t, layers) => ({ ...labelOpts(t, layers), rangeNameScale: t.rangeNameScale, rangeNameInk: t.rangeNameInk });
 
 // ── Ground ──────────────────────────────────────────────────────────────────
 
@@ -204,22 +203,17 @@ export const seaLayerSvg = (hf, t, seed) =>
 
 /**
  * Where Lake Coherence's name is set (ho-08.7): on the lake, whenever the
- * water is on and a lake stands. Null otherwise. At a type scale (ho-08.58)
- * the name keeps its resting layout — its place, its turn and its fitted size
- * — with the size and length scaled, so a zoomed ground shows it at the size
- * it had at rest; refitting at a scaled dial could let the dial, not the
- * water, win the fit, and change the size on screen.
- * @param {CartographyField} field @param {Dials} t @param {number} [typeScale]
+ * water is on and a lake stands. Null otherwise.
+ * @param {CartographyField} field @param {Dials} t
  */
-export const lakeNameAt = (field, t, typeScale = 1) => {
+export const lakeNameAt = (field, t) => {
   if (t.rivers <= 0) return null;
   const lake = field.water.bodies.find((b) => b.kind === 'lake');
-  const at = lake ? lakeNameLayout(lake, field.heightfield, LAKE_NAME, t.lakeName) : null;
-  return at && typeScale !== 1 ? { ...at, size: at.size * typeScale, length: at.length * typeScale } : at;
+  return lake ? lakeNameLayout(lake, field.heightfield, LAKE_NAME, t.lakeName) : null;
 };
 
-/** Lake Coherence's name, set on its water. @param {CartographyField} field @param {Dials} t @param {number} [typeScale] @returns {string} */
-export const lakeNameLayerSvg = (field, t, typeScale = 1) => lakeNameSvg(lakeNameAt(field, t, typeScale), LAKE_NAME, t.rivers);
+/** Lake Coherence's name, set on its water. @param {CartographyField} field @param {Dials} t @returns {string} */
+export const lakeNameLayerSvg = (field, t) => lakeNameSvg(lakeNameAt(field, t), LAKE_NAME, t.rivers);
 
 /** The drawn ridge crests (session 10). @param {CartographyField} field @param {Dials} t @returns {string} */
 export const crestsSvg = (field, t) => rangeCrestSvg(field.crests, { weight: t.crestWeight, ticks: t.crestTicks, seed: field.seed });
@@ -407,10 +401,9 @@ export const monasteryClearingsSvg = (monasteries, t) =>
  * its children's members so a parent can span its territory. The archipelago
  * is named once, straight, in its own water (ho-08.3).
  * @param {Indexer} indexer @param {CartographyField} field @param {Dials} t @param {TerrainLayers} layers
- * @param {{ glowId?: string }} [opts] the glow filter's id, where not the plate's own
  * @returns {string}
  */
-export const rangeNamesSvg = (indexer, field, t, layers, opts = {}) => {
+export const rangeNamesSvg = (indexer, field, t, layers) => {
   if (field.ranges.length === 0) return '';
   /** @type {Map<string, { x: number, y: number }>} */
   const pos = new Map(field.peaks.map((p) => [p.id, { x: p.x, y: p.y }]));
@@ -441,7 +434,7 @@ export const rangeNamesSvg = (indexer, field, t, layers, opts = {}) => {
       memberNames: r.memberIds.map((id) => indexer.getWork(id)?.name ?? ''),
     }))
     .filter((r) => r.pts.length > 0 || r.childPts.length > 0);
-  const nameOpts = rangeNameOpts(t, layers, opts.glowId);
+  const nameOpts = rangeNameOpts(t, layers);
   return (
     rangeNameLayer(field.archipelago ? inputs.filter((r) => r.id !== ARCHIPELAGO) : inputs, nameOpts) +
     archipelagoNameSvg(field.archipelago, nameOpts)
@@ -452,15 +445,9 @@ export const rangeNamesSvg = (indexer, field, t, layers, opts = {}) => {
  * The collision-checked place-name layer (src/label-map.js): every peak's and
  * town's name, resolved through the Indexer. The furniture, the
  * archipelago's name and the lake's name are obstacles no place name enters.
- * `works` tags each label with its work id. `reserves` replaces the
- * furniture's boxes, in the coordinates the names are set in — the zoomed
- * layer passes the furniture as it stands over the zoomed ground (ho-08.58).
- * `glowId` names the glow filter where it is not the plate's own;
- * `typeScale` is the scale the lake's name is set at, so its box is the one
- * drawn.
+ * `works` tags each label with its work id.
  * @param {Indexer} indexer @param {CartographyField} field @param {CartographyTown[]} towns
- * @param {Dials} t @param {TerrainLayers} layers
- * @param {{ works?: boolean, reserves?: { x: number, y: number, w: number, h: number }[], glowId?: string, typeScale?: number }} [opts]
+ * @param {Dials} t @param {TerrainLayers} layers @param {{ works?: boolean }} [opts]
  * @returns {string}
  */
 export const placeNamesSvg = (indexer, field, towns, t, layers, opts = {}) => {
@@ -491,85 +478,25 @@ export const placeNamesSvg = (indexer, field, towns, t, layers, opts = {}) => {
     importance: indexer.getWork(town.id)?.importance ?? 0,
     ...(opts.works ? { id: town.id } : {}),
   }));
-  const obstacles = (opts.reserves ?? furnitureReserves(t)).map((r) => ({ x1: r.x, y1: r.y, x2: r.x + r.w, y2: r.y + r.h }));
+  const obstacles = furnitureReserves(t).map((r) => ({ x1: r.x, y1: r.y, x2: r.x + r.w, y2: r.y + r.h }));
   const nameBox = archipelagoNameBox(field.archipelago, rangeNameOpts(t, layers));
   if (nameBox) obstacles.push(nameBox);
-  const lakeBox = lakeNameBox(lakeNameAt(field, t, opts.typeScale ?? 1));
+  const lakeBox = lakeNameBox(lakeNameAt(field, t));
   if (lakeBox) obstacles.push(lakeBox);
-  return placeNameLayer(peakInputs, townInputs, { ...nameLayerOpts(t, layers, opts.glowId), obstacles });
+  return placeNameLayer(peakInputs, townInputs, { ...nameLayerOpts(t, layers), obstacles });
 };
-
-/**
- * The dials with the type in the ground scaled by `s` (ho-08.58 Decision 3):
- * the place names, the range names, their halo, and the elevation numerals.
- * At `s` = 1 / zoom, type set inside a ground drawn at the zoom stands at the
- * size it has on the whole map. Gaps measured in type scale with it; the
- * ground's own geometry does not. The lake's name is not a dial here: it
- * keeps its resting fit and is scaled as set (`lakeNameAt`).
- * @param {Dials} t @param {number} s @returns {Dials}
- */
-export const typeScaledDials = (t, s) =>
-  s === 1
-    ? t
-    : {
-        ...t,
-        peakLabelScale: t.peakLabelScale * s,
-        townLabelScale: t.townLabelScale * s,
-        townLabelGap: t.townLabelGap * s,
-        rangeNameScale: t.rangeNameScale * s,
-        labelGlow: t.labelGlow * s,
-        elevationScale: t.elevationScale * s,
-      };
-
-/** The id of the zoomed name layer's own glow filter. */
-export const ZOOMED_GLOW_ID = 'lblglow-type';
 
 /**
  * The plate's name layer (`#plate-names`): Lake Coherence's name, the range
  * names under the work labels, and every place name on top, collision-checked.
- * At a type scale other than 1 it is set at that scale with its own glow
- * filter, dilated to match, so a name keeps its halo; `reserves` are the
- * furniture's boxes as they stand over the ground (see placeNamesSvg). The
- * collision pass runs again at the new size, so a name that had no room on
- * the whole map can find it.
  * @param {Indexer} indexer @param {CartographyField} field @param {CartographyTown[]} towns
  * @param {Dials} t @param {TerrainLayers} layers
- * @param {{ typeScale?: number, reserves?: { x: number, y: number, w: number, h: number }[] }} [opts]
  * @returns {string}
  */
-export const namesLayerSvg = (indexer, field, towns, t, layers, opts = {}) => {
-  const s = opts.typeScale ?? 1;
-  const ts = typeScaledDials(t, s);
-  const glowId = s === 1 ? undefined : ZOOMED_GLOW_ID;
-  const glow = glowId && layers.hachure ? labelGlowFilter(ts.labelGlow, glowId) : '';
-  return (
-    glow +
-    lakeNameLayerSvg(field, ts, s) +
-    rangeNamesSvg(indexer, field, ts, layers, glowId ? { glowId } : {}) + // read second, under the work labels
-    placeNamesSvg(indexer, field, towns, ts, layers, {
-      works: true,
-      ...(opts.reserves ? { reserves: opts.reserves } : {}),
-      ...(glowId ? { glowId, typeScale: s } : {}),
-    })
-  );
-};
-
-/**
- * The corpus-floor marker (`#plate-floor`) with its caption at a type scale:
- * the dashed line keeps its weight, the caption its resting size on screen.
- * @param {Dials} t @param {number} [typeScale] @returns {string}
- */
-export const floorLayerSvg = (t, typeScale = 1) =>
-  corpusFloorSvg({ floorMarkerOpacity: t.floorMarkerOpacity, ...(typeScale === 1 ? {} : { typeScale }) });
-
-/**
- * The iso elevation numerals (`#plate-elevations`) at a type scale. They sit
- * on iso lines, so they read only with the iso layer: empty without it.
- * @param {Heightfield} hf @param {Dials} t @param {TerrainLayers} layers @param {number} [typeScale]
- * @returns {string}
- */
-export const elevationsLayerSvg = (hf, t, layers, typeScale = 1) =>
-  layers.iso ? elevationLabelsSvg(hf, { elevationScale: typeScaledDials(t, typeScale).elevationScale }) : '';
+export const namesLayerSvg = (indexer, field, towns, t, layers) =>
+  lakeNameLayerSvg(field, t) +
+  rangeNamesSvg(indexer, field, t, layers) + // read second, under the work labels
+  placeNamesSvg(indexer, field, towns, t, layers, { works: true });
 
 // ── Furniture ───────────────────────────────────────────────────────────────
 
@@ -635,17 +562,6 @@ export const furnitureSvg = (field, t) => keySvg(field, t) + roseLayerSvg(field,
  * @property {(id: string) => { x: number, y: number } | null} workPosition a drawn
  *   work's point in sheet coordinates — a peak's or island's summit, a town's
  *   seat — or null for a work not drawn
- * @property {(typeScale?: number, reserves?: { x: number, y: number, w: number, h: number }[]) => string} names
- *   the contents of `#plate-names` at a type scale (ho-08.58): at 1, exactly
- *   what the plate holds; at 1 / zoom, the names set to stand at their
- *   whole-map size inside a ground drawn at the zoom, with `reserves` the
- *   furniture's boxes in the ground's coordinates
- * @property {(typeScale?: number) => string} elevations the contents of
- *   `#plate-elevations` at a type scale, the same way
- * @property {(typeScale?: number) => string} floor the contents of
- *   `#plate-floor`, the corpus-floor marker, its caption at a type scale
- * @property {() => { x: number, y: number, w: number, h: number }[]} reserves
- *   the furniture's boxes on the sheet: the boxes no name enters
  */
 
 /**
@@ -673,9 +589,9 @@ export function composePlate(indexer, state, seed, opts = {}) {
   ground += riversLayerSvg(field, t); // rivers under the sea, so they stop at the coast
   ground += seaLayerSvg(hf, t, seed);
   ground += lakesLayerSvg(field, t); // lakes over the rivers, under the roads and towns
-  ground += `<g id="plate-floor">${floorLayerSvg(t)}</g>`;
+  ground += `<g id="plate-floor">${corpusFloorSvg({ floorMarkerOpacity: t.floorMarkerOpacity })}</g>`;
   // Iso elevation labels sit on iso lines — they read only with the iso layer.
-  if (layers.iso) ground += `<g id="plate-elevations">${elevationsLayerSvg(hf, t, layers)}</g>`;
+  if (layers.iso) ground += `<g id="plate-elevations">${elevationLabelsSvg(hf, { elevationScale: t.elevationScale })}</g>`;
   const features = featuresSvg(indexer, field, towns, t);
   ground += features.svg;
   ground += monasteryClearingsSvg(monasteries, t); // under every building
@@ -697,15 +613,5 @@ export function composePlate(indexer, state, seed, opts = {}) {
     return at ? { ...at } : null;
   };
 
-  /** @type {Plate['names']} */
-  const names = (typeScale = 1, reserves) =>
-    namesLayerSvg(indexer, field, towns, t, layers, { typeScale, ...(reserves ? { reserves } : {}) });
-  /** @type {Plate['elevations']} */
-  const elevations = (typeScale = 1) => elevationsLayerSvg(hf, t, layers, typeScale);
-  /** @type {Plate['floor']} */
-  const floor = (typeScale = 1) => floorLayerSvg(t, typeScale);
-  /** @type {Plate['reserves']} */
-  const reserves = () => furnitureReserves(t).map((r) => ({ x: r.x, y: r.y, w: r.w, h: r.h }));
-
-  return { svg, width: hf.width, height: hf.height, field, towns, monasteries, exceptions, bridges: features.bridges, workPosition, names, elevations, floor, reserves };
+  return { svg, width: hf.width, height: hf.height, field, towns, monasteries, exceptions, bridges: features.bridges, workPosition };
 }

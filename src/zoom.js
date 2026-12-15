@@ -1,9 +1,11 @@
 /**
- * The zoom to a work (ho-08.58 Decision 3): the ground of the map, the plate's
- * `#plate-terrain`, drawn at `ZOOM` with the work at the centre; the furniture
- * stays where it is. Where centring would show beyond the sheet, the view
- * stops at the sheet's edge. Pure: every function maps a point, the sheet and
- * the factor to a view or a box; src/main.js applies the transform.
+ * The zoom to a work (ho-08.58 Decision 3, ho-08.65 Decision 3): the ground of
+ * the map, the plate's `#plate-terrain`, drawn at `ZOOM` with the work at the
+ * centre, as a magnifying glass would show it: the names, the numerals and the
+ * strokes grow with the land. The furniture stays where it is. Where centring
+ * would show beyond the sheet, the view stops at the sheet's edge. Pure: every
+ * function maps a point, the sheet and the factor to a view; src/main.js
+ * applies the transform, and styles.css says how long the move takes.
  *
  * A view maps the ground's coordinates to the sheet's: a point (x, y) of the
  * ground stands at (tx + scale·x, ty + scale·y) on the sheet.
@@ -15,20 +17,9 @@
  */
 export const ZOOM = 2;
 
-/** How long the move takes, in ms; immediate under reduced motion. */
-export const ZOOM_MS = 500;
-
-/**
- * The box the "← Whole map" bar covers at the map's top left while zoomed, in
- * sheet units: no name is set beneath it. Measured at 1280 × 800, where the
- * bar for Shodō stands 281 × 57 units; the width allows a long name.
- */
-export const ZOOM_BAR = Object.freeze({ x: 0, y: 0, w: 440, h: 60 });
-
 /**
  * @typedef {{ scale: number, tx: number, ty: number }} TerrainView
  * @typedef {{ width: number, height: number }} Sheet
- * @typedef {{ x: number, y: number, w: number, h: number }} Box
  */
 
 /** The whole map: the ground as drawn. @type {Readonly<TerrainView>} */
@@ -73,28 +64,6 @@ export const viewCentre = (view, sheet) => ({
 });
 
 /**
- * A box on the sheet, in the ground's coordinates under a view: where the
- * furniture stands over the zoomed ground, so the names set there avoid it.
- * @param {Box} box @param {TerrainView} view
- * @returns {Box}
- */
-export const toGround = (box, view) => ({
-  x: (box.x - view.tx) / view.scale,
-  y: (box.y - view.ty) / view.scale,
-  w: box.w / view.scale,
-  h: box.h / view.scale,
-});
-
-/**
- * The boxes no name enters on a zoomed ground: the furniture and the
- * "← Whole map" bar, each as it stands over the ground under the view.
- * @param {Box[]} furniture the furniture's boxes on the sheet
- * @param {TerrainView} view
- * @returns {Box[]}
- */
-export const zoomedReserves = (furniture, view) => [...furniture, ZOOM_BAR].map((b) => toGround(b, view));
-
-/**
  * The view as a CSS transform for the ground's group. In SVG, a CSS length's
  * px is a user unit, and the group's transform origin is the sheet's corner,
  * so this is the view exactly; CSS can ease it.
@@ -107,13 +76,6 @@ export const viewTransform = (view) =>
 
 /** @param {number} v */
 const round = (v) => String(Math.round(v * 1000) / 1000);
-
-/**
- * The type scale that keeps a name at its whole-map size inside a ground drawn
- * at the view's scale.
- * @param {TerrainView} view @returns {number}
- */
-export const typeScaleFor = (view) => 1 / view.scale;
 
 /** How the zoom is named on the map and on the card: "2×". @param {number} [factor] */
 export const zoomLabel = (factor = ZOOM) => `${factor}×`;

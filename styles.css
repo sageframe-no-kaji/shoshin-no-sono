@@ -1058,8 +1058,8 @@ a:hover {
   font: inherit;
 }
 
-/* ── The zoom (ho-08.58 Decision 3): the ground moves, eased; the furniture
-   stays. The names fade while it moves and are set afresh at its end. ── */
+/* ── The zoom (ho-08.58 Decision 3, ho-08.65 Decision 3): the ground moves and
+   grows, eased, its names with it; the furniture stays. ──────────────── */
 .map-frame {
   position: relative;
 }
@@ -1068,12 +1068,6 @@ a:hover {
   transform-origin: 0 0;
   transform-box: view-box;
   transition: transform 500ms cubic-bezier(0.3, 0.1, 0.2, 1);
-}
-
-#plate-names,
-#plate-elevations,
-#plate-floor {
-  transition: opacity 150ms ease;
 }
 
 .zoom-bar {
@@ -1096,10 +1090,7 @@ a:hover {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #plate-terrain,
-  #plate-names,
-  #plate-elevations,
-  #plate-floor {
+  #plate-terrain {
     transition: none;
   }
 }

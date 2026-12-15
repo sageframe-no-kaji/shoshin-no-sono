@@ -42,7 +42,7 @@ import { playOpening } from './opening-player.js';
 import { filtersHtml, anyChip, knownDoors, onMapCount, listedCount, packChips } from './filters.js';
 import { roadsSideHtml, indexSideHtml, indexHtml, shownIds } from './column.js';
 import { cardHtml, cardBarHtml, turnsBack, CARD_HEADING } from './card.js';
-import { WHOLE, ZOOM_MS, zoomView, zoomedReserves, viewTransform, typeScaleFor, zoomLabel } from './zoom.js';
+import { WHOLE, zoomView, viewTransform, zoomLabel } from './zoom.js';
 
 const data = await loadWorks('./works.json');
 const indexer = createIndexer(data);
@@ -472,51 +472,20 @@ const refreshCard = (work) => {
   }
 };
 
-// ── The zoom (ho-08.58 Decision 3) ─────────────────────────────────────────
+// ── The zoom (ho-08.58 Decision 3, ho-08.65 Decision 3) ───────────────────────
 
 /** The work the ground is drawn at, or null for the whole map. */
 let zoomedTo = /** @type {string | null} */ (null);
-/** The names' swap at the end of a move, while one is under way. */
-let settle = /** @type {ReturnType<typeof setTimeout> | null} */ (null);
 
 /**
- * Draw the ground under a view: move `#plate-terrain`, eased unless motion is
- * reduced, and set every letter in it afresh at the type scale that keeps it
- * at its whole-map size — the names, the elevation numerals and the
- * corpus-floor caption. The lettering fades while the ground moves.
- * `#plate-furniture` is never touched.
- * @param {import('./plate.js').Plate} at @param {import('./zoom.js').TerrainView} view
+ * Draw the ground under a view: one transform of `#plate-terrain`, everything
+ * in it growing together (ho-08.65 Decision 3). styles.css eases it, or moves
+ * it at once where motion is reduced. `#plate-furniture` is never touched.
+ * @param {import('./zoom.js').TerrainView} view
  */
-const drawGround = (at, view) => {
+const drawGround = (view) => {
   const terrain = map.querySelector('#plate-terrain');
-  if (!(terrain instanceof SVGGElement)) return;
-  const s = typeScaleFor(view);
-  /** The lettered groups, each with its markup at this scale. @type {[string, () => string][]} */
-  const lettered = [
-    ['#plate-names', () => at.names(s, s === 1 ? undefined : zoomedReserves(at.reserves(), view))],
-    ['#plate-elevations', () => at.elevations(s)],
-    ['#plate-floor', () => at.floor(s)],
-  ];
-  const groups = lettered.flatMap(([sel, markup]) => {
-    const g = map.querySelector(sel);
-    return g instanceof SVGGElement ? [{ g, markup }] : [];
-  });
-  const swap = () => {
-    settle = null;
-    for (const { g, markup } of groups) {
-      g.innerHTML = markup();
-      g.style.opacity = '';
-    }
-  };
-  if (settle) clearTimeout(settle);
-  if (reduceMotion()) {
-    terrain.style.transform = viewTransform(view);
-    swap();
-    return;
-  }
-  for (const { g } of groups) g.style.opacity = '0';
-  terrain.style.transform = viewTransform(view);
-  settle = setTimeout(swap, ZOOM_MS);
+  if (terrain instanceof SVGGElement) terrain.style.transform = viewTransform(view);
 };
 
 const renderZoom = () => {
@@ -524,7 +493,7 @@ const renderZoom = () => {
   const want = work?.id ?? null;
   if (plate && want !== zoomedTo) {
     const point = work ? plate.workPosition(work.id) : null;
-    drawGround(plate, point ? zoomView(point, { width: plate.width, height: plate.height }) : WHOLE);
+    drawGround(point ? zoomView(point, { width: plate.width, height: plate.height }) : WHOLE);
     zoomedTo = want;
   }
   zoomBar.hidden = !(plate && work);

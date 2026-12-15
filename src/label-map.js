@@ -34,8 +34,8 @@ export const LABEL_LINE_HEIGHT = 14;
  * @property {number} labelRed label color dial 0..1.5 (ho-A-6.0)
  * @property {number} labelGlow halo weight — stroke width, or filter dilation when `hachure`
  * @property {boolean} hachure hachure layer on → labels halo via the textured glow filter
- * @property {string} [glowId] the glow filter's id, default `lblglow`: the
- *   zoomed name layer (ho-08.58) brings its own filter, dilated to its type
+ * @property {string} [glowId] the glow filter's id, default `lblglow`: a
+ *   drawing that shares a page with the plate brings its own filter
  */
 
 /** @typedef {LabelOpts & { townLabelScale: number, townLabelGap: number }} TownLabelOpts */
