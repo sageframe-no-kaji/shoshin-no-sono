@@ -16,7 +16,7 @@
   --turn: 900ms; /* how long a sheet takes to turn over (ho-08.64 Decision 10) */
   --turn-ease: cubic-bezier(0.37, 0, 0.63, 1); /* how it moves: symmetrical, half round at half its time (ho-08.65 Decision 2) */
 
-  --page-fade: 900ms; /* how long what is leaving takes to fade, and then what is coming, between the garden and About the Garden (ho-08.65 Decision 5; Andrew, 15 December) */
+  --page-fade: 450ms; /* how long what is leaving takes to fade, and then what is coming: the change between the garden and About the Garden is twice this, 900 ms (ho-08.65 Decision 5; Andrew, 15 December) */
 
   --sheet-edge: 1px solid rgb(60 52 40 / var(--edge-strength));
   --sheet-shadow: 0 1px 2px rgb(60 52 40 / calc(var(--shadow-strength) * 0.9)),
@@ -430,15 +430,23 @@ a:hover {
   gap: 1.375rem;
 }
 
+/* Theme has more to hold than Type, and more of the width (ho-08.66): at this
+   share neither takes more than three rows at any width from 1100 px up. */
 .filter-group {
-  flex: 1;
+  flex: 11;
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 0.4375rem;
 }
 
+.filter-group[data-group='themes'] {
+  flex-grow: 13;
+}
+
+/* The two headings stand on one line, whether or not the count is in it. */
 .filter-head {
+  min-height: 1.1375rem;
   position: relative;
   display: flex;
   align-items: center;

@@ -6,6 +6,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
+import { packChips, wrapRows } from '../src/filters.js';
 
 const css = readFileSync('styles.css', 'utf8');
 /** A custom property's value. @param {string} name */
@@ -63,8 +64,8 @@ it('the way to About the Garden fades, and only where motion is welcome', () => 
     expect(html.indexOf('@view-transition')).toBeLessThan(html.indexOf('rel="stylesheet"'));
   }
   expect(css).not.toContain('@view-transition');
-  // Out, and only then in: what is coming waits as long as what is leaving takes (Andrew, 15 December).
-  expect(value('--page-fade')).toBe('900ms');
+  // Out, and only then in: each takes the named time, so the whole change takes twice it, 900 ms (Andrew, 15 December).
+  expect(value('--page-fade')).toBe('450ms');
   expect(css).toContain('animation: garden-fade-out var(--page-fade) ease both;');
   expect(css).toContain('animation: garden-fade-in var(--page-fade) ease var(--page-fade) both;');
   // The header is the same on both pages and stays; the sheets and the essay are named apart, so neither turns into the other.
@@ -79,4 +80,23 @@ it('nothing that turns the sheets reaches into every element of a map', () => {
   expect(main).not.toMatch(/(mapSheetEl|tableSheetEl)\.inert/);
   expect(readFileSync('index.html', 'utf8')).not.toMatch(/id="(map|table)-sheet"[^>]*\sinert/);
   expect(css).not.toMatch(/#(table-)?map\[[^\]]*\]\s+\*/);
+});
+
+/** The chips as the browser measured them on 15 December 2026, in vocabulary order, and the width the two groups share. */
+const MEASURED = [
+  { w: 1100, room: 565.75, gap: 5.25, types: [94.17, 63.22, 91.31, 118.09, 66.2, 82.19, 66.92, 41.09, 77.92], themes: [63.17, 83.44, 46.11, 89.77, 53.28, 177.16, 88.89, 75.19, 96.36, 68.7] },
+  { w: 1280, room: 670.00, gap: 6.00, types: [107.38, 71.98, 104.11, 134.73, 75.39, 93.67, 76.23, 46.69, 88.8], themes: [71.94, 95.11, 52.42, 102.33, 60.62, 202.25, 101.33, 85.67, 109.88, 78.25] },
+  { w: 1440, room: 754.25, gap: 6.75, types: [120.5, 80.7, 116.84, 151.27, 84.55, 105.11, 85.48, 52.27, 99.62], themes: [80.66, 106.72, 58.72, 114.84, 67.94, 227.22, 113.72, 96.09, 123.33, 87.77] },
+  { w: 1920, room: 1234.25, gap: 6.75, types: [120.5, 80.7, 116.84, 151.27, 84.55, 105.11, 85.48, 52.27, 99.62], themes: [80.66, 106.72, 58.72, 114.84, 67.94, 227.22, 113.72, 96.09, 123.33, 87.77] },
+];
+
+it('neither Type nor Theme takes more than three rows on a desktop (ho-08.66)', () => {
+  const types = Number(css.match(/^\.filter-group \{\s*flex: (\d+);/m)?.[1]);
+  const themes = Number(css.match(/^\.filter-group\[data-group='themes'\] \{\s*flex-grow: (\d+);/m)?.[1]);
+  for (const m of MEASURED) {
+    for (const [widths, share] of /** @type {[number[], number][]} */ ([[m.types, types], [m.themes, themes]])) {
+      const room = (m.room * share) / (types + themes);
+      expect(wrapRows(packChips(widths, room, m.gap), widths, room, m.gap).length, `at ${m.w} px`).toBeLessThanOrEqual(3);
+    }
+  }
 });
