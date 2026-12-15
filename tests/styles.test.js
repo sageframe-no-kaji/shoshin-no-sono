@@ -121,3 +121,9 @@ it('the count’s line lies over the Theme heading’s row, so what is in it can
   expect(line).toContain('position: absolute;');
   expect(line).toContain('z-index: 1;');
 });
+
+it('the masthead’s last line ends where the rule above it does (ho-08.66)', () => {
+  const line = css.match(/^\.masthead-english \{([^}]*)\}/m)?.[1] ?? '';
+  expect(line).toContain('text-align: right;');
+  expect(line).toContain('margin-right: -0.018em;');
+});

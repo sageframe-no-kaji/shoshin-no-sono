@@ -273,10 +273,13 @@ a:hover {
     linear-gradient(var(--masthead-rule), var(--masthead-rule)) left 3px / 100% 1px no-repeat;
 }
 
+/* Ends where the rule does, by the eye: the italic d stands a hair inside its
+   own box, and the margin gives that back (Andrew, 15 December, ho-08.66). */
 .masthead-english {
   font-size: 0.875rem;
   font-style: italic;
-  text-align: center;
+  text-align: right;
+  margin-right: -0.018em;
   line-height: 1.4;
 }
 
