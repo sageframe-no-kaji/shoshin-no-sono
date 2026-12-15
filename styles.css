@@ -519,9 +519,14 @@ a:hover {
   flex: 1 1 auto;
   transform-style: preserve-3d;
   transition: transform var(--turn) cubic-bezier(0.3, 0.1, 0.2, 1);
+  pointer-events: none;
 }
 
+/* The frame that turns never answers the pointer; its faces do (ho-08.65
+   Decision 1). Safari orders the two by depth, and past a full circle half of
+   the face falls behind the frame and went dead. A face turned away is inert. */
 .face {
+  pointer-events: auto;
   position: absolute;
   inset: 0;
   overflow: hidden;

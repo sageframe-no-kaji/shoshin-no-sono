@@ -1,6 +1,7 @@
 /**
  * The chips' colour against what they stand on (ho-08.64 Decision 6), and the
- * one value the turn takes (Decision 10), read from styles.css itself.
+ * one value the turn takes (Decision 10); the pointer's rules on a turning
+ * sheet (ho-08.65 Decision 1). All read from styles.css itself.
  */
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
@@ -34,4 +35,13 @@ it('a chip is the link colour, and reads at 4.5:1 or better at rest, hovered and
 it('every turn takes one named time', () => {
   expect(value('--turn')).toMatch(/^900ms/);
   expect(css.match(/var\(--turn\)/g)).toHaveLength(1);
+});
+
+it('the frame that turns ignores the pointer and its faces answer it', () => {
+  /** A rule's declarations, where the selector stands alone at the line's start. @param {string} selector */
+  const rule = (selector) => css.match(new RegExp(`^\\${selector} \\{([^}]*)\\}`, 'm'))?.[1] ?? '';
+  expect(rule('.turn-inner')).toContain('pointer-events: none;');
+  expect(rule('.face')).toContain('pointer-events: auto;');
+  // Nothing else sets them, so no later rule can turn a face dead again.
+  expect(css.match(/pointer-events:/g)).toHaveLength(2);
 });
