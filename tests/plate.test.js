@@ -45,7 +45,7 @@ import { elevationLabelsSvg } from '../src/label-map.js';
 
 // Each plate is a full field and settlement pass: seconds alone, longer
 // under the hook's coverage run with every other file in parallel.
-vi.setConfig({ testTimeout: 240000 });
+vi.setConfig({ testTimeout: 720_000 }); // ho-08.635: the file took 177 s on a quiet machine, under coverage; a limit at least four times that
 
 const indexer = createIndexer(JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 'utf8')));
 /** @type {{ hashes: Record<string, string> }} */
@@ -90,7 +90,7 @@ describe('composePlate — identity with the tester before the move', () => {
   it.each(cases)('seed $key draws the reference plate', ({ seed, key, state }) => {
     const plate = composePlate(indexer, state, seed);
     expect(sha(strip(plate.svg))).toBe(reference.hashes[key]);
-  }, 240_000);
+  });
 });
 
 describe('composePlate — groups, works, positions', () => {

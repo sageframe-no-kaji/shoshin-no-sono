@@ -1,7 +1,36 @@
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
+
+/**
+ * The slow set (ho-08.635): the test files that belong to the proof tier
+ * alone. Named here and nowhere else.
+ *
+ * A file earns its place here when it composes whole plates or fields across
+ * seeds, or when it takes more than about five seconds on a quiet machine.
+ * Each one sets its own time limit, at the top of the file, at least four
+ * times its measured quiet-machine time, so a loaded machine does not fail
+ * it. The measured times are in ho-process/hos/ho-08.635-two-tiers.md.
+ *
+ * A file not named here runs at every commit. Naming one takes it out of the
+ * commit tier only: `npm run test:proofs` always runs every file.
+ */
+const SLOW = [
+  'tests/*.seeds.test.js', // whole plates and fields, proved on eight seeds
+  'tests/plate.test.js', // the sixteen plate identities
+  'tests/opening.trace.test.js', // the three opening traces
+  'tests/opening-player.test.js', // whole openings, played on a virtual clock
+  'tests/cartographer.reference-site.test.js', // the reference site's whole fields: about ten seconds
+];
 
 export default defineConfig({
   test: {
+    // Two projects, one suite. `npm test` runs `fast` alone, without
+    // coverage, at every commit; `npm run test:proofs` runs both with
+    // coverage and the thresholds, before a ho closes and before any push.
+    // A bare `vitest run` runs both.
+    projects: [
+      { extends: true, test: { name: 'fast', exclude: [...configDefaults.exclude, ...SLOW] } },
+      { extends: true, test: { name: 'proofs', include: SLOW } },
+    ],
     coverage: {
       provider: 'v8',
       include: ['src/**', 'scripts/**'],
@@ -21,6 +50,7 @@ export default defineConfig({
         'src/playground-page.js', 'src/playground-worker.js',
         'src/explainer-page.js', 'src/recursive-landscape-page.js',
       ],
+      // The floor is the proof tier's: coverage is measured only there.
       thresholds: { lines: 90, branches: 90, functions: 90, statements: 90 },
     },
   },

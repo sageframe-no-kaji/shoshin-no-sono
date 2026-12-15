@@ -1,8 +1,10 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createIndexer } from '../src/indexer.js';
 import { computeField, REFERENCE_SITES_KEPT } from '../src/cartographer.js';
 import { LANDED_TUNERS, townOptsFor } from '../src/landed.js';
+
+vi.setConfig({ testTimeout: 60_000 }); // ho-08.635: the file took 10 s on a quiet machine, under coverage; a limit at least four times that
 
 /**
  * The reference lake site (joint review of ho-08.1 and ho-08.2, finding F8).
@@ -66,7 +68,7 @@ describe('the reference lake site under a filter', () => {
     }
     // … and the site is the unfiltered field's own, which is what the memo stands for.
     expect(first.water.site).toEqual(computeField(indexer, NEUTRAL, 12345, TESTER).water.site);
-  }, 30000);
+  });
 
   it('a dial the site depends on does rebuild it', () => {
     const { indexer, passes } = counted();
@@ -78,7 +80,7 @@ describe('the reference lake site under a filter', () => {
     expect(draw(12345, { reserves: [] })).toBe(2); // the furniture the peaks keep out of
     expect(draw(7, {})).toBe(2); // the seed
     expect(draw(12345, {})).toBe(1); // and the first is still remembered
-  }, 30000);
+  });
 
   it('keeps a bounded number of sites, dropping the least recently used', () => {
     const { indexer, passes } = counted();
@@ -90,5 +92,5 @@ describe('the reference lake site under a filter', () => {
     expect(draw(400)).toBe(2);
     expect(draw(rings[1])).toBe(1);
     expect(draw(rings[0])).toBe(2);
-  }, 30000);
+  });
 });

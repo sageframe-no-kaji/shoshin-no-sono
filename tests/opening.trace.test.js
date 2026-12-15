@@ -5,11 +5,13 @@
  * 4f9dc25, before the player left it for src/opening-player.js. The last
  * frame is the resting plate, unwrapped as in the identity proof.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { traceOpening } from './fixtures/trace-tester-opening.mjs';
+
+vi.setConfig({ testTimeout: 390_000 }); // ho-08.635: the file took 97 s on a quiet machine, under coverage; a limit at least four times that
 
 /** @type {{ traces: Record<string, { trace: string, events: number }> }} */
 const reference = JSON.parse(readFileSync(new URL('./fixtures/opening-reference.json', import.meta.url), 'utf8'));
@@ -21,5 +23,5 @@ describe('the tester opening against its trace from before the move', () => {
     expect(phases).toEqual(['rise', 'fill', 'writing', 'rest']);
     expect(events).toHaveLength(reference.traces[seed].events);
     expect(createHash('sha256').update(events.join('\n')).digest('hex')).toBe(reference.traces[seed].trace);
-  }, 300_000);
+  });
 });

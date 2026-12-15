@@ -25,11 +25,21 @@
 npm run validate     # works.json against the schema contract
 npm run lint         # eslint
 npm run typecheck    # tsc --noEmit, strict, checkJs (types are JSDoc — no .ts files)
-npm test             # vitest with coverage thresholds (90% floor)
+npm test             # vitest, the fast tests only, no coverage
+npm run test:proofs  # vitest, every test, with coverage thresholds (90% floor)
 npm run serve        # static server at :8788 — native ESM needs no more
 ```
 
-All four run at every commit via `.pre-commit-config.yaml`. The rhythm: lint, tests, typecheck, then commit. Types are JSDoc annotations checked by `tsc` — annotate new code; a `@type {any}` cast gets a comment explaining why.
+Verification has two tiers (ho-08.635), both declared in `.pre-commit-config.yaml`:
+
+- **The commit tier, at every commit:** `validate`, `lint`, `typecheck` and `npm test`. About a minute at most.
+- **The proof tier, before a ho closes and before any push:** `npm run test:proofs`, the fast and slow tests together with coverage, about a quarter of an hour on a quiet machine. The 90% floor is measured here and only here. The `pre-push` hook runs it.
+
+**A ho is not closed, and nothing is pushed, until `npm run test:proofs` is green on its closing revision.** Record that run's result in the ho's Reflect or Results.
+
+The slow tests are named in one place, `SLOW` in `vitest.config.mjs`, with what earns a file its place there. Before a proof run on a shared machine, wait until `pgrep -f 'node_modules/\.bin/vitest run'` prints nothing. A fresh clone installs both hooks once: `pre-commit install && pre-commit install --hook-type pre-push`.
+
+The rhythm: lint, tests, typecheck, then commit. Types are JSDoc annotations checked by `tsc` — annotate new code; a `@type {any}` cast gets a comment explaining why.
 
 ## Layout
 

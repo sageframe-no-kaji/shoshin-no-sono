@@ -18,7 +18,7 @@ import { modelled, modelInterference, modelEndeavors, ENDEAVORS, ENDEAVORS_ESSAY
 
 // Every case here builds whole maps with their water; under a busy machine a
 // case can pass the default 5 s without anything being wrong.
-vi.setConfig({ testTimeout: 30000 });
+vi.setConfig({ testTimeout: 1_100_000 }); // ho-08.635: the file took 274 s on a quiet machine, under coverage; a limit at least four times that
 
 const SEEDS = [12345, 7, 2026, 1, 42, 99, 314, 5150];
 const OPTS = townOptsFor(LANDED_TUNERS);
@@ -220,8 +220,7 @@ describe('a work joining or leaving the archipelago moves nothing on the main is
     expect(main(fields[1])).toEqual(main(fields[0]));
     expect(main(fields[2])).toEqual(main(fields[0]));
     expect(main(fields[0]).length).toBeGreaterThan(30);
-    // Three whole maps with their water: past the default 5 s when the full suite runs beside it.
-  }, 30000);
+  });
 
   it('seed 12345: nor does the essay, and the main land\'s ground away from the strip is the same sample for sample', () => {
     const bare = createIndexer(modelled(real, { members: 3, essay: false }));

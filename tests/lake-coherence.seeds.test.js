@@ -19,7 +19,7 @@ import { parseState } from '../src/gate.js';
  * eight standard seeds, the real catalog and the modelled one (Interference and
  * the four-member archipelago), at the tester's own settings, under every theme.
  */
-vi.setConfig({ testTimeout: 240000 });
+vi.setConfig({ testTimeout: 3_300_000 }); // ho-08.635: the file took 811 s on a quiet machine, under coverage; a limit at least four times that
 
 const SEEDS = [12345, 7, 2026, 1, 42, 99, 314, 5150];
 const THEMES = ['craft', 'agency', 'attention', 'sovereignty', 'continuity', 'infrastructure', 'knowledge', 'relationship'];
@@ -187,7 +187,7 @@ describe('Lake Coherence keeps its unfiltered shoreline under every filter (ho-0
         }
       }
     }
-  }, 300000);
+  });
 
   it('F1 witnesses: real seed 7 and the four-member model at seed 7, under Agency at a sink floor of 0', () => {
     const floor0 = { ...OPTS, relevanceFloor: 0 };
@@ -201,7 +201,7 @@ describe('Lake Coherence keeps its unfiltered shoreline under every filter (ho-0
       expect(computeTowns(indexer, only('agency'), f, floor0).find((t) => t.id === CAPITAL)?.seat, name).toEqual(seat);
       expect(f.lakeAnchor, name).not.toBeNull();
     }
-  }, 120000);
+  });
 
   it('the filters keep their meaning: the works they do not match still sink, and the rivers re-run', () => {
     const [, indexer] = CATALOGS[0];

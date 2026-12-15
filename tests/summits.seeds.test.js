@@ -21,9 +21,8 @@ import { BEFORE_SUMMITS, historicalIndexer, julyCatalog } from './fixtures/histo
  * under test; every place the rule gave way must be in the Cartographer's
  * `exceptions`, and is checked on its own terms.
  */
-// Each case builds a plate and its settlements several times over (the rule on, off, and unmoved);
-// under coverage and the parallel suite a case gets 120 s.
-vi.setConfig({ testTimeout: 120000 });
+// Each case builds a plate and its settlements several times over (the rule on, off, and unmoved).
+vi.setConfig({ testTimeout: 1_350_000 }); // ho-08.635: the file took 326 s on a quiet machine, under coverage; a limit at least four times that
 
 const SEEDS = [12345, 7, 2026, 1, 42, 99, 314, 5150];
 const OPTS = townOptsFor(LANDED_TUNERS);
@@ -554,7 +553,7 @@ describe('the review\'s witnesses (ho-08.45, independent review pass 2)', () => 
     expect(run.status, run.stderr).toBe(0);
     expect(run.stdout).toContain('unplaced, 0 building | nothing drawn');
     expect(run.stdout.split('\n').filter((l) => l.startsWith('model4 5150'))).toHaveLength(2);
-  }, 300000); // a child node process measuring a plate: slow when the whole suite runs under coverage
+  });
 });
 
 describe('the review\'s remaining defects (ho-08.45, independent review pass 3)', () => {

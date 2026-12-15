@@ -180,7 +180,7 @@ git clone https://github.com/sageframe-no-kaji/shoshin-no-sono.git
 cd shoshin-no-sono
 ```
 
-There is no build step — the served site is no-build vanilla ESM, and the `.js` files in `src/` are both the source and the deployed artifact. `npm install` brings in verification tooling only: `npm run validate` (the `works.json` contract), `npm run lint`, `npm run typecheck` (strict `tsc` over JSDoc types), and `npm test` (vitest, 90% coverage floor) all run at every commit via pre-commit; `npm run serve` serves the site at `:8788`. Each ho in the build sequence is committed independently against its bounded scope document under `ho-process/hos/`. See `kamae/` for the project's framing documents — seed, system design, README, and ho overview.
+There is no build step — the served site is no-build vanilla ESM, and the `.js` files in `src/` are both the source and the deployed artifact. `npm install` brings in verification tooling only: `npm run validate` (the `works.json` contract), `npm run lint`, `npm run typecheck` (strict `tsc` over JSDoc types), and `npm test` (the fast vitest specs) run at every commit via pre-commit, and `npm run test:proofs` (every spec, with the 90% coverage floor) runs before a ho closes and before any push; `npm run serve` serves the site at `:8788`. Each ho in the build sequence is committed independently against its bounded scope document under `ho-process/hos/`. See `kamae/` for the project's framing documents — seed, system design, README, and ho overview.
 
 ## Requirements
 

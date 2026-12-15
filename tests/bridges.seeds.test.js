@@ -21,7 +21,7 @@ import { LANDED_TUNERS, townOptsFor, furnitureReserves } from '../src/landed.js'
  * them, and the three gallery examples Andrew judged the slender mark on are
  * held to the very decks and piers he saw.
  */
-vi.setConfig({ testTimeout: 120000 });
+vi.setConfig({ testTimeout: 850_000 }); // ho-08.635: the file took 208 s on a quiet machine, under coverage; a limit at least four times that
 
 // The July catalog (tests/fixtures/catalog-2026-07.json): every witness here was found on its terrain
 // and is held there (ho-08.55).

@@ -26,9 +26,9 @@ import { julyCatalog } from './fixtures/historical-map.js';
  */
 
 // Every case here builds whole maps with their water.
-// 120 s since ho-08.45: each monastery case lays the towns out three times on two views, and the
+// Since ho-08.45 each monastery case lays the towns out three times on two views, and the
 // summit search samples finely where a settlement has no clear seat (under coverage, in parallel).
-vi.setConfig({ testTimeout: 120000 });
+vi.setConfig({ testTimeout: 2_850_000 }); // ho-08.635: the file took 703 s on a quiet machine, under coverage; a limit at least four times that
 
 const SEEDS = [12345, 7, 2026, 1, 42, 99, 314, 5150];
 const OPTS = townOptsFor(LANDED_TUNERS);
@@ -411,7 +411,7 @@ describe.each(CATALOGS)('the monastery, proven across seeds — $name', ({ index
       expect(computeSettlements(indexer, state, field, { ...OPTS, monasterySize: 0 })).toEqual({ towns, monasteries: [], exceptions });
       expect(computeTowns(indexer, state, field, OPTS)).toEqual(towns);
     }
-  }, 300000); // two plates and their towns, per seed and catalog
+  });
 });
 
 describe('the monastery\'s dials change the monastery and nothing else', () => {

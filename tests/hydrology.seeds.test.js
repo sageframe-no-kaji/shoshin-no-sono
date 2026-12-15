@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createIndexer } from '../src/indexer.js';
 import { historicalIndexer, BEFORE_SUMMITS, julyCatalog } from './fixtures/historical-map.js';
@@ -9,6 +9,8 @@ import { seaMask } from '../src/water-map.js';
 import { sampleField, TOWN_DEFAULTS } from '../src/settlements.js';
 import { LANDED_TUNERS, townOptsFor } from '../src/landed.js';
 import { modelled, modelInterference } from './fixtures/modelled-catalog.js';
+
+vi.setConfig({ testTimeout: 2_450_000 }); // ho-08.635: the file took 604 s on a quiet machine, under coverage; a limit at least four times that
 
 /**
  * The ho-08.1 seed proofs (Decision 4). Nothing about the water is tuned to
@@ -821,7 +823,7 @@ describe.each(CATALOGS)('the water, proven across seeds — $name', ({ indexer }
       expect(field.water.rivers.some((r) => r.kind === 'outlet'), `the lake does not drain on seed ${seed}`).toBe(true);
       // Bounded, cell by cell, against the same field with the water off.
       proveBounds(field, dryField(indexer, NEUTRAL, seed), seed);
-    }, 120000); // the first case of a seed builds its terrain; under the full suite with coverage that ran past 30 s
+    });
 
     // ho-08.45 moves towns off the summits on both views it is proven on; the town proofs
     // (dry ground, boroughs, the capital's shore and Medium's ring, river banks, the farthest
@@ -832,8 +834,8 @@ describe.each(CATALOGS)('the water, proven across seeds — $name', ({ indexer }
       proveTowns(computeTowns(indexer, CRAFT, field, opts), field, seed, computeTowns(indexer, CRAFT, field, { ...opts, townSpacing: 0 }));
       // Two full layouts. Measured alone, the slowest plate (the modelled catalog, seed 42 under Craft) takes
       // 7.4 s for the pair since the summit search weighs every seat it can still rank by its cuts (review
-      // pass 3); under coverage and the parallel suite that passed 30 s, so this proof gets 120 s.
-    }, 120000);
+      // pass 3), and past 30 s under coverage and the parallel suite.
+    });
 
     // "With every new dial at zero the heightfield is identical, sample for
     // sample, to today's" (Decision 4) — on every seed and both catalogs
@@ -860,7 +862,7 @@ describe.each(CATALOGS)('the water, proven across seeds — $name', ({ indexer }
       expect(today.water.rivers).toEqual([]);
       expect(zero.water.rivers).toHaveLength(6);
       expect(zero.water.bodies.every((b) => b.kind === 'tarn')).toBe(true);
-    }, 30000);
+    });
   });
 });
 
@@ -874,7 +876,7 @@ describe.each([CATALOGS[0], CATALOGS[2]])('the water at zero — the towns, $nam
     const off = dryField(indexer, NEUTRAL, seed);
     const seats = (/** @type {typeof today} */ f) => computeTowns(indexer, NEUTRAL, f, LANDED).map((t) => t.seat);
     expect(seats(off)).toEqual(seats(today));
-  }, 30000);
+  });
 });
 
 describe('the lake rim\'s allowance stops at the rim (review F5)', () => {
@@ -905,7 +907,7 @@ describe('the lake rim\'s allowance stops at the rim (review F5)', () => {
       expect(field.water.outletCut).toBe(0);
       expect(field.water.outletBlock).toBeGreaterThan(0);
     }
-  }, 30000);
+  });
 });
 
 describe('the water under a filter and during the emergence', () => {
@@ -917,7 +919,7 @@ describe('the water under a filter and during the emergence', () => {
     const { field } = prove(indexer, state, seed);
     expect(field.peaks.some((p) => p.amplitude < p.importance)).toBe(true); // something really sank
     expect(field.water.site).toEqual(open.water.site);
-  }, 30000);
+  });
 
   // A lake that survives a filter keeps its outlet (review F6). Seed 99 under
   // Craft is the report's case on the real catalog: the lake stood, 405
@@ -933,7 +935,7 @@ describe('the water under a filter and during the emergence', () => {
     const outlet = field.water.rivers.find((r) => r.kind === 'outlet');
     expect(outlet?.mouth).toBe('sea');
     proveBounds(field, dryField(indexer, state, 99), 99);
-  }, 30000);
+  });
 
   // Round 2 of the review, F6. Following one line of drainage, the outlet
   // gave up at the first climb over the budget; three filtered lakes on the
@@ -986,7 +988,7 @@ describe('the water under a filter and during the emergence', () => {
       }
       expect(deepest).toBeCloseTo(0.296443, 6);
     }
-  }, 30000);
+  });
 
   // The filtered lakes whose lowest rim has no way out inside the budget (all
   // on the modelled catalog): seed 7 under `shipped`, and seed 42 under
@@ -1034,7 +1036,7 @@ describe('the water under a filter and during the emergence', () => {
     }
     // Every river on the plate falls — cells and drawn line — and every cut is inside its allowance.
     proveWater(field, dry, seed);
-  }, 30000);
+  });
 
   // Review F1, round 2: the plate the reviewer found a seat in river ink on.
   // Under Agency, on the modelled catalog at seed 99, town spacing left
@@ -1059,7 +1061,7 @@ describe('the water under a filter and during the emergence', () => {
       off = Math.min(off, Math.hypot(seat.x - line[i - 1].x - dx * f, seat.y - line[i - 1].y - dy * f));
     }
     expect(off).toBeGreaterThanOrEqual(Math.max(LANDED_TUNERS.riverSpring, LANDED_TUNERS.riverMouth) / 2 + LANDED_TUNERS.riverClear);
-  }, 30000);
+  });
 
   // Review F9: the three plates the reviewer measured a move past the dial
   // on. Real seed 12345 under Agency, `the-fourth-boundary`, 113.34 px;
@@ -1076,7 +1078,7 @@ describe('the water under a filter and during the emergence', () => {
     // Found on the towns as they stood before ho-08.45 (BEFORE_SUMMITS): the witness is proven there,
     // where spacing moved the named town, and the same plate is proven again with the towns off the summits.
     for (const opts of [{ ...LANDED, ...PROOF_DIALS, ...BEFORE_SUMMITS }, { ...LANDED, ...PROOF_DIALS }]) provenWithin(idx, state, seed, id, opts, opts.summitClear === 0);
-  }, 30000);
+  });
 
   /**
    * @param {ReturnType<typeof createIndexer>} idx @param {import('../src/gate.js').FilterState} state @param {number} seed
@@ -1117,7 +1119,7 @@ describe('the water under a filter and during the emergence', () => {
     expect(rising.water.bodies).toEqual([]);
     const risen = computeField(idx, NEUTRAL, 7, { ...opts, emergenceScale: () => 1 });
     expect(risen.water.rivers.filter((r) => r.kind === 'river')).toHaveLength(6);
-  }, 30000);
+  });
 });
 
 /**
@@ -1163,7 +1165,7 @@ describe('the held lake under a filter (ho-08.7)', () => {
     it.each(SEEDS)('seed %i under craft and under agency (which sinks the anchor)', (seed) => {
       proveHeld(indexer, { themes: ['craft'], media: [], status: [] }, seed, false);
       proveHeld(indexer, { themes: ['agency'], media: [], status: [] }, seed, true);
-    }, 300000);
+    });
   });
 
   it.each(/** @type {[number, string, import('../src/gate.js').FilterState][]} */ ([
@@ -1178,11 +1180,11 @@ describe('the held lake under a filter (ho-08.7)', () => {
     [42, 'near-publication', { themes: [], media: [], status: ['near-publication'] }],
   ]))('the witnesses\' plate, modelled catalog, seed %i under %s', (seed, _name, state) => {
     proveHeld(PINNED, state, seed, seed === 1);
-  }, 60000);
+  });
 
   it('the witnesses\' plate, real catalog, seed 99 under Craft', () => {
     proveHeld(CATALOGS[0].indexer, { themes: ['craft'], media: [], status: [] }, 99, true);
-  }, 60000);
+  });
 
   // The held outlet's drainage ran down into ground continuity sinks below the
   // drawn sea level, out of the sea's reach, and left it by a notch cut to that
@@ -1213,7 +1215,7 @@ describe('the held lake under a filter (ho-08.7)', () => {
       }
     }
     expect(overSea).toEqual([]);
-  }, 60000);
+  });
 });
 
 describe('the river bed\'s last resort (BED_STRETCH — ho-08.3, review pass 2, N3)', () => {
@@ -1230,5 +1232,5 @@ describe('the river bed\'s last resort (BED_STRETCH — ho-08.3, review pass 2, 
     // fault on new ground, recorded in ho-08.4's Surfacings for ho-08.45, which re-seats the towns.
     const { field } = prove(PINNED_REAL, NEUTRAL, seed);
     expect(field.water.climbs).toEqual([]);
-  }, 120000);
+  });
 });

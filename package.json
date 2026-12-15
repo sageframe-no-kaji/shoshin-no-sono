@@ -4,7 +4,8 @@
   "type": "module",
   "description": "初心の園 — Shoshin no Sono. The Garden of Beginner's Mind: catalog and interference cartography of the Sageframe body of work. The served site is no-build vanilla ESM; everything in devDependencies is verification tooling only.",
   "scripts": {
-    "test": "vitest run --coverage",
+    "test": "vitest run --project fast",
+    "test:proofs": "vitest run --coverage",
     "test:watch": "vitest",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",

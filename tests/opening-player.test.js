@@ -30,7 +30,7 @@ import {
 
 // Each plate is a full field and settlement pass: seconds alone, longer
 // under the hook's coverage run with every other file in parallel.
-vi.setConfig({ testTimeout: 240000 });
+vi.setConfig({ testTimeout: 480_000 }); // ho-08.635: the file took 120 s on a quiet machine, under coverage; a limit at least four times that
 
 const indexer = createIndexer(JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 'utf8')));
 const STATE = { themes: [], media: [], status: [] };

@@ -1,5 +1,14 @@
 # The verification stack, declared. Local hooks run the npm scripts so the
 # stack is identical at the hook, the terminal, and (later) the GitHub Action.
+#
+# Two tiers (ho-08.635):
+#   every commit  the catalog validator, ESLint, the type check and the fast
+#                 tests (`npm test`); the build timeline when a ho changes.
+#   every push    the whole suite, fast and slow, with the coverage floor
+#                 (`npm run test:proofs`). Run it by hand before a ho closes.
+# Install both once per clone:
+#   pre-commit install && pre-commit install --hook-type pre-push
+default_stages: [pre-commit]
 repos:
   - repo: local
     hooks:
@@ -28,8 +37,15 @@ repos:
         types_or: [javascript]
         pass_filenames: false
       - id: test
-        name: vitest with coverage thresholds
+        name: vitest, the fast tests
         entry: npm test
         language: system
         types_or: [javascript]
+        pass_filenames: false
+      - id: test-proofs
+        name: vitest, every test, with coverage thresholds
+        entry: npm run test:proofs
+        language: system
+        stages: [pre-push]
+        always_run: true
         pass_filenames: false
