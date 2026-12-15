@@ -742,6 +742,7 @@ function playOnce() {
   // Let the column and the filters paint before the first frame is composed.
   requestAnimationFrame(() => {
     setTimeout(() => {
+      const seen = playedBefore(seed);
       playOpening(map, {
         indexer,
         state: { themes: [], media: [], status: [] },
@@ -749,11 +750,13 @@ function playOnce() {
         dials: LANDED_TUNERS,
         layers: LANDED_LAYERS,
         writing: true,
-        reducedMotion: reduceMotion() || playedBefore(seed),
+        reducedMotion: reduceMotion() || seen,
         clock,
         onRest: (rest) => {
           map.setAttribute('viewBox', `0 0 ${rest.width} ${rest.height}`);
           plate = rest;
+          // A garden already seen did not draw itself: its map fades in now it stands.
+          if (seen) map.setAttribute('data-arriving', '');
           // A card or a zoom asked for during the opening, or by the URL on
           // arrival, takes effect now the ground is there to move.
           render();

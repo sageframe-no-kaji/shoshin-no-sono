@@ -1,7 +1,8 @@
 /**
  * The chips' colour against what they stand on (ho-08.64 Decision 6), and the
  * one value the turn takes (Decision 10); the pointer's rules on a turning
- * sheet (ho-08.65 Decision 1). All read from styles.css itself.
+ * sheet (ho-08.65 Decision 1); the fade to About the Garden and back (Decision
+ * 5). All read from styles.css itself.
  */
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
@@ -52,4 +53,18 @@ it('the frame that turns ignores the pointer and its faces answer it', () => {
   expect(rule('.face')).toContain('pointer-events: auto;');
   // Nothing else sets them, so no later rule can turn a face dead again.
   expect(css.match(/pointer-events:/g)).toHaveLength(2);
+});
+
+it('the way to About the Garden fades, and only where motion is welcome', () => {
+  // Asked for in each page's own head: Chrome drops the transition if it has to wait for a stylesheet to learn of it.
+  for (const page of ['index.html', 'about.html']) {
+    const html = readFileSync(page, 'utf8');
+    expect(html).toContain('<style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>');
+    expect(html.indexOf('@view-transition')).toBeLessThan(html.indexOf('rel="stylesheet"'));
+  }
+  expect(css).not.toContain('@view-transition');
+  // The header is the same on both pages and stays; the sheets and the essay are named apart, so neither turns into the other.
+  for (const [selector, name] of [['masthead-row', 'garden-header'], ['sheets', 'garden-sheets'], ['explainer', 'garden-essay']]) {
+    expect(css).toMatch(new RegExp(`^\\.${selector} \\{\\s*view-transition-name: ${name};`, 'm'));
+  }
 });
