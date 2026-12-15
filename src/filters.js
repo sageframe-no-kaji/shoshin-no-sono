@@ -162,10 +162,10 @@ export const onMapCount = (indexer) => indexer.works().filter(sampled).length;
  * @param {string[]} values
  * @param {string[]} active
  * @param {Record<string, string>} labels
- * @param {string} [after] markup set at the end of the label row
+ * @param {boolean} open whether a phone shows it (see `filtersHtml`)
  * @returns {string}
  */
-function groupHtml(category, title, values, active, labels, after = '') {
+function groupHtml(category, title, values, active, labels, open) {
   const tip = `tip-${category}`;
   const chips = values
     .map((v) => {
@@ -173,31 +173,48 @@ function groupHtml(category, title, values, active, labels, after = '') {
       return `<button type="button" class="chip" aria-pressed="${on}" data-category="${category}" data-value="${escapeHtml(v)}">${escapeHtml(labels[v] ?? v)}</button>`;
     })
     .join('');
-  return `<div class="filter-group" data-group="${category}">
+  return `<div class="filter-group" id="filter-${category}" data-group="${category}"${open ? ' data-open' : ''}>
   <div class="filter-head">
     <span class="smallcaps">${title}</span>
     <button type="button" class="info" aria-label="What ${title.toLowerCase()} means" aria-describedby="${tip}">i</button>
-    <span class="tip" role="tooltip" id="${tip}">${escapeHtml(TIPS[category])}</span>${after}
+    <span class="tip" role="tooltip" id="${tip}">${escapeHtml(TIPS[category])}</span>
   </div>
   <div class="chips" role="group" aria-label="Filter by ${title.toLowerCase()}">${chips}</div>
 </div>`;
 }
 
+/** @typedef {'types' | 'themes'} FilterGroup */
+
 /**
- * The filters, whole: the Type group, then the Theme group with the count
- * line at the end of its label row, as on the board.
+ * The button a phone opens a group with (ho-08.66): its name, and how many of
+ * its chips are on.
+ * @param {FilterGroup} category @param {string} title @param {number} on @param {boolean} open
+ * @returns {string}
+ */
+const foldHtml = (category, title, on, open) =>
+  `<button type="button" class="chip fold" data-fold="${category}" aria-expanded="${open}" aria-controls="filter-${category}">${title}` +
+  `${on > 0 ? `<span aria-hidden="true"> · ${on}</span><span class="visually-hidden">, ${on} on</span>` : ''}</button>`;
+
+/**
+ * The filters, whole: one line, then the Type group and the Theme group. The
+ * line carries the count. On a desktop it lies on the Theme group's label
+ * row, at the end, as on the board; on a phone it stands by itself under the
+ * map, with a button for each group, and of the groups only the open one
+ * shows (Andrew, 15 December 2026, ho-08.66).
  * @param {Indexer} indexer
  * @param {FilterState} state
  * @param {{ shown: number, listed: number, onMap: number, narrowed: boolean }} counts
+ * @param {FilterGroup | null} [open] the group a phone has open
  * @returns {string}
  */
-export function filtersHtml(indexer, state, counts) {
+export function filtersHtml(indexer, state, counts, open = null) {
   const vocab = chipVocabulary(indexer);
   const labels = indexer.portfolio ?? { types: {}, themes: {} };
   const count = `<span class="count" aria-live="polite">${countHtml(counts)}</span>`;
   return (
-    groupHtml('types', 'Type', vocab.types, state.types ?? [], labels.types) +
-    groupHtml('themes', 'Theme', vocab.themes, state.themes, labels.themes, count)
+    `<div class="filter-line">${foldHtml('types', 'Type', state.types?.length ?? 0, open === 'types')}${foldHtml('themes', 'Theme', state.themes.length, open === 'themes')}${count}</div>` +
+    groupHtml('types', 'Type', vocab.types, state.types ?? [], labels.types, open === 'types') +
+    groupHtml('themes', 'Theme', vocab.themes, state.themes, labels.themes, open === 'themes')
   );
 }
 

@@ -144,10 +144,36 @@ describe('filtersHtml', () => {
     expect(html).toContain('2 of 75');
   });
 
-  it('carries the count at the end of the Theme label row, announced politely', () => {
+  it('carries the count once, on a line of its own before the groups, announced politely', () => {
     const html = filtersHtml(idx, EMPTY, counts);
-    const themes = html.slice(html.indexOf('data-group="themes"'));
-    expect(themes).toMatch(/<span class="count" aria-live="polite">75 works, 67 on the map<\/span>\s*<\/div>/);
+    expect(html.match(/class="count"/g)).toHaveLength(1);
+    const line = html.slice(0, html.indexOf('data-group="types"'));
+    expect(line).toMatch(/^<div class="filter-line">/);
+    expect(line).toMatch(/<span class="count" aria-live="polite">75 works, 67 on the map<\/span><\/div>/);
+  });
+
+  it('a phone opens each group with a button of its own, and both start closed (ho-08.66)', () => {
+    const html = filtersHtml(idx, EMPTY, counts);
+    for (const [group, title] of [['types', 'Type'], ['themes', 'Theme']]) {
+      expect(html).toContain(`data-fold="${group}" aria-expanded="false" aria-controls="filter-${group}">${title}</button>`);
+      expect(html).toContain(`<div class="filter-group" id="filter-${group}" data-group="${group}">`);
+    }
+  });
+
+  it('closed, a group says how many are on, and the way to show all is on the same line', () => {
+    const html = filtersHtml(idx, { ...EMPTY, types: ['site', 'method'], themes: [] }, { ...counts, narrowed: true, shown: 9 });
+    const line = html.slice(0, html.indexOf('data-group="types"'));
+    expect(line).toContain('>Type<span aria-hidden="true"> · 2</span><span class="visually-hidden">, 2 on</span></button>');
+    expect(line).toContain('>Theme</button>');
+    expect(line).toContain('data-action="show-all"');
+  });
+
+  it('one group at a time is open', () => {
+    const html = filtersHtml(idx, EMPTY, counts, 'themes');
+    expect(html).toContain('data-fold="types" aria-expanded="false"');
+    expect(html).toContain('data-fold="themes" aria-expanded="true"');
+    expect(html.match(/ data-open>/g)).toHaveLength(1);
+    expect(html).toContain('data-group="themes" data-open>');
   });
 
   it('an unclassified catalog renders its chips with their own words', () => {

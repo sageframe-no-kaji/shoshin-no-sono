@@ -91,6 +91,9 @@ const currentFilters = () => knownDoors(indexer, gate.currentState());
 /** What the filters last showed: the chips and the search. */
 let filtersKey = '';
 
+/** The group of chips a phone has open, or null: they start closed. @type {import('./filters.js').FilterGroup | null} */
+let openGroup = null;
+
 /** Whether the type has arrived, so the chips' widths are their own. */
 let typeSet = false;
 
@@ -107,7 +110,8 @@ let typeSet = false;
 const packFilters = () => {
   if (!typeSet) return;
   for (const group of filtersEl.querySelectorAll('.chips')) {
-    if (!(group instanceof HTMLElement)) continue;
+    // A group a phone has folded has no widths to pack; it is packed as it opens.
+    if (!(group instanceof HTMLElement) || group.offsetParent === null) continue;
     const chips = [...group.children].filter((el) => el instanceof HTMLElement && el.classList.contains('chip'));
     const set = /** @type {HTMLElement[]} */ (chips);
     set.forEach((chip, i) => {
@@ -145,7 +149,7 @@ const renderFilters = () => {
   const focused = document.activeElement;
   const keep = focused instanceof HTMLButtonElement && filtersEl.contains(focused) ? focused : null;
   // The count's whole is the listing under this state, so its part cannot exceed it (review F06).
-  filtersEl.innerHTML = filtersHtml(indexer, state, { shown, listed: listedCount(indexer, state), onMap, narrowed });
+  filtersEl.innerHTML = filtersHtml(indexer, state, { shown, listed: listedCount(indexer, state), onMap, narrowed }, openGroup);
   packFilters();
   if (keep) {
     const { category, value } = keep.dataset;
@@ -154,9 +158,11 @@ const renderFilters = () => {
       ? `[data-category="${CSS.escape(category)}"][data-value="${CSS.escape(value)}"]`
       : note
         ? `[aria-describedby="${CSS.escape(note)}"]`
-        : keep.dataset.action
-          ? `[data-action="${CSS.escape(keep.dataset.action)}"]`
-          : null;
+        : keep.dataset.fold
+          ? `[data-fold="${CSS.escape(keep.dataset.fold)}"]`
+          : keep.dataset.action
+            ? `[data-action="${CSS.escape(keep.dataset.action)}"]`
+            : null;
     const next = selector ? filtersEl.querySelector(selector) : null;
     if (next instanceof HTMLButtonElement) next.focus();
   }
@@ -677,9 +683,29 @@ homeLink.addEventListener('click', (ev) => {
   homeLink.focus({ preventScroll: true });
 });
 
+/**
+ * Open a group of chips on a phone and close the other, or close the one that
+ * is open. Nothing is set afresh, so the button keeps its focus.
+ * @param {import('./filters.js').FilterGroup} group
+ */
+const fold = (group) => {
+  openGroup = openGroup === group ? null : group;
+  for (const button of filtersEl.querySelectorAll('[data-fold]')) {
+    if (button instanceof HTMLElement) button.setAttribute('aria-expanded', String(button.dataset.fold === openGroup));
+  }
+  for (const el of filtersEl.querySelectorAll('.filter-group')) {
+    if (el instanceof HTMLElement) el.toggleAttribute('data-open', el.dataset.group === openGroup);
+  }
+  packFilters();
+};
+
 filtersEl.addEventListener('click', (ev) => {
   const target = ev.target instanceof Element ? ev.target.closest('button') : null;
   if (!(target instanceof HTMLButtonElement)) return;
+  if (target.dataset.fold === 'types' || target.dataset.fold === 'themes') {
+    fold(target.dataset.fold);
+    return;
+  }
   if (target.dataset.action === 'show-all') {
     gate.setState({ types: [], themes: [], buckets: [], media: [], status: [], doors: [] }, { q: '' });
     // "Show all" goes from the count; focus goes to the search where it shows.
