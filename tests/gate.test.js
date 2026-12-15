@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { parseState, serializeState, parseSeed, parseRender, parseLayers, parseView, serializeView, hasLayerKeys, createGate } from '../src/gate.js';
+import { parseState, serializeState, parseSeed, parseRender, parseLayers, parseView, serializeView, hasLayerKeys, createGate, createPlaygroundGate } from '../src/gate.js';
 
 describe('the URL grammar (parse/serialize)', () => {
   it('parses a full door', () => {
@@ -467,4 +467,40 @@ describe('each history entry carries its own visit (review F04, pass 2)', () => 
     win.history.state = { shoshinVisit: 7 };
     expect(gate.currentVisit()).toBeNull();
   });
+});
+
+it('round-trips playground stops, storing only the seed and moved dials', () => {
+  const win = stubWindow('?seed=-1&rough=Infinity&extra=x');
+  const gate = createPlaygroundGate(win);
+  const landed = gate.currentPlayground();
+  expect(landed.seed).toBe(11);
+  const moved = { ...landed, seed: 987, rough: 0.4, water: 0 };
+  gate.setPlayground(moved);
+  expect(win.location.search).toBe('?seed=987&rough=0.4&water=0');
+  expect(gate.currentPlayground()).toEqual(moved);
+  gate.setPlayground(landed);
+  expect(win.location.search).toBe('?seed=11');
+});
+
+it('keeps the playground door off the front page Gate (ho-08.63)', () => {
+  const front = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (createGate(stubWindow('?side=index&q=ho'))));
+  expect(front.setPlayground).toBeUndefined();
+  expect(front.currentPlayground).toBeUndefined();
+});
+
+it('tells the playground of a dial change and of back, replacing in place where it can', () => {
+  /** @type {any} */
+  const win = stubWindow('?seed=5');
+  win.history.replaceState = vi.fn((/** @type {unknown} */ _d, _u, /** @type {string} */ url) => {
+    win.location.search = url.slice(url.indexOf('?'));
+  });
+  const gate = createPlaygroundGate(win);
+  const heard = vi.fn();
+  gate.onChange(heard);
+  gate.setPlayground({ ...gate.currentPlayground(), seed: 6 });
+  expect(win.history.replaceState).toHaveBeenCalledTimes(1);
+  expect(win.history.pushState).not.toHaveBeenCalled();
+  expect(win.location.search).toBe('?seed=6');
+  win.firePopstate();
+  expect(heard).toHaveBeenCalledTimes(2);
 });

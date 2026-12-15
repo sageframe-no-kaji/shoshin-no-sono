@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>The playground — Shoshin no Sono</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@500&family=Spectral:ital,wght@0,400;0,500;1,400&display=swap"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./playground.css" />
+  </head>
+  <body>
+    <header class="masthead-row">
+      <div class="maker">
+        <img class="seal" src="./sf-chop.png" alt="The Sageframe seal" width="64" height="64" />
+        <div class="maker-names">
+          <p class="labs">Sageframe Labs</p>
+          <p class="author">Andrew Todd Marcus</p>
+        </div>
+      </div>
+      <p class="tagline">The garden has gates on every side.</p>
+      <h1 class="masthead">
+        <span class="masthead-ja" lang="ja" aria-hidden="true"><span>初</span><span>心</span><span>の</span><span>園</span></span>
+        <span class="masthead-romaji" aria-hidden="true"><span>S</span><span>H</span><span>O</span><span>S</span><span>H</span><span>I</span><span>N</span><span>&#160;</span><span>N</span><span>O</span><span>&#160;</span><span>S</span><span>O</span><span>N</span><span>O</span></span>
+        <span class="visually-hidden"><span lang="ja">初心の園</span>, Shoshin no Sono:</span>
+        <span class="masthead-rule" aria-hidden="true"></span>
+        <span class="masthead-english">The Garden of Beginner’s Mind</span>
+      </h1>
+    </header>
+    <main class="sheets playground">
+      <section class="sheet map-sheet" aria-label="The map">
+        <div class="map-well"><div class="map-frame">
+          <svg id="map" viewBox="0 0 500 310" role="img" aria-label="The garden at your settings"></svg>
+        </div></div>
+        <p id="draw-status" role="status">Drawing the garden…</p>
+      </section>
+      <section class="sheet dial-sheet" aria-labelledby="playground-title">
+        <div class="dial-heading">
+          <h2 id="playground-title">The playground</h2>
+          <button type="button" class="link" id="reset">Reset</button>
+        </div>
+        <p>Turn a dial to redraw the garden. Copy the address to share your map.</p>
+        <p class="dial-note">This island is drawn from a small selection of works from the catalog. The sliders change the drawing. Each work’s importance and relationships come from the catalog.</p>
+        <div id="dials"></div>
+      </section>
+    </main>
+    <script type="module" src="./src/playground-page.js"></script>
+  </body>
+</html>

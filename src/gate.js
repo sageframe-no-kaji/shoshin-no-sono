@@ -27,6 +27,8 @@
  * holds is the page's to judge, not the URL's.
  */
 
+import { DIALS, dialValues } from './playground.js';
+
 /** @typedef {{ themes: string[], media: string[], status: string[], types?: string[], buckets?: string[] }} FilterState */
 
 /** State key ↔ URL param. @type {ReadonlyArray<readonly [keyof FilterState, string]>} */
@@ -399,4 +401,47 @@ export function createGate(win, portfolio = false) {
     shareableURL,
     onChange,
   });
+}
+
+/**
+ * The playground's own door (ho-08.62), for playground.html only. Its query
+ * grammar is the dials' and nothing else: setting it replaces the whole query
+ * string, so it is kept out of the front page's Gate, where it would erase the
+ * filters, the column's side and the card (ho-08.63). The seed stays explicit
+ * even on a reset so a copied door always identifies the ground.
+ * @param {GateWindow} win
+ */
+export function createPlaygroundGate(win) {
+  /** @type {Array<() => void>} */
+  const listeners = [];
+  const notify = () => {
+    for (const cb of listeners) cb();
+  };
+
+  function currentPlayground() {
+    const params = new URLSearchParams(win.location.search);
+    return dialValues(Object.fromEntries(DIALS.map(d => [d.key, params.get(d.key)])));
+  }
+
+  /** @param {import('./playground.js').Values} values */
+  function setPlayground(values) {
+    const clean = dialValues(values);
+    const params = new URLSearchParams();
+    for (const d of DIALS) {
+      if (d.key === 'seed' || clean[d.key] !== d.landed) params.set(d.key, String(clean[d.key]));
+    }
+    const url = `${win.location.pathname}?${params}`;
+    if (win.history.replaceState) win.history.replaceState(win.history.state ?? null, '', url);
+    else win.history.pushState(null, '', url);
+    notify();
+  }
+
+  /** @param {() => void} cb */
+  function onChange(cb) {
+    listeners.push(cb);
+  }
+
+  win.addEventListener('popstate', notify);
+
+  return Object.freeze({ currentPlayground, setPlayground, onChange });
 }

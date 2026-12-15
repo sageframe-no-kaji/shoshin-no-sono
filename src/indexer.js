@@ -236,13 +236,41 @@ export async function loadWorks(url = './works.json') {
   return res.json();
 }
 
+/** Project the catalog onto selected works while keeping their recorded weights.
+ * @param {CatalogData} data
+ * @param {ReadonlySet<string>} ids
+ * @returns {CatalogData}
+ */
+function selectWorks(data, ids) {
+  const works = data.works.filter(w => ids.has(w.id));
+  const kept = new Set(works.map(w => w.id));
+  const usedFamilies = new Set(works.map(w => w.family));
+  const families = data.families ?? [];
+  for (const family of families) {
+    if (usedFamilies.has(family.id)) usedFamilies.add(family.parent);
+  }
+  return {
+    ...data,
+    works: works.map(w => ({
+      ...w,
+      peak_of: w.peak_of && kept.has(w.peak_of) ? w.peak_of : null,
+      relationships: w.relationships.filter(edge => kept.has(edge.target)).map(edge =>
+        edge.articulated_in && !kept.has(edge.articulated_in) ? { ...edge, articulated_in: null } : edge),
+    })),
+    families: families.filter(family => usedFamilies.has(family.id)).map(family =>
+      family.peak_id && !kept.has(family.peak_id) ? { ...family, peak_id: null } : family),
+  };
+}
+
 /**
  * Build the index over parsed catalog data and return the read-only query API.
  * Construction is eager — every derived structure is computed here, which is
  * also what lets referential corruption surface immediately as a throw.
  * @param {CatalogData} data
+ * @param {ReadonlySet<string>} [selection]
  */
-export function createIndexer(data) {
+export function createIndexer(data, selection) {
+  if (selection) data = selectWorks(data, selection);
   const allWorks = data.works;
   /** @type {Map<string, Work>} */
   const byId = new Map(allWorks.map((w) => [w.id, w]));
