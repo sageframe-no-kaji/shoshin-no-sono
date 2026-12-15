@@ -294,5 +294,13 @@
     "created": "2026-12-15",
     "status": "draft",
     "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/labs/ho-process/hos/ho-08.65-the-page-in-safari.md"
+  },
+  {
+    "ho": "08.66",
+    "title": "Open the gates",
+    "description": "The catalog is imported afresh, the page works on a phone with a notice that it is made for a desktop, the README says what the site is, and one command gathers exactly the files that are published.",
+    "created": "2026-12-15",
+    "status": "draft",
+    "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/labs/ho-process/hos/ho-08.66-open-the-gates.md"
   }
 ]
