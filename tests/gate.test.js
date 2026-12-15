@@ -432,11 +432,11 @@ it('round-trips playground stops, storing only the seed and moved dials', () => 
   const win = stubWindow('?seed=-1&rough=Infinity&extra=x');
   const gate = createGate(win);
   const landed = gate.currentPlayground();
-  expect(landed.seed).toBe(42);
+  expect(landed.seed).toBe(11);
   const moved = { ...landed, seed: 987, rough: 0.4, water: 0 };
   gate.setPlayground(moved);
   expect(win.location.search).toBe('?seed=987&rough=0.4&water=0');
   expect(gate.currentPlayground()).toEqual(moved);
   gate.setPlayground(landed);
-  expect(win.location.search).toBe('?seed=42');
+  expect(win.location.search).toBe('?seed=11');
 });

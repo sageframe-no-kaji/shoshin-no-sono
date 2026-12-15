@@ -6,7 +6,8 @@ import { peakWorks, townWorks } from '../src/cartographer.js';
 import { LANDED_TUNERS } from '../src/landed.js';
 import { LANDED_LAYERS } from '../src/plate.js';
 
-const PLAYGROUND_DEFAULTS = { ...LANDED_TUNERS, cartoucheScale: 0, keyScale: 0 };
+const PLAYGROUND_DEFAULTS = { ...LANDED_TUNERS, width: 500, height: 310, cartoucheScale: 0, keyScale: 0, roseScale: 0,
+  lakeRingMin: 28, lakeRingMax: 105, basinRadius: 19 };
 
 it('opens with the landed controls and omits the cartouche and key', () => {
   expect(plateOptions({})).toEqual({ dials: PLAYGROUND_DEFAULTS, layers: LANDED_LAYERS, writing: true });
@@ -45,13 +46,13 @@ it('keeps the contour and river stroke proportions as their widths change', () =
   });
 });
 
-it('draws about half the catalog while preserving weights and relationships between retained works', () => {
+it('draws a small selection while preserving weights and relationships between retained works', () => {
   const data = JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 'utf8'));
   const full = createIndexer(data);
   const sample = createPlaygroundIndexer(data);
   const count = peakWorks(sample).length + townWorks(sample).length;
-  expect(count).toBe(34);
-  expect(count / (peakWorks(full).length + townWorks(full).length)).toBeCloseTo(0.5, 1);
+  expect(count).toBe(14);
+  expect(count / (peakWorks(full).length + townWorks(full).length)).toBeLessThan(0.25);
   for (const id of ['sageframe', 'ho-system', 'keisaku']) {
     expect(sample.getWork(id)?.importance).toBe(full.getWork(id)?.importance);
     expect(sample.getWork(id)).toBeDefined();

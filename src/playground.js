@@ -3,15 +3,10 @@ import { LANDED_TUNERS } from './landed.js';
 
 // Anchor works and enough writing to show a river, a road and a trail.
 const PLAYGROUND_WORKS = new Set([
-  'sageframe', 'ho-system', 'keisaku', 'dandori', 'kanyo', 'hozo', 'sage-zfs',
-  'satori', 'glassroom', 'm4bookmaker', 'pink-teaming', 'destructive-interference',
-  'star-actually', 'ho-actually', 'shodo', 'sutra',
-  'palana', 'hitoiki', 'atmarcus-net', 'alone-together', 'blueprint-for-creativity',
-  'constructive-interference', 'falcon-cameras', 'three-hours', 'the-same-lever',
-  'the-empty-container', 'the-fourth-boundary', 'judgment-at-scale',
-  'i-just-want-to-own-my-audiobooks', 'thinking-outside-the-skull', 'prompting-not-programming',
-  'your-machines-are-not-strangers', 'everybody-is-shipping-work-nobody-asked-for',
-  'pink-teaming-how-the-page-reads',
+  'sageframe', 'ho-system', 'keisaku', 'kanyo', 'glassroom', 'satori',
+  'hozo', 'destructive-interference', 'constructive-interference',
+  'falcon-cameras', 'the-same-lever', 'the-empty-container',
+  'judgment-at-scale', 'your-machines-are-not-strangers',
 ]);
 
 /** @param {import('./indexer.js').CatalogData} data */
@@ -28,7 +23,7 @@ function dial(group, key, tuner, label, min, max, step, sentence, landed = LANDE
 }
 
 export const DIALS = [
-  dial('The ground', 'seed', 'seed', 'Seed', 0, 2147483647, 1, 'Each number gives the works a different arrangement, and the same number brings that garden back.', 42),
+  dial('The ground', 'seed', 'seed', 'Seed', 0, 2147483647, 1, 'Each number gives the works a different arrangement, and the same number brings that garden back.', 11),
   dial('The ground', 'rise', 'summitExp', 'Summit shape', 1, 1.4, 0.05, 'Change how the ground falls away from a summit to give the mountains different profiles.'),
   dial('The ground', 'blend', 'blendExp', 'Neighbouring peaks', 2, 5, 0.25, 'Lower values let neighbouring mountains rise together along a common ridge.'),
   dial('The ground', 'rough', 'noiseWeight', 'Rough ground', 0.1, 0.4, 0.05, 'Add small variations to the hillside so its contours bend around bumps and hollows.'),
@@ -70,7 +65,8 @@ export function dialValues(raw = {}) {
 export function plateOptions(values) {
   const clean = dialValues(values);
   /** @type {Record<string, number>} */
-  const dials = { ...LANDED_TUNERS, cartoucheScale: 0, keyScale: 0 };
+  const dials = { ...LANDED_TUNERS, width: 500, height: 310, cartoucheScale: 0, keyScale: 0, roseScale: 0,
+    lakeRingMin: 28, lakeRingMax: 105, basinRadius: 19 };
   for (const d of DIALS) {
     if (Object.hasOwn(dials, d.tuner)) dials[d.tuner] = clean[d.key];
   }
