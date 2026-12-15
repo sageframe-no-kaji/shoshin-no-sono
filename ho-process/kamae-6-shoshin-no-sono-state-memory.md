@@ -14,9 +14,18 @@ This file is the build's living cross-session memory: hot, mutable, and non-cano
 
 **STATE-SUMMARY**
 - **COMPLETED** — 2026-12-15. The site is live at https://sageframe.net (`cfee2ae`, 15:00). Andrew accepted ho-08.59, 08.61, 08.62, 08.63, 08.635, 08.64, 08.65 and 08.66 without an antagonist review. Ho-08.65: every control answers in Safari, where half the column went dead after a full turn; the zoom magnifies the names; a pin on the selected work; one map for a visit. Ho-08.66: the catalog imported afresh, 78 works, with no link a visitor cannot open; the phone and its notice; Full view; the turn to the essay; the published list and the deploy.
-- **NEXT** — The chips acting on the map, together with a map that can be clicked: both need each mark to know its work. Its own ho and branch, after a design talk with Andrew. Then the cards and navigation.
-- **ACTION ITEMS / BLOCKS** — none blocking. Carried: in Safari some turns are first seen late (a paired film is ready); 11 to 18 works a map have no room for a name, and range names can be covered; the LinkedIn address of "I Knew the Exact Day I'd Get Dumber" is wanted from Andrew; the map drawn to its sheet's shape; ho-08.5's legend and colophon; F11; issues 1 to 3. Keisaku's commits `8bb9bba` and `fd8b8e3` are not pushed. Worktrees `../shoshin-no-sono-ho-08.61` and `-ho-08.62` are merged and removable on Andrew's word; `../shoshin-no-sono-recursive-preview` is his prototype.
+- **NEXT** — ho-08.67, "New map" beside "Full view" and the compass turning while the map draws. Andrew asked for it after launch and put it off to another day; its entry in the K4 says what is ruled and what is only proposed. Confirm the placing with him, author the ho, build on a branch from `main`. Then ho-09, the chips acting on the map with a clickable map, which opens with a design talk.
+- **ACTION ITEMS / BLOCKS** — none. Wanted from Andrew: the LinkedIn address of "I Knew the Exact Day I'd Get Dumber"; whether to cut the `v1.0` tag; a look on a real phone. The rest of what is carried is listed in the K4 under "Where the build stands".
 - **PROJECT LIFECYCLE** — `production`
+
+## How the live site is run (15 December 2026)
+
+- **Deploy.** From `main`: `npm run stage`, then `npx wrangler deploy` with `CLOUDFLARE_ACCOUNT_ID` set to the Sageframe account (`wrangler.jsonc`). Deploys and pushes wait for Andrew's word. Afterwards fetch `/.git/HEAD` and `/ho-process/` from the live address and look for a 404.
+- **Going back.** Remove the route `sageframe.net/*` from the Worker `shoshin-no-sono`; the older site, the Worker `sageframe-website`, is beneath it. Its repository is `~/Vaults/sageframe-dharma/sageframe.net`. Never deploy that one from its working folder: `rclone.html` and `rclone-readonly.html` there are untracked and would be published.
+- **Preview.** `https://preview.shoshin-no-sono.pages.dev`, a Pages project of the same name, hidden from search: `npx wrangler pages deploy _site --project-name shoshin-no-sono --branch preview`. Use it to show Andrew a change before it goes live.
+- **Tests.** A commit runs the fast checks, a push runs everything (about 13 minutes). Andrew is emphatic that a commit never runs every test.
+- **Safari.** It is Andrew's browser and it has faults of its own. `safaridriver` is refused on this Mac. `ho-process/pre-work/ho-08.65/` holds what works: `wk` films a background WebKit view; `real.py` and `routes.py` press with the real mouse, which takes his Mac, so ask first. Look at what is on the frames, not only at their timing.
+- **Links.** Corrected in Keisaku and dropped by the importer where a visitor cannot open them (`metadata/corpus-overlay.json`).
 
 ## Session 14 navigation decisions
 

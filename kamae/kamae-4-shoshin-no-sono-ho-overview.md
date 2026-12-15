@@ -10,6 +10,33 @@ It is also not a per-ho document. Each ho gets its own scope at session time via
 
 ---
 
+## Where the build stands — 15 December 2026, launch day
+
+**The site is live at https://sageframe.net.** It shipped out of the planned order: the map, the page and the phone went first, and Phase 3, authoring, has not been started. The sections below keep the plan as it was written; this table says what became of each part.
+
+| Ho | State |
+|---|---|
+| ho-00 to ho-08, with every inserted ho through ho-08.66 | Done and closed, except the two below |
+| ho-08.5, the verso | Overtaken. The column's index is the gazetteer and the grid is gone from the page. Still wanted from it: the **legend** and the **colophon** |
+| ho-08.6, the survey office | Draft, not started |
+| **ho-08.67, New map and the turning compass** | **Next, small.** Andrew, 15 December. See "Known insertions" |
+| **ho-09, interaction** | **Next, the large one.** In part done by ho-08.58 to 08.66 (cards, pin, zoom, Full view, the turns). Left: the chips acting on the map, and a map that can be clicked |
+| ho-10, 11, 12, 12.5, authoring | Not started. The catalog comes from Keisaku's export, by hand |
+| ho-13, mobile | Met by ho-08.66 in another form: the whole map above the column, and a notice that the site is made for a desktop. Not tried by a builder on a real phone |
+| ho-14, performance and accessibility | Not started. Known: the opening takes about 30 s in Safari on Andrew's Mac, with stalls |
+| ho-15, the companion essay | Not started |
+| ho-16, ship | Done by ho-08.66, as a Cloudflare Worker laid over the older site. The `v1.0` tag has not been cut |
+
+Carried, each its own small ho when Andrew wants it:
+
+- In Safari some turns are first seen late (ho-08.66, Reflect). A paired film is ready to run: `routes.py pair` in `ho-process/pre-work/ho-08.65/`.
+- 11 to 18 works on a map have no room for their name, and work names can cover a range's name. Best met with ho-09.
+- The map drawn to the shape of its sheet (ruled 14 December).
+- F11, whether a hidden work keeps its river. Issues 1 to 3 on the repository.
+- The LinkedIn address of "I Knew the Exact Day I'd Get Dumber", wanted from Andrew.
+
+---
+
 ## Phase structure
 
 | Phase | Hos | What it produces |
@@ -345,6 +372,8 @@ Inserted 2026-07-11, during the ho-08 era. Every serious map has a back — the 
 
 ### ho-09 — Interaction layer
 
+**Update (2026-12-15, at launch).** Much of this is built and some of it is ruled otherwise; read what follows through this note. Cards open in the column, not over the map. A filter does **not** redraw the map: within a visit the map is drawn once and never again unless someone asks (Andrew, 15 December). What is left is one piece of work, because both halves need each mark on the map to know which work it belongs to: **the chips act on the map**, and **the map can be clicked**. Today a type or theme chip only turns the column to Search. Andrew: "Right now the chips do nothing to the map. They should, otherwise why are they there?" It opens with a design talk with him: with a chip on, do the other works fade, do the matches take pins, or both; and what pointing at and pressing a mark does. `src/pin.js` and the plate's `workPosition` already place a mark on any drawn work.
+
 Hover-highlight with dimming of unrelated features. Click on a peak opens an in-place card with the work's name, native script, one-line description, and a primary CTA to the canonical home. Click on a town opens a card with a link to the essay. Click on a relationship feature (ridge, trail, road) — if the edge has `articulated_in` set, the card links directly to the articulating essay; otherwise it shows related-writing options. Changing a filter triggers a fresh render — the map regenerates with new positions, contours, and feature placements.
 
 **Depends on:** ho-08.
@@ -500,6 +529,8 @@ This phase carries the project from "working on desktop, alive in authoring" to 
 
 ### ho-13 — Mobile decorative cartography and grid fallback
 
+**Update (2026-12-15).** Met by ho-08.66 in another form; see "Where the build stands". The text below is the plan it replaced.
+
 Adapt the cartography to a simplified decorative version at narrow viewport — major peaks only, simplified contours, no relationship features rendered, no towns at low zoom, no interaction with the terrain itself. Tap drops into the grid view, which is the actual navigation on mobile. URL state preserved across modes — a shared `?theme=craft` link lands on a filtered grid view on mobile and a filtered cartography view on desktop. Claude Design pull-off for the mobile aesthetic.
 
 **Update (2026-07-11, ho-08.5 insertion):** the grid view is subsumed by the verso in ho-08.5, so mobile's tap-through navigation surface is the verso, not the grid. The mechanic is unchanged — decorative map, tap drops into the text surface, URL state preserved — but the text surface is the back of the map. Read "grid view" above accordingly; this ho decides the verso's narrow-viewport layout.
@@ -568,6 +599,8 @@ Write the companion essay that articulates Shoshin no Sono in the way *The Empty
 **What's out of scope:** Marketing the essay. Translation. Anything beyond the publish-and-link loop.
 
 ### ho-16 — Merge to main, retire prototype, ship v1.0
+
+**Update (2026-12-15).** Done by ho-08.66. Deployed by hand from this repository (`wrangler.jsonc`), not through sageframe-dharma. The older site stands beneath and still answers `/camping/` and `/sageframe-mcp`. The tag is not cut.
 
 Final review pass over everything. Merge `labs` → `main` in `sageframe-no-kaji/shoshin-no-sono`. The build pipeline pushes static output to `sageframe-dharma/sageframe.net`. The current 80s-MIT-page prototype is replaced. Tag the release `v1.0`. The new sageframe.net is live.
 
@@ -651,6 +684,7 @@ The overview is updated when splits or insertions happen. New hos are added to t
 - **ho-08.64 — About the Garden and the Cartographer's Table.** Inserted (2026-12-14). Two header buttons; the Table turns the map sheet and the column over together; three chips (Door, Search, Table) replace the arrows; door chips choose what the index shows; chips are terracotta; a blank part of a card turns back; the turn is slower. See `ho-process/hos/ho-08.64-about-the-garden-and-the-cartographers-table.md`.
 - **ho-08.65 — The page in Safari.** Inserted (2026-12-15). Every control answers in Safari, where half the column went dead after a full turn; the zoom magnifies the names with the map; a pin stands on the selected work; About the Garden fades. See `ho-process/hos/ho-08.65-the-page-in-safari.md`.
 - **ho-08.66 — Open the gates.** Inserted (2026-12-15). The last ho before the site is public: the catalog is imported afresh and an unpublished essay is left out; the page works on a phone, with a notice that it is made for a desktop; the README says what the site is; one command gathers exactly the files that are published. See `ho-process/hos/ho-08.66-open-the-gates.md`.
+- **ho-08.67 — New map, and the turning compass.** Planned (2026-12-15, asked for by Andrew just after launch and put off by him the same day). Ruled: "There should be a reseed button", added without taking the site down, and "maybe have the compass spin while the map is redrawing?" Proposed by the orchestrator and **not yet ruled**: the words "New map" on the line beneath the map, beside "Full view", outside the map, and on the Type and Theme line on a phone; the compass turns while the map draws, on arrival too, and settles to north as it comes to rest, on a layer of its own so Safari's stalls do not stop it, and it stands still under reduced motion. Pressing it draws a new seed with the opening; an open card stays and its pin moves; the zoom returns to the whole map; a reload keeps the new map (`src/kept-map.js` holds the rule); an address that named a seed no longer does. One session; a short Safari run at the end.
 - **ho-12.5 — Complete the hydration via the Founder.** Now a planned ho, not a contingency. ho-01 produces an MVP sample of ~20 entries; the remaining works in the body of work (estimated 20-30 more) hydrate through the Founder UI in ho-12.5. This makes the Founder's first real-world test a bulk operation against the production workflow, which is a much stronger validation than adding a single hypothetical new work. Surfacings from ho-12.5 may also drive prompt-template iteration for the Scribe.
 
 **Conditional insertions:**
@@ -715,6 +749,12 @@ ho-08.55 (doors and the Keisaku import)
   │
   ▼
 ho-08.56 (the plate) → ho-08.57 (the page and the column) → ho-08.58 (the card and the zoom)
+  │
+  ▼
+ho-08.59 to ho-08.66 (three sides, About, Cartography, Safari, the phone) ───► LIVE, 15 December 2026 ★
+  │
+  ▼
+ho-08.67 (New map, the compass)
   │
   ▼
 ho-09 (interactions, incl. the flip) ───────► v0.2 ★ replan checkpoint
@@ -794,6 +834,6 @@ Lake Coherence holds its shore under filters. Roads and trails bridge crossings 
 ## Build record — 2026-12-15 · ho-08.59 to 08.66, and launch
 
 - **COMPLETED** — 2026-12-15. The site is live at https://sageframe.net (`cfee2ae`, 15:00). Andrew accepted ho-08.59, 08.61, 08.62, 08.63, 08.635, 08.64, 08.65 and 08.66 without an antagonist review. Ho-08.65: every control answers in Safari, where half the column went dead after a full turn; the zoom magnifies the names; a pin on the selected work; one map for a visit. Ho-08.66: the catalog imported afresh, 78 works, with no link a visitor cannot open; the phone and its notice; Full view; the turn to the essay; the published list and the deploy.
-- **NEXT** — The chips acting on the map, together with a map that can be clicked: both need each mark to know its work. Its own ho and branch, after a design talk with Andrew. Then the cards and navigation.
+- **NEXT** — ho-08.67, New map and the turning compass (small), then ho-09: the chips acting on the map together with a map that can be clicked, after a design talk with Andrew.
 - **ACTION ITEMS / BLOCKS** — none blocking. Carried: in Safari some turns are first seen late (a paired film is ready); 11 to 18 works a map have no room for a name, and range names can be covered; the LinkedIn address of "I Knew the Exact Day I'd Get Dumber" is wanted from Andrew; the map drawn to its sheet's shape; ho-08.5's legend and colophon; F11; issues 1 to 3.
 - **PROJECT LIFECYCLE** — production
