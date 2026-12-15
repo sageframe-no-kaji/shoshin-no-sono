@@ -46,6 +46,7 @@ import { createFullView, paintedBy } from './full-view.js';
 import { createKeptMap } from './kept-map.js';
 import { NARROW, showNotice } from './notice.js';
 import { PIN_ID, pinSvg } from './pin.js';
+import { createTurn } from './turn.js';
 import { WHOLE, zoomView, viewTransform, zoomLabel } from './zoom.js';
 
 const data = await loadWorks('./works.json');
@@ -298,19 +299,11 @@ let facing = roadsEl;
 let angle = 0;
 let mapAngle = 0;
 
-/**
- * Turn a sheet half round. The turn's speed and its reduced-motion rule are
- * in styles.css (`--turn`); `immediate` skips it, for arrival.
- * @param {HTMLElement} sheet @param {number} to degrees @param {boolean} immediate
- */
-const turnSheet = (sheet, to, immediate) => {
-  if (immediate) sheet.style.transition = 'none';
-  sheet.style.transform = `rotateY(${to}deg)`;
-  if (immediate) {
-    void sheet.offsetWidth;
-    sheet.style.transition = '';
-  }
-};
+/** The column's faces, and the two sheets' turns (src/turn.js): a face turned away cannot be seen while no turn runs. */
+const columnFaces = [roadsEl, indexEl, ...cardEls, tableEl];
+const later = (/** @type {() => void} */ fn, /** @type {number} */ ms) => setTimeout(fn, ms);
+const columnTurn = createTurn(turnEl, columnFaces, later);
+const mapTurn = createTurn(mapTurnEl, [mapSheetEl, tableSheetEl], later);
 
 /**
  * Turn the column to a face. The sheet has two faces and the column more
@@ -323,11 +316,11 @@ const turnSheet = (sheet, to, immediate) => {
 const turnColumn = (face, forward, immediate) => {
   angle += forward ? 180 : -180;
   face.style.transform = `rotateY(${-angle}deg)`;
-  for (const el of [roadsEl, indexEl, ...cardEls, tableEl]) {
+  for (const el of columnFaces) {
     el.style.visibility = el === face || el === facing ? 'visible' : 'hidden';
     el.inert = el !== face;
   }
-  turnSheet(turnEl, angle, immediate);
+  columnTurn.to(face, angle, immediate);
   facing = face;
 };
 
@@ -361,7 +354,7 @@ const turnMap = (up, immediate) => {
   tableSheetEl.ariaHidden = String(!up);
   filtersEl.inert = up;
   zoomBar.inert = up;
-  turnSheet(mapTurnEl, mapAngle, immediate);
+  mapTurn.to(up ? tableSheetEl : mapSheetEl, mapAngle, immediate);
 };
 
 /** A control that still stands on the side showing, or null. @param {Element | null | undefined} el */
@@ -556,8 +549,13 @@ const fullView = createFullView({
   },
 });
 byId('full-close').addEventListener('click', () => fullView.close());
-// Left by the browser's back or forward, the page turns with the map in its place.
-window.addEventListener('pageswap', () => fullView.close(true));
+// Left by the browser's back or forward, the page turns with the map in its
+// place; left in the middle of a turn, the turn is over.
+window.addEventListener('pageswap', () => {
+  fullView.close(true);
+  mapTurn.finish();
+  columnTurn.finish();
+});
 // Coming back by the browser's own back, the page is as it was left, its map
 // drawn; Safari paints the whole of it as the turn begins, and the turn's
 // clock would run meanwhile. So the turn is held at its start until then.

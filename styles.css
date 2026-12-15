@@ -651,7 +651,10 @@ a:hover {
    only the reduced-motion rule and the arrival: the roads showing, the others
    hidden. A side keeps its search and its scroll while it is turned away. The
    map sheet turns with it to the Table's map (ho-08.64 Decision 3). How long a
-   turn takes is --turn and how it moves --turn-ease, with the sheets' edges. ── */
+   turn takes is --turn and how it moves --turn-ease, with the sheets' edges.
+   While no turn runs a face turned away has next to no opacity (src/turn.js), or
+   Safari paints it, mirrored, into its picture of the page for the turn to
+   About the Garden (ho-08.66); the Table's map arrives that way. ── */
 .turn {
   flex: 0 0 29rem;
   min-width: 0;
@@ -669,8 +672,11 @@ a:hover {
 
 /* The frame that turns never answers the pointer; its faces do (ho-08.65
    Decision 1). Safari orders the two by depth, and past a full circle half of
-   the face falls behind the frame and went dead. A face turned away is inert. */
+   the face falls behind the frame and went dead. A face turned away is inert.
+   Each face is a layer of its own, or Safari lifts what has a z-index in it
+   (the count's line) out of the sheet, and shows it, mirrored, on its back. */
 .face {
+  isolation: isolate;
   pointer-events: auto;
   position: absolute;
   inset: 0;
@@ -711,6 +717,7 @@ a:hover {
 
 .table-sheet {
   transform: rotateY(180deg);
+  opacity: 0.001;
 }
 
 .table-sheet .map-well {
