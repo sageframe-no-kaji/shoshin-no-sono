@@ -15,6 +15,7 @@ body.explainer-page {
 .explainer section { margin-top: 2.5rem; }
 .explainer h2, .explainer h3 { margin: 0 0 .65rem; font-weight: 500; line-height: 1.15; }
 .explainer h2 { font-size: clamp(1.7rem, 4vw, 2.6rem); }
+.explainer h2 [lang='ja'] { white-space: nowrap; }
 .explainer h3 { font-size: 1.4em; }
 .explainer p + p { margin-top: .8em; }
 .reference-map {

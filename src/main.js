@@ -43,6 +43,7 @@ import { filtersHtml, anyChip, knownDoors, onMapCount, listedCount, packChips, p
 import { roadsSideHtml, indexSideHtml, indexHtml, shownIds } from './column.js';
 import { cardHtml, cardBarHtml, turnsBack, CARD_HEADING } from './card.js';
 import { createKeptMap } from './kept-map.js';
+import { NARROW, showNotice } from './notice.js';
 import { PIN_ID, pinSvg } from './pin.js';
 import { WHOLE, zoomView, viewTransform, zoomLabel } from './zoom.js';
 
@@ -201,6 +202,9 @@ const renderColumn = () => {
 };
 
 // ── The card (ho-08.58 Decisions 1 and 2) ──────────────────────────────────
+
+/** The width below which styles.css stacks the map above the column. */
+const STACKED = '(max-width: 1099px)';
 
 /** Honour prefers-reduced-motion: the turn, the zoom and the opening are immediate. */
 function reduceMotion() {
@@ -722,7 +726,11 @@ for (const el of cardEls) {
       return;
     }
     const action = target.dataset.action;
-    if (action === 'zoom') gate.setView({ zoom: true });
+    if (action === 'zoom') {
+      gate.setView({ zoom: true });
+      // Where the page stacks the map above the column, the map it moves may be out of sight.
+      if (window.matchMedia(STACKED).matches) mapTurnEl.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' });
+    }
     else if (action === 'more') {
       const long = el.querySelector('#card-long');
       if (!(long instanceof HTMLElement)) return;
@@ -803,6 +811,7 @@ function playOnce() {
 
 gate.onChange(() => render());
 render(true);
+showNotice(/** @type {HTMLDialogElement} */ (byId('notice')), { narrow: window.matchMedia(NARROW).matches, storage: () => window.localStorage });
 if (!tableUp || keptMap.drawn(seed)) playOnce();
 
 console.log(`初心の園 — Shoshin no Sono. Indexer ready: ${indexer.works().length} works indexed; seed ${seed}.`);
