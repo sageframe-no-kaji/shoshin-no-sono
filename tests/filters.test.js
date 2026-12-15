@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createIndexer } from '../src/indexer.js';
 import {
-  escapeHtml, filterWorks, chipVocabulary, TYPE_ORDER, TIPS, anyChip, countHtml, onMapCount, filtersHtml, listedCount, packChips, wrapRows,
+  escapeHtml, filterWorks, chipVocabulary, TYPE_ORDER, TIPS, anyChip, knownDoors, countHtml, onMapCount, filtersHtml, listedCount, packChips, wrapRows,
 } from '../src/filters.js';
 
 const data = JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 'utf8'));
@@ -289,5 +289,21 @@ describe('chips pack their rows (ho-08.59 Decision 8)', () => {
   it('within a row the chips keep their vocabulary order', () => {
     const rows = wrapRows(packChips(THEMES_1500, 407, GAP), THEMES_1500, 407, GAP);
     for (const row of rows) expect(row).toEqual([...row].sort((a, b) => a - b));
+  });
+});
+
+describe('the chosen doors (ho-08.64 Decision 8)', () => {
+  it('narrow the listing and count as the other chips do', () => {
+    const state = { ...EMPTY, doors: ['method'] };
+    expect(anyChip(state)).toBe(true);
+    expect(filterWorks(idx, state).every((w) => w.door === 'method')).toBe(true);
+    expect(filterWorks(idx, state).length).toBeLessThan(listedCount(idx, state));
+    expect(listedCount(idx, state)).toBe(75);
+  });
+
+  it('are only doors the catalog holds', () => {
+    expect(knownDoors(idx, EMPTY)).toBe(EMPTY);
+    expect(knownDoors(idx, { ...EMPTY, doors: ['method', 'nowhere'] }).doors).toEqual(['method']);
+    expect(anyChip(knownDoors(idx, { ...EMPTY, doors: ['nowhere'] }))).toBe(false);
   });
 });

@@ -108,6 +108,18 @@ export const TIPS = Object.freeze({
   themes: 'What a work is about. A work can carry more than one theme, and a theme runs across every door.',
 });
 
+/**
+ * The state with only the doors the catalog holds (ho-08.64 Decision 8). The
+ * Gate reads a door's id as written; one the catalog does not hold has no
+ * chip to press or to put right, so it is no choice, and does no harm.
+ * @param {Indexer} indexer @param {FilterState} state @returns {FilterState}
+ */
+export function knownDoors(indexer, state) {
+  if (!state.doors) return state;
+  const ids = new Set(indexer.doors().map((d) => d.id));
+  return { ...state, doors: state.doors.filter((id) => ids.has(id)) };
+}
+
 /** Is any chip on? @param {FilterState} state @returns {boolean} */
 export const anyChip = (state) => Object.values(state).some((values) => values.length > 0);
 

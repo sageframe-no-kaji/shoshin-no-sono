@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>What is this? · 初心の園 — Shoshin no Sono</title>
+    <title>About the Garden · 初心の園 — Shoshin no Sono</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -16,17 +16,17 @@
   <body class="explainer-page">
     <header class="masthead-row">
       <div class="maker">
-        <img class="seal" src="./sf-chop.png" alt="The Sageframe seal" width="64" height="64" />
-        <div class="maker-names">
-          <p class="labs">Sageframe Labs</p>
-          <p class="author">Andrew Todd Marcus</p>
-        </div>
+        <a class="home" href="index.html" aria-label="Sageframe Labs, to the front page">
+          <img class="seal" src="./sf-chop.png" alt="" width="64" height="64" />
+          <span class="labs">Sageframe Labs</span>
+        </a>
+        <p class="author">Andrew Todd Marcus</p>
       </div>
       <div class="header-middle">
         <p class="tagline">The garden has gates on every side.</p>
         <nav class="header-links" aria-label="About the map">
-          <a href="what-is-this.html">What is this?</a>
-          <a href="playground.html">Play with the map</a>
+          <a class="chip" href="about.html" aria-current="page">About the Garden</a>
+          <a class="chip" href="index.html?table">The Cartographer’s Table</a>
         </nav>
       </div>
       <h1 class="masthead">
@@ -44,7 +44,7 @@
         <p><strong>A living cartography of thought and craft.</strong></p>
       </hgroup>
       <section aria-labelledby="what">
-        <h3 id="what">What is this?</h3>
+        <h3 id="what">About the Garden</h3>
         <p>This is a <a href="index.html">map of my work</a>. It brings together software, writing, methods, instruments and ventures that have emerged from a long-running inquiry into learning, creation and craft.</p>
         <p>The mountains are works, their families gathered into ranges. The towns are pieces of writing, the islands are ventures, and the rivers, roads and trails show how the works relate. Each work remains in its original home. The garden offers a way to encounter them together, to explore their relationships and to discover connections that might otherwise remain unseen.</p>
         <p>The map is drawn afresh from the catalog each time you visit.</p>
@@ -161,10 +161,10 @@
       <section aria-labelledby="play">
         <h3 id="play">The Cartographer’s Table</h3>
         <p>The instruments with which I designed the map are available for you to explore.</p>
-        <p><a href="playground.html">Move the dials</a> to alter the character of the terrain, the weight of its lines and the qualities of its drawing. What happens to a landscape when its underlying rules change? What becomes more apparent? What recedes?</p>
+        <p><a href="index.html?table">Move the dials</a> to alter the character of the terrain, the weight of its lines and the qualities of its drawing. What happens to a landscape when its underlying rules change? What becomes more apparent? What recedes?</p>
         <p>Or simply enter through a theme, follow a trail, cross a mountain range or visit a town. Follow a work through to its own site to read it or use it.</p>
         <p>There is no prescribed itinerary.</p>
-        <a href="playground.html" class="preview-link" aria-label="Open the map playground"><svg id="small-map" aria-hidden="true" viewBox="0 0 1000 620"></svg></a>
+        <a href="index.html?table" class="preview-link" aria-label="Open the Cartographer’s Table"><svg id="small-map" aria-hidden="true" viewBox="0 0 1000 620"></svg></a>
       </section>
     </main>
     <script type="module" src="./src/explainer-page.js"></script>

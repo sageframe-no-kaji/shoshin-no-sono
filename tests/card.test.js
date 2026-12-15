@@ -6,9 +6,10 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createIndexer, RULED_SUMMITS } from '../src/indexer.js';
 import {
-  CARD_HEADING, BACK_LABEL, BACK_TO_INDEX, ZOOM_LABEL, longDate, destination, statusText, cardBarHtml, titleHtml, kindHtml,
+  CARD_HEADING, ZOOM_LABEL, longDate, destination, statusText, cardBarHtml, turnsBack, titleHtml, kindHtml,
   descriptionHtml, linksHtml, rangeHtml, relatedHtml, themesHtml, cardHtml,
 } from '../src/card.js';
+import { sideChipsHtml } from '../src/column.js';
 
 const idx = createIndexer(JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 'utf8')));
 const EMPTY = { themes: [], media: [], status: [] };
@@ -48,7 +49,7 @@ describe("Shodō's card, as on the board", () => {
 
   it('reads in the order Decision 2 gives', () => {
     const marks = [
-      BACK_LABEL, ZOOM_LABEL, `id="${CARD_HEADING}"`, '書道', 'The Way of Writing', 'A map to the library of your AI universe.',
+      '>Door<', '>Search<', '>Table<', ZOOM_LABEL, `id="${CARD_HEADING}"`, '書道', 'The Way of Writing', 'A map to the library of your AI universe.',
       'Instrument'.toLowerCase(), 'In development', 'Human/AI Collaboration', 'A search-and-visualization engine', '>More<',
       'Where it goes', 'Live demo', 'shodo.sageframe.net', 'GitHub repo', 'sageframe-no-kaji/shodo',
       'Related', 'Sutra', 'paired with', 'Thinking Outside the Skull', 'the essay that argues for it',
@@ -90,14 +91,28 @@ describe('the bar', () => {
     expect(cardBarHtml({ onMap: true, zoomed: true })).not.toContain('data-action="zoom"');
     const off = cardBarHtml({ onMap: false, zoomed: false });
     expect(off).not.toContain('zoom');
-    expect(off).toContain(`data-action="close">${BACK_LABEL}</button>`);
+    expect(off).toBe(sideChipsHtml(null));
   });
 
-  it('names the side the card returns to (ho-08.59 Decision 4)', () => {
-    expect(cardBarHtml({ onMap: false, zoomed: false, back: 'roads' })).toContain(`data-action="close">${BACK_LABEL}</button>`);
-    expect(cardBarHtml({ onMap: false, zoomed: false, back: 'index' })).toContain(`data-action="close">${BACK_TO_INDEX}</button>`);
-    expect(cardHtml(idx, get('shodo'), { ...OPTS, back: 'index' })).toContain(BACK_TO_INDEX);
-    expect(BACK_LABEL).toBe('← Five Roads In');
+  it('carries the three chips, none pressed, and no arrow (ho-08.64 Decision 7)', () => {
+    const html = cardHtml(idx, get('keisaku'), OPTS);
+    expect(html).toContain(sideChipsHtml(null));
+    expect(html).not.toContain('←');
+    expect(html).not.toContain('data-action="close"');
+  });
+});
+
+describe('a press on a card (ho-08.64 Decision 9)', () => {
+  /** An element inside, or not inside, a control. @param {string | null} control */
+  const inside = (control) => ({ closest: (/** @type {string} */ selector) => (control && selector.split(', ').includes(control) ? {} : null) });
+
+  it('turns it back on a blank part or on plain text', () => {
+    expect(turnsBack(inside(null), false)).toBe(true);
+  });
+
+  it('does not on a link or a button, nor where text was or is selected', () => {
+    for (const control of ['a', 'button', 'input', 'summary']) expect(turnsBack(inside(control), false), control).toBe(false);
+    expect(turnsBack(inside(null), true)).toBe(false);
   });
 });
 

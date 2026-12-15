@@ -12,20 +12,20 @@
     />
     <link rel="stylesheet" href="./styles.css" />
   </head>
-  <body>
+  <body class="garden">
     <header class="masthead-row">
       <div class="maker">
-        <img class="seal" src="./sf-chop.png" alt="The Sageframe seal" width="64" height="64" />
-        <div class="maker-names">
-          <p class="labs">Sageframe Labs</p>
-          <p class="author">Andrew Todd Marcus</p>
-        </div>
+        <a class="home" href="index.html" aria-label="Sageframe Labs, to the front page">
+          <img class="seal" src="./sf-chop.png" alt="" width="64" height="64" />
+          <span class="labs">Sageframe Labs</span>
+        </a>
+        <p class="author">Andrew Todd Marcus</p>
       </div>
       <div class="header-middle">
         <p class="tagline">The garden has gates on every side.</p>
         <nav class="header-links" aria-label="About the map">
-          <a href="what-is-this.html">What is this?</a>
-          <a href="playground.html">Play with the map</a>
+          <a class="chip" href="about.html">About the Garden</a>
+          <a class="chip" href="index.html?table">The Cartographer’s Table</a>
         </nav>
       </div>
       <h1 class="masthead">
@@ -37,24 +37,36 @@
       </h1>
     </header>
     <main class="sheets">
-      <section class="sheet map-sheet" aria-label="The map">
-        <div class="map-well">
-          <div class="map-frame">
-            <svg
-              id="map"
-              viewBox="0 0 1000 620"
-              preserveAspectRatio="xMidYMid meet"
-              role="img"
-              aria-label="The whole territory of the Sageframe body of work, drawn as a contour and hachure map"
-            ></svg>
-            <div class="zoom-bar" id="zoom-bar" hidden>
-              <button type="button" class="link" data-action="whole">← Whole map</button>
-              <span class="zoom-note" id="zoom-note"></span>
+      <div class="turn map-turn">
+        <div class="turn-inner" id="map-turn">
+          <section class="sheet face map-sheet" id="map-sheet" aria-label="The map">
+            <div class="map-well">
+              <div class="map-frame">
+                <svg
+                  id="map"
+                  viewBox="0 0 1000 620"
+                  preserveAspectRatio="xMidYMid meet"
+                  role="img"
+                  aria-label="The whole territory of the Sageframe body of work, drawn as a contour and hachure map"
+                ></svg>
+                <div class="zoom-bar" id="zoom-bar" hidden>
+                  <button type="button" class="link" data-action="whole">← Whole map</button>
+                  <span class="zoom-note" id="zoom-note"></span>
+                </div>
+              </div>
             </div>
-          </div>
+            <div class="filters" id="filters"></div>
+          </section>
+          <section class="sheet face map-sheet table-sheet" id="table-sheet" aria-label="The Table’s map" inert>
+            <div class="map-well">
+              <div class="map-frame">
+                <svg id="table-map" viewBox="0 0 500 310" preserveAspectRatio="xMidYMid meet" role="img" aria-label="The garden at your settings"></svg>
+              </div>
+            </div>
+            <p class="table-status" id="table-status" role="status"></p>
+          </section>
         </div>
-        <div class="filters" id="filters"></div>
-      </section>
+      </div>
       <div class="turn">
         <div class="turn-inner" id="turn">
           <section class="sheet face column roads-side" id="roads-side" aria-label="Five Roads In">
@@ -62,6 +74,8 @@
           </section>
           <section class="sheet face column index-side" id="index-side" aria-label="The index" inert></section>
           <section class="sheet face card" id="card" aria-label="A work" inert></section>
+          <section class="sheet face card" id="card-next" aria-label="A work" inert></section>
+          <section class="sheet face column table-side" id="table-side" aria-labelledby="table-heading" inert></section>
         </div>
       </div>
     </main>

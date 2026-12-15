@@ -1,0 +1,37 @@
+/**
+ * The chips' colour against what they stand on (ho-08.64 Decision 6), and the
+ * one value the turn takes (Decision 10), read from styles.css itself.
+ */
+import { readFileSync } from 'node:fs';
+import { expect, it } from 'vitest';
+
+const css = readFileSync('styles.css', 'utf8');
+/** A custom property's value. @param {string} name */
+const value = (name) => /** @type {string} */ (css.match(new RegExp(`${name}: ([^;]+);`))?.[1]);
+
+/** WCAG relative luminance of a #rrggbb. @param {string} hex */
+const luminance = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+/** @param {string} a @param {string} b */
+const contrast = (a, b) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
+it('a chip is the link colour, and reads at 4.5:1 or better at rest, hovered and pressed', () => {
+  const chip = css.slice(css.indexOf('\n.chip {'), css.indexOf('.chip:focus-visible'));
+  expect(value('--link')).toBe('#8a4f32');
+  expect(chip).toContain('color: var(--link);');
+  expect(chip).toContain('background: var(--link);');
+  expect(chip).toContain('color: var(--link-hover);');
+  for (const colour of ['--link', '--link-hover']) {
+    expect(contrast(value(colour), value('--sheet-paper'))).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
+it('every turn takes one named time', () => {
+  expect(value('--turn')).toMatch(/^900ms/);
+  expect(css.match(/var\(--turn\)/g)).toHaveLength(1);
+});

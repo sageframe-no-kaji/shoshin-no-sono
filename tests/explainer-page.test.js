@@ -1,22 +1,35 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 
 const front = readFileSync('index.html', 'utf8');
-const page = readFileSync('what-is-this.html', 'utf8');
-/** @param {string} html */
-const header = html => html.match(/<header\b[^>]*>[\s\S]*?<\/header>/)?.[0];
+const page = readFileSync('about.html', 'utf8');
+/** The header, with the mark of the page it stands on taken out. @param {string} html */
+const header = html => html.match(/<header\b[^>]*>[\s\S]*?<\/header>/)?.[0].replace(' aria-current="page"', '');
 
-it('keeps the two ways into the garden beneath the tagline, one header on all three pages', () => {
+it('carries one header on every page: the seal’s link home, and the two buttons beneath the tagline', () => {
   const shared = header(front);
-  expect(shared).toMatch(/The garden has gates on every side\.[\s\S]*href="what-is-this.html">What is this\?<\/a>[\s\S]*href="playground.html">Play with the map<\/a>/);
+  expect(shared).toMatch(/<a class="home" href="index\.html" aria-label="Sageframe Labs, to the front page">\s*<img class="seal"[^>]*alt=""[^>]*>\s*<span class="labs">Sageframe Labs<\/span>\s*<\/a>/);
+  expect(shared).toMatch(/The garden has gates on every side\.[\s\S]*href="about\.html">About the Garden<\/a>\s*<a class="chip" href="index\.html\?table">The Cartographer’s Table<\/a>/);
   expect(header(page)).toBe(shared);
-  expect(header(readFileSync('playground.html', 'utf8'))).toBe(shared);
 });
 
-it('offers the revised essay sections in order and sends the preview to the playground', () => {
+it('shows About the Garden as the current page there, and nowhere else', () => {
+  expect(page).toContain('<a class="chip" href="about.html" aria-current="page">');
+  expect(front).not.toContain('aria-current');
+  expect(page).toContain('<title>About the Garden ·');
+  expect(page).toContain('<h3 id="what">About the Garden</h3>');
+});
+
+it('keeps no word of the old pages', () => {
+  for (const gone of ['what-is-this.html', 'playground.html', 'playground.css', 'src/playground-page.js']) expect(existsSync(gone), gone).toBe(false);
+  for (const html of [front, page]) expect(html).not.toMatch(/what-is-this|playground|What is this|Play with the map/);
+});
+
+it('offers the revised essay sections in order and opens the Table from its own section', () => {
   expect(Array.from(page.matchAll(/<section aria-labelledby="([^"]+)">/g), match => match[1]))
     .toEqual(['what', 'geography', 'reading', 'procedure', 'craft', 'companions', 'recursive', 'play']);
-  expect(page).toMatch(/<a href="playground.html"[^>]*><svg id="small-map"/);
+  expect(page).toContain('<a href="index.html?table">Move the dials</a>');
+  expect(page).toMatch(/<a href="index\.html\?table"[^>]*><svg id="small-map"/);
 });
 
 it('places Guo’s credited figure immediately after the first Murakami paragraph', () => {

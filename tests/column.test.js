@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import { createIndexer } from '../src/indexer.js';
 import { escapeHtml } from '../src/filters.js';
 import {
-  HEADING, ROADS_BACK, SEARCH_LABEL, shownIds, indexOrder, openHtml, heroLine, typeText,
-  roadsHeadHtml, roadsHtml, doorLineHtml, searchHtml, indexHtml, roadsSideHtml, indexSideHtml,
+  HEADING, SIDES, sideChipsHtml, shownIds, indexOrder, openHtml, heroLine, typeText,
+  roadsHeadHtml, roadsHtml, doorChipsHtml, searchHtml, indexHtml, roadsSideHtml, indexSideHtml,
 } from '../src/column.js';
 
 const data = JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 'utf8'));
@@ -48,9 +48,9 @@ describe('Five Roads In', () => {
     expect(shodo).toContain('<p class="road-hero">A map to the library of your AI universe.</p>');
   });
 
-  it('"See all" names its door for a screen reader and jumps to it', () => {
+  it('"See all" names its door for a screen reader and chooses it', () => {
     const html = roadsHtml(idx);
-    for (const door of DOORS) expect(html).toContain(`data-jump="${door}"`);
+    for (const door of DOORS) expect(html).toContain(`data-see="${door}"`);
     expect(html).toContain('aria-label="See all: Software">See all</button>');
   });
 
@@ -76,24 +76,53 @@ describe('Five Roads In', () => {
   });
 });
 
-describe('the roads\' heading (ho-08.59 Decision 1)', () => {
-  it('is "Five Roads In" with Search at its right, and nothing to fold', () => {
+describe('the three chips at the top of every side (ho-08.64 Decision 7)', () => {
+  it('are Door, Search and Table, with the side showing pressed', () => {
+    expect(SIDES.map(([, name]) => name)).toEqual(['Door', 'Search', 'Table']);
+    for (const [side] of SIDES) {
+      const html = sideChipsHtml(side);
+      expect([...html.matchAll(/data-side="([^"]+)"/g)].map((m) => m[1])).toEqual(['roads', 'index', 'table']);
+      expect([...html.matchAll(/aria-pressed="true" data-side="([^"]+)"/g)].map((m) => m[1])).toEqual([side]);
+    }
+    expect(sideChipsHtml(null)).not.toContain('aria-pressed="true"');
+  });
+
+  it('stand beside "Five Roads In", with no Search of its own', () => {
     const html = roadsHeadHtml();
+    expect(html.startsWith(sideChipsHtml('roads'))).toBe(true);
     expect(html).toContain(`<h2 class="column-title" tabindex="-1">${HEADING}</h2>`);
-    expect(html).toMatch(new RegExp(`data-action="search">.*${SEARCH_LABEL}</button>$`));
-    expect(html.indexOf('column-title')).toBeLessThan(html.indexOf('data-action="search"'));
-    expect(html).not.toContain('fold');
+    expect(html).not.toContain('data-action');
     expect(HEADING).toBe('Five Roads In');
+  });
+
+  it('replace every arrow', () => {
+    expect(roadsSideHtml(idx) + indexSideHtml(idx, EMPTY, INDEX)).not.toContain('←');
   });
 });
 
-describe('the index\'s line of doors', () => {
-  it('is one line of jumps, by name', () => {
-    const html = doorLineHtml(idx);
-    expect([...html.matchAll(/data-jump="([^"]+)"/g)].map((m) => m[1])).toEqual(DOORS);
-    expect(html).toContain('>Human/AI Collaboration</button>');
-    expect(html).not.toContain('aria-label');
-    expect([...html.matchAll(/class="door-sep"/g)]).toHaveLength(4);
+describe('the doors that choose (ho-08.64 Decision 8)', () => {
+  it('are five chips by name, none pressed on arrival', () => {
+    const html = doorChipsHtml(idx);
+    expect([...html.matchAll(/data-category="doors" data-value="([^"]+)"/g)].map((m) => m[1])).toEqual(DOORS);
+    expect([...html.matchAll(/>([^<]+)<\/button>/g)].map((m) => m[1])).toEqual(['Software', 'Human/AI Collaboration', 'Method', 'Writing', 'Endeavors']);
+    expect(html).not.toContain('aria-pressed="true"');
+  });
+
+  it('more than one can be pressed, and the index shows those doors alone', () => {
+    const state = { ...EMPTY, doors: ['writing', 'method'] };
+    const html = indexSideHtml(idx, state, INDEX);
+    expect([...html.matchAll(/aria-pressed="true" data-category="doors" data-value="([^"]+)"/g)].map((m) => m[1])).toEqual(['method', 'writing']);
+    expect([...html.matchAll(/<section class="index-door" id="door-([^"]+)"/g)].map((m) => m[1])).toEqual(['method', 'writing']);
+    expect(rowIds(html).sort()).toEqual([...indexOrder(idx, 'method'), ...indexOrder(idx, 'writing')].map((w) => w.id).filter((id) => shownIds(idx, EMPTY, '').has(id)).sort());
+  });
+
+  it('compose with the chips and the search, and an empty door still says so', () => {
+    const shown = shownIds(idx, { ...EMPTY, doors: ['writing'] }, 'zfs');
+    for (const id of shown) expect(idx.getWork(id)?.door).toBe('writing');
+    const html = indexHtml(idx, new Set(), ['endeavors']);
+    expect(html).toContain('id="door-endeavors"');
+    expect(html).not.toContain('id="door-software"');
+    expect(html).toContain('None here match.');
   });
 });
 
@@ -175,18 +204,16 @@ describe('a name opens its card (ho-08.58)', () => {
 });
 
 describe('the two sides, whole (ho-08.59 Decision 1)', () => {
-  it('the roads\' side holds the heading, Search and the five roads, and nothing else', () => {
+  it('the roads\' side holds the chips, the heading and the five roads, and nothing else', () => {
     const html = roadsSideHtml(idx);
-    expect(html).toContain('data-action="search"');
+    expect(html).toContain(sideChipsHtml('roads'));
     expect([...html.matchAll(/<section class="road" /g)]).toHaveLength(DOORS.length);
-    for (const absent of ['type="search"', 'id="index"', 'door-line', 'class="row"', 'fold']) expect(html).not.toContain(absent);
+    for (const absent of ['type="search"', 'id="index"', 'door-chips', 'class="row"', 'fold']) expect(html).not.toContain(absent);
   });
 
-  it('the index\'s side: the way back, the search, the line of doors, then the index', () => {
+  it('the index\'s side: the chips, the search, the doors that choose, then the index', () => {
     const html = indexSideHtml(idx, EMPTY, INDEX);
-    expect(html).toContain(`data-action="roads">${escapeHtml(ROADS_BACK)}</button>`);
-    expect(ROADS_BACK).toBe('← Five Roads In');
-    const at = ['data-action="roads"', 'type="search"', 'id="door-line"', 'id="index-body"', 'id="index"'].map((m) => html.indexOf(m));
+    const at = ['aria-pressed="true" data-side="index"', 'type="search"', 'id="door-chips"', 'id="index-body"', 'id="index"'].map((m) => html.indexOf(m));
     expect(at.every((x) => x >= 0)).toBe(true);
     expect(at).toEqual([...at].sort((a, b) => a - b));
     expect(rowIds(html)).toHaveLength(75);
@@ -208,11 +235,12 @@ describe('the two sides, whole (ho-08.59 Decision 1)', () => {
 });
 
 describe('an empty search keeps every door reachable (review F05)', () => {
-  it('every road\'s "See all" and every door in the line has its section', () => {
+  it('every road\'s "See all" and every door\'s chip has its section', () => {
     const html = roadsSideHtml(idx) + indexSideHtml(idx, EMPTY, { side: 'index', q: 'zzzz-no-such-word' });
     expect(rowIds(html)).toEqual([]);
-    const jumps = [...html.matchAll(/data-jump="([^"]+)"/g)].map((m) => m[1]);
-    expect(new Set(jumps)).toEqual(new Set(DOORS));
+    for (const named of [/data-see="([^"]+)"/g, /data-category="doors" data-value="([^"]+)"/g]) {
+      expect([...html.matchAll(named)].map((m) => m[1])).toEqual(DOORS);
+    }
     for (const door of DOORS) expect(html).toContain(`id="door-${door}"`);
   });
 });

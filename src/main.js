@@ -21,21 +21,31 @@
  * Ho-08.59 gives the column three sides — Five Roads In, the index with its
  * search, and a work's card — and retires the fold. The side rides in the URL
  * too, so back and forward step through sides as through cards. The sheet
- * turns between them with the turn ho-08.58 built (see `turnTo`), and focus
- * moves with each turn.
+ * turns between them with the turn ho-08.58 built (see `turnColumn`), and
+ * focus moves with each turn.
+ *
+ * Ho-08.64 puts the Cartographer's Table (src/table.js) behind both sheets:
+ * the header's button, or the Table chip that every side of the column
+ * carries, turns the map sheet and the column over together, and the front
+ * faces wait beneath, untouched. The instrument is made on the first turn and
+ * stopped on every turn back. A card opened from a card now turns too, and a
+ * press on a blank part of a card turns it back.
  */
 import { createIndexer, loadWorks } from './indexer.js';
+import { createPlaygroundIndexer } from './playground.js';
+import { createTable, TABLE_HEADING } from './table.js';
 import { createGate } from './gate.js';
 import { createCartographer, sampled } from './cartographer.js';
 import { LANDED_TUNERS } from './landed.js';
 import { LANDED_LAYERS } from './plate.js';
 import { playOpening } from './opening-player.js';
-import { filtersHtml, anyChip, onMapCount, listedCount, packChips } from './filters.js';
+import { filtersHtml, anyChip, knownDoors, onMapCount, listedCount, packChips } from './filters.js';
 import { roadsSideHtml, indexSideHtml, indexHtml, shownIds } from './column.js';
-import { cardHtml, cardBarHtml, CARD_HEADING } from './card.js';
+import { cardHtml, cardBarHtml, turnsBack, CARD_HEADING } from './card.js';
 import { WHOLE, ZOOM_MS, zoomView, zoomedReserves, viewTransform, typeScaleFor, zoomLabel } from './zoom.js';
 
-const indexer = createIndexer(await loadWorks('./works.json'));
+const data = await loadWorks('./works.json');
+const indexer = createIndexer(data);
 const gate = createGate(window, !!indexer.portfolio);
 const carto = createCartographer(indexer, gate);
 window.indexer = indexer;
@@ -45,8 +55,15 @@ const byId = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
 const filtersEl = byId('filters');
 const roadsEl = byId('roads-side');
 const indexEl = byId('index-side');
-const cardEl = byId('card');
+const tableEl = byId('table-side');
+/** A card turns over to a card, so there are two faces to carry one. */
+const cardEls = [byId('card'), byId('card-next')];
 const turnEl = byId('turn');
+const mapTurnEl = byId('map-turn');
+const mapSheetEl = byId('map-sheet');
+const tableSheetEl = byId('table-sheet');
+const tableLink = /** @type {HTMLElement} */ (document.querySelector('.header-links a[href$="?table"]'));
+const homeLink = /** @type {HTMLElement} */ (document.querySelector('.home'));
 const zoomBar = byId('zoom-bar');
 const zoomNote = byId('zoom-note');
 const map = /** @type {SVGSVGElement} */ (/** @type {unknown} */ (byId('map')));
@@ -56,6 +73,9 @@ const MAP_LABEL = map.getAttribute('aria-label') ?? '';
 let plate = null;
 
 const onMap = onMapCount(indexer);
+
+/** The filters the URL asks for, with only the doors the catalog holds. */
+const currentFilters = () => knownDoors(indexer, gate.currentState());
 
 // ── The filters and the column ─────────────────────────────────────────────
 
@@ -86,7 +106,9 @@ const packFilters = () => {
     });
     const vocab = [...set].sort((a, b) => Number(a.dataset.rank) - Number(b.dataset.rank));
     const gap = parseFloat(getComputedStyle(group).columnGap) || 0;
-    const order = packChips(vocab.map((c) => c.getBoundingClientRect().width), group.getBoundingClientRect().width, gap);
+    // Widths by layout, not by the screen, so they hold while the sheet is turning.
+    const width = (/** @type {HTMLElement} */ el) => parseFloat(getComputedStyle(el).width);
+    const order = packChips(vocab.map(width), width(group), gap);
     const next = order.map((i) => vocab[i]);
     if (next.every((chip, i) => set[i] === chip)) continue;
     const focused = document.activeElement;
@@ -104,7 +126,7 @@ const packFilters = () => {
  * category and value, an "i" by the note it describes.
  */
 const renderFilters = () => {
-  const state = gate.currentState();
+  const state = currentFilters();
   const view = gate.currentView();
   const key = JSON.stringify([state, view.q]);
   if (key === filtersKey) return;
@@ -132,12 +154,12 @@ const renderFilters = () => {
 };
 
 /** The index side's parts, found after the column's first render. */
-let parts = /** @type {{ search: HTMLInputElement, index: HTMLElement, body: HTMLElement, roadsHeading: HTMLElement, searchButton: HTMLElement } | null} */ (null);
+let parts = /** @type {{ search: HTMLInputElement, index: HTMLElement, body: HTMLElement, doors: HTMLElement, roadsHeading: HTMLElement, searchChip: HTMLElement } | null} */ (null);
 /** What the index last listed: the filters and the search. */
 let indexKey = '';
 
 const renderColumn = () => {
-  const state = gate.currentState();
+  const state = currentFilters();
   const view = gate.currentView();
   const key = JSON.stringify([state, view.q]);
   if (!parts) {
@@ -149,8 +171,9 @@ const renderColumn = () => {
       search: /** @type {HTMLInputElement} */ (q(indexEl, '#q')),
       index: q(indexEl, '#index'),
       body: q(indexEl, '#index-body'),
+      doors: q(indexEl, '#door-chips'),
       roadsHeading: q(roadsEl, '.column-title'),
-      searchButton: q(roadsEl, '[data-action="search"]'),
+      searchChip: q(roadsEl, '[data-side="index"]'),
     };
     return;
   }
@@ -158,10 +181,14 @@ const renderColumn = () => {
   if (parts.search.value.trim() !== view.q.trim()) parts.search.value = view.q;
   // The index is set afresh only when what it lists changes, so opening and
   // closing a card leaves its rows, and the name that opened the card, as
-  // they were.
+  // they were. The doors' chips are only pressed and let go, so one keeps
+  // the focus it was pressed with.
   if (key !== indexKey) {
     indexKey = key;
-    parts.index.innerHTML = indexHtml(indexer, shownIds(indexer, state, view.q));
+    for (const chip of parts.doors.querySelectorAll('button')) {
+      chip.setAttribute('aria-pressed', String((state.doors ?? []).includes(chip.dataset.value ?? '')));
+    }
+    parts.index.innerHTML = indexHtml(indexer, shownIds(indexer, state, view.q), state.doors);
   }
 };
 
@@ -195,18 +222,15 @@ const zoomWanted = () => {
   return work != null && gate.currentView().zoom && drawn(work) ? work : null;
 };
 
-/** The card shown, and the history entry (the visit) that shows it. */
-let shown = /** @type {string | null} */ (null);
-let shownVisit = /** @type {string | null} */ (null);
-
 /**
  * The control that opened each visit's side, by the visit — the history
  * entry the Gate names (review F04, pass 2). For a card, the name that opened
- * it; for the index, Search or the "See all" that turned to it. The return
+ * it; for the index, the Search chip or the "See all" that turned to it. The return
  * target belongs to the visit, not to the work: a work opened twice, from two
  * places, has two openers. A card reached from another card — a related
  * work, a range's summit — inherits the opener of the visit it was reached
- * from, and so does an entry that keeps the same side (a zoom, a chip). Back
+ * from, and so does an entry that keeps the same side (a zoom, a chip, the
+ * Table turned over it and back). Back
  * and forward bring a visit back with its entry, so its side closes to its
  * own opener.
  * @type {Map<string, HTMLElement>}
@@ -219,47 +243,78 @@ const remember = (control) => {
   if (visit) openers.set(visit, control);
 };
 
-// ── The three sides (ho-08.59 Decision 1) ──────────────────────────────────
+// ── The sides and the turn (ho-08.59 Decision 1, ho-08.64 Decisions 3 and 9a) ──
 
-/** @typedef {'roads' | 'index' | 'card'} Face */
-/** The sides, in the order the sheet turns forward through them. @type {Record<Face, HTMLElement>} */
-const FACES = { roads: roadsEl, index: indexEl, card: cardEl };
-const FACE_ORDER = /** @type {Face[]} */ (['roads', 'index', 'card']);
+/** @typedef {'roads' | 'index' | 'card'} Front */
+/** The column's front sides, in the order the sheet turns forward through them; the Table is past them all. */
+const FRONT_ORDER = /** @type {Front[]} */ (['roads', 'index', 'card']);
 
-/** The side showing, the visit that shows it, and the sheet's turn in degrees. */
-let showing = /** @type {Face} */ ('roads');
-let showingVisit = /** @type {string | null} */ (null);
-let angle = 0;
+/** Which of the two card faces carries the card. */
+let cardFace = 0;
+
+/** The element that carries a front side. @param {Front} side */
+const faceOf = (side) => (side === 'roads' ? roadsEl : side === 'index' ? indexEl : cardEls[cardFace]);
 
 /**
- * Turn the sheet to a side. The sheet has two faces and the column three
- * sides, so the arriving side is set on the face turned away, and the sheet
- * turns half round: forward (roads → index → card) one way, back the other.
- * The side it leaves stays on the face now turned away; the third is hidden.
- * Only the side showing is reachable. The turn's speed and its reduced-motion
- * rule are ho-08.58's, in styles.css; `immediate` skips it, for arrival.
- * @param {Face} face @param {boolean} immediate
+ * What stands on the front of the column: the side, the work whose card it
+ * is, and the visit that shows it. While the Table is up this is what waits
+ * beneath it.
+ * @type {{ side: Front, work: string | null, visit: string | null }}
  */
-const turnTo = (face, immediate) => {
-  const next = angle + (FACE_ORDER.indexOf(face) > FACE_ORDER.indexOf(showing) ? 180 : -180);
-  FACES[face].style.transform = `rotateY(${-next}deg)`;
-  for (const name of FACE_ORDER) {
-    FACES[name].style.visibility = name === face || name === showing ? 'visible' : 'hidden';
-    FACES[name].inert = name !== face;
-  }
-  if (immediate) turnEl.style.transition = 'none';
-  turnEl.style.transform = `rotateY(${next}deg)`;
+let front = { side: 'roads', work: null, visit: null };
+
+/** Are the sheets turned to the Table? */
+let tableUp = false;
+
+/** The face of the column that shows, and each sheet's turn in degrees. */
+let facing = roadsEl;
+let angle = 0;
+let mapAngle = 0;
+
+/**
+ * Turn a sheet half round. The turn's speed and its reduced-motion rule are
+ * in styles.css (`--turn`); `immediate` skips it, for arrival.
+ * @param {HTMLElement} sheet @param {number} to degrees @param {boolean} immediate
+ */
+const turnSheet = (sheet, to, immediate) => {
+  if (immediate) sheet.style.transition = 'none';
+  sheet.style.transform = `rotateY(${to}deg)`;
   if (immediate) {
-    void turnEl.offsetWidth;
-    turnEl.style.transition = '';
+    void sheet.offsetWidth;
+    sheet.style.transition = '';
   }
-  angle = next;
-  showing = face;
+};
+
+/**
+ * Turn the column to a face. The sheet has two faces and the column more
+ * sides than that, so the arriving side is set on the face turned away, and
+ * the sheet turns half round, forward or back. The side it leaves stays on
+ * the face now turned away; the others are hidden. Only the side showing is
+ * reachable.
+ * @param {HTMLElement} face @param {boolean} forward @param {boolean} immediate
+ */
+const turnColumn = (face, forward, immediate) => {
+  angle += forward ? 180 : -180;
+  face.style.transform = `rotateY(${-angle}deg)`;
+  for (const el of [roadsEl, indexEl, ...cardEls, tableEl]) {
+    el.style.visibility = el === face || el === facing ? 'visible' : 'hidden';
+    el.inert = el !== face;
+  }
+  turnSheet(turnEl, angle, immediate);
+  facing = face;
+};
+
+/** Turn the map sheet to the Table's map, or back to the garden's. @param {boolean} up @param {boolean} immediate */
+const turnMap = (up, immediate) => {
+  mapAngle = up ? 180 : 0;
+  mapSheetEl.inert = up;
+  tableSheetEl.inert = !up;
+  turnSheet(mapTurnEl, mapAngle, immediate);
 };
 
 /** A control that still stands on the side showing, or null. @param {Element | null | undefined} el */
 const standing = (el) =>
-  el instanceof HTMLElement && el.isConnected && FACES[showing].contains(el) && el.offsetParent !== null ? el : null;
+  el instanceof HTMLElement && el.isConnected && facing.contains(el) && el.offsetParent !== null ? el : null;
 
 /**
  * Where focus returns when a visit's card closes (ho-08.58 Decision 1, as
@@ -273,77 +328,131 @@ const standing = (el) =>
  */
 const returnTarget = (closing, visit) =>
   standing(visit ? openers.get(visit) : undefined) ??
-  standing(FACES[showing].querySelector(`[data-open="${CSS.escape(closing)}"]`)) ??
-  (showing === 'index' ? parts?.search : parts?.roadsHeading) ??
+  standing(facing.querySelector(`[data-open="${CSS.escape(closing)}"]`)) ??
+  (facing === indexEl ? parts?.search : parts?.roadsHeading) ??
   null;
 
+// ── The Table (ho-08.64 Decisions 3 and 4) ─────────────────────────────────
+
+/** The page's clock, for the opening and the Table. @type {import('./opening-player.js').OpeningClock} */
+const clock = {
+  now: () => performance.now(),
+  later: (fn, ms) => setTimeout(fn, ms),
+  clear: (handle) => clearTimeout(/** @type {ReturnType<typeof setTimeout>} */ (handle)),
+  frame: (fn) => requestAnimationFrame(fn),
+};
+
+/** The instrument, made on the first turn to it. @type {ReturnType<typeof createTable> | null} */
+let table = null;
+
+const startTable = () => {
+  if (!table) {
+    table = createTable({
+      gate,
+      indexer: createPlaygroundIndexer(data),
+      worker: () => new Worker(new URL('./table-worker.js', import.meta.url), { type: 'module' }),
+      clock,
+      reducedMotion: reduceMotion,
+    });
+    table.mount({ map: byId('table-map'), side: tableEl, status: byId('table-status') });
+  }
+  table.start();
+};
+
+// ── The sides, as the URL has them ─────────────────────────────────────────
+
 /**
- * Show the side the URL names: the card when it selects a work the catalog
- * holds, else the roads or the index. When the turn takes focus with it —
- * focus was on the side turned away — it lands on the arriving side: a
- * closing card's opener, the index's opener on the way back to the roads,
- * the search on the way to the index. The card's heading is renderCard's.
+ * Show the side the URL names: the Table while it is up; else the card when
+ * it selects a work the catalog holds; else the roads or the index. When the
+ * turn takes focus with it — focus was on the side turned away — it lands on
+ * the arriving side: a card's name, a closing card's opener, the index's
+ * opener on the way back to the roads, the search on the way to the index.
+ * Turning to the Table puts it on the Table's heading, and turning back on
+ * the header's button.
  * @param {boolean} first the page's first render: no turn is played
  */
 const renderSide = (first) => {
-  const want = selected() ? 'card' : gate.currentView().side;
-  const visit = gate.currentVisit();
-  // An entry that keeps the side it came from (a zoom, a chip) keeps its opener.
-  if (want === showing && visit && !openers.has(visit) && showingVisit) {
-    const kept = openers.get(showingVisit);
-    if (kept) openers.set(visit, kept);
+  const view = gate.currentView();
+  const work = selected();
+  const was = front;
+  front = { side: work ? 'card' : view.side, work: work?.id ?? null, visit: gate.currentVisit() };
+  // An entry that keeps the side it came from (a zoom, a chip, the Table) keeps its opener.
+  if (front.side === was.side && front.visit && !openers.has(front.visit) && was.visit) {
+    const kept = openers.get(was.visit);
+    if (kept) openers.set(front.visit, kept);
   }
-  if (want === showing) {
-    showingVisit = visit;
+  const active = document.activeElement;
+  const hadFocus = active == null || active === document.body || facing.contains(active);
+  const another = work != null && work.id !== was.work;
+  if (another) setCard(work);
+  else if (work) refreshCard(work);
+
+  if (view.table !== tableUp) {
+    tableUp = view.table;
+    tableLink.setAttribute('aria-pressed', String(tableUp));
+    if (tableUp) startTable();
+    else table?.stop();
+    turnMap(tableUp, first);
+    turnColumn(tableUp ? tableEl : faceOf(front.side), tableUp, first);
+    if (!tableUp) playOnce();
+    if (!first) (tableUp ? byId(TABLE_HEADING) : tableLink).focus({ preventScroll: true });
     return;
   }
-  const leaving = showing;
-  const leavingVisit = leaving === 'card' ? shownVisit : showingVisit;
-  const active = document.activeElement;
-  const hadFocus = active == null || active === document.body || FACES[leaving].contains(active);
-  const closing = leaving === 'card' ? shown : null;
-  turnTo(want, first);
-  showingVisit = visit;
-  if (leaving === 'card') {
-    shown = null;
-    shownVisit = null;
+  if (tableUp || (front.side === was.side && !another)) return;
+  turnColumn(faceOf(front.side), FRONT_ORDER.indexOf(front.side) >= FRONT_ORDER.indexOf(was.side), first);
+  if (another) {
+    cardHeading()?.focus({ preventScroll: true });
+    return;
   }
-  if (first || !hadFocus || want === 'card') return;
-  const target = closing
-    ? returnTarget(closing, leavingVisit)
-    : want === 'roads'
-      ? standing(leavingVisit ? openers.get(leavingVisit) : undefined) ?? parts?.roadsHeading
+  if (first || !hadFocus) return;
+  const target = was.work
+    ? returnTarget(was.work, was.visit)
+    : front.side === 'roads'
+      ? standing(was.visit ? openers.get(was.visit) : undefined) ?? parts?.roadsHeading
       : parts?.search;
   target?.focus({ preventScroll: true });
 };
 
 // ── The card (ho-08.58 Decision 2) ─────────────────────────────────────────
 
-const renderCard = () => {
-  const work = selected();
-  if (!work) return;
-  const state = gate.currentState();
-  shownVisit = gate.currentVisit();
-  const opts = { onMap: drawn(work), zoomed: zoomWanted() != null, state, back: gate.currentView().side };
-  if (shown === work.id) {
-    // The same card: set its bar and its theme chips as the URL now has them,
-    // leaving "More" as the visitor left it.
-    const bar = /** @type {HTMLElement} */ (cardEl.querySelector('.card-bar'));
-    const hadFocus = bar.contains(document.activeElement);
-    bar.innerHTML = cardBarHtml(opts);
-    for (const chip of cardEl.querySelectorAll('.card-themes .chip')) {
-      if (chip instanceof HTMLElement) chip.setAttribute('aria-pressed', String(state.themes.includes(chip.dataset.value ?? '')));
-    }
-    if (hadFocus) {
-      const next = /** @type {HTMLElement | null} */ (zoomBar.hidden ? bar.querySelector('[data-action="zoom"]') : zoomBar.querySelector('button'));
-      next?.focus({ preventScroll: true });
-    }
-    return;
+/** @param {import('./indexer.js').Work} work */
+const cardOpts = (work) => ({ onMap: drawn(work), zoomed: zoomWanted() != null, state: currentFilters() });
+
+const cardHeading = () => /** @type {HTMLElement | null} */ (cardEls[cardFace].querySelector(`#${CARD_HEADING}`));
+
+/**
+ * Set a work's card on a card face. While a card shows, its own face is left
+ * as it is, to be turned away, and the new card is set on the other; the one
+ * turned away gives up its ids, so each is in the page once.
+ * @param {import('./indexer.js').Work} work
+ */
+const setCard = (work) => {
+  if (facing === cardEls[cardFace]) {
+    for (const el of facing.querySelectorAll('[id]')) el.removeAttribute('id');
+    cardFace = 1 - cardFace;
   }
-  cardEl.innerHTML = cardHtml(indexer, work, opts);
-  cardEl.setAttribute('aria-label', work.name);
-  shown = work.id;
-  /** @type {HTMLElement} */ (cardEl.querySelector(`#${CARD_HEADING}`)).focus({ preventScroll: true });
+  cardEls[cardFace].innerHTML = cardHtml(indexer, work, cardOpts(work));
+  cardEls[cardFace].setAttribute('aria-label', work.name);
+};
+
+/**
+ * The same card: set its bar and its theme chips as the URL now has them,
+ * leaving "More" as the visitor left it.
+ * @param {import('./indexer.js').Work} work
+ */
+const refreshCard = (work) => {
+  const el = cardEls[cardFace];
+  const { themes } = currentFilters();
+  const bar = /** @type {HTMLElement} */ (el.querySelector('.card-bar'));
+  const hadFocus = bar.contains(document.activeElement);
+  bar.innerHTML = cardBarHtml(cardOpts(work));
+  for (const chip of el.querySelectorAll('.card-themes .chip')) {
+    if (chip instanceof HTMLElement) chip.setAttribute('aria-pressed', String(themes.includes(chip.dataset.value ?? '')));
+  }
+  if (hadFocus) {
+    const next = /** @type {HTMLElement | null} */ (zoomBar.hidden ? bar.querySelector('[data-action="zoom"]') : zoomBar.querySelector('button'));
+    next?.focus({ preventScroll: true });
+  }
 };
 
 // ── The zoom (ho-08.58 Decision 3) ─────────────────────────────────────────
@@ -413,16 +522,12 @@ const render = (first = false) => {
   renderColumn();
   renderZoom();
   renderSide(first);
-  renderCard();
   // "← Whole map" hides its bar: focus goes to the card's zoom, which is back.
   if (fromZoomBar && zoomBar.hidden) {
-    const back = cardEl.inert ? null : cardEl.querySelector('[data-action="zoom"]');
+    const back = facing === cardEls[cardFace] ? facing.querySelector('[data-action="zoom"]') : null;
     if (back instanceof HTMLElement) back.focus({ preventScroll: true });
   }
 };
-
-gate.onChange(() => render());
-render(true);
 
 // The chips are packed once the type has arrived, and again as the window's
 // width changes (Decision 8).
@@ -448,70 +553,112 @@ window.addEventListener('resize', () => {
 /** Toggle a chip's value in the Gate's filters. @param {HTMLButtonElement} chip */
 const toggleChip = (chip) => {
   const { category, value } = chip.dataset;
-  if ((category === 'types' || category === 'themes') && value) {
-    const current = gate.currentState()[category] ?? [];
+  if ((category === 'types' || category === 'themes' || category === 'doors') && value) {
+    const current = currentFilters()[category] ?? [];
     gate.setState({ [category]: current.includes(value) ? current.filter((v) => v !== value) : [...current, value] });
   }
 };
+
+/** The column on Door, at rest: no search, no card, no zoom, no Table. */
+const AT_DOOR = { side: /** @type {const} */ ('roads'), q: '', work: null, zoom: false, table: false };
+/** The column on Search, with the search as it stands. */
+const AT_SEARCH = { side: /** @type {const} */ ('index'), work: null, zoom: false, table: false };
+
+/** Turn to a view, if it is not the one showing: pressing a pressed chip is no step in history. @param {typeof AT_DOOR | typeof AT_SEARCH} view */
+const turnTo = (view) => {
+  const now = gate.currentView();
+  const same = view.side === now.side && !now.work && !now.zoom && !now.table && (!('q' in view) || now.q.trim() === '');
+  if (!same) gate.setView(view);
+};
+
+const openTable = () => gate.openTable(table?.values() ?? null);
+
+/**
+ * The three chips (ho-08.64 Decision 7), the same on every side. Search puts
+ * focus in its field, with the list at its top when it comes from the roads;
+ * the way back to the roads clears the search, because a search implies the
+ * index. From the Table either turns both sheets forward, and focus goes to
+ * the side named.
+ * @param {MouseEvent} ev
+ * @returns {boolean} whether a chip was pressed
+ */
+const onSideChip = (ev) => {
+  const chip = ev.target instanceof Element ? ev.target.closest('[data-side]') : null;
+  if (!(chip instanceof HTMLElement) || !parts) return false;
+  const fromTable = tableUp;
+  const fromRoads = facing === roadsEl;
+  if (chip.dataset.side === 'table') {
+    if (!tableUp) openTable();
+  } else if (chip.dataset.side === 'index') {
+    turnTo(AT_SEARCH);
+    if (fromRoads) {
+      remember(chip);
+      parts.body.scrollTop = 0;
+    }
+    parts.search.focus({ preventScroll: true });
+  } else {
+    turnTo(AT_DOOR);
+    if (fromTable) parts.roadsHeading.focus({ preventScroll: true });
+  }
+  return true;
+};
+for (const el of [roadsEl, indexEl, tableEl, ...cardEls]) el.addEventListener('click', onSideChip);
+
+/** A press the page answers itself, where a modified one is the browser's (a new tab). @param {MouseEvent} ev */
+const plain = (ev) => !(ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey);
+
+// The header is the same markup on every page, so its links are links. Here
+// the Table's is a button that turns the sheets over and back, and the seal's
+// brings the garden to rest: the Table down and the column on Door.
+tableLink.setAttribute('role', 'button');
+tableLink.setAttribute('aria-pressed', 'false');
+tableLink.addEventListener('click', (ev) => {
+  if (!plain(ev)) return;
+  ev.preventDefault();
+  if (tableUp) gate.setView({ table: false });
+  else openTable();
+});
+tableLink.addEventListener('keydown', (ev) => {
+  if (ev.key !== ' ') return;
+  ev.preventDefault();
+  tableLink.click();
+});
+homeLink.addEventListener('click', (ev) => {
+  if (!plain(ev)) return;
+  ev.preventDefault();
+  turnTo(AT_DOOR);
+  homeLink.focus({ preventScroll: true });
+});
 
 filtersEl.addEventListener('click', (ev) => {
   const target = ev.target instanceof Element ? ev.target.closest('button') : null;
   if (!(target instanceof HTMLButtonElement)) return;
   if (target.dataset.action === 'show-all') {
-    gate.setState({ types: [], themes: [], buckets: [], media: [], status: [] }, { q: '' });
+    gate.setState({ types: [], themes: [], buckets: [], media: [], status: [], doors: [] }, { q: '' });
     // "Show all" goes from the count; focus goes to the search where it shows.
-    if (showing === 'index') parts?.search.focus();
-    else if (showing === 'roads') parts?.searchButton.focus();
+    if (facing === indexEl) parts?.search.focus();
+    else if (facing === roadsEl) parts?.searchChip.focus();
     return;
   }
   toggleChip(target);
 });
 
-/**
- * Scroll the index so a door's section stands at its top, and put focus on
- * the door's heading (ho-08.59 Decision 3). Measured by layout, not by the
- * screen, so it holds while the sheet is turning. Smooth only on the index
- * already showing, and never under reduced motion.
- * @param {string} doorId @param {boolean} smooth
- */
-const jumpTo = (doorId, smooth) => {
-  if (!parts) return;
-  const section = parts.index.querySelector(`[data-door="${CSS.escape(doorId)}"]`);
-  if (!(section instanceof HTMLElement)) return;
-  parts.body.scrollTo({ top: section.offsetTop, behavior: smooth && !reduceMotion() ? 'smooth' : 'auto' });
-  section.querySelector('h3')?.focus({ preventScroll: true });
-};
-
 /** @param {Event} ev */
 const onColumnClick = (ev) => {
   const target = ev.target instanceof Element ? ev.target.closest('button') : null;
   if (!(target instanceof HTMLButtonElement) || !parts) return;
-  const action = target.dataset.action;
-  if (action === 'search') {
-    // Search turns to the index with the field focused, its list at the top.
-    gate.setView({ side: 'index' });
-    remember(target);
-    parts.body.scrollTop = 0;
-    parts.search.focus({ preventScroll: true });
-    return;
-  }
-  if (action === 'roads') {
-    // A search implies the index, so the way back to the roads clears it.
-    gate.setView({ side: 'roads', q: '' });
-    return;
-  }
   if (target.dataset.open) {
     gate.setView({ work: target.dataset.open, zoom: false });
     remember(target);
-    return;
-  }
-  if (target.dataset.jump) {
-    const turning = showing !== 'index';
-    if (turning) {
-      gate.setView({ side: 'index' });
-      remember(target);
-    }
-    jumpTo(target.dataset.jump, !turning);
+  } else if (target.dataset.see) {
+    // "See all": the index, with this door chosen and focus on its heading (Decision 8).
+    gate.setState({ doors: [target.dataset.see] }, { side: 'index' });
+    remember(target);
+    parts.body.scrollTop = 0;
+    parts.index.querySelector('h3')?.focus({ preventScroll: true });
+  } else if (target.dataset.category) {
+    toggleChip(target);
+    parts.body.scrollTop = 0;
   }
 };
 roadsEl.addEventListener('click', onColumnClick);
@@ -519,31 +666,51 @@ indexEl.addEventListener('click', onColumnClick);
 
 const closeCard = () => gate.setView({ work: null, zoom: false });
 
-cardEl.addEventListener('click', (ev) => {
-  const target = ev.target instanceof Element ? ev.target.closest('button') : null;
-  if (!(target instanceof HTMLButtonElement)) return;
-  const action = target.dataset.action;
-  if (action === 'close') closeCard();
-  else if (action === 'zoom') gate.setView({ zoom: true });
-  else if (action === 'more') {
-    const long = cardEl.querySelector('#card-long');
-    if (!(long instanceof HTMLElement)) return;
-    long.hidden = !long.hidden;
-    target.setAttribute('aria-expanded', String(!long.hidden));
-    target.textContent = long.hidden ? 'More' : 'Less';
-  } else if (target.dataset.open) {
-    // A related work, or the range's summit: the card turns to it, and the
-    // map follows it if it was zoomed and the map draws it.
-    const next = indexer.getWork(target.dataset.open);
-    const from = gate.currentVisit();
-    const origin = from ? openers.get(from) : undefined;
-    gate.setView({ work: target.dataset.open, zoom: gate.currentView().zoom && next != null && drawn(next) });
-    if (origin) remember(origin);
-  } else if (target.dataset.category) toggleChip(target);
-});
+/** Is any of the card's text selected? @param {HTMLElement} el */
+const selecting = (el) => {
+  const selection = window.getSelection();
+  return selection != null && !selection.isCollapsed && el.contains(selection.anchorNode);
+};
 
-cardEl.addEventListener('keydown', (ev) => {
-  if (ev.key === 'Escape') closeCard();
+for (const el of cardEls) {
+  // A press lets go of a selection before its click arrives, so what was
+  // selected is read as the press begins, and again as it ends.
+  let held = false;
+  el.addEventListener('pointerdown', () => {
+    held = selecting(el);
+  });
+  el.addEventListener('click', (ev) => {
+    if (!(ev.target instanceof Element)) return;
+    const target = ev.target.closest('button');
+    if (!target) {
+      if (turnsBack(ev.target, held || selecting(el))) closeCard();
+      return;
+    }
+    const action = target.dataset.action;
+    if (action === 'zoom') gate.setView({ zoom: true });
+    else if (action === 'more') {
+      const long = el.querySelector('#card-long');
+      if (!(long instanceof HTMLElement)) return;
+      long.hidden = !long.hidden;
+      target.setAttribute('aria-expanded', String(!long.hidden));
+      target.textContent = long.hidden ? 'More' : 'Less';
+    } else if (target.dataset.open) {
+      // A related work, or the range's summit: the column turns over to its
+      // card, which inherits this one's opener, and the map follows it if it
+      // was zoomed and the map draws it.
+      const next = indexer.getWork(target.dataset.open);
+      gate.setView({ work: target.dataset.open, zoom: gate.currentView().zoom && next != null && drawn(next) });
+    } else if (target.dataset.category) toggleChip(target);
+  });
+}
+
+// Escape turns a card back wherever focus is: after the Table it is on the
+// header's button, and after a press on the card's text it is nowhere.
+document.addEventListener('keydown', (ev) => {
+  if (ev.key !== 'Escape' || facing !== cardEls[cardFace]) return;
+  // Taken back to the card first, focus then goes where a closing card sends it.
+  if (!facing.contains(document.activeElement)) cardHeading()?.focus({ preventScroll: true });
+  closeCard();
 });
 
 zoomBar.addEventListener('click', (ev) => {
@@ -558,14 +725,6 @@ indexEl.addEventListener('input', (ev) => {
 });
 
 // ── The opening ────────────────────────────────────────────────────────────
-
-/** The page's clock, for the player. @type {import('./opening-player.js').OpeningClock} */
-const clock = {
-  now: () => performance.now(),
-  later: (fn, ms) => setTimeout(fn, ms),
-  clear: (handle) => clearTimeout(/** @type {ReturnType<typeof setTimeout>} */ (handle)),
-  frame: (fn) => requestAnimationFrame(fn),
-};
 
 /**
  * Within a visit the opening plays once per seed (Decision 3): a reload on the
@@ -585,28 +744,42 @@ const playedBefore = (seed) => {
 };
 
 const seed = carto.activeSeed();
-// Let the column and the filters paint before the first frame is composed.
-requestAnimationFrame(() => {
-  setTimeout(() => {
-    playOpening(map, {
-      indexer,
-      state: { themes: [], media: [], status: [] },
-      seed,
-      dials: LANDED_TUNERS,
-      layers: LANDED_LAYERS,
-      writing: true,
-      reducedMotion: reduceMotion() || playedBefore(seed),
-      clock,
-      onRest: (rest) => {
-        map.setAttribute('viewBox', `0 0 ${rest.width} ${rest.height}`);
-        plate = rest;
-        // A card or a zoom asked for during the opening, or by the URL on
-        // arrival, takes effect now the ground is there to move.
-        render();
-        document.documentElement.dataset.opening = 'rest';
-      },
-    });
-  }, 0);
-});
+let opened = false;
+
+/**
+ * Play the opening, once, when the garden is first seen: on arrival, or for a
+ * visitor who arrives at the Table, as the sheets first turn back from it.
+ */
+function playOnce() {
+  if (opened) return;
+  opened = true;
+  // Let the column and the filters paint before the first frame is composed.
+  requestAnimationFrame(() => {
+    setTimeout(() => {
+      playOpening(map, {
+        indexer,
+        state: { themes: [], media: [], status: [] },
+        seed,
+        dials: LANDED_TUNERS,
+        layers: LANDED_LAYERS,
+        writing: true,
+        reducedMotion: reduceMotion() || playedBefore(seed),
+        clock,
+        onRest: (rest) => {
+          map.setAttribute('viewBox', `0 0 ${rest.width} ${rest.height}`);
+          plate = rest;
+          // A card or a zoom asked for during the opening, or by the URL on
+          // arrival, takes effect now the ground is there to move.
+          render();
+          document.documentElement.dataset.opening = 'rest';
+        },
+      });
+    }, 0);
+  });
+}
+
+gate.onChange(() => render());
+render(true);
+if (!tableUp) playOnce();
 
 console.log(`初心の園 — Shoshin no Sono. Indexer ready: ${indexer.works().length} works indexed; seed ${seed}.`);

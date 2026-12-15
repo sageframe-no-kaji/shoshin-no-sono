@@ -1,12 +1,13 @@
 /**
- * The column (ho-08.57, ho-08.59) — the sheet beside the map, with three
- * sides (ho-08.59 Decision 1). Five Roads In, on arrival: the heading, a
- * Search button, and one road per door, sized to share the column's height.
- * The index: the way back to the roads, the search, a line of the doors that
- * jump to their sections, and one index sorted by door. The third side, a
- * work's card, is src/card.js's. Pure: every function maps the Indexer and
- * the Gate's state and view to an HTML string or a list; src/main.js owns the
- * DOM, the turning between sides, the scrolling and the focus.
+ * The column (ho-08.57, ho-08.59, ho-08.64) — the sheet beside the map, and
+ * its sides. Five Roads In, on arrival: one road per door, sized to share the
+ * column's height. The index: the search, the doors as chips that choose, and
+ * one index sorted by door. A work's card is src/card.js's, and the
+ * Cartographer's Table src/table.js's. Every side carries the same row at its
+ * top, three chips that turn the column: Door, Search, Table. Pure: every
+ * function maps the Indexer and the Gate's state and view to an HTML string or
+ * a list; src/main.js owns the DOM, the turning between sides, the scrolling
+ * and the focus.
  *
  * Typeset in the map's register: rules, small caps, dotted leaders and
  * underlined text links, as on the board Card-Flip.
@@ -38,12 +39,6 @@ export const sideChipsHtml = (showing) =>
   `<div class="chips side-chips" role="group" aria-label="Sides of the column">${SIDES
     .map(([side, name]) => `<button type="button" class="chip" aria-pressed="${side === showing}" data-side="${side}">${name}</button>`)
     .join('')}</div>`;
-
-/** The index's way back to the roads (ho-08.59 Decision 4), named for where it goes. */
-export const ROADS_BACK = `← ${HEADING}`;
-
-/** The roads' button that turns the column to the index (ho-08.59 Decision 3). */
-export const SEARCH_LABEL = 'Search';
 
 /**
  * The works the index lists: those the chips pass and the search matches.
@@ -87,28 +82,28 @@ export function typeText(indexer, work) {
   return (work.type ?? work.media).map((t) => labels[t] ?? t).join(', ');
 }
 
-/** The magnifier beside "Search" and in the field. @param {number} size */
-const magnifier = (size) =>
-  `<svg width="${size}" height="${size}" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="5" fill="none" stroke="currentColor" stroke-width="1.2"></circle><path d="M10.2 10.2 L15 15" stroke="currentColor" stroke-width="1.2"></path></svg>`;
+/** The magnifier in the search field. */
+const MAGNIFIER =
+  '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="5" fill="none" stroke="currentColor" stroke-width="1.2"></circle><path d="M10.2 10.2 L15 15" stroke="currentColor" stroke-width="1.2"></path></svg>';
 
 /**
- * The roads' heading row: "Five Roads In" and, at its right, Search. The
- * heading takes focus when a card closes and the name that opened it no
- * longer stands (review F04).
+ * The roads' heading row: the three chips, Door pressed, and "Five Roads In"
+ * at their right. The heading takes focus when a card closes and the name
+ * that opened it no longer stands (review F04).
  * @returns {string}
  */
 export function roadsHeadHtml() {
-  return `<h2 class="column-title" tabindex="-1">${HEADING}</h2>
-<button type="button" class="side-turn" data-action="search">${magnifier(13)} ${SEARCH_LABEL}</button>`;
+  return `${sideChipsHtml('roads')}
+<h2 class="column-title" tabindex="-1">${HEADING}</h2>`;
 }
 
 /**
- * A control that turns to the index at a door: "See all" on a road, a door's
- * name in the index's line of doors.
- * @param {{ id: string, name: string }} door @param {string} text @param {string} cls
+ * "See all" on a road: it turns to the index with its door's chip pressed
+ * (ho-08.64 Decision 8).
+ * @param {{ id: string, name: string }} door
  */
-const jumpHtml = (door, text, cls) =>
-  `<button type="button" class="${cls}" data-jump="${escapeHtml(door.id)}"${text === door.name ? '' : ` aria-label="${escapeHtml(`${text}: ${door.name}`)}"`}>${escapeHtml(text)}</button>`;
+const seeAllHtml = (door) =>
+  `<button type="button" class="link see-all" data-see="${escapeHtml(door.id)}" aria-label="See all: ${escapeHtml(door.name)}">See all</button>`;
 
 /**
  * Five Roads In: one road per door, in the doors' order. A road shows the
@@ -123,7 +118,7 @@ export function roadsHtml(indexer) {
     .doors()
     .map((door) => {
       const lead = indexer.leadFeature(door.id);
-      const head = `<div class="road-head"><span class="smallcaps">${escapeHtml(door.name)}</span>${jumpHtml(door, 'See all', 'link see-all')}</div>`;
+      const head = `<div class="road-head"><span class="smallcaps">${escapeHtml(door.name)}</span>${seeAllHtml(door)}</div>`;
       if (!lead) return `<section class="road" data-door="${escapeHtml(door.id)}">${head}</section>`;
       const dest = indexer.mainLink(lead.id);
       const link = dest ? `<a class="road-dest" href="${escapeHtml(dest.url)}">${escapeHtml(dest.label)}</a>` : '';
@@ -135,21 +130,21 @@ export function roadsHtml(indexer) {
 }
 
 /**
- * The index's line of door names, each a jump to its section (ho-08.59
- * Decision 1); it was the folded roads in ho-08.57.
- * @param {Indexer} indexer @returns {string}
+ * The doors as chips that choose (ho-08.64 Decision 8): more than one can be
+ * pressed, and with none pressed the index shows every door.
+ * @param {Indexer} indexer @param {string[]} [chosen] @returns {string}
  */
-export function doorLineHtml(indexer) {
+export function doorChipsHtml(indexer, chosen = []) {
   return indexer
     .doors()
-    .map((door) => jumpHtml(door, door.name, 'link door-jump'))
-    .join('<span class="door-sep" aria-hidden="true">·</span>');
+    .map((door) => `<button type="button" class="chip" aria-pressed="${chosen.includes(door.id)}" data-category="doors" data-value="${escapeHtml(door.id)}">${escapeHtml(door.name)}</button>`)
+    .join('');
 }
 
 /** The search field, holding the search as typed. @param {string} q @returns {string} */
 export function searchHtml(q) {
   return `<label class="search">
-${magnifier(16)}
+${MAGNIFIER}
 <span class="visually-hidden">Search the works</span>
 <input type="search" id="q" name="q" autocomplete="off" spellcheck="false" placeholder="Search by name, tool or topic" value="${escapeHtml(q)}">
 </label>`;
@@ -167,17 +162,19 @@ function rowHtml(indexer, work) {
 
 /**
  * The index: one section per door, in the doors' order, each its works in
- * index order as far as `shown` lists them. Every door keeps its heading so
+ * index order as far as `shown` lists them. With doors chosen, those doors'
+ * sections alone (ho-08.64 Decision 8). Every one of them keeps its heading so
  * "See all" always lands, even when nothing is shown at all (review F05); a
  * door with nothing shown says so, and with nothing shown anywhere one line
  * above the doors says so first. A door's heading takes focus when "See all"
  * turns to it (ho-08.59 Decision 3).
- * @param {Indexer} indexer @param {Set<string>} shown @returns {string}
+ * @param {Indexer} indexer @param {Set<string>} shown @param {string[]} [chosen] @returns {string}
  */
-export function indexHtml(indexer, shown) {
+export function indexHtml(indexer, shown, chosen = []) {
   const none = shown.size === 0 ? '<p class="none">No works match.</p>' : '';
   return none + indexer
     .doors()
+    .filter((door) => chosen.length === 0 || chosen.includes(door.id))
     .map((door) => {
       const rows = indexOrder(indexer, door.id).filter((w) => shown.has(w.id));
       const body = rows.length > 0
@@ -198,15 +195,15 @@ export function roadsSideHtml(indexer) {
 }
 
 /**
- * The index's side, whole: the way back to the roads, the search holding
- * what was typed, the line of doors, and the index answering the chips and
- * the search. The top stands still; the index scrolls beneath it.
+ * The index's side, whole: the three chips, the search holding what was
+ * typed, the doors that choose, and the index answering the chips and the
+ * search. The top stands still; the index scrolls beneath it.
  * @param {Indexer} indexer @param {FilterState} state @param {ColumnView} view
  * @returns {string}
  */
 export function indexSideHtml(indexer, state, view) {
-  return `<div class="column-head index-head"><button type="button" class="link side-back" data-action="roads">${escapeHtml(ROADS_BACK)}</button></div>
+  return `<div class="column-head">${sideChipsHtml('index')}</div>
 ${searchHtml(view.q)}
-<nav class="door-line" id="door-line" aria-label="Doors">${doorLineHtml(indexer)}</nav>
-<div class="index-body" id="index-body"><div class="index" id="index">${indexHtml(indexer, shownIds(indexer, state, view.q))}</div></div>`;
+<div class="chips door-chips" id="door-chips" role="group" aria-label="Choose doors">${doorChipsHtml(indexer, state.doors)}</div>
+<div class="index-body" id="index-body"><div class="index" id="index">${indexHtml(indexer, shownIds(indexer, state, view.q), state.doors)}</div></div>`;
 }
