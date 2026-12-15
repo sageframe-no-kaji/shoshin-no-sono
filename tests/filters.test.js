@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createIndexer } from '../src/indexer.js';
 import {
-  escapeHtml, filterWorks, chipVocabulary, TYPE_ORDER, TIPS, anyChip, knownDoors, countHtml, onMapCount, filtersHtml, listedCount, packChips, wrapRows,
+  escapeHtml, filterWorks, chipVocabulary, TYPE_ORDER, TIPS, anyChip, knownDoors, countHtml, onMapCount, filtersHtml, listedCount, packChips, pressChip, wrapRows,
 } from '../src/filters.js';
 
 const data = JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 'utf8'));
@@ -305,5 +305,22 @@ describe('the chosen doors (ho-08.64 Decision 8)', () => {
     expect(knownDoors(idx, EMPTY)).toBe(EMPTY);
     expect(knownDoors(idx, { ...EMPTY, doors: ['method', 'nowhere'] }).doors).toEqual(['method']);
     expect(anyChip(knownDoors(idx, { ...EMPTY, doors: ['nowhere'] }))).toBe(false);
+  });
+});
+
+describe('pressing a chip (ho-08.65)', () => {
+  it('a type or a theme put on asks for Search', () => {
+    expect(pressChip([], 'types', 'method')).toEqual({ values: ['method'], toSearch: true });
+    expect(pressChip(['care'], 'themes', 'craft')).toEqual({ values: ['care', 'craft'], toSearch: true });
+  });
+
+  it('let go, it leaves the column where it is', () => {
+    expect(pressChip(['care', 'craft'], 'themes', 'care')).toEqual({ values: ['craft'], toSearch: false });
+    expect(pressChip(['method'], 'types', 'method')).toEqual({ values: [], toSearch: false });
+  });
+
+  it("a door's chip, which stands on Search, only chooses", () => {
+    expect(pressChip([], 'doors', 'method')).toEqual({ values: ['method'], toSearch: false });
+    expect(pressChip(['method'], 'doors', 'method')).toEqual({ values: [], toSearch: false });
   });
 });

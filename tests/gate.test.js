@@ -567,3 +567,16 @@ describe("the Cartographer's Table in the URL (ho-08.64 Decision 5)", () => {
     expect(fresh.location.search).toBe('?table');
   });
 });
+
+describe('a chip that turns the column to Search (ho-08.65)', () => {
+  it('is one step in history: the filter, the side and the closed card together, the seed kept', () => {
+    const win = stubWindow('?work=shodo&zoom&seed=42');
+    const gate = createGate(win);
+    const seen = vi.fn();
+    gate.onChange(seen);
+    gate.setState({ themes: ['care'] }, { side: 'index', work: null, zoom: false, table: false });
+    expect(win.history.pushState).toHaveBeenCalledTimes(1);
+    expect(seen).toHaveBeenCalledTimes(1);
+    expect(win.location.search).toBe('?theme=care&side=index&seed=42');
+  });
+});

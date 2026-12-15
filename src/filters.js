@@ -124,6 +124,20 @@ export function knownDoors(indexer, state) {
 export const anyChip = (state) => Object.values(state).some((values) => values.length > 0);
 
 /**
+ * What pressing a chip does (Andrew, 15 December 2026, ho-08.65). It puts its
+ * value on or lets it go; and a type or a theme put on turns the column to
+ * Search, so the list is seen to narrow. Letting one go does not turn it, and
+ * a door's chip stands on Search already.
+ * @param {string[]} on the category's values that are on
+ * @param {'types' | 'themes' | 'doors'} category @param {string} value
+ * @returns {{ values: string[], toSearch: boolean }}
+ */
+export function pressChip(on, category, value) {
+  const letGo = on.includes(value);
+  return { values: letGo ? on.filter((v) => v !== value) : [...on, value], toSearch: !letGo && category !== 'doors' };
+}
+
+/**
  * The count line (Decision 3): "N works, M on the map" at rest, and
  * "N of M · Show all" when a chip is on or a search is typed — N the works
  * the index lists, M the works it lists with nothing narrowing it.

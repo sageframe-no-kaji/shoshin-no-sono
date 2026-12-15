@@ -39,7 +39,7 @@ import { createCartographer, sampled } from './cartographer.js';
 import { LANDED_TUNERS } from './landed.js';
 import { LANDED_LAYERS } from './plate.js';
 import { playOpening } from './opening-player.js';
-import { filtersHtml, anyChip, knownDoors, onMapCount, listedCount, packChips } from './filters.js';
+import { filtersHtml, anyChip, knownDoors, onMapCount, listedCount, packChips, pressChip } from './filters.js';
 import { roadsSideHtml, indexSideHtml, indexHtml, shownIds } from './column.js';
 import { cardHtml, cardBarHtml, turnsBack, CARD_HEADING } from './card.js';
 import { createKeptMap } from './kept-map.js';
@@ -574,13 +574,21 @@ window.addEventListener('resize', () => {
 
 // ── The controls ───────────────────────────────────────────────────────────
 
-/** Toggle a chip's value in the Gate's filters. @param {HTMLButtonElement} chip */
+/**
+ * Press a chip: its value goes on or off in the Gate's filters, and a type or
+ * a theme put on turns the column to Search in the same step of history
+ * (`pressChip`, src/filters.js), with the list at its top.
+ * @param {HTMLButtonElement} chip
+ * @returns {boolean} whether the press asks for Search
+ */
 const toggleChip = (chip) => {
   const { category, value } = chip.dataset;
-  if ((category === 'types' || category === 'themes' || category === 'doors') && value) {
-    const current = currentFilters()[category] ?? [];
-    gate.setState({ [category]: current.includes(value) ? current.filter((v) => v !== value) : [...current, value] });
-  }
+  if (!value || (category !== 'types' && category !== 'themes' && category !== 'doors')) return false;
+  const { values, toSearch } = pressChip(currentFilters()[category] ?? [], category, value);
+  const turns = toSearch && facing !== indexEl;
+  gate.setState({ [category]: values }, toSearch ? AT_SEARCH : {});
+  if (turns && parts) parts.body.scrollTop = 0;
+  return toSearch;
 };
 
 /** The column on Door, at rest: no search, no card, no zoom, no Table. */
@@ -664,6 +672,9 @@ filtersEl.addEventListener('click', (ev) => {
     else if (facing === roadsEl) parts?.searchChip.focus();
     return;
   }
+  // Safari gives a pressed button no focus. The chip takes it, so a turn to
+  // Search leaves it there and does not carry it to the search.
+  target.focus({ preventScroll: true });
   toggleChip(target);
 });
 
@@ -724,7 +735,7 @@ for (const el of cardEls) {
       // was zoomed and the map draws it.
       const next = indexer.getWork(target.dataset.open);
       gate.setView({ work: target.dataset.open, zoom: gate.currentView().zoom && next != null && drawn(next) });
-    } else if (target.dataset.category) toggleChip(target);
+    } else if (target.dataset.category && toggleChip(target)) parts?.search.focus({ preventScroll: true });
   });
 }
 
