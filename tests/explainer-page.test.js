@@ -3,6 +3,7 @@ import { expect, it } from 'vitest';
 
 const front = readFileSync('index.html', 'utf8');
 const page = readFileSync('about.html', 'utf8');
+const nothing = readFileSync('404.html', 'utf8');
 /** The header, with the mark of the page it stands on taken out. @param {string} html */
 const header = html => html.match(/<header\b[^>]*>[\s\S]*?<\/header>/)?.[0].replace(' aria-current="page"', '');
 
@@ -11,6 +12,13 @@ it('carries one header on every page: the seal’s link home, and the two button
   expect(shared).toMatch(/<a class="home" href="index\.html" aria-label="Sageframe Labs, to the front page">\s*<img class="seal"[^>]*alt=""[^>]*>\s*<span class="labs">Sageframe Labs<\/span>\s*<\/a>/);
   expect(shared).toMatch(/The garden has gates on every side\.[\s\S]*href="about\.html">About the Garden<\/a>\s*<a class="chip" href="index\.html\?table">The Cartographer’s Table<\/a>/);
   expect(header(page)).toBe(shared);
+});
+
+it('the page for an address that holds nothing carries that header too, its paths written from the root', () => {
+  /** Each of the header's own paths, written from the root as that page must write them. @param {string | undefined} html */
+  const absolute = html => html?.replace(/\b(href|src)="(?:\.\/)?/g, '$1="/');
+  expect(header(nothing)).toBe(absolute(header(front)));
+  expect(nothing).not.toContain('aria-current');
 });
 
 it('shows About the Garden as the current page there, and nowhere else', () => {

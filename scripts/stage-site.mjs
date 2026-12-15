@@ -9,8 +9,10 @@
  *
  * This is not a build. Every file is copied as it stands, and the files in
  * `src/` remain the ones that are served. tests/stage-site.test.js walks the
- * two pages and their modules: it fails if they ask for a file that is not
- * named here, or if this names one they never ask for.
+ * pages and their modules: it fails if they ask for a file that is not named
+ * here, or if this names one they never ask for. `404.html` is the one page
+ * nothing links to: the host serves it for an address the site does not hold,
+ * and without it answers such an address with the front page.
  */
 import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -20,9 +22,10 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Every published file, by its path from the root. @type {ReadonlyArray<string>} */
 export const SITE_FILES = Object.freeze([
-  // the two pages and their styles
+  // the two pages, the one for an address that holds nothing, and their styles
   'index.html',
   'about.html',
+  '404.html',
   'styles.css',
   'explainer.css',
   // the catalog and the build record
