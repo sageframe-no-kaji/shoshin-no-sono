@@ -272,6 +272,14 @@
     "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/labs/ho-process/hos/ho-08.63-the-pages-come-home.md"
   },
   {
+    "ho": "08.635",
+    "title": "Two tiers of verification",
+    "description": "A commit runs the fast checks in about a minute, and the map proofs with coverage run before a ho closes and before any push.",
+    "created": "2026-12-14",
+    "status": "draft",
+    "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/labs/ho-process/hos/ho-08.635-two-tiers.md"
+  },
+  {
     "ho": "08.64",
     "title": "About the Garden and the Cartographer's Table",
     "description": "The header carries two buttons; About the Garden opens the essay, and the Cartographer's Table turns the map sheet and the column over together to the instrument.",
