@@ -149,7 +149,7 @@ describe('filtersHtml', () => {
     expect(html.match(/class="count"/g)).toHaveLength(1);
     const line = html.slice(0, html.indexOf('data-group="types"'));
     expect(line).toMatch(/^<div class="filter-line">/);
-    expect(line).toMatch(/<span class="count" aria-live="polite">75 works, 67 on the map<\/span><\/div>/);
+    expect(line).toMatch(/<span class="count" aria-live="polite">75 works, 67 on the map<\/span><button type="button" class="link full-open" data-action="full">Full view<\/button><\/div>/);
   });
 
   it('a phone opens each group with a button of its own, and both start closed (ho-08.66)', () => {

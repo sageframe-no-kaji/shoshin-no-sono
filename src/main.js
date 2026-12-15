@@ -42,6 +42,7 @@ import { playOpening } from './opening-player.js';
 import { filtersHtml, anyChip, knownDoors, onMapCount, listedCount, packChips, pressChip } from './filters.js';
 import { roadsSideHtml, indexSideHtml, indexHtml, shownIds } from './column.js';
 import { cardHtml, cardBarHtml, turnsBack, CARD_HEADING } from './card.js';
+import { createFullView, paintedBy } from './full-view.js';
 import { createKeptMap } from './kept-map.js';
 import { NARROW, showNotice } from './notice.js';
 import { PIN_ID, pinSvg } from './pin.js';
@@ -440,6 +441,7 @@ const renderSide = (first) => {
   else if (work) refreshCard(work);
 
   if (view.table !== tableUp) {
+    fullView.close(true); // back or forward, pressed in full view: the sheets turn with the map in its place
     tableUp = view.table;
     tableLink.setAttribute('aria-pressed', String(tableUp));
     if (tableUp) showTable();
@@ -537,6 +539,24 @@ const renderZoom = () => {
   map.setAttribute('aria-label', plate && work ? `The map, drawn at ${zoomLabel()} around ${work.name}` : MAP_LABEL);
 };
 
+// ── The full view (ho-08.66) ────────────────────────────────────────────────
+
+const fullView = createFullView({
+  well: byId('map-well'),
+  frame: byId('map-frame'),
+  sheet: mapSheetEl,
+  bar: byId('full-bar'),
+  closeButton: byId('full-close'),
+  beneath: () => [/** @type {HTMLElement} */ (document.querySelector('.masthead-row')), filtersEl, /** @type {HTMLElement} */ (turnEl.parentElement)],
+  reducedMotion: reduceMotion,
+  painted: paintedBy(clock),
+  giveFocusBack: () => {
+    const button = filtersEl.querySelector('[data-action="full"]');
+    if (button instanceof HTMLElement) button.focus({ preventScroll: true });
+  },
+});
+byId('full-close').addEventListener('click', () => fullView.close());
+
 // ── The pin (ho-08.65 Decision 4) ───────────────────────────────────────────
 
 /** The work the pin stands on, or null for none. */
@@ -567,7 +587,7 @@ const render = (first = false) => {
   renderSide(first);
   // "← Whole map" hides its bar: focus goes to the card's zoom, which is back.
   if (fromZoomBar && zoomBar.hidden) {
-    const back = facing === cardEls[cardFace] ? facing.querySelector('[data-action="zoom"]') : null;
+    const back = fullView.isOpen() ? byId('full-close') : facing === cardEls[cardFace] ? facing.querySelector('[data-action="zoom"]') : null;
     if (back instanceof HTMLElement) back.focus({ preventScroll: true });
   }
 };
@@ -706,6 +726,10 @@ filtersEl.addEventListener('click', (ev) => {
     fold(target.dataset.fold);
     return;
   }
+  if (target.dataset.action === 'full') {
+    fullView.open();
+    return;
+  }
   if (target.dataset.action === 'show-all') {
     gate.setState({ types: [], themes: [], buckets: [], media: [], status: [], doors: [] }, { q: '' });
     // "Show all" goes from the count; focus goes to the search where it shows.
@@ -785,7 +809,12 @@ for (const el of cardEls) {
 
 // Escape turns a card back wherever focus is: after the Table it is on the
 // header's button, and after a press on the card's text it is nowhere.
+// In full view it closes that, and the card beneath stays as it is.
 document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape' && fullView.isOpen()) {
+    fullView.close();
+    return;
+  }
   if (ev.key !== 'Escape' || facing !== cardEls[cardFace]) return;
   // Taken back to the card first, focus then goes where a closing card sends it.
   if (!facing.contains(document.activeElement)) cardHeading()?.focus({ preventScroll: true });
