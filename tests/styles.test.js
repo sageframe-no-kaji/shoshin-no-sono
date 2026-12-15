@@ -110,3 +110,9 @@ it('a link on a card is never the part that gives way (ho-08.66)', () => {
   expect(goes).toContain('min-width: 4.5rem;');
   expect(goes).toContain('text-overflow: ellipsis;');
 });
+
+it('the count’s line lies over the Theme heading’s row, so what is in it can be pressed', () => {
+  const line = css.match(/^\.filter-line \{([^}]*)\}/m)?.[1] ?? '';
+  expect(line).toContain('position: absolute;');
+  expect(line).toContain('z-index: 1;');
+});

@@ -445,9 +445,11 @@ a:hover {
   flex-grow: 13;
 }
 
-/* The count's line lies on the Theme heading's row, at its end. */
+/* The count's line lies on the Theme heading's row, at its end, and over it:
+   the heading's own box would otherwise take the presses meant for it. */
 .filter-line {
   position: absolute;
+  z-index: 1;
   top: 0.625rem;
   right: 0;
   height: max(17px, 1.1375rem);
