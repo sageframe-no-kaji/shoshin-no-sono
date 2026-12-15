@@ -22,6 +22,23 @@ import { escapeHtml, filterWorks } from './filters.js';
 /** The column's heading, ruled 12 December 2026. */
 export const HEADING = 'Five Roads In';
 
+/**
+ * The sides the column's three chips turn to (ho-08.64 Decision 7), in order:
+ * Five Roads In, the index, and the Cartographer's Table.
+ * @type {ReadonlyArray<readonly ['roads' | 'index' | 'table', string]>}
+ */
+export const SIDES = Object.freeze([['roads', 'Door'], ['index', 'Search'], ['table', 'Table']]);
+
+/**
+ * The three chips, the same row at the top of every side; the chip for the
+ * side showing is pressed. A work's card is none of the three, so there none is.
+ * @param {'roads' | 'index' | 'table' | null} showing @returns {string}
+ */
+export const sideChipsHtml = (showing) =>
+  `<div class="chips side-chips" role="group" aria-label="Sides of the column">${SIDES
+    .map(([side, name]) => `<button type="button" class="chip" aria-pressed="${side === showing}" data-side="${side}">${name}</button>`)
+    .join('')}</div>`;
+
 /** The index's way back to the roads (ho-08.59 Decision 4), named for where it goes. */
 export const ROADS_BACK = `← ${HEADING}`;
 

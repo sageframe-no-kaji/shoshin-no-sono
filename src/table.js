@@ -1,0 +1,311 @@
+/**
+ * The Cartographer's Table (ho-08.64) — the instrument ho-08.62 built as a
+ * page of its own, now the backs of the front page's two sheets: the small
+ * island behind the map, its dials behind the column. The instrument itself
+ * (its island, its dials, their sentences, its worker) is unchanged; what is
+ * here is its markup and its life. `createTable` returns a controller with a
+ * beginning and an end: `mount` sets the dials and listens, `start` draws,
+ * `stop` ends every timer, worker job and opening it has under way. The page
+ * starts it as the sheets turn to it and stops it as they turn back.
+ *
+ * Two maps now stand in one document, so every id in the Table's drawing is
+ * prefixed on its way in (`scopeIds`), and its drawing refers to its own
+ * masks, filters and paths, never to the front map's.
+ *
+ * It names no browser global: the page hands it the Gate, a worker, a clock
+ * and the elements to draw into, and a test hands it stand-ins.
+ */
+import { DIALS, clampDial, dialValues, plateOptions } from './playground.js';
+import { playOpening } from './opening-player.js';
+import { sideChipsHtml } from './column.js';
+
+/** @typedef {import('./playground.js').Values} Values */
+/** @typedef {ReturnType<typeof import('./indexer.js').createIndexer>} Indexer */
+
+/** The Table's name, as the header's button and the Table's heading say it. */
+export const TABLE_TITLE = 'The Cartographer’s Table';
+
+/** The Table's heading id: focus moves to it when the sheets turn to the Table. */
+export const TABLE_HEADING = 'table-heading';
+
+/** What every id in the Table's drawing begins with. */
+export const SCOPE = 'table-';
+
+/** How long the dials rest before the island is drawn again. */
+const SETTLE_MS = 150;
+
+/**
+ * Prefix every id in a drawing, and every reference to one, so it can stand
+ * in the same document as the front map.
+ * @param {string} svg @returns {string}
+ */
+export const scopeIds = (svg) =>
+  svg.replace(/(\sid=")/g, `$1${SCOPE}`).replace(/(url\(#|href="#)/g, `$1${SCOPE}`);
+
+/**
+ * The Table's map as a surface the opening can play into: markup is prefixed
+ * on its way in, and a lookup by id finds the prefixed element.
+ * @param {Element} el
+ * @returns {Element} as much of one as the opening player uses
+ */
+export function scopedSurface(el) {
+  const surface = {
+    get innerHTML() {
+      return el.innerHTML;
+    },
+    set innerHTML(svg) {
+      el.innerHTML = scopeIds(svg);
+    },
+    insertAdjacentHTML: (/** @type {InsertPosition} */ where, /** @type {string} */ svg) => el.insertAdjacentHTML(where, scopeIds(svg)),
+    querySelector: (/** @type {string} */ selector) => {
+      const found = el.querySelector(selector.replace(/#/g, `#${SCOPE}`));
+      return found ? scopedSurface(found) : null;
+    },
+    setAttribute: (/** @type {string} */ name, /** @type {string} */ value) => el.setAttribute(name, value),
+  };
+  return /** @type {any} */ (surface); // a stand-in with the five members the player calls, not a whole Element
+}
+
+/** A dial that is on or off. @param {import('./playground.js').Dial} d */
+const isToggle = (d) => d.min === 0 && d.max === 1 && d.step === 1;
+
+/** The dials in their five groups, as ho-08.62 set them. @returns {string} */
+export function dialsHtml() {
+  return [...new Set(DIALS.map((d) => d.group))]
+    .map((group) => {
+      const rows = DIALS.filter((d) => d.group === group).map((d) => {
+        const type = isToggle(d) ? 'checkbox' : d.key === 'seed' ? 'number' : 'range';
+        const another = d.key === 'seed' ? '<button type="button" class="link" data-action="another">Draw another</button>' : '';
+        return `<div class="dial"><label for="t-${d.key}">${d.label}</label>
+<span class="dial-value" data-value="${d.key}"></span>
+<p id="t-note-${d.key}">${d.sentence}</p>
+<input id="t-${d.key}" data-dial="${d.key}" aria-describedby="t-note-${d.key}" type="${type}" min="${d.min}" max="${d.max}" step="${d.step}">${another}</div>`;
+      });
+      return `<section><h3>${group}</h3>${rows.join('')}</section>`;
+    })
+    .join('');
+}
+
+/**
+ * The column's back, whole: the three chips, standing still, then the
+ * instrument, which scrolls beneath them in the column as it stands.
+ * @returns {string}
+ */
+export function tableSideHtml() {
+  return `<div class="column-head">${sideChipsHtml('table')}</div>
+<div class="table-body">
+<div class="dial-heading"><h2 id="${TABLE_HEADING}" tabindex="-1">${TABLE_TITLE}</h2><button type="button" class="link" data-action="reset">Reset</button></div>
+<p>Turn a dial to redraw the garden. Copy the address to share your map.</p>
+<p class="dial-note">This island is drawn from a small selection of works from the catalog. The sliders change the drawing. Each work’s importance and relationships come from the catalog.</p>
+<div class="dials">${dialsHtml()}</div>
+<button type="button" class="link" data-action="opening">Play the opening</button>
+</div>`;
+}
+
+/**
+ * The worker that composes the island, as far as the Table uses one.
+ * @typedef {Object} TableWorker
+ * @property {(values: Values) => void} postMessage
+ * @property {() => void} terminate
+ * @property {((event: MessageEvent<string>) => void) | null} onmessage
+ * @property {((event: ErrorEvent) => void) | null} onerror
+ */
+
+/**
+ * @typedef {Object} TableOpts
+ * @property {Pick<ReturnType<typeof import('./gate.js').createGate>, 'currentDials' | 'setDials' | 'onChange'>} gate
+ * @property {Indexer} indexer the instrument's small selection of works, for the opening
+ * @property {() => TableWorker} worker makes the worker; called when there is something to draw
+ * @property {import('./opening-player.js').OpeningClock} clock
+ * @property {() => boolean} reducedMotion
+ * @property {() => number} [random] for "Draw another"
+ */
+
+/**
+ * The elements the Table draws into: its map, its side of the column and the
+ * line beneath its map.
+ * @typedef {{ map: Element, side: HTMLElement, status: HTMLElement }} TableElements
+ */
+
+/** @param {TableOpts} opts */
+export function createTable({ gate, indexer, worker: makeWorker, clock, reducedMotion, random = Math.random }) {
+  /** @type {TableElements | null} */
+  let els = null;
+  let running = false;
+  let values = dialValues();
+  /** The values the dials show, and those the map was last drawn at. */
+  let shownKey = '';
+  let drawnKey = '';
+  /** Counts what has been asked for, so a drawing that comes back late is known for one. */
+  let revision = 0;
+  let drawRevision = 0;
+  let pending = false;
+  /** @type {unknown} */
+  let timer = null;
+  /** @type {TableWorker | null} */
+  let worker = null;
+  /** @type {{ cancel: () => void } | null} */
+  let player = null;
+
+  const clearTimer = () => {
+    if (timer !== null) clock.clear(timer);
+    timer = null;
+  };
+  const cancelOpening = () => {
+    player?.cancel();
+    player = null;
+  };
+  const dropWorker = () => {
+    worker?.terminate();
+    worker = null;
+    pending = false;
+  };
+  const say = (/** @type {string} */ text) => {
+    if (els) els.status.textContent = text;
+  };
+
+  /** Ask for the island at the dials' values: at most one job under way, and one latest request. */
+  function draw() {
+    if (pending) return;
+    if (!worker) {
+      worker = makeWorker();
+      worker.onmessage = ({ data }) => {
+        pending = false;
+        if (drawRevision === revision) {
+          if (els) els.map.innerHTML = scopeIds(data);
+          drawnKey = shownKey;
+          say(`Seed ${values.seed}`);
+        } else if (!player && timer === null) draw();
+      };
+      worker.onerror = () => {
+        dropWorker();
+        say('The garden could not be drawn. Reload to try again.');
+      };
+    }
+    pending = true;
+    drawRevision = revision;
+    worker.postMessage(values);
+  }
+
+  /** Set one dial to its value, and say where it has been moved. @param {import('./playground.js').Dial} d @param {HTMLElement} side */
+  function showDial(d, side) {
+    const input = /** @type {HTMLInputElement} */ (side.querySelector(`[data-dial="${d.key}"]`));
+    const v = values[d.key];
+    const moved = v !== d.landed;
+    input.closest('.dial')?.toggleAttribute('data-moved', moved);
+    input.value = String(v);
+    input.checked = Boolean(v);
+    input.disabled = d.group === 'The water' && d.key !== 'sea' && d.key !== 'water' && values.water === 0;
+    const value = isToggle(d) ? (v ? 'On' : 'Off') : d.key === 'seed' ? '' : String(v);
+    const text = /** @type {HTMLElement} */ (side.querySelector(`[data-value="${d.key}"]`));
+    text.textContent = [value, moved ? 'Changed' : ''].filter(Boolean).join(' · ');
+  }
+
+  /** Show the URL's dials, and draw the island again if it does not stand at them. */
+  function refresh() {
+    if (!els) return;
+    values = gate.currentDials();
+    const key = JSON.stringify(values);
+    // Nothing asked for has changed, unless an opening is playing over it: a reset ends that.
+    if (key === shownKey && !(player && drawnKey !== key)) return;
+    shownKey = key;
+    for (const d of DIALS) showDial(d, els.side);
+    cancelOpening();
+    clearTimer();
+    ++revision;
+    if (key === drawnKey) {
+      say(`Seed ${values.seed}`);
+      return;
+    }
+    say('Drawing the garden…');
+    timer = clock.later(() => {
+      timer = null;
+      draw();
+    }, SETTLE_MS);
+  }
+
+  /** A dial moved: a range or a switch as it moves, the seed once it is typed. @param {Event} event */
+  function change(event) {
+    const input = /** @type {HTMLInputElement} */ (event.target);
+    const d = DIALS.find((x) => x.key === input.dataset?.dial);
+    if (!d || (input.type === 'number') !== (event.type === 'change')) return;
+    const value = input.type === 'checkbox' ? Number(input.checked) : clampDial(d, input.valueAsNumber);
+    gate.setDials({ ...values, [d.key]: value });
+    // A value put back on its own stop leaves the URL as it was: the field still has to say so.
+    input.value = String(values[d.key]);
+  }
+
+  function playFromTheStart() {
+    if (!els) return;
+    clearTimer();
+    cancelOpening();
+    drawnKey = '';
+    const key = shownKey;
+    say('Playing the opening…');
+    player = playOpening(scopedSurface(els.map), {
+      indexer,
+      state: { themes: [], media: [], status: [] },
+      seed: values.seed,
+      ...plateOptions(values),
+      run: ++revision,
+      reducedMotion: reducedMotion(),
+      clock,
+      onRest: () => {
+        drawnKey = key;
+        say(`Seed ${values.seed}`);
+      },
+    });
+  }
+
+  /** @param {Event} event */
+  function press(event) {
+    if (!running) return;
+    const button = /** @type {HTMLElement | null} */ (/** @type {Element} */ (event.target).closest('[data-action]'));
+    const action = button?.dataset.action;
+    if (action === 'reset') gate.setDials(dialValues());
+    else if (action === 'another') gate.setDials({ ...values, seed: Math.floor(random() * 0x80000000) });
+    else if (action === 'opening') playFromTheStart();
+  }
+
+  return Object.freeze({
+    /** Set the Table into its elements, once, and listen. Nothing is drawn until `start`. @param {TableElements} elements */
+    mount(elements) {
+      if (els) return;
+      els = elements;
+      els.side.innerHTML = tableSideHtml();
+      els.side.addEventListener('input', change);
+      els.side.addEventListener('change', change);
+      els.side.addEventListener('click', press);
+      gate.onChange(() => {
+        if (running) refresh();
+      });
+    },
+
+    /** Begin: show the URL's dials, and draw the island unless it already stands at them. */
+    start() {
+      if (running || !els) return;
+      running = true;
+      els.map.removeAttribute('data-stopped');
+      shownKey = '';
+      refresh();
+    },
+
+    /**
+     * End: no timer, worker job, opening or animation of the Table's is left
+     * running. A worker mid-drawing is ended with its job; an idle one is
+     * kept, so the next turn draws at once. The island stays on the sheet.
+     */
+    stop() {
+      if (!running || !els) return;
+      running = false;
+      clearTimer();
+      cancelOpening();
+      if (pending) dropWorker();
+      ++revision;
+      els.map.setAttribute('data-stopped', '');
+    },
+
+    /** The seed and dials the Table was last showing. @returns {Values} */
+    values: () => values,
+  });
+}
