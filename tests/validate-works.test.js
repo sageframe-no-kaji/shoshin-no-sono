@@ -122,19 +122,23 @@ describe('validateWorks catches corruption', () => {
     expect(errors.join('\n')).toContain('falcon-cameras: published writing requires publication_date');
   });
 
+  /** A published essay put back to a draft with no date: the catalog holds none of its own since ho-08.66. @param {any} d */
+  const draftOf = (d) => {
+    const essay = d.works.find((/** @type {any} */ w) => w.id === 'three-hours');
+    delete essay.source_status;
+    return Object.assign(essay, { status: 'in-development', publication_date: null });
+  };
+
   it('a writing its producer has published needs its date, whatever its local status (review F4)', () => {
     const errors = corrupt((d) => {
-      const essay = d.works.find((/** @type {any} */ w) => w.id === 'destructive-interference-essay');
-      essay.source_status = 'published';
+      Object.assign(draftOf(d), { source_status: 'published' });
     });
-    expect(errors.join('\n')).toContain('destructive-interference-essay: published writing requires publication_date');
+    expect(errors.join('\n')).toContain('three-hours: published writing requires publication_date');
   });
 
   it('unpublished writing may wait for its publication date', () => {
     expect(corrupt((d) => {
-      const essay = d.works.find((/** @type {any} */ w) => w.id === 'destructive-interference-essay');
-      expect(essay.status).toBe('in-development');
-      essay.publication_date = null;
+      draftOf(d);
     })).toEqual([]);
   });
 

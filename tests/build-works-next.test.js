@@ -10,7 +10,9 @@ import {
   catalogId,
   chicago,
   CLASSIFICATION,
+  isClosedLink,
   isUnpublishedWriting,
+  withoutClosedLinks,
   withoutEndeavorCode,
 } from '../scripts/build-works-next.mjs';
 
@@ -979,5 +981,47 @@ describe('a writing not yet published is left out (ho-08.66 Decision 2)', () => 
     expect(work(data, 'a-draft')).toBeUndefined();
     expect(report).toContain('dropped (not yet published): essay/a-draft');
     expect(counts.dropped).toBe(build({ status_bucket: 'seed' }).counts.dropped + 1);
+  });
+});
+
+describe('no card links to something a visitor cannot open (ho-08.66)', () => {
+  const CLOSED = ['https://github.com/o/private', 'https://gone.example'];
+
+  it('knows an address however it is written, and everything beneath it, and nothing that only begins like it', () => {
+    for (const url of ['https://github.com/o/private', 'http://github.com/o/private/', 'https://github.com/O/Private.git', 'https://github.com/o/private/tree/main/docs', 'https://www.gone.example/page?x=1#y']) expect(isClosedLink(url, CLOSED), url).toBe(true);
+    for (const url of ['https://github.com/o/private-viewer', 'https://github.com/o', 'https://shop.gone.example', '', null, undefined]) expect(isClosedLink(url, CLOSED), String(url)).toBe(false);
+  });
+
+  it('takes the links and the repo, names each, and leaves the rest as they were', () => {
+    const open = { label: 'Demo', url: 'https://open.example', role: 'demo' };
+    const bare = { label: 'PyPI package' };
+    const w = { id: 'w', repo: 'https://github.com/o/private', deployment: [{ label: 'GitHub repo', url: 'https://github.com/o/private' }, open, bare] };
+    expect(withoutClosedLinks(w, CLOSED)).toEqual(['closed repo cleared: w (https://github.com/o/private)', 'closed link dropped: w "GitHub repo" (https://github.com/o/private)']);
+    expect(w).toEqual({ id: 'w', repo: null, deployment: [open, bare] });
+    expect(withoutClosedLinks(w, CLOSED)).toEqual([]);
+  });
+
+  it('holds for what the catalog kept, what the export sends, what a scaffold makes of a repo, and a range', () => {
+    const [local, pub, overlay] = [miniLocal(), miniPublic(), { ...miniOverlay(), closed_links: { why: 'a test', addresses: CLOSED } }];
+    const dead = { label: 'GitHub repo', url: 'https://github.com/o/private' };
+    const kept = local.works.find((/** @type {any} */ w) => pub.works.some((/** @type {any} */ p) => p.id === w.id));
+    kept.deployment = [dead, { label: 'Open', url: 'https://open.example' }];
+    pub.works.push({ ...pub.works[0], id: 'all-closed', name: 'All Closed', source_kind: 'repo', family: null, peak: null, relationships: [], repo: 'git@github-x:o/private.git', deployment: [{ label: 'Gone', url: 'https://gone.example/a', role: 'demo' }] });
+    pub.families[0].deployment = [{ label: 'Gone', url: 'https://gone.example', role: 'informational' }];
+    const { data, report } = buildWorksNext(local, pub, overlay, { date: DATE });
+    expect(work(data, kept.id).deployment.map((/** @type {any} */ d) => d.url)).not.toContain(dead.url);
+    expect(work(data, kept.id).deployment.map((/** @type {any} */ d) => d.url)).toContain('https://open.example');
+    expect(work(data, 'all-closed')).toMatchObject({ repo: null, deployment: [] });
+    expect(data.families[0].deployment).toBeUndefined();
+    expect(report).toContain('closed repo cleared: all-closed (https://github.com/o/private)');
+    expect(report).toContain(`closed link dropped: range ${data.families[0].id} "Gone" (https://gone.example)`);
+  });
+
+  it('the served catalog holds no link on the committed list', () => {
+    const { closed_links: closed } = JSON.parse(readFileSync(new URL('../metadata/corpus-overlay.json', import.meta.url), 'utf8'));
+    expect(closed.why).toBeTruthy();
+    const { works, families } = real();
+    const links = [...works.flatMap((/** @type {any} */ w) => [w.repo, ...w.deployment.map((/** @type {any} */ d) => d.url)]), ...families.flatMap((/** @type {any} */ f) => (f.deployment ?? []).map((/** @type {any} */ d) => d.url))];
+    expect(links.filter((url) => isClosedLink(url, closed.addresses))).toEqual([]);
   });
 });

@@ -81,6 +81,34 @@
     "i-built-a-computer-vision-system-for-harvard-s-falcon-cameras": "falcon-cameras",
     "essay/destructive-interference": "destructive-interference-essay"
   },
+  "closed_links": {
+    "why": "No card links to something a visitor cannot open (Andrew, 15 December 2026): private repositories, addresses that have since been replaced, a site that does not exist, and one on the private network. The importer drops every link to these, or to anything beneath them, and writes a repo among them as null. Take an address off the list when it opens to the public.",
+    "addresses": [
+      "https://github.com/sageframe-no-kaji/shodo",
+      "https://github.com/sageframe-no-kaji/sutra",
+      "https://github.com/sageframe-no-kaji/sage-zfs",
+      "https://github.com/sageframe-no-kaji/sageframe-mcp",
+      "https://github.com/sageframe-no-kaji/jikido",
+      "https://github.com/sageframe-no-kaji/resume-engine",
+      "https://github.com/sageframe-no-kaji/job-search-engine",
+      "https://github.com/sageframe-no-kaji/voice-dna",
+      "https://github.com/sageframe-no-kaji/superposition",
+      "https://github.com/sageframe-no-kaji/destructive-interference",
+      "https://github.com/sageframe-no-kaji/hanko",
+      "https://github.com/sageframe-no-kaji/keisaku-sageframe",
+      "https://github.com/sageframe-irori/sageframe-config",
+      "https://github.com/sageframe-irori/sageframe-harness",
+      "https://github.com/sageframe-irori/sageframe-vault",
+      "https://github.com/alone-together-inc/alone-together",
+      "https://github.com/sageframe-no-kaji/kanyo",
+      "https://github.com/sageframe-no-kaji/hozo",
+      "https://github.com/sageframe-no-kaji/m4bookmaker",
+      "https://github.com/sageframe-no-kaji/edelmore-reader",
+      "https://github.com/sageframe-no-kaji/constructive-interference",
+      "https://destructiveinterference.com",
+      "https://sharibako.sageframe.net"
+    ]
+  },
   "families": [
     {
       "id": "kanyo",

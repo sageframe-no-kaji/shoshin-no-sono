@@ -9,7 +9,8 @@
  *   node scripts/build-works-next.mjs [path/to/public.json]
  *
  * The report opens with the export's SHA-256 and names every dropped,
- * scaffolded and defaulted work.
+ * scaffolded and defaulted work, and every link removed because a visitor
+ * cannot open it (the overlay's `closed_links`, ho-08.66).
  *
  * Membership (Decision 1): a work is in the catalog when the export holds a
  * record for it, matched by source kind and id together. A local work the
@@ -135,6 +136,44 @@ export function withoutEndeavorCode(w) {
     removed.push(`endeavor code link dropped: ${w.id} "${d.label}" (${d.url})`);
     return false;
   });
+  return removed;
+}
+
+/** An address as two that mean the same place compare: no scheme, no `www.`, no `.git`, no closing slash, in lower case. @param {string} url */
+const place = (url) => url.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/[?#].*$/, '').replace(/\/+$/, '').replace(/\.git$/, '');
+
+/**
+ * Is this address one a visitor cannot open, or beneath one? The list is the
+ * overlay's `closed_links` (Andrew, 15 December 2026, ho-08.66).
+ * @param {string | null | undefined} url @param {string[]} closed @returns {boolean}
+ */
+export function isClosedLink(url, closed) {
+  if (!url) return false;
+  const at = place(url);
+  return closed.some((c) => at === place(c) || at.startsWith(`${place(c)}/`));
+}
+
+/**
+ * No card links to something a visitor cannot open: a work or a range loses
+ * every deployment on the closed list, and a `repo` on it is written null, so
+ * nothing can make a link of it again. A work may be left with no link.
+ * @param {any} w a catalog work or a family @param {string[]} closed
+ * @returns {string[]} one line per removal, for the report
+ */
+export function withoutClosedLinks(w, closed) {
+  /** @type {string[]} */
+  const removed = [];
+  if (isClosedLink(w.repo, closed)) {
+    removed.push(`closed repo cleared: ${w.id} (${w.repo})`);
+    w.repo = null;
+  }
+  if (Array.isArray(w.deployment)) {
+    w.deployment = w.deployment.filter((/** @type {any} */ d) => {
+      if (!isClosedLink(d.url, closed)) return true;
+      removed.push(`closed link dropped: ${w.id} "${d.label}" (${d.url})`);
+      return false;
+    });
+  }
   return removed;
 }
 
@@ -407,6 +446,8 @@ export function buildWorksNext(local, pub, overlay, opts = {}) {
   const report = [];
   if (opts.checksum) report.push(`export sha256: ${opts.checksum}`);
   const idMap = overlay.id_map ?? {};
+  /** @type {string[]} */
+  const closed = overlay.closed_links?.addresses ?? [];
 
   // Every export record, under its catalog id. Two records on one catalog id
   // would make two works with one id: refuse, and name the fix.
@@ -598,6 +639,8 @@ export function buildWorksNext(local, pub, overlay, opts = {}) {
     // No endeavor lists its code: the rule runs after the links are merged, so
     // neither the producer nor a scaffold can bring a repository back.
     report.push(...withoutEndeavorCode(w));
+    // Nor does any card keep a link a visitor cannot open, wherever it came from.
+    report.push(...withoutClosedLinks(w, closed));
     // Dates the emergence and the validator need. Each fallback is named.
     if (w.created == null) {
       w.created = w.conceived ?? w.last_updated ?? date;
@@ -672,7 +715,9 @@ export function buildWorksNext(local, pub, overlay, opts = {}) {
     const ed = editorial.find((/** @type {any} */ e) => e.id === f.id);
     if (!ed?.description) report.push(`family has no description: ${f.id}`);
     const parent = ed?.parent != null && (pub.families ?? []).some((/** @type {any} */ p) => p.id === ed.parent) ? ed.parent : null;
-    const deployment = mergeDeployments(ed?.deployment ?? [], f.deployment);
+    const links = { id: `range ${f.id}`, deployment: mergeDeployments(ed?.deployment ?? [], f.deployment) };
+    report.push(...withoutClosedLinks(links, closed));
+    const { deployment } = links;
     // The summit resolves among the range's own members (review F2) and must be one of them (F3).
     const peakId = f.peak_id == null ? null : resolveAmong(f.peak_id, `the summit of ${f.id}`, (w) => w.family === f.id);
     if (f.peak_id != null && peakId == null) {

@@ -398,19 +398,20 @@ describe('the imported catalog\'s bridges, across seeds (ho-08.55)', () => {
   const seenEnds = (b) => b && ({ ...seen(b), end: [Number(b.b.x.toFixed(2)), Number(b.b.y.toFixed(2))] });
   const find = (/** @type {number} */ seed, /** @type {string} */ id) => plate(seed, null, {}, imported).bridges.find((x) => x.id === id);
 
-  it('seed 12345, unfiltered: the Judgment at Scale–Glassroom trail over a river — 12 px deck, no pier', () => {
-    expect(seen(find(12345, 'judgment-at-scale→glassroom#0'))).toEqual({ kind: 'river', water: 'river', length: 1.6, deckLength: 12, a: [462.29, 412.17], piers: [] });
+  // One witness of each kind, found again on the catalog of ho-08.66, whose ground lies differently.
+  it('seed 42, unfiltered: the Judgment at Scale–Glassroom trail over a river — 12 px deck, no pier', () => {
+    expect(seen(find(42, 'judgment-at-scale→glassroom#0'))).toEqual({ kind: 'river', water: 'river', length: 2.2, deckLength: 12, a: [348.63, 383.86], piers: [] });
   });
 
-  it('seed 314, unfiltered: the Three Hours–Ho System trail over a lake — three piers a pier interval apart', () => {
-    expect(seen(find(314, 'three-hours→ho-system#1'))).toEqual({
-      kind: 'span', water: 'lake', length: 99.61, deckLength: 105.61, a: [606.08, 388.18],
-      piers: [[588.53, 370.68], [564.95, 355.69], [538.81, 345.74]],
+  it('seed 5150, unfiltered: the Falcon Cameras–Ho System trail over a lake — three piers a pier interval apart', () => {
+    expect(seen(find(5150, 'falcon-cameras→ho-system#0'))).toEqual({
+      kind: 'span', water: 'lake', length: 107.17, deckLength: 113.17, a: [514.93, 243.26],
+      piers: [[525.42, 269.85], [537.27, 295.21], [550.27, 320.01]],
     });
   });
 
-  it('seed 5150, unfiltered: the road between The Empty Container and The Same Lever over a lake', () => {
-    expect(seen(find(5150, 'the-empty-container|the-same-lever#0'))).toEqual({ kind: 'span', water: 'lake', length: 23, deckLength: 29, a: [119.53, 439.02], piers: [] });
+  it('seed 42, unfiltered: the road between The Empty Container and The Same Lever over a lake', () => {
+    expect(seen(find(42, 'the-empty-container|the-same-lever#0'))).toEqual({ kind: 'span', water: 'lake', length: 8.25, deckLength: 11.29, a: [315.6, 390.95], piers: [] });
   });
 
   it('seed 42, unfiltered: a lost crossing is caught — without the Three Hours–Ho System sea deck the accounting fails (review F6, pass 2)', () => {
@@ -423,10 +424,10 @@ describe('the imported catalog\'s bridges, across seeds (ho-08.55)', () => {
     }
   });
 
-  it('seed 7, unfiltered, 30 px fan: the delta\'s side channel lengthens the Three Hours–Hōzō river deck from 12.00 to 21.80 px, routes and water held', () => {
+  it('seed 314, unfiltered, 30 px fan: the delta\'s side channel lengthens the Falcon Cameras–Ho System river deck from 12.00 to 21.61 px, routes and water held', () => {
     /** @type {Record<string, number>} the landed dials with the fan at 30 px, as `plate` reads them */
     const t = { ...LANDED_TUNERS, riverDelta: 30 };
-    const p = plate(7, null, { riverDelta: 30 }, imported);
+    const p = plate(314, null, { riverDelta: 30 }, imported);
     const opts = {
       pierSpacing: t.pierSpacing,
       minSpan: t.minSpan,
@@ -435,17 +436,17 @@ describe('the imported catalog\'s bridges, across seeds (ho-08.55)', () => {
       casing: casingFor({ roadClear: t.roadClear, trailClear: t.trailClear, trailWeight: t.trailWeight }),
     };
     const deck = (/** @type {typeof p.rivers} */ rivers) =>
-      seenEnds(findBridges(p.routes, { rivers, wet: p.wet }, opts).find((b) => b.routeId === 'three-hours→hozo'));
+      seenEnds(findBridges(p.routes, { rivers, wet: p.wet }, opts).find((b) => b.routeId === 'falcon-cameras→ho-system'));
     const fan = deck(p.rivers);
     const main = deck(p.rivers.filter((r) => !r.id.includes(':delta-')));
-    expect(main).toMatchObject({ kind: 'river', deckLength: 12, a: [677.55, 102.1] });
-    expect(fan).toMatchObject({ kind: 'river', deckLength: 21.8, a: [677.55, 102.1] });
+    expect(main).toMatchObject({ kind: 'river', deckLength: 12, a: [335.06, 98.56] });
+    expect(fan).toMatchObject({ kind: 'river', deckLength: 21.61, a: [335.06, 98.56] });
     const end = (/** @type {any} */ b) => [Number(b.end[0]), Number(b.end[1])];
-    expect(end(main)).toEqual([667.13, 107.73]);
-    expect(end(fan)).toEqual([658.98, 113.1]);
+    expect(end(main)).toEqual([324.1, 103.32]);
+    expect(end(fan)).toEqual([315.92, 108.36]);
   });
 
-  it('seed 314, unfiltered: the Ho System–Hōzō trail over the sea — one pier, in the painted sea', () => {
-    expect(seen(find(314, 'ho-system|hozo#0'))).toEqual({ kind: 'span', water: 'sea', length: 32.03, deckLength: 38.03, a: [764.26, 491.44], piers: [[749.6, 479.35]] });
+  it('seed 1, unfiltered: the Ho System–Hōzō trail over the sea — one pier, in the painted sea', () => {
+    expect(seen(find(1, 'ho-system|hozo#0'))).toEqual({ kind: 'span', water: 'sea', length: 30.35, deckLength: 36.35, a: [380.94, 97.12], piers: [[363.52, 94.2]] });
   });
 });

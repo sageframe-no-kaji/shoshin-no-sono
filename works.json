@@ -2,7 +2,7 @@
   "document": {
     "title": "初心の園 — Shoshin no Sono",
     "author": "Andrew T. Marcus",
-    "last_updated": "2026-12-14",
+    "last_updated": "2026-12-15",
     "purpose": "Public-facing catalog of the Sageframe body of work. Routes visitors to canonical homes; demonstrates coherence through typed relationships rendered as interference cartography."
   },
   "web_properties": [
@@ -230,7 +230,7 @@
         "wildlife-monitoring",
         "harvard"
       ],
-      "repo": "https://github.com/sageframe-no-kaji/kanyo",
+      "repo": null,
       "license": null,
       "deployment": [
         {
@@ -239,7 +239,7 @@
         },
         {
           "label": "GitHub repo",
-          "url": "https://github.com/sageframe-no-kaji/kanyo"
+          "url": "https://github.com/sageframe-no-kaji/kanyo-contemplating-falcons-dev"
         }
       ],
       "tech_stack": "Python (opencv-python-headless, ultralytics, numpy, Pillow, yt-dlp, pyyaml, loguru, requests, jinja2, markdown, python-dateutil, tzdata)",
@@ -307,17 +307,17 @@
         "infrastructure",
         "ho-system-validation"
       ],
-      "repo": "https://github.com/sageframe-no-kaji/hozo",
+      "repo": null,
       "license": "MIT",
       "deployment": [
-        {
-          "label": "GitHub repo",
-          "url": "https://github.com/sageframe-no-kaji/hozo"
-        },
         {
           "label": "Live site + interactive demo",
           "url": "https://hozo.sageframe.net",
           "role": "demo"
+        },
+        {
+          "label": "GitHub repo",
+          "url": "https://github.com/sageframe-no-kaji/hozo-sentinel"
         }
       ],
       "tech_stack": "Python (wakeonlan, paramiko, pyyaml, click, fastapi, uvicorn, jinja2, httpx, apscheduler, pydantic, python-multipart, webauthn, itsdangerous)",
@@ -598,7 +598,7 @@
         "audiobooks",
         "desktop-app"
       ],
-      "repo": "https://github.com/sageframe-no-kaji/m4bookmaker",
+      "repo": null,
       "license": "GPL-3.0",
       "deployment": [
         {
@@ -612,7 +612,7 @@
         },
         {
           "label": "GitHub repo",
-          "url": "https://github.com/sageframe-no-kaji/m4bookmaker"
+          "url": "https://github.com/sageframe-no-kaji/m4bmaker"
         }
       ],
       "tech_stack": "Python (mutagen, natsort, platformdirs)",
@@ -762,16 +762,12 @@
         "writing-craft",
         "diagnostics"
       ],
-      "repo": "https://github.com/sageframe-no-kaji/constructive-interference",
+      "repo": null,
       "license": null,
       "deployment": [
         {
-          "label": "Craft essay companion",
-          "url": "https://destructiveinterference.com"
-        },
-        {
-          "label": "GitHub repo",
-          "url": "https://github.com/sageframe-no-kaji/constructive-interference"
+          "label": "Destructive Interference on Constructive Interference",
+          "url": "https://interference.sageframe.net/destructive-interference/"
         }
       ],
       "tech_stack": null,
@@ -794,8 +790,8 @@
         "preview": null,
         "gallery": []
       },
-      "family": null,
-      "peak": null,
+      "family": "constructive-interference",
+      "peak": "peak",
       "peak_of": null,
       "ordinal": 15,
       "door": "human-ai-collaboration",
@@ -1437,12 +1433,12 @@
         "accessibility",
         "personal"
       ],
-      "repo": "https://github.com/sageframe-no-kaji/edelmore-reader",
+      "repo": null,
       "license": "MIT",
       "deployment": [
         {
           "label": "GitHub repo",
-          "url": "https://github.com/sageframe-no-kaji/edelmore-reader"
+          "url": "https://github.com/sageframe-no-kaji/edelmore"
         }
       ],
       "tech_stack": "JavaScript (@edelmore/book, @edelmore/design, @edelmore/narration, better-sqlite3, fast-xml-parser, jszip)",
@@ -2007,7 +2003,7 @@
         "genesis",
         "sageframe"
       ],
-      "repo": "https://github.com/sageframe-irori/sageframe-vault",
+      "repo": null,
       "license": null,
       "deployment": [
         {
@@ -2075,13 +2071,9 @@
         "fastapi",
         "ai-corpus"
       ],
-      "repo": "https://github.com/sageframe-no-kaji/shodo",
+      "repo": null,
       "license": null,
       "deployment": [
-        {
-          "label": "GitHub repo",
-          "url": "https://github.com/sageframe-no-kaji/shodo"
-        },
         {
           "label": "Live demo",
           "url": "https://shodo.sageframe.net",
@@ -2096,7 +2088,7 @@
       "personal_stake": null,
       "created": "2026-05-07",
       "conceived": "2026-03-04",
-      "last_updated": "2026-12-12",
+      "last_updated": "2026-12-14",
       "short_description": "A search-and-visualization engine for your own AI conversation history—the years of thinking-with-AI that current tools treat as exhaust.",
       "substantive_description": [
         "Borges's Library of Babel held every possible book and no way to find any of them; an AI conversation history is a smaller version of the same problem—vast, complete, and effectively inaccessible. The record of years of real intellectual labor persists in some sidebar, cannot be searched semantically or traced across time, and so the same problems get solved twice. Shodō (書道, the Way of Writing) is the catalog those wanderers prayed for: it ingests exports from Claude, ChatGPT, and Claude Code, embeds and indexes them into a local SQLite corpus, and lets you search across years in natural language, drop into the matching exchange, walk to neighboring conversations on the shelf, and see the temporal density of your own attention as a heat map. The architecture splits into an engine—Shūji, the penmanship practice: disciplined ingestion, normalization, threading, chunking, embedding, and indexing into one SQLite file—and the bridges (HTTP, MCP, Python, CLI) that expose the corpus to any tool that speaks one of its protocols. The naming carries the philosophy: you cannot arrive at Shodō, the Way, by skipping Shūji, the practice. It is a core instrument of the Constructive Interference program, the provenance surface of the body of work, and a module Sutra is designed to plug into.",
@@ -2148,14 +2140,9 @@
         "authoring",
         "markdown"
       ],
-      "repo": "https://github.com/sageframe-no-kaji/sutra",
+      "repo": null,
       "license": null,
-      "deployment": [
-        {
-          "label": "GitHub repo",
-          "url": "https://github.com/sageframe-no-kaji/sutra"
-        }
-      ],
+      "deployment": [],
       "tech_stack": "JavaScript (@codemirror/commands, @codemirror/lang-markdown, @codemirror/language, @codemirror/state, @codemirror/view, @fontsource/dm-serif-display, @fontsource/ibm-plex-mono, @fontsource/source-serif-4, @lezer/highlight, @tauri-apps/api, svelte); Rust",
       "publication_date": null,
       "outlet": null,
@@ -2437,7 +2424,7 @@
       "personal_stake": null,
       "created": "2026-07-09",
       "conceived": "2026-07-09",
-      "last_updated": "2026-12-12",
+      "last_updated": "2026-12-14",
       "short_description": "警策 Keisaku is a headless, self-deriving state engine for a body of work: it reads the artifacts that already carry the truth and serves one always-true picture, holding no truth of its own.",
       "substantive_description": [
         "Keisaku harvests state from what a working practice already produces—README, Kamae chain documents, git history, essay frontmatter, session-close STATE-SUMMARY blocks—and derives a per-work record under a strict derived/editorial merge, so regeneration never destroys human judgment. It composes every record into one aggregate with a relationship graph and a drift report that flags stale or missing sources rather than inventing around them. The engine is consulted through faces: an MCP server that gives any agent a project's full current state in one call, a CLI, a local dashboard, and a public projection that feeds the Shoshin no Sono catalog map. The tagline is the design rule: the truth, derived—never maintained."
@@ -2484,14 +2471,9 @@
         "ruamel-yaml",
         "typer"
       ],
-      "repo": "https://github.com/sageframe-no-kaji/sage-zfs",
+      "repo": null,
       "license": null,
-      "deployment": [
-        {
-          "label": "GitHub repo",
-          "url": "https://github.com/sageframe-no-kaji/sage-zfs"
-        }
-      ],
+      "deployment": [],
       "tech_stack": "Python (jinja2, pydantic, rich, ruamel-yaml, textual, typer)",
       "publication_date": null,
       "outlet": null,
@@ -2555,12 +2537,12 @@
         "pydantic",
         "pyyaml"
       ],
-      "repo": "https://github.com/sageframe-no-kaji/sageframe-mcp",
+      "repo": null,
       "license": null,
       "deployment": [
         {
-          "label": "GitHub repo",
-          "url": "https://github.com/sageframe-no-kaji/sageframe-mcp"
+          "label": "About sageframe-mcp",
+          "url": "https://sageframe.net/sageframe-mcp"
         }
       ],
       "tech_stack": "Python (mcp, pydantic, pyyaml)",
@@ -2620,11 +2602,6 @@
         {
           "label": "GitHub repo",
           "url": "https://github.com/sageframe-no-kaji/sharibako"
-        },
-        {
-          "label": "sharibako-web",
-          "url": "https://sharibako.sageframe.net/",
-          "role": "sales"
         }
       ],
       "tech_stack": "Swift",
@@ -2677,12 +2654,12 @@
       ],
       "status": "shipped",
       "tags": [],
-      "repo": "https://github.com/sageframe-no-kaji/voice-dna",
+      "repo": null,
       "license": null,
       "deployment": [
         {
-          "label": "GitHub repo",
-          "url": "https://github.com/sageframe-no-kaji/voice-dna"
+          "label": "Voice DNA on Constructive Interference",
+          "url": "https://interference.sageframe.net/voice-dna/"
         }
       ],
       "tech_stack": null,
@@ -2735,12 +2712,12 @@
       ],
       "status": "shipped",
       "tags": [],
-      "repo": "https://github.com/sageframe-no-kaji/superposition",
+      "repo": null,
       "license": null,
       "deployment": [
         {
-          "label": "GitHub repo",
-          "url": "https://github.com/sageframe-no-kaji/superposition"
+          "label": "Superposition on Constructive Interference",
+          "url": "https://interference.sageframe.net/superposition/"
         }
       ],
       "tech_stack": null,
@@ -4014,7 +3991,7 @@
         "pillow",
         "pydantic"
       ],
-      "repo": "https://github.com/sageframe-no-kaji/hanko",
+      "repo": null,
       "license": "MIT",
       "deployment": [
         {
@@ -4069,14 +4046,9 @@
       ],
       "status": "shipped",
       "tags": [],
-      "repo": "https://github.com/sageframe-irori/sageframe-config",
+      "repo": null,
       "license": null,
-      "deployment": [
-        {
-          "label": "GitHub repo",
-          "url": "https://github.com/sageframe-irori/sageframe-config"
-        }
-      ],
+      "deployment": [],
       "tech_stack": null,
       "publication_date": null,
       "outlet": null,
@@ -4085,7 +4057,7 @@
       "personal_stake": null,
       "created": "2025-08-19",
       "conceived": "2025-08-19",
-      "last_updated": "2026-12-08",
+      "last_updated": "2026-12-14",
       "short_description": "Sageframe Config keeps a versioned record of how the machines and services in a self-hosted homelab are configured and how to bring them back into service.",
       "substantive_description": [
         "The files are organized by machine, so a change to a service can be read alongside the settings it depends on. A shared inventory records what runs where, and the runbooks cover routine work such as checking backups, patching a host and rebuilding a machine.",
@@ -4126,14 +4098,9 @@
       "tags": [
         "python"
       ],
-      "repo": "https://github.com/sageframe-irori/sageframe-harness",
+      "repo": null,
       "license": null,
-      "deployment": [
-        {
-          "label": "GitHub repo",
-          "url": "https://github.com/sageframe-irori/sageframe-harness"
-        }
-      ],
+      "deployment": [],
       "tech_stack": "Python",
       "publication_date": null,
       "outlet": null,
@@ -4192,14 +4159,9 @@
         "tzdata",
         "uvicorn"
       ],
-      "repo": "https://github.com/sageframe-no-kaji/jikido",
+      "repo": null,
       "license": null,
-      "deployment": [
-        {
-          "label": "GitHub repo",
-          "url": "https://github.com/sageframe-no-kaji/jikido"
-        }
-      ],
+      "deployment": [],
       "tech_stack": "Python (fastapi, httpx, jinja2, pydantic, pyyaml, ruamel-yaml, tzdata, uvicorn)",
       "publication_date": null,
       "outlet": null,
@@ -4307,14 +4269,9 @@
         "httpx",
         "python-dotenv"
       ],
-      "repo": "https://github.com/sageframe-no-kaji/job-search-engine",
+      "repo": null,
       "license": null,
-      "deployment": [
-        {
-          "label": "GitHub repo",
-          "url": "https://github.com/sageframe-no-kaji/job-search-engine"
-        }
-      ],
+      "deployment": [],
       "tech_stack": "Python (httpx, python-dotenv)",
       "publication_date": null,
       "outlet": null,
@@ -4368,14 +4325,9 @@
         "pypdf",
         "weasyprint"
       ],
-      "repo": "https://github.com/sageframe-no-kaji/resume-engine",
+      "repo": null,
       "license": null,
-      "deployment": [
-        {
-          "label": "GitHub repo",
-          "url": "https://github.com/sageframe-no-kaji/resume-engine"
-        }
-      ],
+      "deployment": [],
       "tech_stack": "Python (linkify-it-py, markdown-it-py, pypdf, weasyprint)",
       "publication_date": null,
       "outlet": null,
@@ -4622,8 +4574,7 @@
         "gallery": []
       },
       "type": [
-        "endeavor",
-        "site"
+        "endeavor"
       ],
       "status_bucket": "production-published",
       "plot": true,
@@ -4797,50 +4748,6 @@
       "plot": true,
       "source_kind": "repo",
       "source_id": "blueprint-for-creativity"
-    },
-    {
-      "id": "destructive-interference-essay",
-      "name": "Destructive Interference",
-      "native_script": null,
-      "native_translation": null,
-      "hero": null,
-      "importance": 1,
-      "color": null,
-      "featured": false,
-      "media": [
-        "writing"
-      ],
-      "door": "writing",
-      "family": "constructive-interference",
-      "peak": "peak",
-      "themes": [],
-      "status": "in-development",
-      "tags": [],
-      "repo": null,
-      "license": null,
-      "deployment": [],
-      "tech_stack": null,
-      "publication_date": null,
-      "outlet": "Substack — Constructive Interference",
-      "word_count": 3223,
-      "embed_url": null,
-      "personal_stake": null,
-      "created": "2026-03-19",
-      "conceived": "2026-03-19",
-      "last_updated": "2026-03-19",
-      "short_description": "On the invisible architecture of AI-generated prose, and why your ear is the last instrument standing—a diagnostic framework for the structural failures that make AI writing recognizable even when the vocabulary is clean.",
-      "substantive_description": [],
-      "relationships": [],
-      "images": {
-        "preview": null,
-        "gallery": []
-      },
-      "type": [
-        "writing"
-      ],
-      "status_bucket": "in-development",
-      "source_kind": "essay",
-      "source_id": "destructive-interference"
     },
     {
       "id": "i-knew-the-exact-day-i-d-get-dumber-linkedin-short",

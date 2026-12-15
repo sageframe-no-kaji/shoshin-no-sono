@@ -19,8 +19,8 @@ const bare = {
 };
 
 describe('filterWorks — the filter_composition rule (moved from grid.js)', () => {
-  it('empty state matches everything but the archived essays (79 works, 4 archived essays)', () => {
-    expect(filterWorks(idx, EMPTY)).toHaveLength(75);
+  it('empty state matches everything but the archived essays (78 works, 4 archived essays)', () => {
+    expect(filterWorks(idx, EMPTY)).toHaveLength(74);
   });
 
   it('single theme narrows', () => {
@@ -172,9 +172,9 @@ describe('escapeHtml', () => {
 });
 
 describe("the count's whole (review F06)", () => {
-  it('is the 75 the listing admits with no chip on', () => {
-    expect(listedCount(idx, EMPTY)).toBe(75);
-    expect(listedCount(idx, { ...EMPTY, themes: ['craft'] })).toBe(75);
+  it('is the 74 the listing admits with no chip on', () => {
+    expect(listedCount(idx, EMPTY)).toBe(74);
+    expect(listedCount(idx, { ...EMPTY, themes: ['craft'] })).toBe(74);
   });
 
   it('counts the archived essays on both sides when the URL asks for them', async () => {
@@ -182,9 +182,9 @@ describe("the count's whole (review F06)", () => {
     const state = parseState('?status=shipped,in-development,live,near-publication,published,scaffolded,archived', true);
     const shown = filterWorks(idx, state).length;
     const whole = listedCount(idx, state);
-    expect(whole).toBe(79);
+    expect(whole).toBe(78);
     expect(shown).toBeLessThanOrEqual(whole);
-    expect(countHtml({ shown, listed: whole, onMap: 67, narrowed: true })).toMatch(/^79 of 79 · /);
+    expect(countHtml({ shown, listed: whole, onMap: 67, narrowed: true })).toMatch(/^78 of 78 · /);
   });
 
   it('never lets the part exceed the whole, for any one status asked for', () => {
@@ -298,7 +298,7 @@ describe('the chosen doors (ho-08.64 Decision 8)', () => {
     expect(anyChip(state)).toBe(true);
     expect(filterWorks(idx, state).every((w) => w.door === 'method')).toBe(true);
     expect(filterWorks(idx, state).length).toBeLessThan(listedCount(idx, state));
-    expect(listedCount(idx, state)).toBe(75);
+    expect(listedCount(idx, state)).toBe(74);
   });
 
   it('are only doors the catalog holds', () => {

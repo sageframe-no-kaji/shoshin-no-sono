@@ -127,10 +127,10 @@ describe('the doors that choose (ho-08.64 Decision 8)', () => {
 });
 
 describe('the index', () => {
-  it('lists the 75 listed works under their doors, features first, the rest A–Z', () => {
+  it('lists the 74 listed works under their doors, features first, the rest A–Z', () => {
     const html = indexHtml(idx, shownIds(idx, EMPTY, ''));
     expect([...html.matchAll(/<section class="index-door" id="door-([^"]+)"/g)].map((m) => m[1])).toEqual(DOORS);
-    expect(rowIds(html)).toHaveLength(75);
+    expect(rowIds(html)).toHaveLength(74);
     for (const door of DOORS) {
       const works = indexOrder(idx, door);
       expect(works[0].featured).toBe(true);
@@ -151,7 +151,7 @@ describe('the index', () => {
     const shown = shownIds(idx, { ...EMPTY, types: ['site'] }, '');
     const ids = rowIds(indexHtml(idx, shown));
     expect(ids.length).toBe(shown.size);
-    expect(ids.length).toBeLessThan(75);
+    expect(ids.length).toBeLessThan(74);
     for (const id of ids) expect(idx.getWork(id)?.type).toContain('site');
   });
 
@@ -216,7 +216,7 @@ describe('the two sides, whole (ho-08.59 Decision 1)', () => {
     const at = ['aria-pressed="true" data-side="index"', 'type="search"', 'id="door-chips"', 'id="index-body"', 'id="index"'].map((m) => html.indexOf(m));
     expect(at.every((x) => x >= 0)).toBe(true);
     expect(at).toEqual([...at].sort((a, b) => a - b));
-    expect(rowIds(html)).toHaveLength(75);
+    expect(rowIds(html)).toHaveLength(74);
     expect(html).not.toContain('class="road"');
   });
 
@@ -225,7 +225,7 @@ describe('the two sides, whole (ho-08.59 Decision 1)', () => {
     expect(html).toContain('value="zfs &quot;x"');
     expect(searchHtml('a<b')).toContain('value="a&lt;b"');
     expect(rowIds(indexSideHtml(idx, EMPTY, { q: 'zfs' })).length).toBeGreaterThan(0);
-    expect(rowIds(indexSideHtml(idx, EMPTY, { q: 'zfs' })).length).toBeLessThan(75);
+    expect(rowIds(indexSideHtml(idx, EMPTY, { q: 'zfs' })).length).toBeLessThan(74);
   });
 
   it('a door\'s heading can take focus, for "See all" (Decision 3)', () => {

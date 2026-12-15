@@ -48,29 +48,16 @@ const dist = (/** @type {{x:number,y:number}} */ a, /** @type {{x:number,y:numbe
 /** A building's drawn reach: the circle round its footprint at the page's size, with its clearing. @param {import('../src/settlements.js').Block} b */
 const reachOf = (b) => (Math.hypot(b.w, b.h) * LANDED_TUNERS.townBlockScale) / 2 + LANDED_TUNERS.townClear;
 /**
- * Held at ho-08.55 (Decision 4): on these plates of the imported catalog some towns are not apart as
- * drawn. Each hold names only what fails — the town pairs drawn under a paper's width apart and the
- * towns whose houses were left out as crowded — found by this proof and the independent review on
- * 2026-12-13. Every other pair and town on these plates is still checked. Not repaired here; the
- * named cases wait for the practitioner's ruling.
+ * Held (ho-08.55 Decision 4): where towns of the imported catalog are not apart as drawn. Each hold
+ * names only what fails — the town pairs drawn under a paper's width apart and the towns whose houses
+ * were left out as crowded. Every other pair and town on these plates is still checked. Not repaired
+ * here; the named cases wait for the practitioner's ruling. The 21 cases held from ho-08.55 (seeds 7,
+ * 1, 314 and 12345) are gone on the catalog of ho-08.66, whose towns stand apart there; seed 99 is new.
  * @type {Map<string, { pairs: [string, string][], crowded: string[] }>}
  */
 const HELD_APART = new Map([
-  ['imported seed 12345, craft', { pairs: [], crowded: ['constructive-interference', 'pink-teaming-how-the-page-reads'] }],
-  ['imported seed 7, no filter', {
-    pairs: [
-      ['everybody-is-making-out-with-ai-in-the-back-of-the-bus', 'judgment-at-scale'],
-      ['judgment-at-scale', 'the-notebook-remembers'],
-      ['constructive-interference', 'everybody-is-lying'],
-      ['you-don-t-see-yourself-in-a-lathe', 'your-machines-are-not-strangers'],
-    ],
-    crowded: ['falcon-cameras', 'judgment-at-scale', 'constructive-interference'],
-  }],
-  ['imported seed 7, craft', { pairs: [['everybody-is-making-out-with-ai-in-the-back-of-the-bus', 'three-hours']], crowded: ['three-hours', 'judgment-at-scale'] }],
-  ['imported seed 1, no filter', { pairs: [], crowded: ['falcon-cameras', 'constructive-interference'] }],
-  ['imported seed 1, craft', { pairs: [], crowded: ['falcon-cameras', 'three-hours', 'medium-outlet'] }],
-  ['imported seed 314, no filter', { pairs: [], crowded: ['falcon-cameras', 'constructive-interference'] }],
-  ['imported seed 314, craft', { pairs: [], crowded: ['falcon-cameras', 'constructive-interference'] }],
+  ['imported seed 99, no filter', { pairs: [['judgment-at-scale', 'you-don-t-see-yourself-in-a-lathe']], crowded: [] }],
+  ['imported seed 99, craft', { pairs: [['judgment-at-scale', 'you-don-t-see-yourself-in-a-lathe']], crowded: ['judgment-at-scale'] }],
 ]);
 /** @param {[string, string][]} pairs @param {string} a @param {string} b */
 const heldPair = (pairs, a, b) => pairs.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
@@ -144,14 +131,14 @@ describe.each(PLATES)('towns off the summits — $name seed $seed, $state.themes
     for (const e of exceptions.filter((x) => x.kind === 'crowded' && !held.crowded.includes(x.town))) expect(e.count, `${e.town} (${tag})`).toBe(0);
   });
 
-  // The held cases, by name (ho-08.55, Decision 4). Run, these fail.
+  // The held cases, by name (ho-08.55 Decision 4, as they stand at ho-08.66). Run, these fail.
   for (const [a, b] of held.pairs) {
-    it.skip(`HELD at ho-08.55 — ${a} and ${b} drawn under a paper's width apart`, () => {
+    it.skip(`HELD at ho-08.66 — ${a} and ${b} drawn under a paper's width apart`, () => {
       expect(gapBetween(a, b)).toBeGreaterThanOrEqual(1);
     });
   }
   for (const town of held.crowded) {
-    it.skip(`HELD at ho-08.55 — ${town}: houses left out as crowded`, () => {
+    it.skip(`HELD at ho-08.66 — ${town}: houses left out as crowded`, () => {
       for (const e of exceptions.filter((x) => x.kind === 'crowded' && x.town === town)) expect(e.count).toBe(0);
     });
   }

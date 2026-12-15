@@ -51,9 +51,9 @@ describe("Shodō's card, as on the board", () => {
     const marks = [
       '>Door<', '>Search<', '>Table<', ZOOM_LABEL, `id="${CARD_HEADING}"`, '書道', 'The Way of Writing', 'A map to the library of your AI universe.',
       'Instrument'.toLowerCase(), 'In development', 'Human/AI Collaboration', 'A search-and-visualization engine', '>More<',
-      'Where it goes', 'Live demo', 'shodo.sageframe.net', 'GitHub repo', 'sageframe-no-kaji/shodo',
+      'Where it goes', 'Live demo', 'shodo.sageframe.net',
       'Related', 'Sutra', 'paired with', 'Thinking Outside the Skull', 'the essay that argues for it',
-      'Themes', 'continuity', 'knowledge', 'Updated 12 December 2026',
+      'Themes', 'continuity', 'knowledge', 'Updated 14 December 2026',
     ];
     let at = -1;
     for (const m of marks) {
@@ -61,6 +61,11 @@ describe("Shodō's card, as on the board", () => {
       expect(next, m).toBeGreaterThan(at);
       at = next;
     }
+  });
+
+  it('a work with no link a visitor can open has no "Where it goes" (ho-08.66)', () => {
+    expect(get('sutra').deployment.filter((/** @type {any} */ d) => d.url)).toEqual([]);
+    expect(cardHtml(idx, get('sutra'), OPTS)).not.toContain('Where it goes');
   });
 
   it('has no "Part of": Shodō has no range', () => {

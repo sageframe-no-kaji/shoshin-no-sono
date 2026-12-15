@@ -86,7 +86,8 @@ describe('links and the main link', () => {
     expect(real.mainLink('atmarcus-net')?.url).toBe('https://atmarcus.net');
     expect(real.mainLink('alone-together')?.url).toBe('https://alonetogethercommunity.org');
     expect(real.mainLink('shodo')?.url).toBe('https://shodo.sageframe.net');
-    expect(real.links('shodo').map((d) => d.label)).toEqual(['Live demo', 'GitHub repo']);
+    expect(real.links('shodo').map((d) => d.label)).toEqual(['Live demo']); // its repository is private (ho-08.66)
+    expect(real.links('kanyo').map((d) => d.label)).toEqual(['Live viewer', 'GitHub repo']);
     expect(real.mainLink('edelmore-diary')?.url).toBe('https://edelmore.sageframe.net');
     expect(real.links('edelmore-diary').map((d) => d.url)).toEqual([
       'https://edelmore.sageframe.net',

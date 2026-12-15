@@ -46,9 +46,10 @@ const imported = JSON.parse(readFileSync(new URL('../works.json', import.meta.ur
 const JUNIORS = ['audiobook-qc', 'glassroom'];
 /**
  * Each catalog with what its pairs come to. The July catalog and its model seat two juniors and leave
- * the rest to their ranges. The imported catalog (ho-08.55) has no Ho, Kekkai or Nen range, so four
- * more pairs stand outside any range and are seated: Dandori beside Ho System, Sutra beside Shodō,
- * Hōzō beside Sage ZFS, and Destructive Interference beside Pink Teaming. Re-pinned at ho-08.55.
+ * the rest to their ranges. The imported catalog (ho-08.55) has no Ho, Kekkai or Nen range, so three
+ * more pairs stand outside any range and are seated: Dandori beside Ho System, Sutra beside Shodō and
+ * Hōzō beside Sage ZFS. Destructive Interference was the fourth, beside Pink Teaming, until ho-08.66
+ * put it in the Constructive Interference range, where it is left alone as in July. Re-pinned then.
  */
 const CATALOGS = [
   { name: 'the July catalog', indexer: createIndexer(real), juniors: JUNIORS, twinsHow: ['range', 'range'], diHow: 'mixed', july: true },
@@ -56,9 +57,9 @@ const CATALOGS = [
   {
     name: 'the imported catalog',
     indexer: createIndexer(imported),
-    juniors: ['audiobook-qc', 'dandori', 'destructive-interference', 'glassroom', 'hozo', 'sutra'],
+    juniors: ['audiobook-qc', 'dandori', 'glassroom', 'hozo', 'sutra'],
     twinsHow: ['seated'], // Forteller, Pālana's twin, is a seed and off the map
-    diHow: 'seated',
+    diHow: 'mixed',
     july: false,
   },
 ];
@@ -172,8 +173,8 @@ describe.each(CATALOGS)('the pair, proven across seeds — $name', ({ indexer, j
     expect(field.pairs.find((p) => p.junior === qc.id)).toEqual({ type: 'companion_to', senior: maker.id, junior: qc.id, how: 'seated' });
     expect(dist(maker, qc)).toBeCloseTo(LANDED_TUNERS.pairGap * (radiusOf(maker.importance) + radiusOf(qc.importance)), 9);
     expect(sampleField(field.heightfield, qc.x, qc.y), `Audiobook-QC stands in the sea (seed ${seed})`).toBeGreaterThan(0);
-    // Pink Teaming is a companion of Destructive Interference too: in July DI stood in a range and was
-    // left alone; in the imported catalog it stands in none and is seated beside Pink Teaming.
+    // Pink Teaming is a companion of Destructive Interference too: DI stands in a range and is left
+    // alone there (from ho-08.55 to ho-08.66 it stood in none, and was seated beside Pink Teaming).
     expect(field.pairs.find((p) => p.junior === 'destructive-interference')?.how).toBe(diHow);
     // Every seated junior stands its gap from its senior, on dry land.
     for (const pair of field.pairs.filter((p) => p.how === 'seated')) {
