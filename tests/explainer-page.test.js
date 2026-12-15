@@ -17,8 +17,13 @@ it.skipIf(!existsSync('playground.html'))('keeps the playground header identical
   expect(header(readFileSync('playground.html', 'utf8'))).toBe(header(front));
 });
 
-it('offers the six sections in order and sends the preview to the playground', () => {
+it('offers the revised essay sections in order and sends the preview to the playground', () => {
   expect(Array.from(page.matchAll(/<section aria-labelledby="([^"]+)">/g), match => match[1]))
-    .toEqual(['what', 'reading', 'procedure', 'build', 'companions', 'play']);
+    .toEqual(['what', 'geography', 'reading', 'procedure', 'craft', 'companions', 'recursive', 'play']);
   expect(page).toMatch(/<a href="playground.html"[^>]*><svg id="small-map"/);
+});
+
+it('places Guo’s credited figure immediately after the first Murakami paragraph', () => {
+  expect(page).toMatch(/<p>In <em>Hard-Boiled Wonderland and the End of the World<\/em>, Haruki Murakami[^<]+<\/p>\s*<figure class="reference-map">/);
+  expect(page).toMatch(/<figcaption>[^\n]+Beidi \(Betty\) Guo[^\n]+https:\/\/www\.guobetty\.com\/end-of-the-world/);
 });

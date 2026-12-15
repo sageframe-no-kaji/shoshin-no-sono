@@ -1,6 +1,7 @@
 import { markSamples, timelineHtml } from './explainer.js';
 import { createIndexer, loadWorks } from './indexer.js';
 import { composePlate } from './plate.js';
+import { mountRecursiveLandscape } from './recursive-landscape-page.js';
 
 const timeline = document.querySelector('#timeline');
 if (timeline) {
@@ -24,3 +25,5 @@ if (preview) {
     }
   }).catch(() => { preview.setAttribute('hidden', ''); });
 }
+
+mountRecursiveLandscape();
