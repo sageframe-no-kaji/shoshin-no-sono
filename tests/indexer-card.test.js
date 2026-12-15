@@ -5,7 +5,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { createIndexer, RELATION_WORDS, RULED_SUMMITS, isCodeLink } from '../src/indexer.js';
+import { RELATION_WORDS, RULED_SUMMITS, createIndexer, isCodeLink, isPiece, publisherOf } from '../src/indexer.js';
 
 const real = createIndexer(JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 'utf8')));
 
@@ -212,5 +212,35 @@ describe('related works, both ways, in plain words', () => {
   it('every edge type in the catalog has its plain words', () => {
     const types = new Set(real.works().flatMap((w) => w.relationships.map((r) => (r.type === 'succeeds' ? 'succeeded_by' : r.type))));
     for (const t of types) expect(RELATION_WORDS[t], t).toBeTruthy();
+  });
+});
+
+describe('where a writing is published (ho-08.66)', () => {
+  it('its link says so, from its own host; a publication and any other work keep the catalog’s words', () => {
+    const label = (/** @type {string} */ id) => real.links(id).map((d) => d.label);
+    expect(label('three-hours')).toEqual(['Read on Substack']);
+    expect(label('everybody-is-lying')).toEqual(['Read on Medium']);
+    expect(label('the-wrong-rand')).toEqual(['Read on LinkedIn']);
+    expect(label('judgment-at-scale')).toEqual(['Read on atmarcus.net']);
+    expect(label('pink-teaming-manifesto')).toEqual(['Read on pinkteaming.net', 'Read on Substack']);
+    expect(label('constructive-interference')).toEqual(['Substack — Constructive Interference']);
+    expect(label('medium-outlet')).toEqual(['Medium']);
+    expect(label('kanyo')).toEqual(['Live viewer', 'GitHub repo']);
+  });
+
+  it('every piece of writing with an address says "Read on"', () => {
+    for (const w of real.works().filter(isPiece)) for (const d of real.links(w.id)) expect(d.label, w.id).toMatch(/^Read on \S/);
+  });
+
+  it('two links to one page are one, the first', () => {
+    expect(real.links('the-empty-container').map((d) => d.url)).toEqual(['https://atmarcus.net/work/empty-container']);
+    expect(real.links('kanyo')).toHaveLength(2);
+  });
+
+  it('knows a publisher by its host, and nothing by an address that is none', () => {
+    expect(publisherOf('https://sageframe.substack.com/p/x')).toBe('Substack');
+    expect(publisherOf('https://www.linkedin.com/pulse/x/')).toBe('LinkedIn');
+    expect(publisherOf('https://notmedium.com/x')).toBe('notmedium.com');
+    expect(publisherOf('nowhere')).toBeNull();
   });
 });

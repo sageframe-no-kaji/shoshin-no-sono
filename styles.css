@@ -1022,15 +1022,32 @@ a:hover {
   font-weight: 400;
 }
 
+/* A link on a card is never the part that gives way (Andrew, 15 December, ho-08.66): it
+   shows whole, and wraps if it must. Where it goes, at the right, shortens
+   first, with an ellipsis, down to a few letters that can still be read. */
 .card-link {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
+  flex: 0 1 auto;
+  min-width: min-content;
 }
 
-.row-name-text {
-  white-space: nowrap;
+.card-links .row-type {
+  flex: 0 1000 auto;
+  min-width: 4.5rem;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card .leader {
+  flex-shrink: 0;
+}
+
+.card .row-name,
+.card .row-name-text {
+  flex: 0 1 auto;
+  min-width: min-content;
+  white-space: normal;
+  overflow: visible;
 }
 
 .card-themes .chips {

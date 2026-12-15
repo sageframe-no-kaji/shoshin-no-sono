@@ -100,3 +100,13 @@ it('neither Type nor Theme takes more than three rows on a desktop (ho-08.66)', 
     }
   }
 });
+
+it('a link on a card is never the part that gives way (ho-08.66)', () => {
+  const link = css.match(/^\.card-link \{([^}]*)\}/m)?.[1] ?? '';
+  expect(link).toContain('min-width: min-content;');
+  expect(link).not.toMatch(/overflow|ellipsis|nowrap/);
+  const goes = css.match(/^\.card-links \.row-type \{([^}]*)\}/m)?.[1] ?? '';
+  expect(goes).toContain('flex: 0 1000 auto;');
+  expect(goes).toContain('min-width: 4.5rem;');
+  expect(goes).toContain('text-overflow: ellipsis;');
+});

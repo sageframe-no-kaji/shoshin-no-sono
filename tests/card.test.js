@@ -4,9 +4,9 @@
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { createIndexer, RULED_SUMMITS } from '../src/indexer.js';
+import { RULED_SUMMITS, createIndexer, isPiece } from '../src/indexer.js';
 import {
-  CARD_HEADING, ZOOM_LABEL, longDate, destination, statusText, cardBarHtml, turnsBack, titleHtml, kindHtml,
+  CARD_HEADING, ZOOM_LABEL, longDate, publishedText, destination, statusText, cardBarHtml, turnsBack, titleHtml, kindHtml,
   descriptionHtml, linksHtml, rangeHtml, relatedHtml, themesHtml, cardHtml,
 } from '../src/card.js';
 import { sideChipsHtml } from '../src/column.js';
@@ -66,6 +66,22 @@ describe("Shodō's card, as on the board", () => {
   it('a work with no link a visitor can open has no "Where it goes" (ho-08.66)', () => {
     expect(get('sutra').deployment.filter((/** @type {any} */ d) => d.url)).toEqual([]);
     expect(cardHtml(idx, get('sutra'), OPTS)).not.toContain('Where it goes');
+  });
+
+  it('a writing shows its publisher’s host alone beside its link, another work the whole address', () => {
+    expect(cardHtml(idx, get('everybody-is-lying'), OPTS)).toMatch(/>Read on Medium<\/a><span class="leader" aria-hidden="true"><\/span><span class="row-type">medium\.com<\/span>/);
+    expect(cardHtml(idx, get('three-hours'), OPTS)).toContain('<span class="row-type">sageframe.substack.com</span>');
+    expect(cardHtml(idx, get('destructive-interference'), OPTS)).toContain('<span class="row-type">interference.sageframe.net/destructive-interference</span>');
+  });
+
+  it('a writing with no address says where it was published, as text and not as a link', () => {
+    const html = cardHtml(idx, get('thresholds-journal-of-visual-culture-vol-26-2002'), OPTS);
+    expect(html).toContain('Where it goes');
+    expect(html).toContain('<span class="row-name-text">Published in Thresholds Journal</span>');
+    expect(html).not.toContain('class="card-link"');
+    expect(publishedText('LinkedIn')).toBe('Published on LinkedIn');
+    expect(publishedText('atmarcus.net')).toBe('Published on atmarcus.net');
+    expect(publishedText('Eureka College')).toBe('Eureka College');
   });
 
   it('has no "Part of": Shodō has no range', () => {
@@ -157,10 +173,10 @@ describe('a part the catalog holds nothing for is left out', () => {
     expect(descriptionHtml({ ...bare, short_description: 'Short.', substantive_description: undefined })).toBe('<p class="card-short">Short.</p>');
   });
 
-  it('a work with no outside link shows no "Where it goes"', () => {
+  it('a work with no outside link shows no "Where it goes", but a writing that says where it was published', () => {
     for (const w of idx.works()) {
       const html = cardHtml(idx, w, OPTS);
-      expect(html.includes('Where it goes'), w.id).toBe(idx.links(w.id).length > 0);
+      expect(html.includes('Where it goes'), w.id).toBe(idx.links(w.id).length > 0 || (isPiece(w) && w.outlet != null));
     }
   });
 });

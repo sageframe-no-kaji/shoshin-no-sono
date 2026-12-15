@@ -12,6 +12,7 @@
  */
 
 import { escapeHtml } from './filters.js';
+import { isCodeLink, isPiece } from './indexer.js';
 import { sideChipsHtml, typeText } from './column.js';
 import { zoomLabel } from './zoom.js';
 
@@ -60,6 +61,19 @@ export function destination(url) {
   if (u.hostname === 'github.com' || u.hostname === 'www.github.com') return path.replace(/^\//, '') || 'github.com';
   return `${u.hostname.replace(/^www\./, '')}${path}`;
 }
+
+/** Outlets a piece is published on, where a journal is what it is published in. */
+const ON = /^(LinkedIn|Medium|Substack)\b|\.[a-z]{2,}$/i;
+const IN = /\b(Journal|Magazine|Review|Press)\b/i;
+
+/**
+ * Where a piece with no address was published, in plain words (Andrew, 15
+ * December 2026, ho-08.66): "Published in Thresholds Journal", "Published on
+ * LinkedIn". An outlet that publishes nothing, a college or a fellowship, is
+ * named and no more is claimed of it.
+ * @param {string} outlet @returns {string}
+ */
+export const publishedText = (outlet) => (ON.test(outlet) ? `Published on ${outlet}` : IN.test(outlet) ? `Published in ${outlet}` : outlet);
 
 /**
  * A work's status in the card's words: its status bucket's label where the
@@ -166,13 +180,18 @@ export function descriptionHtml(work) {
 
 /**
  * Where it goes: the main link first, then the others, each with its
- * destination at the end of its leader. Nothing for a work with no link.
+ * destination at the end of its leader. A piece of writing's link names its
+ * publisher, so its destination is the host alone. A piece with no address
+ * says where it was published, as text. Nothing for a work with neither.
  * @param {Indexer} indexer @param {Work} work @returns {string}
  */
 export function linksHtml(indexer, work) {
-  const rows = indexer
-    .links(work.id)
-    .map((d) => rowHtml(`<a class="card-link" href="${escapeHtml(d.url)}">${escapeHtml(d.label)}</a>`, destination(/** @type {string} */ (d.url))));
+  const piece = isPiece(work);
+  const rows = indexer.links(work.id).map((d) => {
+    const goes = destination(/** @type {string} */ (d.url));
+    return rowHtml(`<a class="card-link" href="${escapeHtml(d.url)}">${escapeHtml(d.label)}</a>`, piece && !isCodeLink(d) ? goes.split('/')[0] : goes);
+  });
+  if (rows.length === 0 && piece && work.outlet) rows.push(`<li class="row"><span class="row-name-text">${escapeHtml(publishedText(work.outlet))}</span></li>`);
   return sectionHtml('Where it goes', rows, 'card-links');
 }
 

@@ -174,6 +174,39 @@ export function isCodeLink(d) {
 }
 
 /**
+ * The page an address names, so two ways of writing one address are known for
+ * one: no scheme, `www.`, `.html`, closing slash or fragment.
+ * @param {string} url @returns {string}
+ */
+const pageOf = (url) => url.replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/#.*$/, '').replace(/\/+$/, '').replace(/\.html$/, '');
+
+/** Publishers known by a name other than their host. */
+const PUBLISHERS = /** @type {const} */ ([['substack.com', 'Substack'], ['medium.com', 'Medium'], ['linkedin.com', 'LinkedIn']]);
+
+/**
+ * Where a page is published, from its own host: "Substack", "Medium", or the
+ * host itself ("atmarcus.net"). Null for an address that does not parse.
+ * @param {string} url @returns {string | null}
+ */
+export function publisherOf(url) {
+  let host;
+  try {
+    host = new URL(url).hostname.toLowerCase().replace(/^www\./, '');
+  } catch {
+    return null;
+  }
+  return PUBLISHERS.find(([domain]) => host === domain || host.endsWith(`.${domain}`))?.[1] ?? host;
+}
+
+/**
+ * Is this work a piece of writing, rather than the publication that carries
+ * it? Constructive Interference and Medium stand in the Writing door and are
+ * publications: they have no type.
+ * @param {Work} work @returns {boolean}
+ */
+export const isPiece = (work) => (work.type ?? []).includes('writing');
+
+/**
  * Summits an owner has ruled where the catalog names none (`peak_id` null):
  * the family id → its summit's work id. Sageframe is the summit of its range
  * (session 14 decisions, Ruling 3, 12 December 2026). When Keisaku carries the
@@ -552,10 +585,22 @@ export function createIndexer(data, selection) {
      * with it. The first is the main link: the road shows it, and it heads
      * the card's "Where it goes". Empty for a work with no outside link, or one
      * the catalog does not hold.
+     *
+     * Two links to one page are one, the first. A piece of writing's link says
+     * where it is published, from its own host, "Read on Substack" (Andrew, 15
+     * December 2026, ho-08.66); a publication keeps the catalog's words.
      * @param {string} id @returns {Deployment[]}
      */
     links(id) {
-      const linked = (byId.get(id)?.deployment ?? []).filter((d) => d.url).map((d) => ({ ...d }));
+      const work = byId.get(id);
+      /** @type {Set<string>} */
+      const pages = new Set();
+      const linked = (work?.deployment ?? []).flatMap((d) => {
+        if (!d.url || pages.has(pageOf(d.url))) return [];
+        pages.add(pageOf(d.url));
+        const publisher = work && isPiece(work) && !isCodeLink(d) ? publisherOf(d.url) : null;
+        return [publisher ? { ...d, label: `Read on ${publisher}` } : { ...d }];
+      });
       return [...linked.filter((d) => !isCodeLink(d)), ...linked.filter((d) => isCodeLink(d))];
     },
 
