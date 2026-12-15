@@ -29,7 +29,7 @@ export const DIALS = [
   dial('The ground', 'rough', 'noiseWeight', 'Rough ground', 0.1, 0.4, 0.05, 'Add small variations to the hillside so its contours bend around bumps and hollows.'),
   dial('The line', 'gap', 'interval', 'Contour interval', 0.22, 0.5, 0.02, 'Each line follows one height, so a smaller interval draws more lines up a slope.'),
   dial('The line', 'ink', 'contourInkScale', 'Contour ink', 0.5, 1.8, 0.1, 'Lighten or darken the contour lines without moving them.', 1),
-  dial('The line', 'strokes', 'hachure', 'Slope strokes', 0, 1, 1, 'Short strokes follow the fall of the land so you can read which way a hillside faces.', 1),
+  dial('The line', 'strokes', 'hachure', 'Hachure', 0, 1, 1, 'Short strokes follow the fall of the land so you can read which way a hillside faces.', 1),
   dial('The line', 'thin', 'hachureImportance', 'Thin the low slopes', 0, 1, 0.1, 'Leave fewer strokes on the lower slopes so the high ridges stand out.'),
   dial('The water', 'sea', 'waveThreshold', 'Sea level', 0.06, 0.10, 0.01, 'Raise the sea to see which parts of the coast become islands.'),
   dial('The water', 'water', 'rivers', 'Inland water', 0, 1, 1, 'Show where water gathers in lakes and how rivers find their way to the sea.'),

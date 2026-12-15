@@ -50,7 +50,7 @@ You follow the link to the work. You leave.
 
 Or you stay. The card lists its relations in plain words, *paired with*, *the essay that argues for it*, and each turns the sheet to another card. You press a theme, and the sheet turns to the index with only the works that carry it. You type a word and the list narrows again.
 
-Two buttons stand at the top of the page. *About the Garden* is an essay on what the map is and how it came to be made. *The Cartographer's Table* turns both sheets over together: on the left a small island drawn from a few of the works, on the right the dials that make it. You raise the sea and the coast breaks into islands.
+Two buttons stand at the top of the page. *About the Garden* is an essay on what the map is and how it came to be made. *Cartography* turns both sheets over together, to the Cartographer's Table: on the left a small island drawn from a few of the works, on the right the dials that make it. You raise the sea and the coast breaks into islands.
 
 You turn back. The garden is as you left it.
 

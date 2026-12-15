@@ -63,6 +63,10 @@ it('the way to About the Garden fades, and only where motion is welcome', () => 
     expect(html.indexOf('@view-transition')).toBeLessThan(html.indexOf('rel="stylesheet"'));
   }
   expect(css).not.toContain('@view-transition');
+  // Out, and only then in: what is coming waits as long as what is leaving takes (Andrew, 15 December).
+  expect(value('--page-fade')).toBe('900ms');
+  expect(css).toContain('animation: garden-fade-out var(--page-fade) ease both;');
+  expect(css).toContain('animation: garden-fade-in var(--page-fade) ease var(--page-fade) both;');
   // The header is the same on both pages and stays; the sheets and the essay are named apart, so neither turns into the other.
   for (const [selector, name] of [['masthead-row', 'garden-header'], ['sheets', 'garden-sheets'], ['explainer', 'garden-essay']]) {
     expect(css).toMatch(new RegExp(`^\\.${selector} \\{\\s*view-transition-name: ${name};`, 'm'));

@@ -62,3 +62,9 @@ it('draws a small selection while preserving weights and relationships between r
   expect(sample.getOutgoing('falcon-cameras', 'documents')).toEqual(full.getOutgoing('falcon-cameras', 'documents'));
   expect(sample.getWork('pptx-builder')).toBeUndefined();
 });
+
+it('the hachures’ dial goes by their name and keeps its key, so a shared address still holds', () => {
+  const dial = DIALS.find((d) => d.label === 'Hachure');
+  expect(dial?.key).toBe('strokes');
+  expect(dial?.sentence).toMatch(/^Short strokes follow the fall of the land/);
+});

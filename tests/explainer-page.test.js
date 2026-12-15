@@ -10,7 +10,7 @@ const header = html => html.match(/<header\b[^>]*>[\s\S]*?<\/header>/)?.[0].repl
 it('carries one header on every page: the seal’s link home, and the two buttons beneath the tagline', () => {
   const shared = header(front);
   expect(shared).toMatch(/<a class="home" href="index\.html" aria-label="Sageframe Labs, to the front page">\s*<img class="seal"[^>]*alt=""[^>]*>\s*<span class="labs">Sageframe Labs<\/span>\s*<\/a>/);
-  expect(shared).toMatch(/The garden has gates on every side\.[\s\S]*href="about\.html">About the Garden<\/a>\s*<a class="chip" href="index\.html\?table">The Cartographer’s Table<\/a>/);
+  expect(shared).toMatch(/The garden has gates on every side\.[\s\S]*href="about\.html">About the Garden<\/a>\s*<a class="chip" href="index\.html\?table">Cartography<\/a>/);
   expect(header(page)).toBe(shared);
 });
 

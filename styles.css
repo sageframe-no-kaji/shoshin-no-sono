@@ -16,7 +16,7 @@
   --turn: 900ms; /* how long a sheet takes to turn over (ho-08.64 Decision 10) */
   --turn-ease: cubic-bezier(0.37, 0, 0.63, 1); /* how it moves: symmetrical, half round at half its time (ho-08.65 Decision 2) */
 
-  --page-fade: 300ms; /* how long the sheets take to fade, going to About the Garden and back (ho-08.65 Decision 5) */
+  --page-fade: 900ms; /* how long what is leaving takes to fade, and then what is coming, between the garden and About the Garden (ho-08.65 Decision 5; Andrew, 15 December) */
 
   --sheet-edge: 1px solid rgb(60 52 40 / var(--edge-strength));
   --sheet-shadow: 0 1px 2px rgb(60 52 40 / calc(var(--shadow-strength) * 0.9)),
@@ -281,7 +281,8 @@ a:hover {
 }
 
 /* ── To About the Garden and back (ho-08.65 Decision 5): the header stays, the
-   sheets fade out and the essay fades in, and the reverse on the way back.
+   sheets fade out and then the essay fades in, one after the other so each is
+   seen, and the reverse on the way back.
    Each page asks for the transition in its own head, and only where motion is
    welcome; a browser without cross-document view transitions, or with reduced
    motion, changes the page at once. ──────────────────────────────────── */
@@ -308,7 +309,7 @@ a:hover {
 
 ::view-transition-new(garden-sheets),
 ::view-transition-new(garden-essay) {
-  animation: garden-fade-in var(--page-fade) ease calc(var(--page-fade) / 2) both;
+  animation: garden-fade-in var(--page-fade) ease var(--page-fade) both;
 }
 
 @keyframes garden-fade-out {
