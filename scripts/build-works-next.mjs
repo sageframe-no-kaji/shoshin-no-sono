@@ -23,7 +23,9 @@
  * same kind-aware way, and are reconciled against the final membership: an
  * edge whose target left is dropped, an annotation whose essay left is cleared,
  * and each is reported. A draft the producer has published takes its status
- * and publication date.
+ * and publication date. A Writing-door work the export holds as still in
+ * development or a seed is left out and named (ho-08.66 Decision 2); one with
+ * no status bucket stays.
  *
  * Merge policy, field by field, for a work both sides hold:
  * - Same view (the media match): the export wins on derived freshness
@@ -349,6 +351,18 @@ export function catalogId(rec, idMap) {
 /** Statuses of a work not yet published (the validator's list): a writing has no date until it is. */
 const UNPUBLISHED = new Set(['in-development', 'scaffolded', 'near-publication']);
 
+/** The status buckets of a writing that is not out yet. */
+const DRAFT_BUCKETS = new Set(['in-development', 'seed']);
+
+/**
+ * Is this export record an essay not yet published (Andrew, 15 December 2026,
+ * ho-08.66 Decision 2)? It stays out of the public catalog until it is. A
+ * writing with no bucket is not a draft: Constructive Interference, which
+ * leads its door, has none.
+ * @param {any} rec @returns {boolean}
+ */
+export const isUnpublishedWriting = (rec) => rec.door === 'writing' && DRAFT_BUCKETS.has(rec.status_bucket);
+
 /**
  * Whether a local or overlay-authored work is the producer record `rec`
  * (ho-08.55 review F1). Its kind must be known and equal, and its producer id
@@ -400,8 +414,15 @@ export function buildWorksNext(local, pub, overlay, opts = {}) {
   const records = new Map();
   /** Records by producer id, for resolving references. @type {Map<string, any[]>} */
   const bySource = new Map();
+  /** The unpublished writings left out, by catalog id. @type {Set<string>} */
+  const leftOut = new Set();
   for (const raw of pub.works) {
     const rec = { ...raw, id: catalogId(raw, idMap), source_id: raw.id };
+    if (isUnpublishedWriting(rec)) {
+      leftOut.add(rec.id);
+      report.push(`left out (a writing not yet published, ${rec.status_bucket}): ${rec.source_kind}/${rec.source_id}`);
+      continue;
+    }
     const clash = records.get(rec.id);
     if (clash) {
       throw new Error(`Two export records share the catalog id ${rec.id}: ${clash.source_kind}/${clash.source_id} and ` +
@@ -491,7 +512,7 @@ export function buildWorksNext(local, pub, overlay, opts = {}) {
         throw new Error(`${label} is in the export, but an alias now gives it the catalog id ${moved.id} in place of ${w.id}. ` +
           'A published id is stable: remove the alias, or retire the old id deliberately.');
       }
-      report.push(`dropped (not in the export): ${label}`);
+      report.push(`dropped (${leftOut.has(w.id) ? 'not yet published' : 'not in the export'}): ${label}${label.endsWith(`/${w.id}`) ? '' : `, ${w.id} in the catalog`}`);
       counts.dropped++;
       continue;
     }

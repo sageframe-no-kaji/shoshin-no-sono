@@ -10,6 +10,7 @@ import {
   catalogId,
   chicago,
   CLASSIFICATION,
+  isUnpublishedWriting,
   withoutEndeavorCode,
 } from '../scripts/build-works-next.mjs';
 
@@ -940,5 +941,43 @@ describe("no endeavor lists its code (Andrew's ruling, 14 December)", () => {
       'blueprint-for-creativity': ['https://blueprintforcreativity.com'],
       'maitri-massage': ['https://maitrimassage.com'],
     });
+  });
+});
+
+describe('a writing not yet published is left out (ho-08.66 Decision 2)', () => {
+  /** An export holding one more essay, linked from a work that stays. @param {any} over */
+  const withDraft = (over) => {
+    const pub = miniPublic();
+    const kept = pub.works[0];
+    pub.works.push({ ...kept, id: 'a-draft', name: 'A Draft', source_kind: 'essay', door: 'writing', media: ['writing'], family: null, peak: null, relationships: [], ...over });
+    kept.relationships = [...(kept.relationships ?? []), { target: 'a-draft', type: 'companion_to' }];
+    return pub;
+  };
+  const build = (/** @type {any} */ over, local = miniLocal()) => buildWorksNext(local, withDraft(over), miniOverlay(), { date: DATE });
+
+  it('the Writing door alone, and only the two buckets that are not out', () => {
+    for (const status_bucket of ['in-development', 'seed']) expect(isUnpublishedWriting({ door: 'writing', status_bucket })).toBe(true);
+    for (const status_bucket of ['production-published', null, undefined]) expect(isUnpublishedWriting({ door: 'writing', status_bucket })).toBe(false);
+    expect(isUnpublishedWriting({ door: 'software', status_bucket: 'in-development' })).toBe(false);
+  });
+
+  it('is not scaffolded; the report names it, and the edge to it goes with it', () => {
+    const { data, report } = build({ status_bucket: 'in-development' });
+    expect(work(data, 'a-draft')).toBeUndefined();
+    expect(report).toContain('left out (a writing not yet published, in-development): essay/a-draft');
+    expect(report.some((l) => l.startsWith('dropped edge (target not in the catalog)') && l.includes('-> a-draft'))).toBe(true);
+  });
+
+  it('with no bucket it stays', () => {
+    expect(work(build({ status_bucket: null }).data, 'a-draft')).toBeDefined();
+  });
+
+  it('one the catalog holds already is dropped, and says why', () => {
+    const local = miniLocal();
+    local.works.push({ ...local.works[0], id: 'a-draft', name: 'A Draft', source_kind: 'essay', source_id: 'a-draft', relationships: [] });
+    const { data, report, counts } = build({ status_bucket: 'seed' }, local);
+    expect(work(data, 'a-draft')).toBeUndefined();
+    expect(report).toContain('dropped (not yet published): essay/a-draft');
+    expect(counts.dropped).toBe(build({ status_bucket: 'seed' }).counts.dropped + 1);
   });
 });
