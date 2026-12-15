@@ -1,0 +1,282 @@
+[
+  {
+    "ho": "00",
+    "title": "Scaffold and schema",
+    "description": "Scaffold and schema",
+    "created": "2026-05-18",
+    "status": "superseded",
+    "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/labs/ho-process/hos/ho-00-scaffold-and-schema.md"
+  },
+  {
+    "ho": "01",
+    "title": "Build the catalog from the schema (MVP sample)",
+    "description": "Build the catalog from the schema (MVP sample)",
+    "created": "2026-05-18",
+    "status": "complete",
+    "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/labs/ho-process/hos/ho-01-build-from-schema.md"
+  },
+  {
+    "ho": "01.5",
+    "title": "Environment scaffold",
+    "description": "Environment scaffold",
+    "created": "2026-06-12",
+    "status": "complete",
+    "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/labs/ho-process/hos/ho-01.5-environment-scaffold.md"
+  },
+  {
+    "ho": "02",
+    "title": "The Indexer",
+    "description": "The Indexer",
+    "created": "2026-06-12",
+    "status": "complete",
+    "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/labs/ho-process/hos/ho-02-the-indexer.md"
+  },
+  {
+    "ho": "03",
+    "title": "Grid view and the Garden Gate",
+    "description": "Grid view and the Garden Gate",
+    "created": "2026-06-12",
+    "status": "complete",
+    "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/labs/ho-process/hos/ho-03-grid-and-garden-gate.md"
+  },
+  {
+    "ho": "05",
+    "title": "Position computer and heightfield",
+    "description": "Position computer and heightfield",
+    "created": "2026-06-13",
+    "status": "complete",
+    "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/labs/ho-process/hos/ho-05-positions-and-heightfield.md"
+  },
+  {
+    "ho": "06",
+    "title": "Contour extraction",
+    "description": "Contour extraction",
+    "created": "2026-06-13",
+    "status": "complete",
+    "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/labs/ho-process/hos/ho-06-contour-extraction.md"
+  },
+  {
+    "ho": "06.5",
+    "title": "Tuner landing: the by-feel pass, in the practitioner's hand",
+    "description": "Tuner landing: the by-feel pass, in the practitioner's hand",
+    "created": "2026-06-13",
+    "status": "complete",
+    "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/labs/ho-process/hos/ho-06.5-tuner-landing.md"
+  },
+  {
+    "ho": "07",
+    "title": "Town placement and towns-on-terrain",
+    "description": "Town placement and towns-on-terrain",
+    "created": "2026-06-13",
+    "status": "complete",
+    "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/labs/ho-process/hos/ho-07-town-placement.md"
+  },
+  {
+    "ho": "07.5",
+    "title": "Town tuner landing: the by-feel pass, in the practitioner's hand",
+    "description": "Town tuner landing: the by-feel pass, in the practitioner's hand",
+    "created": "2026-06-13",
+    "status": "complete",
+    "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/labs/ho-process/hos/ho-07.5-town-tuner-landing.md"
+  },
+  {
+    "ho": "07.1",
+    "title": "Emergence data: dating the corpus, the missing works, the edelmore split",
+    "description": "Emergence data: dating the corpus, the missing works, the edelmore split",
+    "created": "2026-06-14",
+    "status": "complete",
+    "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/labs/ho-process/hos/ho-07.1-emergence-data.md"
+  },
+  {
+    "ho": "07.2",
+    "title": "World-then-writing emergence",
+    "description": "World-then-writing emergence",
+    "created": "2026-06-14",
+    "status": "complete",
+    "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/labs/ho-process/hos/ho-07.2-emergence-animation.md"
+  },
+  {
+    "ho": "07.6",
+    "title": "The emergence, alive: settlements build, beacons light, the writing speaks in its own voice",
+    "description": "The emergence, alive: settlements build, beacons light, the writing speaks in its own voice",
+    "created": "2026-06-14",
+    "status": "done",
+    "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/labs/ho-process/hos/ho-07.6-emergence-alive.md"
+  },
+  {
+    "ho": "A-6.0",
+    "title": "Hachure renderer (sidequest off ho-06)",
+    "description": "Hachure renderer (sidequest off ho-06)",
+    "created": "2026-06-23",
+    "status": "complete",
+    "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/labs/ho-process/hos/ho-A-hachure-6.0-renderer.md"
+  },
+  {
+    "ho": "A-6.1",
+    "title": "Independent terrain layers; merge to main",
+    "description": "Independent terrain layers; merge to main",
+    "created": "2026-06-23",
+    "status": "complete",
+    "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/labs/ho-process/hos/ho-A-6.1-independent-layers.md"
+  },
+  {
+    "ho": "08",
+    "title": "Relationship features and the sea",
+    "description": "Relationship features and the sea",
+    "created": "2026-07-11",
+    "status": "complete",
+    "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/labs/ho-process/hos/ho-08-relationship-features.md"
+  },
+  {
+    "ho": "08.5",
+    "title": "The verso: the back of the map",
+    "description": "The verso: the back of the map",
+    "created": "2026-07-11",
+    "status": "draft",
+    "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/labs/ho-process/hos/ho-08.5-the-verso.md"
+  },
+  {
+    "ho": "08.6",
+    "title": "The Survey Office: keisaku's public face",
+    "description": "The Survey Office: keisaku's public face",
+    "created": "2026-07-19",
+    "status": "draft",
+    "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/labs/ho-process/hos/ho-08.6-the-survey-office.md"
+  },
+  {
+    "ho": "08.1",
+    "title": "the water",
+    "description": "The lake under the Interference range, the argues_for rivers, and the field deformations that make the ground agree with them, proven across seeds.",
+    "created": "2026-12-02",
+    "status": "complete",
+    "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/labs/ho-process/hos/ho-08.1-the-water.md"
+  },
+  {
+    "ho": "08.2",
+    "title": "the capital and the towns",
+    "description": "Constructive Interference becomes the capital city on the lake shore, venues are sized by what they publish, and towns that would coincide become boroughs of one town.",
+    "created": "2026-12-02",
+    "status": "complete",
+    "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/labs/ho-process/hos/ho-08.2-the-capital-and-the-towns.md"
+  },
+  {
+    "ho": "08.3",
+    "title": "the Endeavor Archipelago",
+    "description": "The Endeavors range leaves the main island and stands in the sea as an archipelago, one island per work, named the Endeavor Archipelago, built and proven against the modelled catalog.",
+    "created": "2026-12-04",
+    "status": "complete",
+    "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/labs/ho-process/hos/ho-08.3-the-endeavor-archipelago.md"
+  },
+  {
+    "ho": "08.4",
+    "title": "the pair and the monastery",
+    "description": "The rangeless twin peaks Satori and Glassroom are seated side by side so a saddle forms between them, and Pink Teaming carries a pink cloister around its summit beacon.",
+    "created": "2026-12-06",
+    "status": "complete",
+    "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/labs/ho-process/hos/ho-08.4-the-pair-and-the-monastery.md"
+  },
+  {
+    "ho": "08.45",
+    "title": "Towns off the summits",
+    "description": "Towns sit lower on the mountains, leave summit marks clear and read with fewer buildings.",
+    "created": "2026-12-09",
+    "status": "complete",
+    "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/labs/ho-process/hos/ho-08.45-towns-off-the-summits.md"
+  },
+  {
+    "ho": "08.7",
+    "title": "Lake Coherence",
+    "description": "Lake Coherence",
+    "created": "2026-12-10",
+    "status": "complete",
+    "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/labs/ho-process/hos/ho-08.7-lake-coherence.md"
+  },
+  {
+    "ho": "08.8",
+    "title": "Bridges",
+    "description": "Bridges",
+    "created": "2026-12-10",
+    "status": "complete",
+    "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/labs/ho-process/hos/ho-08.8-bridges.md"
+  },
+  {
+    "ho": "08.9",
+    "title": "Opening order",
+    "description": "Opening order",
+    "created": "2026-12-10",
+    "status": "complete",
+    "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/labs/ho-process/hos/ho-08.9-opening-order.md"
+  },
+  {
+    "ho": "08.55",
+    "title": "Doors and the Keisaku import",
+    "description": "The catalog takes its membership and its five doors from Keisaku's public export, group is retired, and the map draws only works that pass the completion rule.",
+    "created": "2026-12-12",
+    "status": "complete",
+    "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/labs/ho-process/hos/ho-08.55-doors-and-the-keisaku-import.md"
+  },
+  {
+    "ho": "08.56",
+    "title": "The plate",
+    "description": "The resting map is composed by one tested module at the landed settings, so the public page and the tester draw the same plate.",
+    "created": "2026-12-14",
+    "status": "complete",
+    "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/labs/ho-process/hos/ho-08.56-the-plate.md"
+  },
+  {
+    "ho": "08.57",
+    "title": "The page and the column",
+    "description": "The public page shows the map on its sheet beside the Five Roads In column, with search, an index sorted by door, and type and theme chips.",
+    "created": "2026-12-14",
+    "status": "complete",
+    "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/labs/ho-process/hos/ho-08.57-the-page-and-the-column.md"
+  },
+  {
+    "ho": "08.58",
+    "title": "The card and the zoom",
+    "description": "Selecting a work flips the column to its card, and the card can zoom the map to that work at twice its size with the furniture left in place.",
+    "created": "2026-12-14",
+    "status": "complete",
+    "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/labs/ho-process/hos/ho-08.58-the-card-and-the-zoom.md"
+  },
+  {
+    "ho": "08.59",
+    "title": "Three sides",
+    "description": "The column has three sides, Five Roads In, search with the index, and a work's card, and the roads always fit the column's height.",
+    "created": "2026-12-14",
+    "status": "draft",
+    "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/labs/ho-process/hos/ho-08.59-three-sides.md"
+  },
+  {
+    "ho": "08.61",
+    "title": "What is this",
+    "description": "A page that says what the map is, why it is drawn procedurally and how it was built, reached from the header.",
+    "created": "2026-12-14",
+    "status": "draft",
+    "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/labs/ho-process/hos/ho-08.61-what-is-this.md"
+  },
+  {
+    "ho": "08.62",
+    "title": "The playground",
+    "description": "A public instrument with a small set of explained dials that redraw the map, so a visitor can see how it is made.",
+    "created": "2026-12-14",
+    "status": "draft",
+    "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/labs/ho-process/hos/ho-08.62-the-playground.md"
+  },
+  {
+    "ho": "08.63",
+    "title": "The pages come home",
+    "description": "The About page, the playground and the recursive landscape, finished by Andrew with their builders in two worktrees, are committed and merged into labs with nothing dropped.",
+    "created": "2026-12-14",
+    "status": "draft",
+    "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/labs/ho-process/hos/ho-08.63-the-pages-come-home.md"
+  },
+  {
+    "ho": "08.64",
+    "title": "About the Garden and the Cartographer's Table",
+    "description": "The header carries two buttons; About the Garden opens the essay, and the Cartographer's Table turns the map sheet and the column over together to the instrument.",
+    "created": "2026-12-14",
+    "status": "draft",
+    "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/labs/ho-process/hos/ho-08.64-about-the-garden-and-the-cartographers-table.md"
+  }
+]
