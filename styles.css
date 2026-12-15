@@ -1424,8 +1424,20 @@ a:hover {
     overscroll-behavior: auto;
   }
 
-  /* The Table's island stands where the garden stood. */
+  /* The Table's island stands where the garden stood, and the dials come up
+     to it, so a dial and what it does are on one screen: while the Table is up
+     the garden's filters, which its sheet is as tall as, give up their room
+     but for the line the Table writes beneath its island. */
   .table-sheet .map-well {
     flex: none;
+  }
+
+  .filters[inert] {
+    height: 1.75rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    visibility: hidden;
   }
 }

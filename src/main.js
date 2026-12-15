@@ -206,6 +206,14 @@ const renderColumn = () => {
 /** The width below which styles.css stacks the map above the column. */
 const STACKED = '(max-width: 1099px)';
 
+/**
+ * Bring a sheet into view where the page stacks them, since what was pressed
+ * may stand a screen away from what it changes. @param {HTMLElement} sheet
+ */
+const reveal = (sheet) => {
+  if (window.matchMedia(STACKED).matches) sheet.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' });
+};
+
 /** Honour prefers-reduced-motion: the turn, the zoom and the opening are immediate. */
 function reduceMotion() {
   return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -434,6 +442,7 @@ const renderSide = (first) => {
     turnColumn(tableUp ? tableEl : faceOf(front.side), tableUp, first);
     afterTurn(() => (tableUp ? table?.start() : playOnce()));
     if (!first) (tableUp ? byId(TABLE_HEADING) : tableLink).focus({ preventScroll: true });
+    if (!first && tableUp) reveal(mapTurnEl);
     return;
   }
   if (tableUp || (front.side === was.side && !another)) return;
@@ -636,6 +645,8 @@ const onSideChip = (ev) => {
     turnTo(AT_DOOR);
     if (fromTable) parts.roadsHeading.focus({ preventScroll: true });
   }
+  // The garden's sheet is taller than the Table's on a phone: the side asked for goes down with it.
+  if (fromTable && !tableUp) reveal(turnEl);
   return true;
 };
 for (const el of [roadsEl, indexEl, tableEl, ...cardEls]) el.addEventListener('click', onSideChip);
@@ -728,8 +739,7 @@ for (const el of cardEls) {
     const action = target.dataset.action;
     if (action === 'zoom') {
       gate.setView({ zoom: true });
-      // Where the page stacks the map above the column, the map it moves may be out of sight.
-      if (window.matchMedia(STACKED).matches) mapTurnEl.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' });
+      reveal(mapTurnEl);
     }
     else if (action === 'more') {
       const long = el.querySelector('#card-long');
