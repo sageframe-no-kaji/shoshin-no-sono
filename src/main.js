@@ -43,6 +43,7 @@ import { filtersHtml, anyChip, knownDoors, onMapCount, listedCount, packChips } 
 import { roadsSideHtml, indexSideHtml, indexHtml, shownIds } from './column.js';
 import { cardHtml, cardBarHtml, turnsBack, CARD_HEADING } from './card.js';
 import { createKeptMap } from './kept-map.js';
+import { PIN_ID, pinSvg } from './pin.js';
 import { WHOLE, zoomView, viewTransform, zoomLabel } from './zoom.js';
 
 const data = await loadWorks('./works.json');
@@ -508,12 +509,33 @@ const renderZoom = () => {
   map.setAttribute('aria-label', plate && work ? `The map, drawn at ${zoomLabel()} around ${work.name}` : MAP_LABEL);
 };
 
+// ── The pin (ho-08.65 Decision 4) ───────────────────────────────────────────
+
+/** The work the pin stands on, or null for none. */
+let pinnedTo = /** @type {string | null} */ (null);
+
+/**
+ * Stand the pin on the work whose card is open, if the map draws it, zoomed or
+ * not. It is set last in the ground, so it moves and grows with the land. A
+ * card opened during the opening gets its pin when the map comes to rest.
+ */
+const renderPin = () => {
+  if (!plate) return;
+  const id = selected()?.id ?? null;
+  if (id === pinnedTo) return;
+  pinnedTo = id;
+  map.querySelector(`#${PIN_ID}`)?.remove();
+  const point = id ? plate.workPosition(id) : null;
+  if (point) map.querySelector('#plate-terrain')?.insertAdjacentHTML('beforeend', pinSvg(point));
+};
+
 /** @param {boolean} [first] the page's first render */
 const render = (first = false) => {
   const fromZoomBar = zoomBar.contains(document.activeElement);
   renderFilters();
   renderColumn();
   renderZoom();
+  renderPin();
   renderSide(first);
   // "← Whole map" hides its bar: focus goes to the card's zoom, which is back.
   if (fromZoomBar && zoomBar.hidden) {

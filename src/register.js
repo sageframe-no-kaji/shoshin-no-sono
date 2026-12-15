@@ -16,7 +16,7 @@ export const REGISTER = Object.freeze({
   ink: '#2B2B2B',
   /** Cream paper ground — the map's background, casings, and clearings. */
   paper: '#FDFCF9',
-  /** Terracotta — spent once on each city's landmark and nowhere else. */
+  /** Terracotta — spent once on each city's landmark, and on the pin that marks the selected work (ho-08.65). */
   terra: '#9A5B3C',
   /** Warm water ink — a muted sienna that reads water without screaming blue. */
   waterInk: '#8A7B6A',
