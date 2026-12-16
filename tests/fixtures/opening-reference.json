@@ -1,10 +1,10 @@
 {
-  "note": "The tester opening, traced by tests/fixtures/trace-tester-opening.mjs from src/cartography-page.js at 4f9dc25, before ho-08.56 moved the emergence player into src/opening-player.js: every frame written into #map and its layers (sha256, a plate from src/plate.js unwrapped as in the identity proof) and every timer delay, in order, under a virtual clock, at the landed dials. Keys: seed. Traced again at ho-08.66 from the same code, at 4f9dc25, on the catalog imported 15 December 2026 (export 2cb4f753).",
+  "note": "The tester opening, traced by tests/fixtures/trace-tester-opening.mjs from src/cartography-page.js at 4f9dc25, before ho-08.56 moved the emergence player into src/opening-player.js: every frame written into #map and its layers (sha256, a plate from src/plate.js unwrapped as in the identity proof) and every timer delay, in order, under a virtual clock, at the landed dials. Keys: seed. Traced again at ho-08.66 from the same code, at 4f9dc25, on the catalog imported 15 December 2026 (export 2cb4f753). Traced again on 16 December 2026 by the same code on samu (Linux, x64): seeds 42 and 12345 are the same as on the Mac (arm64), and seed 7 differs.",
   "captured_at": "4f9dc25",
   "traces": {
     "7": {
-      "trace": "285ea3dbbe8a649a879396313e08e9914747173e6028d5352a7d4e6ea7c07768",
-      "events": 898
+      "trace": "d9169270b4bf4159f0fa2fe94e4641b3c69d9dd98ba10212034ca7b151245247",
+      "events": 894
     },
     "42": {
       "trace": "46c356886acefd7b22f4f7300108d9db9bba64c490b89856afdda442a1014064",
