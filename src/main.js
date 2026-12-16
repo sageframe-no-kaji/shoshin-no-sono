@@ -398,6 +398,13 @@ let table = null;
 /** The catalog's name, for what is kept of it. */
 const stamp = catalogStamp(data);
 
+/** A reload asks for what is on the page to be drawn again; a return does not. */
+const askedAgain = reloaded(performance);
+
+/** The Table's island, kept for the visit. After a reload the first turn to it builds it again. */
+const island = createKeptDrawing(() => window.sessionStorage, stamp, ISLAND_KEY);
+const keptIsland = { keep: island.keep, find: askedAgain ? async () => null : island.find };
+
 /** The instrument, made the first time it is asked for. */
 const theTable = () => {
   if (!table) {
@@ -407,7 +414,7 @@ const theTable = () => {
       worker: () => new Worker(new URL('./table-worker.js', import.meta.url), { type: 'module' }),
       clock,
       reducedMotion: reduceMotion,
-      kept: createKeptDrawing(() => window.sessionStorage, stamp, ISLAND_KEY),
+      kept: keptIsland,
     });
     table.mount({ map: byId('table-map'), side: tableEl, status: byId('table-status') });
   }
@@ -884,8 +891,6 @@ const compass = createCompass(byId('compass'), paintedBy(clock));
 const unfolding = createUnfolding(byId('unfolding'), gardenClock);
 /** The finished map, kept for a return to the page. */
 const keptDrawing = createKeptDrawing(() => window.sessionStorage, stamp);
-/** A reload asks for the map to be drawn again; a return does not. */
-const askedAgain = reloaded(performance);
 /** The opening being played, so another map can stop it. @type {ReturnType<typeof playOpening> | null} */
 let opening = null;
 /** Counts the maps asked for, so one that is overtaken before it begins is not drawn. */
@@ -918,7 +923,7 @@ function standMap(rest, seen) {
   else if (seen) map.setAttribute('data-arriving', '');
   render();
   document.documentElement.dataset.opening = 'rest';
-  // The Table's island, drawn out of sight before anyone turns to it.
+  // The Table's island, if it was built before, so that it is there for the turn.
   later(() => void theTable().prepare(), 1000);
 }
 

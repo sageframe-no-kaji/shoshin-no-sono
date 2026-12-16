@@ -4,17 +4,17 @@
  * island behind the map, its dials behind the column. The instrument itself
  * (its island, its dials, their sentences, its worker) is unchanged; what is
  * here is its markup and its life. `createTable` returns a controller with a
- * beginning and an end: `mount` sets the dials and listens, `prepare` draws
- * the island ahead of the first turn, `show` sets the dials to the URL's
- * values, `start` draws what is not drawn, `stop` ends every timer, worker job
- * and opening it has under way. The page shows it as the sheets begin to turn to
+ * beginning and an end: `mount` sets the dials and listens, `prepare` lays the
+ * island kept from before, `show` sets the dials to the URL's values, `start`
+ * draws what is not drawn, `stop` ends every timer, worker job and opening it
+ * has under way. The page shows it as the sheets begin to turn to
  * it, starts it once they have turned, so the drawing never holds up the turn
  * (ho-08.65 Decision 2), and stops it as they turn back.
  *
- * The sheet never stands empty (ho-08.67; Andrew, 16 December 2026). The
- * island is the same until a dial moves, so it is drawn once, quietly, before
- * anyone turns to it, and kept for the visit. Turned to before it is ready, it
- * builds in front of the visitor, with its opening.
+ * The sheet never stands empty (ho-08.67; Andrew, 16 December 2026). The first
+ * time it is turned to, the island builds in front of the visitor, with its
+ * opening. It is the same until a dial moves, so it is kept for the visit, and
+ * every turn after finds it there. Reset builds it again.
  *
  * Two maps now stand in one document, so every id in the Table's drawing is
  * prefixed on its way in (`scopeIds`), and its drawing refers to its own
@@ -320,7 +320,10 @@ export function createTable({ gate, indexer, worker: makeWorker, clock, reducedM
     if (!running) return;
     const button = /** @type {HTMLElement | null} */ (/** @type {Element} */ (event.target).closest('[data-action]'));
     const action = button?.dataset.action;
-    if (action === 'reset') gate.setDials(dialValues());
+    if (action === 'reset') {
+      gate.setDials(dialValues());
+      playFromTheStart(); // always: at the landed dials already, it would otherwise seem to do nothing
+    }
     else if (action === 'another') gate.setDials({ ...values, seed: Math.floor(random() * 0x80000000) });
     else if (action === 'opening') playFromTheStart();
   }
@@ -340,14 +343,8 @@ export function createTable({ gate, indexer, worker: makeWorker, clock, reducedM
       });
     },
 
-    /** Ahead of the first turn: lay the island kept, or draw it out of sight, in the worker. */
-    async prepare() {
-      await layKept();
-      if (!els || running || drawnKey || pending) return;
-      values = gate.currentDials();
-      shownKey = JSON.stringify(values);
-      draw();
-    },
+    /** Ahead of a turn: lay the island kept from before, if there is one. Nothing is drawn. */
+    prepare: layKept,
 
     /** The sheets begin to turn to the Table: its dials stand at the URL's values. Nothing is drawn. */
     show() {

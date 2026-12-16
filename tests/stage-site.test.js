@@ -116,3 +116,13 @@ describe('staging', () => {
     expect(filesUnder(dir)).toEqual(['.env']);
   });
 });
+
+it('the front page asks at once for every module it runs, and for no other (ho-08.67)', () => {
+  const asked = [...readFileSync(join(ROOT, ARRIVAL), 'utf8').matchAll(/rel="modulepreload" href="\.\/([^"]+)"/g)].map((m) => m[1]);
+  const run = new Set(['src/main.js']);
+  for (const path of run) {
+    for (const [, next] of readFileSync(join(ROOT, path), 'utf8').matchAll(/^(?:import|export)[\s\S]*?from '\.\/([\w-]+\.js)'/gm)) run.add(`src/${next}`);
+  }
+  run.delete('src/main.js'); // the page's own script
+  expect(asked.sort()).toEqual([...run].sort());
+});

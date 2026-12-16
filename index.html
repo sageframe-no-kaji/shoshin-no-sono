@@ -26,6 +26,51 @@
       href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@500&family=Spectral:ital,wght@0,400;0,500;1,400&display=swap"
     />
     <link rel="stylesheet" href="./styles.css" />
+    <!-- Every module the page runs, asked for at once (ho-08.67): found one import at a time, each layer waited for the one before, and the map for them all. tests/stage-site.test.js keeps the list whole. -->
+    <link rel="modulepreload" href="./src/archipelago.js" />
+    <link rel="modulepreload" href="./src/beacon-map.js" />
+    <link rel="modulepreload" href="./src/bridges.js" />
+    <link rel="modulepreload" href="./src/card.js" />
+    <link rel="modulepreload" href="./src/cartographer.js" />
+    <link rel="modulepreload" href="./src/cartouche-map.js" />
+    <link rel="modulepreload" href="./src/column.js" />
+    <link rel="modulepreload" href="./src/compass.js" />
+    <link rel="modulepreload" href="./src/contour-map.js" />
+    <link rel="modulepreload" href="./src/contours.js" />
+    <link rel="modulepreload" href="./src/emergence.js" />
+    <link rel="modulepreload" href="./src/feature-map.js" />
+    <link rel="modulepreload" href="./src/field.js" />
+    <link rel="modulepreload" href="./src/filter.js" />
+    <link rel="modulepreload" href="./src/filters.js" />
+    <link rel="modulepreload" href="./src/full-view.js" />
+    <link rel="modulepreload" href="./src/gate.js" />
+    <link rel="modulepreload" href="./src/hachure-map.js" />
+    <link rel="modulepreload" href="./src/held-clock.js" />
+    <link rel="modulepreload" href="./src/hydrology.js" />
+    <link rel="modulepreload" href="./src/indexer.js" />
+    <link rel="modulepreload" href="./src/kept-drawing.js" />
+    <link rel="modulepreload" href="./src/kept-map.js" />
+    <link rel="modulepreload" href="./src/key-map.js" />
+    <link rel="modulepreload" href="./src/label-map.js" />
+    <link rel="modulepreload" href="./src/landed.js" />
+    <link rel="modulepreload" href="./src/notice.js" />
+    <link rel="modulepreload" href="./src/opening-player.js" />
+    <link rel="modulepreload" href="./src/opening-water.js" />
+    <link rel="modulepreload" href="./src/pin.js" />
+    <link rel="modulepreload" href="./src/plate.js" />
+    <link rel="modulepreload" href="./src/playground.js" />
+    <link rel="modulepreload" href="./src/range-map.js" />
+    <link rel="modulepreload" href="./src/ranges.js" />
+    <link rel="modulepreload" href="./src/register.js" />
+    <link rel="modulepreload" href="./src/river-map.js" />
+    <link rel="modulepreload" href="./src/rose-map.js" />
+    <link rel="modulepreload" href="./src/settlement-map.js" />
+    <link rel="modulepreload" href="./src/settlements.js" />
+    <link rel="modulepreload" href="./src/table.js" />
+    <link rel="modulepreload" href="./src/turn.js" />
+    <link rel="modulepreload" href="./src/unfolding.js" />
+    <link rel="modulepreload" href="./src/water-map.js" />
+    <link rel="modulepreload" href="./src/zoom.js" />
   </head>
   <body class="garden">
     <header class="masthead-row">

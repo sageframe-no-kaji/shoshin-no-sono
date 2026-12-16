@@ -293,10 +293,10 @@ describe("the Table's life", () => {
     p.table.start();
     p.press('another');
     expect(p.gate.currentDials()).toMatchObject({ seed: 0x40000000, gap: 0.3 });
-    p.press('reset');
-    expect(p.gate.currentDials()).toEqual(dialValues());
     p.fire('click', { closest: () => null });
     expect(playOpening).not.toHaveBeenCalled();
+    p.press('reset');
+    expect(p.gate.currentDials()).toEqual(dialValues());
   });
 
   it('plays the opening on its own map, and a dial moved ends it', () => {
@@ -315,15 +315,15 @@ describe("the Table's life", () => {
     expect(p.timers.size).toBe(1);
   });
 
-  it('at rest the opening has drawn the island; a reset before then ends it and draws', () => {
+  it('at rest the opening has drawn the island; a reset before then ends it and begins it again', () => {
     const p = page();
     p.mount();
     p.table.start();
     p.press('opening');
     p.press('reset');
     expect(opening.cancel).toHaveBeenCalledTimes(1);
-    expect(p.timers.size).toBe(1);
-    p.press('opening');
+    expect(p.timers.size).toBe(0);
+    expect(playOpening).toHaveBeenCalledTimes(2);
     vi.mocked(playOpening).mock.calls.at(-1)?.[1].onRest?.(/** @type {any} */ ({}));
     expect(p.status.textContent).toBe('Seed 11');
     p.table.stop();
@@ -378,20 +378,14 @@ describe('the sheet never stands empty (ho-08.67)', () => {
     vi.mocked(playOpening).mockReset().mockReturnValue({ cancel: vi.fn() });
   });
 
-  it('the island is drawn before anyone turns to it, its beacons held, and is there when they do', async () => {
-    const kept = place();
-    const p = page(undefined, { still: false, kept });
+  it('the island kept is laid before the turn, its beacons held until it is turned to', async () => {
+    const p = page(undefined, { still: false, kept: place([LANDED, 'kept']) });
     p.mount();
     await p.table.prepare();
-    await p.table.prepare(); // asked for once
-    expect(p.workers[0].jobs).toHaveLength(1);
-    p.workers[0].onmessage({ data: 'island' });
-    expect([p.map.innerHTML, p.beacon.held]).toEqual(['island', true]);
-    expect(kept.keep).toHaveBeenCalledWith(LANDED, expect.objectContaining({ svg: 'island' }), []);
+    expect([p.map.innerHTML, p.beacon.held]).toEqual(['kept', true]);
     p.table.show();
     p.table.start();
-    expect(p.beacon.held).toBe(false);
-    expect([p.status.textContent, p.timers.size, p.workers[0].jobs.length]).toEqual(['Seed 11', 0, 1]);
+    expect([p.status.textContent, p.beacon.held, p.timers.size]).toEqual(['Seed 11', false, 0]);
     expect(playOpening).not.toHaveBeenCalled();
   });
 
@@ -406,18 +400,22 @@ describe('the sheet never stands empty (ho-08.67)', () => {
     expect(playOpening).not.toHaveBeenCalled();
   });
 
-  it('turned to before it is ready, it builds at once in front of the visitor, and is kept', async () => {
+  it('the first time, nothing is drawn ahead; it builds in front of the visitor, and is kept', async () => {
     const kept = place();
     const p = page(undefined, { still: false, kept });
     p.mount();
     await p.table.prepare();
+    expect([p.map.innerHTML, p.workers.length]).toEqual(['', 0]);
     p.table.start();
     await settle();
-    expect(p.workers[0].ended).toBe(true);
     expect(playOpening).toHaveBeenCalledTimes(1);
     expect(p.status.textContent).toBe('Playing the opening…');
     vi.mocked(playOpening).mock.calls[0][1].onRest?.(/** @type {any} */ ({ svg: 'built' }));
     expect(kept.keep).toHaveBeenCalledWith(LANDED, expect.objectContaining({ svg: 'built' }), []);
+    p.table.stop();
+    p.table.start();
+    expect(p.status.textContent).toBe('Seed 11');
+    expect(playOpening).toHaveBeenCalledTimes(1); // the turns after find it there
   });
 
   it('an island kept at other dials is not shown for these', async () => {
@@ -425,7 +423,22 @@ describe('the sheet never stands empty (ho-08.67)', () => {
     p.mount();
     await p.table.prepare();
     expect(p.map.innerHTML).toBe('');
-    expect(p.workers[0].jobs[0].gap).toBe(0.3);
+  });
+
+  it('Reset puts the dials back and builds the island again, even from the landed dials', async () => {
+    const p = page(undefined, { still: false, kept: place([LANDED, 'kept']) });
+    p.mount();
+    p.table.start();
+    await settle();
+    p.press('reset');
+    expect(playOpening).toHaveBeenCalledTimes(1);
+    expect(p.timers.size).toBe(0);
+    p.go({ gap: 0.3 });
+    p.press('reset');
+    expect(p.gate.currentDials()).toEqual(dialValues());
+    expect(playOpening).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(playOpening).mock.calls[1][1].seed).toBe(11);
+    expect(p.timers.size).toBe(0);
   });
 
   it('turned away again while the island is looked for, nothing begins', async () => {

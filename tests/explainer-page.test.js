@@ -30,7 +30,8 @@ it('lights About on its own page; the front page lights its own two as it runs',
 
 it('keeps no word of the old pages', () => {
   for (const gone of ['what-is-this.html', 'playground.html', 'playground.css', 'src/playground-page.js']) expect(existsSync(gone), gone).toBe(false);
-  for (const html of [front, page]) expect(html).not.toMatch(/what-is-this|playground|What is this|Play with the map/);
+  // src/playground.js is the instrument's own module, which the front page runs.
+  for (const html of [front, page]) expect(html.replace('href="./src/playground.js"', '')).not.toMatch(/what-is-this|playground|What is this|Play with the map/);
 });
 
 it('offers the revised essay sections in order and opens the Table from its own section', () => {
