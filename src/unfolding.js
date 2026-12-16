@@ -20,7 +20,7 @@ export const LINES = Object.freeze({
   mountains: 'Mountains rise for each body of work…',
   rivers: 'Rivers find their way to the sea…',
   lake: 'Lake Coherence fills…',
-  roads: 'Roads are laid between them…',
+  trails: 'Trails lead from the writing to the work…',
   towns: 'Towns gather around the writing…',
   open: 'The garden is open.',
 });
@@ -34,7 +34,7 @@ export const LINE_MS = 2800;
 export const LAST_MS = 4500;
 
 /** The lines told while the map draws, in order. Each has an equal part of the drawing. */
-const TOLD = /** @type {const} */ (['world', 'mountains', 'rivers', 'lake', 'roads', 'towns']);
+const TOLD = /** @type {const} */ (['world', 'mountains', 'rivers', 'lake', 'trails', 'towns']);
 
 /**
  * How much of the drawing's time is taken as past when the mountains are all

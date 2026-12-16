@@ -58,7 +58,7 @@ describe('the line beneath the map', () => {
       for (let i = 0; i < 20; i++) { s.line.beat({ kind: 'arrive' }); s.pass((total * 0.4) / 20); }
       s.line.phase('rest');
       s.pass(LAST_MS);
-      expect(s.lines().map(([, text]) => text)).toEqual([L.world, L.mountains, L.rivers, L.lake, L.roads, L.towns, L.open]);
+      expect(s.lines().map(([, text]) => text)).toEqual([L.world, L.mountains, L.rivers, L.lake, L.trails, L.towns, L.open]);
       const at = s.lines().map(([t]) => t);
       for (let i = 1; i < at.length; i++) {
         expect((at[i] - at[i - 1]) / total, `line ${i} at ${total}`).toBeGreaterThan(0.12);
