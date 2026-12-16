@@ -7,8 +7,9 @@
  * its work, and beside it where each work stands. So what acts on a map just
  * drawn (the zoom, the pin) acts on a kept one in the same way.
  *
- * One drawing is kept, the last, in the tab's session storage beside its seed
- * (src/kept-map.js), compressed: near three million characters come to about
+ * One garden is kept, the last, in the tab's session storage beside its seed
+ * (src/kept-map.js), and the Cartographer's Table keeps its island the same
+ * way, under a key of its own. Each is compressed: near three million characters come to about
  * half a million bytes. It is kept for the catalog it was drawn from, and for
  * no other. Where storage or the browser's compression is refused, nothing is
  * kept and the map is worked out as before. Nothing here touches the URL.
@@ -16,6 +17,9 @@
 
 /** The session-storage key of the drawing kept. */
 export const DRAWING_KEY = 'shoshin:drawing';
+
+/** The session-storage key of the Table's island. */
+export const ISLAND_KEY = 'shoshin:island';
 
 /**
  * A map at rest: what the page needs of a plate, drawn or kept.
@@ -44,14 +48,15 @@ const toBase64 = (bytes) => {
  * @param {() => Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>} storage asks
  *   for the tab's session storage; asking may itself throw where it is refused
  * @param {string} stamp the catalog's (`catalogStamp`)
+ * @param {string} [key] where it is kept
  */
-export function createKeptDrawing(storage, stamp) {
+export function createKeptDrawing(storage, stamp, key = DRAWING_KEY) {
   /** Counts the drawings handed over, so a slow one never lands on a newer. */
   let latest = 0;
 
   return Object.freeze({
     /**
-     * Keep a map. @param {number} seed @param {RestingMap} map @param {string[]} ids every work that may be on it
+     * Keep a map. @param {number | string} seed what names it: a garden's seed, an island's dials @param {RestingMap} map @param {string[]} ids every work that may be on it
      * @returns {Promise<void>}
      */
     async keep(seed, map, ids) {
@@ -64,17 +69,17 @@ export function createKeptDrawing(storage, stamp) {
           return at ? [[id, at.x, at.y]] : [];
         });
         const held = storage();
-        held.removeItem(DRAWING_KEY); // the one before, or there may be no room for both
-        held.setItem(DRAWING_KEY, JSON.stringify({ seed, stamp, width: map.width, height: map.height, points, svg: toBase64(bytes) }));
+        held.removeItem(key); // the one before, or there may be no room for both
+        held.setItem(key, JSON.stringify({ seed, stamp, width: map.width, height: map.height, points, svg: toBase64(bytes) }));
       } catch {
         // Refused, or no room: the next return works the map out.
       }
     },
 
-    /** The map kept for a seed, or null. @param {number} seed @returns {Promise<RestingMap | null>} */
+    /** The map kept under a name, or null. @param {number | string} seed @returns {Promise<RestingMap | null>} */
     async find(seed) {
       try {
-        const kept = JSON.parse(storage().getItem(DRAWING_KEY) ?? 'null');
+        const kept = JSON.parse(storage().getItem(key) ?? 'null');
         if (!kept || kept.seed !== seed || kept.stamp !== stamp) return null;
         const bytes = Uint8Array.from(atob(kept.svg), (c) => c.charCodeAt(0));
         const svg = await (await pass(bytes, new DecompressionStream('gzip'))).text();

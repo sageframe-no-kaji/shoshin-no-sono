@@ -7,10 +7,10 @@ const nothing = readFileSync('404.html', 'utf8');
 /** The header, with the mark of the page it stands on taken out. @param {string} html */
 const header = html => html.match(/<header\b[^>]*>[\s\S]*?<\/header>/)?.[0].replace(' aria-current="page"', '');
 
-it('carries one header on every page: the seal’s link home, and the two buttons beneath the tagline', () => {
+it('carries one header on every page: the seal’s link home, and the garden’s three places beneath the tagline', () => {
   const shared = header(front);
   expect(shared).toMatch(/<a class="home" href="index\.html" aria-label="Sageframe Labs, to the front page">\s*<img class="seal"[^>]*alt=""[^>]*>\s*<span class="labs">Sageframe Labs<\/span>\s*<\/a>/);
-  expect(shared).toMatch(/The garden has gates on every side\.[\s\S]*href="about\.html">About the Garden<\/a>\s*<a class="chip" href="index\.html\?table">Cartography<\/a>/);
+  expect(shared).toMatch(/The garden has gates on every side\.[\s\S]*<a class="chip" href="index\.html">Garden<\/a>\s*<a class="chip" href="about\.html">About<\/a>\s*<a class="chip" href="index\.html\?table">Cartography<\/a>/);
   expect(header(page)).toBe(shared);
 });
 
@@ -21,7 +21,7 @@ it('the page for an address that holds nothing carries that header too, its path
   expect(nothing).not.toContain('aria-current');
 });
 
-it('shows About the Garden as the current page there, and nowhere else', () => {
+it('lights About on its own page; the front page lights its own two as it runs', () => {
   expect(page).toContain('<a class="chip" href="about.html" aria-current="page">');
   expect(front).not.toContain('aria-current');
   expect(page).toContain('<title>About the Garden ·');
@@ -48,4 +48,10 @@ it('places Guo’s credited figure immediately after the first Murakami paragrap
 it('the title block takes the whole measure, as the sections do, however little is in it', () => {
   const css = readFileSync('explainer.css', 'utf8');
   expect(css).toContain('.explainer-title, .explainer section { width: 100%; max-width: 65ch; margin-inline: auto; }');
+});
+
+it('composes no map on the page’s own thread, where it would hold every click (ho-08.67)', () => {
+  const entry = readFileSync('src/explainer-page.js', 'utf8');
+  expect(entry).not.toMatch(/composePlate|plate\.js/);
+  expect(entry).toContain("new Worker(new URL('./essay-worker.js', import.meta.url), { type: 'module' })");
 });

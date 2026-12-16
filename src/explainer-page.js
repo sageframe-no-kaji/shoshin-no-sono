@@ -1,6 +1,4 @@
-import { markSamples, timelineHtml } from './explainer.js';
-import { createIndexer, loadWorks } from './indexer.js';
-import { composePlate } from './plate.js';
+import { timelineHtml } from './explainer.js';
 import { mountRecursiveLandscape } from './recursive-landscape-page.js';
 
 const timeline = document.querySelector('#timeline');
@@ -12,18 +10,34 @@ if (timeline) {
     .catch(() => { timeline.textContent = 'The build record could not be loaded.'; });
 }
 
+/**
+ * Do some work once an element is within two screens of the window, so the
+ * page opens, and answers, without it (ho-08.67).
+ * @param {Element} el @param {() => void} work
+ */
+const whenNear = (el, work) => {
+  const watch = new IntersectionObserver((seen) => {
+    if (!seen.some((entry) => entry.isIntersecting)) return;
+    watch.disconnect();
+    work();
+  }, { rootMargin: '200% 0px' });
+  watch.observe(el);
+};
+
 const preview = document.querySelector('#small-map');
 if (preview) {
-  loadWorks().then(data => {
-    const plate = composePlate(createIndexer(data), { themes: [], media: [], status: [] }, 61);
-    preview.setAttribute('viewBox', `0 0 ${plate.width} ${plate.height}`);
-    preview.innerHTML = plate.svg;
-    const samples = markSamples(plate.field.archipelago?.islands[0]);
-    for (const [kind, svg] of Object.entries(samples)) {
+  const worker = new Worker(new URL('./essay-worker.js', import.meta.url), { type: 'module' });
+  worker.onerror = () => { preview.setAttribute('hidden', ''); };
+  worker.onmessage = ({ data }) => {
+    worker.terminate();
+    for (const [kind, svg] of Object.entries(data.samples)) {
       const target = document.querySelector(`[data-sample="${kind}"]`);
-      if (target) target.innerHTML = svg;
+      if (target) target.innerHTML = String(svg);
     }
-  }).catch(() => { preview.setAttribute('hidden', ''); });
+    preview.setAttribute('viewBox', `0 0 ${data.width} ${data.height}`);
+    whenNear(preview.parentElement ?? preview, () => { preview.innerHTML = data.svg; });
+  };
 }
 
-mountRecursiveLandscape();
+const landscape = document.querySelector('#recursive');
+if (landscape) whenNear(landscape, mountRecursiveLandscape);

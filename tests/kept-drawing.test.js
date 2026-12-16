@@ -1,6 +1,6 @@
 /** The drawing a visit keeps (ho-08.67): whole, with its works where they stood, and for its own garden and catalog only. */
 import { describe, expect, it } from 'vitest';
-import { catalogStamp, createKeptDrawing, DRAWING_KEY } from '../src/kept-drawing.js';
+import { catalogStamp, createKeptDrawing, DRAWING_KEY, ISLAND_KEY } from '../src/kept-drawing.js';
 
 const stub = (/** @type {Record<string, string>} */ held = {}) => ({
   held,
@@ -51,5 +51,15 @@ describe('the drawing a visit keeps', () => {
     await full.keep(1, map(SVG), []);
     expect(await full.find(1)).toBeNull();
     expect(await createKeptDrawing(() => stub({ [DRAWING_KEY]: '{"seed":1,"stamp":"a","svg":"AAAA","points":[]}' }), 'a').find(1)).toBeNull();
+  });
+
+  it("the Table's island is kept beside the garden, each under its own key", async () => {
+    const tab = stub();
+    const garden = createKeptDrawing(() => tab, 'a');
+    const island = createKeptDrawing(() => tab, 'a', ISLAND_KEY);
+    await garden.keep(42, map(SVG), []);
+    await island.keep('{"gap":0.3}', map('<g/>'), []);
+    expect((await garden.find(42))?.svg).toBe(SVG);
+    expect((await island.find('{"gap":0.3}'))?.svg).toBe('<g/>');
   });
 });

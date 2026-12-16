@@ -25,8 +25,7 @@
  * focus moves with each turn.
  *
  * Ho-08.64 puts the Cartographer's Table (src/table.js) behind both sheets:
- * the header's button, or the Table chip that every side of the column
- * carries, turns the map sheet and the column over together, and the front
+ * the header's Cartography turns the map sheet and the column over together, and the front
  * faces wait beneath, untouched. The instrument is made on the first turn,
  * draws once the sheets have turned, and is stopped on every turn back. A card opened from a card now turns too, and a
  * press on a blank part of a card turns it back.
@@ -43,7 +42,8 @@ import { filtersHtml, anyChip, knownDoors, onMapCount, listedCount, packChips, p
 import { roadsSideHtml, indexSideHtml, indexHtml, shownIds } from './column.js';
 import { cardHtml, cardBarHtml, turnsBack, CARD_HEADING } from './card.js';
 import { createFullView, paintedBy } from './full-view.js';
-import { catalogStamp, createKeptDrawing } from './kept-drawing.js';
+import { createHeldClock } from './held-clock.js';
+import { catalogStamp, createKeptDrawing, ISLAND_KEY } from './kept-drawing.js';
 import { createKeptMap, reloaded, seedsAfter } from './kept-map.js';
 import { createUnfolding, risesIn } from './unfolding.js';
 import { createCompass } from './compass.js';
@@ -76,6 +76,8 @@ const turnEl = byId('turn');
 const mapTurnEl = byId('map-turn');
 const mapSheetEl = byId('map-sheet');
 const tableSheetEl = byId('table-sheet');
+/** The header's two places on this page: one of them is lit. The third, About, is a page of its own. */
+const gardenLink = /** @type {HTMLElement} */ (document.querySelector('.header-links a[href$="index.html"]'));
 const tableLink = /** @type {HTMLElement} */ (document.querySelector('.header-links a[href$="?table"]'));
 const homeLink = /** @type {HTMLElement} */ (document.querySelector('.home'));
 const zoomBar = byId('zoom-bar');
@@ -393,8 +395,11 @@ const clock = {
 /** The instrument, made on the first turn to it. @type {ReturnType<typeof createTable> | null} */
 let table = null;
 
-/** Set the instrument on the face about to arrive, its dials at the URL's values. */
-const showTable = () => {
+/** The catalog's name, for what is kept of it. */
+const stamp = catalogStamp(data);
+
+/** The instrument, made the first time it is asked for. */
+const theTable = () => {
   if (!table) {
     table = createTable({
       gate,
@@ -402,10 +407,36 @@ const showTable = () => {
       worker: () => new Worker(new URL('./table-worker.js', import.meta.url), { type: 'module' }),
       clock,
       reducedMotion: reduceMotion,
+      kept: createKeptDrawing(() => window.sessionStorage, stamp, ISLAND_KEY),
     });
     table.mount({ map: byId('table-map'), side: tableEl, status: byId('table-status') });
   }
-  table.show();
+  return table;
+};
+
+/** Light the place that shows. */
+const light = () => {
+  for (const [link, lit] of /** @type {Array<[HTMLElement, boolean]>} */ ([[gardenLink, !tableUp], [tableLink, tableUp]])) {
+    if (lit) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+};
+
+/** The garden's own clock, which stands still while the Table is up. */
+const gardenClock = createHeldClock(clock);
+/** The garden's animations that were held with it. @type {Animation[]} */
+let heldMarks = [];
+/** Let nothing of the garden's run where no one can see it. @param {boolean} held */
+const holdGarden = (held) => {
+  if (held) {
+    gardenClock.hold();
+    heldMarks = map.getAnimations({ subtree: true }).filter((a) => a.playState === 'running');
+    for (const a of heldMarks) a.pause();
+  } else {
+    for (const a of heldMarks) a.play();
+    heldMarks = [];
+    gardenClock.release();
+  }
 };
 
 // ── The sides, as the URL has them ─────────────────────────────────────────
@@ -439,13 +470,14 @@ const renderSide = (first) => {
   if (view.table !== tableUp) {
     fullView.close(true); // back or forward, pressed in full view: the sheets turn with the map in its place
     tableUp = view.table;
-    tableLink.setAttribute('aria-pressed', String(tableUp));
-    if (tableUp) showTable();
+    light();
+    if (tableUp) theTable().show();
     else table?.stop();
+    holdGarden(tableUp);
     turnMap(tableUp, first);
     turnColumn(tableUp ? tableEl : faceOf(front.side), tableUp, first);
     afterTurn(() => (tableUp ? table?.start() : playOnce()));
-    if (!first) (tableUp ? byId(TABLE_HEADING) : tableLink).focus({ preventScroll: true });
+    if (!first) (tableUp ? byId(TABLE_HEADING) : gardenLink).focus({ preventScroll: true });
     if (!first && tableUp) reveal(mapTurnEl);
     return;
   }
@@ -660,56 +692,46 @@ const turnTo = (view) => {
 const openTable = () => gate.openTable(table?.values() ?? null);
 
 /**
- * The three chips (ho-08.64 Decision 7), the same on every side. Search puts
+ * The two chips (ho-08.64 Decision 7), the same on every side. Search puts
  * focus in its field, with the list at its top when it comes from the roads;
  * the way back to the roads clears the search, because a search implies the
- * index. From the Table either turns both sheets forward, and focus goes to
- * the side named.
+ * index.
  * @param {MouseEvent} ev
  * @returns {boolean} whether a chip was pressed
  */
 const onSideChip = (ev) => {
   const chip = ev.target instanceof Element ? ev.target.closest('[data-side]') : null;
   if (!(chip instanceof HTMLElement) || !parts) return false;
-  const fromTable = tableUp;
   const fromRoads = facing === roadsEl;
-  if (chip.dataset.side === 'table') {
-    if (!tableUp) openTable();
-  } else if (chip.dataset.side === 'index') {
+  if (chip.dataset.side === 'index') {
     turnTo(AT_SEARCH);
     if (fromRoads) {
       remember(chip);
       parts.body.scrollTop = 0;
     }
     parts.search.focus({ preventScroll: true });
-  } else {
-    turnTo(AT_DOOR);
-    if (fromTable) parts.roadsHeading.focus({ preventScroll: true });
-  }
-  // The garden's sheet is taller than the Table's on a phone: the side asked for goes down with it.
-  if (fromTable && !tableUp) reveal(turnEl);
+  } else turnTo(AT_DOOR);
   return true;
 };
-for (const el of [roadsEl, indexEl, tableEl, ...cardEls]) el.addEventListener('click', onSideChip);
+for (const el of [roadsEl, indexEl, ...cardEls]) el.addEventListener('click', onSideChip);
 
 /** A press the page answers itself, where a modified one is the browser's (a new tab). @param {MouseEvent} ev */
 const plain = (ev) => !(ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey);
 
 // The header is the same markup on every page, so its links are links. Here
-// the Table's is a button that turns the sheets over and back, and the seal's
-// brings the garden to rest: the Table down and the column on Door.
-tableLink.setAttribute('role', 'button');
-tableLink.setAttribute('aria-pressed', 'false');
+// Garden and Cartography turn the sheets over, the garden coming back as it was
+// left, and the one that is lit does nothing. The seal brings the garden to
+// rest: the Table down and the column on Door.
+light();
 tableLink.addEventListener('click', (ev) => {
   if (!plain(ev)) return;
   ev.preventDefault();
-  if (tableUp) gate.setView({ table: false });
-  else openTable();
+  if (!tableUp) openTable();
 });
-tableLink.addEventListener('keydown', (ev) => {
-  if (ev.key !== ' ') return;
+gardenLink.addEventListener('click', (ev) => {
+  if (!plain(ev)) return;
   ev.preventDefault();
-  tableLink.click();
+  if (tableUp) gate.setView({ table: false });
 });
 homeLink.addEventListener('click', (ev) => {
   if (!plain(ev)) return;
@@ -859,9 +881,9 @@ let opened = false;
 /** Turns while a map draws itself (ho-08.67). */
 const compass = createCompass(byId('compass'), paintedBy(clock));
 /** The line beneath the map while it draws. */
-const unfolding = createUnfolding(byId('unfolding'), clock);
+const unfolding = createUnfolding(byId('unfolding'), gardenClock);
 /** The finished map, kept for a return to the page. */
-const keptDrawing = createKeptDrawing(() => window.sessionStorage, catalogStamp(data));
+const keptDrawing = createKeptDrawing(() => window.sessionStorage, stamp);
 /** A reload asks for the map to be drawn again; a return does not. */
 const askedAgain = reloaded(performance);
 /** The opening being played, so another map can stop it. @type {ReturnType<typeof playOpening> | null} */
@@ -892,9 +914,12 @@ const atRest = () => keptMap.drawn(seed) && !askedAgain;
 function standMap(rest, seen) {
   map.setAttribute('viewBox', `0 0 ${rest.width} ${rest.height}`);
   plate = rest;
-  if (seen) map.setAttribute('data-arriving', '');
+  if (tableUp) holdGarden(true);
+  else if (seen) map.setAttribute('data-arriving', '');
   render();
   document.documentElement.dataset.opening = 'rest';
+  // The Table's island, drawn out of sight before anyone turns to it.
+  later(() => void theTable().prepare(), 1000);
 }
 
 /** Draw the garden of the seed in force: with its opening, or at rest if this visit has drawn it or motion is reduced. */
@@ -903,6 +928,10 @@ async function drawMap() {
   const seen = atRest();
   const kept = seen ? await keptDrawing.find(seed) : null;
   if (mine !== maps) return;
+  if (!kept && seen && tableUp) {
+    opened = false; // not kept: worked out when the sheets turn back to it, and not while the Table is up
+    return;
+  }
   if (kept) {
     map.innerHTML = kept.svg;
     standMap(kept, true);
@@ -930,7 +959,7 @@ async function drawMap() {
         layers: LANDED_LAYERS,
         writing: true,
         reducedMotion: still,
-        clock,
+        clock: gardenClock,
         onPhase: (phase) => still || unfolding.phase(phase),
         onBeat: (step) => unfolding.beat(step),
         onRest: (rest) => {
@@ -978,6 +1007,9 @@ gate.onChange(() => {
 });
 render(true);
 showNotice(/** @type {HTMLDialogElement} */ (byId('notice')), { narrow: window.matchMedia(NARROW).matches, storage: () => window.localStorage });
-if (!tableUp || atRest()) playOnce();
+// Arriving at the Table, the garden is put back beneath it once the Table stands,
+// so it is there for the turn and holds nothing up now.
+if (!tableUp) playOnce();
+else if (atRest()) later(playOnce, 2500);
 
 console.log(`初心の園 — Shoshin no Sono. Indexer ready: ${indexer.works().length} works indexed; seed ${seed}.`);

@@ -24,16 +24,17 @@ import { escapeHtml, filterWorks } from './filters.js';
 export const HEADING = 'Five Roads In';
 
 /**
- * The sides the column's three chips turn to (ho-08.64 Decision 7), in order:
- * Five Roads In, the index, and the Cartographer's Table.
- * @type {ReadonlyArray<readonly ['roads' | 'index' | 'table', string]>}
+ * The sides the column's two chips turn to (ho-08.64 Decision 7), in order:
+ * Five Roads In and the index. The Cartographer's Table is not a side of the
+ * garden but a place beside it, and the header leads there (ho-08.67).
+ * @type {ReadonlyArray<readonly ['roads' | 'index', string]>}
  */
-export const SIDES = Object.freeze([['roads', 'Door'], ['index', 'Search'], ['table', 'Table']]);
+export const SIDES = Object.freeze([['roads', 'Door'], ['index', 'Search']]);
 
 /**
- * The three chips, the same row at the top of every side; the chip for the
- * side showing is pressed. A work's card is none of the three, so there none is.
- * @param {'roads' | 'index' | 'table' | null} showing @returns {string}
+ * The two chips, the same row at the top of every side; the chip for the side
+ * showing is pressed. A work's card is neither, so there neither is.
+ * @param {'roads' | 'index' | null} showing @returns {string}
  */
 export const sideChipsHtml = (showing) =>
   `<div class="chips side-chips" role="group" aria-label="Sides of the column">${SIDES

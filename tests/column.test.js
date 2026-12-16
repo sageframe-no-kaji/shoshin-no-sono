@@ -76,12 +76,12 @@ describe('Five Roads In', () => {
   });
 });
 
-describe('the three chips at the top of every side (ho-08.64 Decision 7)', () => {
-  it('are Door, Search and Table, with the side showing pressed', () => {
-    expect(SIDES.map(([, name]) => name)).toEqual(['Door', 'Search', 'Table']);
+describe('the two chips at the top of every side (ho-08.64 Decision 7, ho-08.67)', () => {
+  it('are Door and Search, with the side showing pressed', () => {
+    expect(SIDES.map(([, name]) => name)).toEqual(['Door', 'Search']);
     for (const [side] of SIDES) {
       const html = sideChipsHtml(side);
-      expect([...html.matchAll(/data-side="([^"]+)"/g)].map((m) => m[1])).toEqual(['roads', 'index', 'table']);
+      expect([...html.matchAll(/data-side="([^"]+)"/g)].map((m) => m[1])).toEqual(['roads', 'index']);
       expect([...html.matchAll(/aria-pressed="true" data-side="([^"]+)"/g)].map((m) => m[1])).toEqual([side]);
     }
     expect(sideChipsHtml(null)).not.toContain('aria-pressed="true"');

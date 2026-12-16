@@ -48,7 +48,7 @@ export default defineConfig({
       // instrument's controller (src/table.js, ho-08.64).
       exclude: [
         'src/main.js', 'src/cartography-page.js',
-        'src/playground-worker.js', 'src/table-worker.js',
+        'src/playground-worker.js', 'src/table-worker.js', 'src/essay-worker.js',
         'src/explainer-page.js', 'src/recursive-landscape-page.js',
       ],
       // The floor is the proof tier's: coverage is measured only there.

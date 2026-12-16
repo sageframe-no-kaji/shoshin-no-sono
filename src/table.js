@@ -4,11 +4,17 @@
  * island behind the map, its dials behind the column. The instrument itself
  * (its island, its dials, their sentences, its worker) is unchanged; what is
  * here is its markup and its life. `createTable` returns a controller with a
- * beginning and an end: `mount` sets the dials and listens, `show` sets them
- * to the URL's values, `start` draws, `stop` ends every timer, worker job and
- * opening it has under way. The page shows it as the sheets begin to turn to
+ * beginning and an end: `mount` sets the dials and listens, `prepare` draws
+ * the island ahead of the first turn, `show` sets the dials to the URL's
+ * values, `start` draws what is not drawn, `stop` ends every timer, worker job
+ * and opening it has under way. The page shows it as the sheets begin to turn to
  * it, starts it once they have turned, so the drawing never holds up the turn
  * (ho-08.65 Decision 2), and stops it as they turn back.
+ *
+ * The sheet never stands empty (ho-08.67; Andrew, 16 December 2026). The
+ * island is the same until a dial moves, so it is drawn once, quietly, before
+ * anyone turns to it, and kept for the visit. Turned to before it is ready, it
+ * builds in front of the visitor, with its opening.
  *
  * Two maps now stand in one document, so every id in the Table's drawing is
  * prefixed on its way in (`scopeIds`), and its drawing refers to its own
@@ -19,7 +25,6 @@
  */
 import { DIALS, clampDial, dialValues, plateOptions } from './playground.js';
 import { playOpening } from './opening-player.js';
-import { sideChipsHtml } from './column.js';
 
 /** @typedef {import('./playground.js').Values} Values */
 /** @typedef {ReturnType<typeof import('./indexer.js').createIndexer>} Indexer */
@@ -89,13 +94,12 @@ export function dialsHtml() {
 }
 
 /**
- * The column's back, whole: the three chips, standing still, then the
- * instrument, which scrolls beneath them in the column as it stands.
+ * The column's back, whole: the instrument, which scrolls in the column as it
+ * stands. The way back to the garden is in the header.
  * @returns {string}
  */
 export function tableSideHtml() {
-  return `<div class="column-head">${sideChipsHtml('table')}</div>
-<div class="table-body">
+  return `<div class="table-body">
 <div class="dial-heading"><h2 id="${TABLE_HEADING}" tabindex="-1">${TABLE_TITLE}</h2><button type="button" class="link" data-action="reset">Reset</button></div>
 <p>Turn a dial to redraw the garden. Copy the address to share your map.</p>
 <p class="dial-note">This island is drawn from a small selection of works from the catalog. The sliders change the drawing. Each work’s importance and relationships come from the catalog.</p>
@@ -121,6 +125,7 @@ export function tableSideHtml() {
  * @property {import('./opening-player.js').OpeningClock} clock
  * @property {() => boolean} reducedMotion
  * @property {() => number} [random] for "Draw another"
+ * @property {Pick<ReturnType<typeof import('./kept-drawing.js').createKeptDrawing>, 'find' | 'keep'>} [kept] where the island is kept for the visit
  */
 
 /**
@@ -130,7 +135,7 @@ export function tableSideHtml() {
  */
 
 /** @param {TableOpts} opts */
-export function createTable({ gate, indexer, worker: makeWorker, clock, reducedMotion, random = Math.random }) {
+export function createTable({ gate, indexer, worker: makeWorker, clock, reducedMotion, random = Math.random, kept }) {
   /** @type {TableElements | null} */
   let els = null;
   let running = false;
@@ -140,9 +145,10 @@ export function createTable({ gate, indexer, worker: makeWorker, clock, reducedM
   /** The values the dials show, and those the map was last drawn at. */
   let shownKey = '';
   let drawnKey = '';
-  /** Counts what has been asked for, so a drawing that comes back late is known for one. */
+  /** Counts the starts, stops and openings, so what waited for one is dropped by the next. */
   let revision = 0;
-  let drawRevision = 0;
+  /** The values the job under way was given. */
+  let jobKey = '';
   let pending = false;
   /** @type {unknown} */
   let timer = null;
@@ -174,6 +180,17 @@ export function createTable({ gate, indexer, worker: makeWorker, clock, reducedM
     if (els) els.status.textContent = text;
   };
 
+  /** Keep the island for the visit. Nothing on it is looked up, so no place is kept with it. @param {string} svg @param {string} key */
+  const keepIsland = (svg, key) => void kept?.keep(key, { svg, width: 500, height: 310, workPosition: () => null }, []);
+
+  /** Set an island on the sheet. Out of sight its beacons are held, as `stop` holds them. @param {string} svg @param {string} key the values it stands at */
+  function lay(svg, key) {
+    if (!els) return;
+    els.map.innerHTML = scopeIds(svg);
+    drawnKey = key;
+    if (!running) for (const b of beacons()) b.pause();
+  }
+
   /** Ask for the island at the dials' values: at most one job under way, and one latest request. */
   function draw() {
     if (pending) return;
@@ -181,11 +198,12 @@ export function createTable({ gate, indexer, worker: makeWorker, clock, reducedM
       worker = makeWorker();
       worker.onmessage = ({ data }) => {
         pending = false;
-        if (drawRevision === revision) {
-          if (els) els.map.innerHTML = scopeIds(data);
-          drawnKey = shownKey;
+        if (player) return;
+        if (jobKey === shownKey) {
+          lay(data, jobKey);
           say(`Seed ${values.seed}`);
-        } else if (!player && timer === null) draw();
+          keepIsland(data, jobKey);
+        } else if (timer === null) draw();
       };
       worker.onerror = () => {
         dropWorker();
@@ -193,7 +211,7 @@ export function createTable({ gate, indexer, worker: makeWorker, clock, reducedM
       };
     }
     pending = true;
-    drawRevision = revision;
+    jobKey = JSON.stringify(values);
     worker.postMessage(values);
   }
 
@@ -242,6 +260,27 @@ export function createTable({ gate, indexer, worker: makeWorker, clock, reducedM
     }, wait);
   }
 
+  /** Set the island kept for this visit, if it stands at these values and nothing stands yet. */
+  async function layKept() {
+    if (drawnKey || !kept) return;
+    const key = JSON.stringify(gate.currentDials());
+    const found = await kept.find(key);
+    if (found && !drawnKey && !player && key === JSON.stringify(gate.currentDials())) lay(found.svg, key);
+  }
+
+  /** Draw what is not drawn. With nothing on the sheet yet, the island builds in front of the visitor. */
+  function begin() {
+    shownKey = '';
+    if (drawnKey || reducedMotion()) {
+      refresh(0);
+      return;
+    }
+    showDials();
+    shownKey = JSON.stringify(values);
+    dropWorker();
+    playFromTheStart();
+  }
+
   /** A dial moved: a range or a switch as it moves, the seed once it is typed. @param {Event} event */
   function change(event) {
     const input = /** @type {HTMLInputElement} */ (event.target);
@@ -268,9 +307,10 @@ export function createTable({ gate, indexer, worker: makeWorker, clock, reducedM
       run: ++revision,
       reducedMotion: reducedMotion(),
       clock,
-      onRest: () => {
+      onRest: (plate) => {
         drawnKey = key;
         say(`Seed ${values.seed}`);
+        keepIsland(plate.svg, key);
       },
     });
   }
@@ -300,6 +340,15 @@ export function createTable({ gate, indexer, worker: makeWorker, clock, reducedM
       });
     },
 
+    /** Ahead of the first turn: lay the island kept, or draw it out of sight, in the worker. */
+    async prepare() {
+      await layKept();
+      if (!els || running || drawnKey || pending) return;
+      values = gate.currentDials();
+      shownKey = JSON.stringify(values);
+      draw();
+    },
+
     /** The sheets begin to turn to the Table: its dials stand at the URL's values. Nothing is drawn. */
     show() {
       if (running || !els) return;
@@ -311,9 +360,10 @@ export function createTable({ gate, indexer, worker: makeWorker, clock, reducedM
     start() {
       if (running || !els) return;
       running = true;
+      const mine = ++revision;
       for (const b of beacons()) b.play();
-      shownKey = '';
-      refresh(0);
+      if (drawnKey || !kept) begin();
+      else void layKept().then(() => running && mine === revision && begin());
     },
 
     /**

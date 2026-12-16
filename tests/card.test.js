@@ -49,7 +49,7 @@ describe("Shodō's card, as on the board", () => {
 
   it('reads in the order Decision 2 gives', () => {
     const marks = [
-      '>Door<', '>Search<', '>Table<', ZOOM_LABEL, `id="${CARD_HEADING}"`, '書道', 'The Way of Writing', 'A map to the library of your AI universe.',
+      '>Door<', '>Search<', ZOOM_LABEL, `id="${CARD_HEADING}"`, '書道', 'The Way of Writing', 'A map to the library of your AI universe.',
       'Instrument'.toLowerCase(), 'In development', 'Human/AI Collaboration', 'A search-and-visualization engine', '>More<',
       'Where it goes', 'Live demo', 'shodo.sageframe.net',
       'Related', 'Sutra', 'paired with', 'Thinking Outside the Skull', 'the essay that argues for it',
@@ -115,7 +115,7 @@ describe('the bar', () => {
     expect(off).toBe(sideChipsHtml(null));
   });
 
-  it('carries the three chips, none pressed, and no arrow (ho-08.64 Decision 7)', () => {
+  it('carries the two chips, none pressed, and no arrow (ho-08.64 Decision 7)', () => {
     const html = cardHtml(idx, get('keisaku'), OPTS);
     expect(html).toContain(sideChipsHtml(null));
     expect(html).not.toContain('←');

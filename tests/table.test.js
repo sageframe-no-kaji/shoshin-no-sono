@@ -17,11 +17,11 @@ const EMPTY = { themes: [], media: [], status: [] };
 describe("the Table's side of the column", () => {
   const html = tableSideHtml();
 
-  it('carries the three chips, with Table pressed, then its heading, then its dials', () => {
-    const at = ['data-side="roads"', 'data-side="index"', 'aria-pressed="true" data-side="table"', `id="${TABLE_HEADING}" tabindex="-1">${TABLE_TITLE}`, 'data-action="reset"', 'class="dials"', 'data-action="opening"'].map((m) => html.indexOf(m));
+  it('carries its heading, then its dials, and none of the garden\'s chips (ho-08.67)', () => {
+    const at = [`id="${TABLE_HEADING}" tabindex="-1">${TABLE_TITLE}`, 'data-action="reset"', 'class="dials"', 'data-action="opening"'].map((m) => html.indexOf(m));
     expect(at.every((x) => x >= 0)).toBe(true);
     expect(at).toEqual([...at].sort((a, b) => a - b));
-    expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
+    expect(html).not.toContain('data-side');
   });
 
   it('sets every dial with its sentence, in the five groups', () => {
@@ -71,8 +71,8 @@ describe('two maps in one document', () => {
   });
 });
 
-/** A page for the Table to live in: just enough of each element, and every timer, job and opening counted. */
-function page(url = dialValues()) {
+/** A page for the Table to live in: just enough of each element, and every timer, job and opening counted. Motion is reduced unless `still` is false. */
+function page(url = dialValues(), { still = true, kept = /** @type {any} a stand-in, or none */ (undefined) } = {}) {
   /** @type {Record<string, any>} */
   const inputs = {};
   /** @type {Record<string, any>} */
@@ -117,7 +117,7 @@ function page(url = dialValues()) {
     workers.push(w);
     return w;
   };
-  const table = createTable({ gate: /** @type {any} */ (gate), indexer: /** @type {any} */ ({}), worker, clock, reducedMotion: () => false, random: () => 0.5 });
+  const table = createTable({ gate: /** @type {any} */ (gate), indexer: /** @type {any} */ ({}), worker, clock, reducedMotion: () => still, random: () => 0.5, kept });
   const mount = () => table.mount(/** @type {any} */ ({ map, side, status }));
   return {
     table, mount, gate, map, side, status, inputs, texts, timers, tick, workers, beacon,
@@ -300,7 +300,7 @@ describe("the Table's life", () => {
   });
 
   it('plays the opening on its own map, and a dial moved ends it', () => {
-    const p = page();
+    const p = page(undefined, { still: false });
     p.mount();
     p.press('opening');
     expect(playOpening).not.toHaveBeenCalled();
@@ -363,5 +363,77 @@ describe("the Table's life", () => {
     p.side.innerHTML = 'kept';
     p.mount();
     expect(p.side.innerHTML).toBe('kept');
+  });
+});
+
+describe('the sheet never stands empty (ho-08.67)', () => {
+  const LANDED = JSON.stringify(dialValues());
+  const settle = () => new Promise((r) => setTimeout(r));
+  /** A place that keeps one island. @param {[string, string] | null} [first] */
+  const place = (first = null) => {
+    let held = first;
+    return { find: vi.fn(async (/** @type {any} */ key) => (held && held[0] === key ? /** @type {any} */ ({ svg: held[1] }) : null)), keep: vi.fn(async (/** @type {any} */ key, /** @type {any} */ map) => { held = [key, map.svg]; }) };
+  };
+  beforeEach(() => {
+    vi.mocked(playOpening).mockReset().mockReturnValue({ cancel: vi.fn() });
+  });
+
+  it('the island is drawn before anyone turns to it, its beacons held, and is there when they do', async () => {
+    const kept = place();
+    const p = page(undefined, { still: false, kept });
+    p.mount();
+    await p.table.prepare();
+    await p.table.prepare(); // asked for once
+    expect(p.workers[0].jobs).toHaveLength(1);
+    p.workers[0].onmessage({ data: 'island' });
+    expect([p.map.innerHTML, p.beacon.held]).toEqual(['island', true]);
+    expect(kept.keep).toHaveBeenCalledWith(LANDED, expect.objectContaining({ svg: 'island' }), []);
+    p.table.show();
+    p.table.start();
+    expect(p.beacon.held).toBe(false);
+    expect([p.status.textContent, p.timers.size, p.workers[0].jobs.length]).toEqual(['Seed 11', 0, 1]);
+    expect(playOpening).not.toHaveBeenCalled();
+  });
+
+  it('the island kept from before is laid, and nothing is drawn', async () => {
+    const p = page(undefined, { still: false, kept: place([LANDED, 'kept']) });
+    p.mount();
+    p.table.show();
+    p.table.start();
+    await settle();
+    expect([p.map.innerHTML, p.status.textContent]).toEqual(['kept', 'Seed 11']);
+    expect([p.workers.length, p.timers.size]).toEqual([0, 0]);
+    expect(playOpening).not.toHaveBeenCalled();
+  });
+
+  it('turned to before it is ready, it builds at once in front of the visitor, and is kept', async () => {
+    const kept = place();
+    const p = page(undefined, { still: false, kept });
+    p.mount();
+    await p.table.prepare();
+    p.table.start();
+    await settle();
+    expect(p.workers[0].ended).toBe(true);
+    expect(playOpening).toHaveBeenCalledTimes(1);
+    expect(p.status.textContent).toBe('Playing the opening…');
+    vi.mocked(playOpening).mock.calls[0][1].onRest?.(/** @type {any} */ ({ svg: 'built' }));
+    expect(kept.keep).toHaveBeenCalledWith(LANDED, expect.objectContaining({ svg: 'built' }), []);
+  });
+
+  it('an island kept at other dials is not shown for these', async () => {
+    const p = page({ ...dialValues(), gap: 0.3 }, { kept: place([LANDED, 'kept']) });
+    p.mount();
+    await p.table.prepare();
+    expect(p.map.innerHTML).toBe('');
+    expect(p.workers[0].jobs[0].gap).toBe(0.3);
+  });
+
+  it('turned away again while the island is looked for, nothing begins', async () => {
+    const p = page(undefined, { still: false, kept: place() });
+    p.mount();
+    p.table.start();
+    p.table.stop();
+    await settle();
+    expect(playOpening).not.toHaveBeenCalled();
   });
 });

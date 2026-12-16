@@ -34,7 +34,7 @@ Shoshin no Sono catalogs the body of work as a single navigable artifact at `sag
 
 The catalog has many gates. A URL like `sageframe.net/?side=index&theme=craft` lands a visitor on the works concerned with craft, gathered in the index beside the map. A URL like `sageframe.net/?work=shodo&zoom` opens one work's card, with the map drawn close around it and a pin on its summit. The visitor follows the gate they were sent through.
 
-Each visit draws its own map. The constraints are stable but the realization is novel each time, and within a visit the map is drawn once and stays. Visitors don't memorize positions; they read the territory.
+Each visit draws its own map. The constraints are stable but the realization is novel each time, and within a visit the map stays until another is asked for. Visitors don't memorize positions; they read the territory.
 
 Click-through is the goal. The catalog routes; the work itself lives at its canonical home — the project's subdomain, its GitHub repo, the Substack essay that articulates the argument. The map shows you where to go. The work happens elsewhere.
 
@@ -50,7 +50,7 @@ You follow the link to the work. You leave.
 
 Or you stay. The card lists its relations in plain words, *paired with*, *the essay that argues for it*, and each turns the sheet to another card. You press a theme, and the sheet turns to the index with only the works that carry it. You type a word and the list narrows again.
 
-Two buttons stand at the top of the page. *About the Garden* is an essay on what the map is and how it came to be made. *Cartography* turns both sheets over together, to the Cartographer's Table: on the left a small island drawn from a few of the works, on the right the dials that make it. You raise the sea and the coast breaks into islands.
+Three places stand at the top of the page, and the one that shows is lit. *Garden* is the map. *About* is an essay on what the map is and how it came to be made. *Cartography* turns both sheets over together, to the Cartographer's Table: on the left a small island drawn from a few of the works, on the right the dials that make it. You raise the sea and the coast breaks into islands.
 
 You turn back. The garden is as you left it.
 
@@ -106,7 +106,7 @@ The map is computed in the browser from the catalog and a seed. Works that belon
 
 Everything else is read from that field. Contours are traced through it by marching squares, and short hachure strokes follow its fall. The sea covers the lowest ground. A lake fills a basin, and rivers run downhill to the lake or the sea. Each piece of writing is a town, grown building by building near the works it documents. Roads join companion writings, trails lead from a writing to what it is about, and both bridge the water they cross. The Endeavors stand offshore as an archipelago. The result is SVG, in a pen-and-ink register.
 
-A first visit draws a new map. Within a visit, which is the browser's tab, the map is drawn once: a reload, the essay and back, or a turn to the Table all return to the same one. `?seed=` in the address asks for a particular map.
+A first visit draws a new map. Within a visit, which is the browser's tab, the garden is the same one: the essay and back, or a turn to the Table, finds it as it was, and a reload draws it again with its opening. *New map* beneath it asks for another. `?seed=` in the address asks for a particular map.
 
 The chips for type, theme and door, and the search, narrow the index. They do not yet change the map; that is the next piece of work.
 
