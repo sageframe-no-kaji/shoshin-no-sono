@@ -18,7 +18,7 @@ function stage(html = '') {
     get innerHTML() { return html; },
     set innerHTML(v) {
       html = v;
-      shown.push([now, v.replace(/<span data-leaving>.*?<\/span>/, '').replace(/<[^>]+>/g, '')]);
+      shown.push([now, v.replace(/<span data-leaving(?:="last")?>.*?<\/span>/, '').replace(/<[^>]+>/g, '')]);
     },
   };
   const clock = {
@@ -114,7 +114,7 @@ describe('the line beneath the map', () => {
 
   it('one line leaves as the next arrives', () => {
     expect(lineHtml('a', 'b')).toBe('<span data-leaving>a</span><span>b</span>');
-    expect(lineHtml('a', '')).toBe('<span data-leaving>a</span>');
+    expect(lineHtml('a', '')).toBe('<span data-leaving="last">a</span>'); // the last one, slowly
   });
 
   it("knows the real catalog's beats", () => {

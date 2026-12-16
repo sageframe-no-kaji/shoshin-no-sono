@@ -472,16 +472,21 @@ a:hover {
 
 .unfolding span {
   grid-area: 1 / 1;
-  animation: emgIn 900ms ease 500ms both;
+  animation: emgIn 1400ms ease-in-out 700ms both;
 }
 
 /* The first line comes with the page, and nothing leaves before it. */
 .unfolding span:only-child {
-  animation: emgIn 400ms ease both;
+  animation: emgIn 900ms ease-in-out both;
 }
 
 .unfolding span[data-leaving] {
-  animation: lineOut 500ms ease both;
+  animation: lineOut 1000ms ease-in-out both;
+}
+
+/* "The garden is open." goes slowly. */
+.unfolding span[data-leaving='last'] {
+  animation-duration: 5000ms;
 }
 
 @keyframes lineOut {

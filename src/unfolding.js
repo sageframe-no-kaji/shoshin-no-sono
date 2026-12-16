@@ -55,10 +55,11 @@ export function beatsIn(indexer) {
 
 /**
  * The markup that puts one line in another's place: the one before fades out,
- * then the new one fades in (styles.css).
+ * then the new one fades in (styles.css). With none to follow it, the last
+ * line goes slowly.
  * @param {string} before @param {string} now
  */
-export const lineHtml = (before, now) => (before ? `<span data-leaving>${before}</span>` : '') + (now ? `<span>${now}</span>` : '');
+export const lineHtml = (before, now) => (before ? `<span data-leaving${now ? '' : '="last"'}>${before}</span>` : '') + (now ? `<span>${now}</span>` : '');
 
 /**
  * @param {{ innerHTML: string }} el the element the lines stand in
