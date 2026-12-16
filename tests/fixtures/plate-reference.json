@@ -1,9 +1,9 @@
 {
-  "note": "The tester resting #map markup (sha256 of the string assigned to innerHTML), captured by tests/fixtures/capture-tester-map.mjs from src/cartography-page.js at e69c30d, before ho-08.56 moved the plate into src/plate.js. Landed dials (LANDED_TUNERS), iso and hachure layers on (the tester boot state), writing on, debug dots off. Keys: seed, and seed:craft for ?theme=craft. Captured again at ho-08.66 by the same code, at 4f9dc25, on the catalog imported 15 December 2026 (export 2cb4f753), so the proof is still against the tester from before the move.",
+  "note": "The tester resting #map markup (sha256 of the string assigned to innerHTML), captured by tests/fixtures/capture-tester-map.mjs from src/cartography-page.js at e69c30d, before ho-08.56 moved the plate into src/plate.js. Landed dials (LANDED_TUNERS), iso and hachure layers on (the tester boot state), writing on, debug dots off. Keys: seed, and seed:craft for ?theme=craft. Captured again at ho-08.66 by the same code, at 4f9dc25, on the catalog imported 15 December 2026 (export 2cb4f753), so the proof is still against the tester from before the move. Captured again on 16 December 2026 by the same code on samu (Linux, x64), where the work now lives: 14 are the same to the byte as on the Mac (arm64), and seed 7 and 7:craft differ.",
   "captured_at": "e69c30d",
   "hashes": {
     "1": "1c5438cc6544210f0bd4ce384bb4b107d9ac42250ad79b6d597b86d995b83cfa",
-    "7": "a6d447395c4271c7a55566df5044865472076634c3c6eaabb26f72c4cdddf3cd",
+    "7": "43248f9d5557cd84b671fac12a584694a78d5effeea1a3d28014c25ab62c81e1",
     "42": "920efc0f6d0eb148899c8acf256981c49c734193f15d08ddc81b685e35578473",
     "99": "98151c79fbe74fd998b326d930ffade53d7cf2f02a46a4f3d0196fa68ebbb0af",
     "314": "4f905cdd31354e1e0c44f2412bb630f7c9b95d193b633fca8d5426d7a8679be2",
@@ -11,7 +11,7 @@
     "5150": "2020cd7655a23481fff71b98fbbd5329e57d6a64ee8785fa6b942937e8963229",
     "12345": "ea6c929b0b981d658cb02d7501b61c897fcd41adafe3cf35250cc4650b331f4a",
     "12345:craft": "539ea0b5d575269f0c7de13af5812cb39bd9a443a7daa59f69e50e393a03e70e",
-    "7:craft": "f82abd4966ed877d00e5eb2cea398df33f2678daf6d7ca487af1e4c8ba68e07f",
+    "7:craft": "d7aa003f9405f3bbdc235162a594f017e1363f192452d8554bcdefcd291ad014",
     "2026:craft": "2a472181eb41ecd526ee2d2494de196091fcd7397a3306e64e403a25399853ed",
     "1:craft": "6646690e2aaeb291dbcc9eb6200f0805b8d89b674a92a754c9531e6d267ecd3d",
     "42:craft": "ec981a5b155368c8a404b55cd06d46dc7e118d929fd6dc1f6c4c0204e5716220",

@@ -287,17 +287,20 @@ describe('the real catalog on its historical terrain, before ho-08.3', () => {
   // town seats. All eight standing seeds, and two under a filter (review F1: three
   // seeds were pinned at first, and missed that the river-bed stretch, then
   // applied to every cut, had changed seed 99).
+  // Taken again on 16 December 2026 from the same code at 8282b50, on samu
+  // (Linux, x64), where the work now lives. They hash every bit of the field,
+  // and the Mac (arm64) differs in the last places, so they hold on x64 only.
   it.each([
-    [12345, NEUTRAL, '43f6eeb3efe0262b'],
-    [7, NEUTRAL, 'fe9360a58140eb31'],
-    [2026, NEUTRAL, '2c90899b5c12fd69'],
-    [1, NEUTRAL, 'ba195100f2b05240'],
-    [42, NEUTRAL, '02d5ac2e6491cf42'],
-    [99, NEUTRAL, 'cae47210d5dc83e0'],
-    [314, NEUTRAL, 'b4962b23de71985e'],
-    [5150, NEUTRAL, '280c8ad085351d34'],
-    [2026, AGENCY, '397e3a58ff79ee8b'],
-    [99, FILTERED, '9b629595f9083a63'],
+    [12345, NEUTRAL, '17574cf697b0c46a'],
+    [7, NEUTRAL, '640c49710a4e70a8'],
+    [2026, NEUTRAL, '3ceb059a0f5d805f'],
+    [1, NEUTRAL, '73a7a883ce69915e'],
+    [42, NEUTRAL, '1dbd25d1768cb1be'],
+    [99, NEUTRAL, 'a3a40b7f7d27205a'],
+    [314, NEUTRAL, '3abd5e801080865c'],
+    [5150, NEUTRAL, '599e455e726dab69'],
+    [2026, AGENCY, '37a4fc0d10704e7d'],
+    [99, FILTERED, '85c93df3c476fac8'],
   ])('seed %i, case %#', (seed, state, hash) => {
     // The archipelago's dials are new; the old code was called without them.
     // And with the pair left unseated (ho-08.4): `pair gap` at 0 is the map as
