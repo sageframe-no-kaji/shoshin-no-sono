@@ -33,9 +33,9 @@ npm run serve        # static server at :8788 — native ESM needs no more
 Verification has two tiers (ho-08.635), both declared in `.pre-commit-config.yaml`:
 
 - **The commit tier, at every commit:** `validate`, `lint`, `typecheck` and `npm test`. About a minute at most.
-- **The proof tier, before a ho closes and before any push:** `npm run test:proofs`, the fast and slow tests together with coverage, about a quarter of an hour on a quiet machine. The 90% floor is measured here and only here. The `pre-push` hook runs it.
+- **The proof tier, before a ho closes and before any push that changes code, data, tests or their configuration:** `npm run test:proofs`, the fast and slow tests together with coverage, about a quarter of an hour on a quiet machine. The 90% floor is measured here and only here. The `pre-push` hook runs it for those pushes and skips it for a push of notes; its `files` pattern says which is which.
 
-**A ho is not closed, and nothing is pushed, until `npm run test:proofs` is green on its closing revision.** Record that run's result in the ho's Reflect or Results.
+**A ho is not closed, and its code is not pushed, until `npm run test:proofs` is green on its closing revision.** Record that run's result in the ho's Reflect or Results.
 
 The slow tests are named in one place, `SLOW` in `vitest.config.mjs`, with what earns a file its place there. Before a proof run on a shared machine, wait until `pgrep -f 'node_modules/\.bin/vitest run'` prints nothing. A fresh clone installs both hooks once: `pre-commit install && pre-commit install --hook-type pre-push`.
 

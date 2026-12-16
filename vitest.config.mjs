@@ -25,7 +25,8 @@ export default defineConfig({
   test: {
     // Two projects, one suite. `npm test` runs `fast` alone, without
     // coverage, at every commit; `npm run test:proofs` runs both with
-    // coverage and the thresholds, before a ho closes and before any push.
+    // coverage and the thresholds, before a ho closes and before any push
+    // that changes what the suite runs or reads (.pre-commit-config.yaml).
     // A bare `vitest run` runs both.
     projects: [
       { extends: true, test: { name: 'fast', exclude: [...configDefaults.exclude, ...SLOW] } },

@@ -4,8 +4,10 @@
 # Two tiers (ho-08.635):
 #   every commit  the catalog validator, ESLint, the type check and the fast
 #                 tests (`npm test`); the build timeline when a ho changes.
-#   every push    the whole suite, fast and slow, with the coverage floor
-#                 (`npm run test:proofs`). Run it by hand before a ho closes.
+#   a push        that changes code, data, tests or their configuration: the
+#                 whole suite, fast and slow, with the coverage floor
+#                 (`npm run test:proofs`). A push of notes runs nothing.
+#                 Run it by hand before a ho closes.
 # Install both once per clone:
 #   pre-commit install && pre-commit install --hook-type pre-push
 default_stages: [pre-commit]
@@ -47,5 +49,9 @@ repos:
         entry: npm run test:proofs
         language: system
         stages: [pre-push]
-        always_run: true
+        # What the suite runs or reads. Left out on purpose: the ho documents
+        # and timeline.json, which is derived from them, and .keisaku.json.
+        # pre-commit does not count deleted files, so a push that only deletes
+        # runs nothing: run the proofs by hand for one.
+        files: ^(src/|tests/|scripts/|metadata/.*\.json$|(works|schema|package|package-lock|tsconfig)\.json$|[^/]+\.(html|css|mjs)$)
         pass_filenames: false
