@@ -38,7 +38,7 @@ export const SITE_FILES = Object.freeze([
   'images/shared-link.jpg',
   // the modules
   ...[
-    'archipelago', 'beacon-map', 'bridges', 'card', 'cartographer', 'cartouche-map', 'column', 'contour-map', 'contours',
+    'archipelago', 'beacon-map', 'bridges', 'card', 'cartographer', 'cartouche-map', 'column', 'compass', 'contour-map', 'contours',
     'emergence', 'explainer', 'explainer-page', 'feature-map', 'field', 'filter', 'filters', 'full-view', 'gate', 'hachure-map', 'hydrology',
     'indexer', 'kept-map', 'key-map', 'label-map', 'landed', 'main', 'notice', 'opening-player', 'opening-water', 'pin', 'plate',
     'playground', 'playground-worker', 'range-map', 'ranges', 'recursive-landscape', 'recursive-landscape-page', 'register',

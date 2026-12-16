@@ -203,6 +203,18 @@ const carve = (cx, cy, ang, tipR, half, valleyR) => {
  * @returns {string} SVG content, centered on (cx, cy)
  */
 export function roseSvg(opts = {}) {
+  const { points, hub } = roseParts(opts);
+  return points + hub;
+}
+
+/**
+ * The rose in its two parts, for a compass that turns (ho-08.67,
+ * src/compass.js): the disc with its sixteen points, and the hub with the
+ * chop, which lies over their middle. One after the other they are the rose.
+ * @param {RoseOpts} [opts]
+ * @returns {{ points: string, hub: string }}
+ */
+export function roseParts(opts = {}) {
   const radius = opts.radius ?? ROSE_RESERVE_R;
   const cx = opts.cx ?? radius;
   const cy = opts.cy ?? radius;
@@ -213,9 +225,9 @@ export function roseSvg(opts = {}) {
   const rng = mulberry32(hashSeed('B2b', seed));
 
   // The cream disc reserve — the waves part around the rose, never beneath.
-  let s = `<circle cx="${f1(cx)}" cy="${f1(cy)}" r="${f1(radius)}" fill="${REGISTER.paper}"/>`;
+  let points = `<circle cx="${f1(cx)}" cy="${f1(cy)}" r="${f1(radius)}" fill="${REGISTER.paper}"/>`;
   if (border > 0)
-    s += `<circle cx="${f1(cx)}" cy="${f1(cy)}" r="${f1(radius)}" fill="none" stroke="${REGISTER.ink}" stroke-width="${border}" opacity="0.75"/>`;
+    points += `<circle cx="${f1(cx)}" cy="${f1(cy)}" r="${f1(radius)}" fill="none" stroke="${REGISTER.ink}" stroke-width="${border}" opacity="0.75"/>`;
 
   // Points: 8 minors first (terracotta facets — the distributed accent),
   // then 8 majors (ink), every tip length seeded off its neighbors'.
@@ -244,18 +256,18 @@ export function roseSvg(opts = {}) {
     edge += jitPath(p.L, rng, TREMBLE) + jitPath(p.R, rng, TREMBLE);
   }
 
-  s += `<path d="${hMin}" fill="none" stroke="${REGISTER.terra}" stroke-width="${HACH_W}" stroke-linecap="round" opacity="0.8"/>`;
-  s += `<path d="${hCross}" fill="none" stroke="${REGISTER.ink}" stroke-width="${HACH_W}" stroke-linecap="round" opacity="${f1(HACH_OP * 0.8)}"/>`;
-  s += `<path d="${hMaj}" fill="none" stroke="${REGISTER.ink}" stroke-width="${HACH_W}" stroke-linecap="round" opacity="${HACH_OP}"/>`;
-  s += `<path d="${edge}" fill="none" stroke="${REGISTER.ink}" stroke-width="${EDGE_W}" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>`;
+  points += `<path d="${hMin}" fill="none" stroke="${REGISTER.terra}" stroke-width="${HACH_W}" stroke-linecap="round" opacity="0.8"/>`;
+  points += `<path d="${hCross}" fill="none" stroke="${REGISTER.ink}" stroke-width="${HACH_W}" stroke-linecap="round" opacity="${f1(HACH_OP * 0.8)}"/>`;
+  points += `<path d="${hMaj}" fill="none" stroke="${REGISTER.ink}" stroke-width="${HACH_W}" stroke-linecap="round" opacity="${HACH_OP}"/>`;
+  points += `<path d="${edge}" fill="none" stroke="${REGISTER.ink}" stroke-width="${EDGE_W}" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>`;
 
   // The hub: cream disc, a hand-drawn ring, and the chop where the fleur
   // would go — the one seat of honor, given to the maker's mark.
   const hubR = HUB_R * gs;
   const chopR = CHOP_R * gs;
-  s += `<circle cx="${f1(cx)}" cy="${f1(cy)}" r="${f1(hubR)}" fill="${REGISTER.paper}"/>`;
-  s += `<path d="${wobbleRing(cx, cy, hubR, rng, TREMBLE * 1.3)}" fill="none" stroke="${REGISTER.ink}" stroke-width="0.9" opacity="1"/>`;
+  let hub = `<circle cx="${f1(cx)}" cy="${f1(cy)}" r="${f1(hubR)}" fill="${REGISTER.paper}"/>`;
+  hub += `<path d="${wobbleRing(cx, cy, hubR, rng, TREMBLE * 1.3)}" fill="none" stroke="${REGISTER.ink}" stroke-width="0.9" opacity="1"/>`;
   if (chopHref)
-    s += `<image href="${chopHref}" x="${f1(cx - chopR)}" y="${f1(cy - chopR)}" width="${f1(chopR * 2)}" height="${f1(chopR * 2)}" opacity="0.92" preserveAspectRatio="xMidYMid meet"/>`;
-  return s;
+    hub += `<image href="${chopHref}" x="${f1(cx - chopR)}" y="${f1(cy - chopR)}" width="${f1(chopR * 2)}" height="${f1(chopR * 2)}" opacity="0.92" preserveAspectRatio="xMidYMid meet"/>`;
+  return { points, hub };
 }

@@ -580,3 +580,46 @@ describe('a chip that turns the column to Search (ho-08.65)', () => {
     expect(win.location.search).toBe('?theme=care&side=index&seed=42');
   });
 });
+
+describe('a new map takes the seed out of the address (ho-08.67)', () => {
+  /** A stub window that keeps its entries, as a browser does. @param {string} search */
+  const tab = (search) => {
+    const location = { pathname: '/', search, href: `https://sageframe.net/${search}` };
+    const go = (/** @type {unknown} */ state, /** @type {string} */ url) => {
+      win.history.state = state;
+      location.search = url.includes('?') ? url.slice(url.indexOf('?')) : '';
+    };
+    const win = {
+      location,
+      history: {
+        state: /** @type {unknown} */ ({ kept: true }),
+        pushState: vi.fn((/** @type {unknown} */ s, /** @type {string} */ _u, /** @type {string} */ url) => go(s, url)),
+        replaceState: vi.fn((/** @type {unknown} */ s, /** @type {string} */ _u, /** @type {string} */ url) => go(s, url)),
+      },
+      addEventListener: () => undefined,
+    };
+    return win;
+  };
+
+  it('in place, with the view asked for, and leaves the rest of the address alone', () => {
+    const win = tab('?theme=craft&work=palana&zoom=1&seed=7');
+    const gate = createGate(win);
+    const heard = vi.fn();
+    gate.onChange(heard);
+    const before = gate.currentView();
+    gate.dropSeed({ zoom: false });
+    expect(gate.currentSeed()).toBeNull();
+    expect(gate.currentState().themes).toEqual(['craft']);
+    expect(gate.currentView()).toEqual({ ...before, zoom: false });
+    expect(win.history.pushState).not.toHaveBeenCalled();
+    expect(win.history.state).toEqual({ kept: true });
+    expect(heard).toHaveBeenCalledTimes(1);
+  });
+
+  it('and does no harm where the address names none', () => {
+    const win = tab('?theme=craft');
+    const gate = createGate(win);
+    gate.dropSeed();
+    expect(win.location.search).toBe('?theme=craft');
+  });
+});

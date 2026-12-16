@@ -462,6 +462,24 @@ a:hover {
   }
 }
 
+/* The compass that turns while a map draws (ho-08.67): the plate's own wind
+   rose, over it, in two pictures. src/compass.js sets its place and turns the
+   points; the hub lies over their middle and stays upright. */
+.compass {
+  position: absolute;
+}
+
+.compass > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.compass-points {
+  will-change: transform; /* a picture of its own, turned without painting it again */
+}
+
 /* The map of a garden already seen comes straight to rest, a moment after its
    page: it fades in, so it does not snap onto an empty sheet (ho-08.65). */
 #map[data-arriving] {
@@ -528,6 +546,7 @@ a:hover {
   display: none;
 }
 
+.new-map,
 .full-open {
   margin-left: 0.75rem;
   font-size: 0.8125rem;
@@ -1517,7 +1536,19 @@ a:hover {
   .filter-line {
     position: static;
     height: auto;
+    flex-wrap: wrap;
     gap: 0.375rem;
+  }
+
+  /* "New map" ends the buttons' line; the count has the one beneath it (ho-08.67). */
+  .new-map {
+    margin-left: auto;
+  }
+
+  .count {
+    order: 1;
+    flex: 0 0 100%;
+    margin-left: 0;
   }
 
   .fold {

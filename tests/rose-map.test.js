@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { roseSvg, ROSE_RESERVE_R } from '../src/rose-map.js';
+import { roseParts, roseSvg, ROSE_RESERVE_R } from '../src/rose-map.js';
 import { REGISTER } from '../src/register.js';
 
 describe('roseSvg — the session-13c wind rose (B2b, deep cut)', () => {
@@ -52,4 +52,12 @@ describe('roseSvg — the session-13c wind rose (B2b, deep cut)', () => {
     // and the geometry really is smaller: the hub ring shrinks with it
     expect(small).toContain(`r="${(34 / 2).toFixed(0)}"`);
   });
+});
+
+it('comes in two parts, the points and the hub with its seal, which together are the rose (ho-08.67)', () => {
+  const opts = { seed: 3, cx: 50, cy: 60, radius: 40, border: 0.6 };
+  const { points, hub } = roseParts(opts);
+  expect(points + hub).toBe(roseSvg(opts));
+  expect(points).not.toContain('<image');
+  expect(hub).toContain('<image');
 });

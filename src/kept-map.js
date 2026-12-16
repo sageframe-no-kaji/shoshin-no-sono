@@ -5,11 +5,26 @@
  * opening; after that an address that names no seed means the garden already
  * drawn, at rest — a reload, the seal, the essay and back. An address that
  * names another seed is someone asking for another garden, which then becomes
- * the one kept.
+ * the one kept. So is "New map" (ho-08.67), which asks for one no one has seen.
  *
  * The visit is the tab's session storage. Where storage is refused nothing is
  * kept, and every load is a first arrival. Nothing here touches the URL.
  */
+
+/**
+ * The seeds a page draws by, for the Cartographer to ask for: the garden kept,
+ * if there is one, and after it, each time, a new one ("New map", ho-08.67).
+ * @param {number | null} kept @param {() => number} [roll]
+ * @returns {() => number}
+ */
+export function seedsAfter(kept, roll = () => Math.floor(Math.random() * 0x7fffffff)) {
+  let next = kept;
+  return () => {
+    const seed = next ?? roll();
+    next = null;
+    return seed;
+  };
+}
 
 /** The session-storage key of the garden last drawn, by its seed. */
 export const MAP_KEY = 'shoshin:map';

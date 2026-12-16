@@ -200,8 +200,9 @@ const foldHtml = (category, title, on, open) =>
  * line carries the count. On a desktop it lies on the Theme group's label
  * row, at the end, as on the board; on a phone it stands by itself under the
  * map, with a button for each group, and of the groups only the open one
- * shows (Andrew, 15 December 2026, ho-08.66). After the count, on a desktop,
- * is the way to the map's full view.
+ * shows (Andrew, 15 December 2026, ho-08.66). After the count is "New map",
+ * which draws another garden (ho-08.67), and on a desktop the way to the
+ * map's full view.
  * @param {Indexer} indexer
  * @param {FilterState} state
  * @param {{ shown: number, listed: number, onMap: number, narrowed: boolean }} counts
@@ -213,7 +214,7 @@ export function filtersHtml(indexer, state, counts, open = null) {
   const labels = indexer.portfolio ?? { types: {}, themes: {} };
   const count = `<span class="count" aria-live="polite">${countHtml(counts)}</span>`;
   return (
-    `<div class="filter-line">${foldHtml('types', 'Type', state.types?.length ?? 0, open === 'types')}${foldHtml('themes', 'Theme', state.themes.length, open === 'themes')}${count}<button type="button" class="link full-open" data-action="full">Full view</button></div>` +
+    `<div class="filter-line">${foldHtml('types', 'Type', state.types?.length ?? 0, open === 'types')}${foldHtml('themes', 'Theme', state.themes.length, open === 'themes')}${count}<button type="button" class="link new-map" data-action="new-map">New map</button><button type="button" class="link full-open" data-action="full">Full view</button></div>` +
     groupHtml('types', 'Type', vocab.types, state.types ?? [], labels.types, open === 'types') +
     groupHtml('themes', 'Theme', vocab.themes, state.themes, labels.themes, open === 'themes')
   );

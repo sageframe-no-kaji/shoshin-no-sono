@@ -1,6 +1,6 @@
 /** The visitor's map (ho-08.65): within a visit a garden is drawn once, and nothing is kept where storage is refused. */
 import { describe, expect, it } from 'vitest';
-import { createKeptMap, MAP_KEY, openingKey } from '../src/kept-map.js';
+import { createKeptMap, MAP_KEY, openingKey, seedsAfter } from '../src/kept-map.js';
 
 const stub = (/** @type {Record<string, string>} */ held = {}) => ({
   getItem: (/** @type {string} */ k) => held[k] ?? null,
@@ -39,5 +39,19 @@ describe("the visitor's map", () => {
     expect(() => kept.keep(42)).not.toThrow();
     expect(kept.seed()).toBeNull();
     expect(kept.drawn(42)).toBe(false);
+  });
+});
+
+describe('the seeds a page draws by (ho-08.67)', () => {
+  it('are the garden kept, once, and then a new one each time', () => {
+    let n = 100;
+    const next = seedsAfter(0, () => ++n);
+    expect([next(), next(), next()]).toEqual([0, 101, 102]);
+  });
+
+  it('are new from the first where no garden is kept, and the seeds the URL can carry', () => {
+    expect(seedsAfter(null, () => 5)()).toBe(5);
+    const rolled = seedsAfter(null)();
+    expect(Number.isInteger(rolled) && rolled >= 0).toBe(true);
   });
 });

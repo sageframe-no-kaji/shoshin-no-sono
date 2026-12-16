@@ -16,6 +16,7 @@
  * one per load. The Gate preserves an existing seed across filter changes so a
  * shared `?seed=N&theme=craft` door survives chip toggles; nothing in ho-05
  * writes a seed into the URL (exposing/locking the seed is deferred polish).
+ * "New map" (ho-08.67) takes the seed out, since it names the map before.
  *
  * The view channel (ho-08.57) is a third, beside the filters and the seed: the
  * search typed in the column (`?q=…`). Like the seed it stays out of
@@ -362,13 +363,14 @@ export function createGate(win, portfolio = false) {
 
   /**
    * Write a URL built from the current one with the given parts replaced.
-   * @param {{ state?: FilterState, layers?: TerrainLayers, view?: ColumnView, dials?: import('./playground.js').Values }} next
+   * @param {{ state?: FilterState, seed?: null, layers?: TerrainLayers, view?: ColumnView, dials?: import('./playground.js').Values }} next
+   *   `seed: null` takes the seed out
    * @param {boolean} [replace] replace the history entry rather than push one
    */
   function write(next, replace = false) {
     const url = `${win.location.pathname}${serializeURL(
       next.state ?? currentState(),
-      currentSeed(),
+      next.seed === null ? null : currentSeed(),
       next.layers ?? currentLayers(),
       next.view ?? currentView(),
       next.dials ?? parseDials(win.location.search),
@@ -414,6 +416,16 @@ export function createGate(win, portfolio = false) {
    */
   function setView(partial, opts = {}) {
     write({ view: { ...currentView(), ...partial } }, opts.replace ?? false);
+  }
+
+  /**
+   * Take the seed out of the URL (ho-08.67): the map it named is not the one
+   * drawn any more. The history entry is replaced, so no step back leads to an
+   * address that names a map the page has left.
+   * @param {Partial<ColumnView>} [view] what of the view changes with it
+   */
+  function dropSeed(view = {}) {
+    write({ seed: null, view: { ...currentView(), ...view } }, true);
   }
 
   /**
@@ -469,6 +481,7 @@ export function createGate(win, portfolio = false) {
     currentDials,
     setState,
     setView,
+    dropSeed,
     openTable,
     setDials,
     setLayers,

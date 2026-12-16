@@ -43,7 +43,8 @@ import { filtersHtml, anyChip, knownDoors, onMapCount, listedCount, packChips, p
 import { roadsSideHtml, indexSideHtml, indexHtml, shownIds } from './column.js';
 import { cardHtml, cardBarHtml, turnsBack, CARD_HEADING } from './card.js';
 import { createFullView, paintedBy } from './full-view.js';
-import { createKeptMap } from './kept-map.js';
+import { createKeptMap, seedsAfter } from './kept-map.js';
+import { createCompass } from './compass.js';
 import { NARROW, showNotice } from './notice.js';
 import { PIN_ID, pinSvg } from './pin.js';
 import { createTurn } from './turn.js';
@@ -58,7 +59,7 @@ const gate = createGate(window, !!indexer.portfolio);
  */
 const keptMap = createKeptMap(() => window.sessionStorage);
 const kept = keptMap.seed();
-const carto = createCartographer(indexer, gate, kept === null ? {} : { randomSeed: () => kept });
+const carto = createCartographer(indexer, gate, { randomSeed: seedsAfter(kept) });
 window.indexer = indexer;
 
 /** @param {string} id @returns {HTMLElement} */
@@ -742,6 +743,10 @@ filtersEl.addEventListener('click', (ev) => {
     fullView.open();
     return;
   }
+  if (target.dataset.action === 'new-map') {
+    newMap();
+    return;
+  }
   if (target.dataset.action === 'show-all') {
     gate.setState({ types: [], themes: [], buckets: [], media: [], status: [], doors: [] }, { q: '' });
     // "Show all" goes from the count; focus goes to the search where it shows.
@@ -846,8 +851,15 @@ indexEl.addEventListener('input', (ev) => {
 
 // ── The opening ────────────────────────────────────────────────────────────
 
-const seed = carto.activeSeed();
+let seed = carto.activeSeed();
 let opened = false;
+
+/** Turns while a map draws itself (ho-08.67). */
+const compass = createCompass(byId('compass'), paintedBy(clock));
+/** The opening being played, so another map can stop it. @type {ReturnType<typeof playOpening> | null} */
+let opening = null;
+/** Counts the maps asked for, so one that is overtaken before it begins is not drawn. */
+let maps = 0;
 
 /**
  * Play the opening, once in a visit, when the garden is first seen: on arrival, or for a
@@ -857,12 +869,22 @@ let opened = false;
 function playOnce() {
   if (opened) return;
   opened = true;
-  // Let the column and the filters paint before the first frame is composed.
+  drawMap();
+}
+
+/** Draw the garden of the seed in force: with its opening, or at rest if this visit has drawn it or motion is reduced. */
+function drawMap() {
+  const mine = ++maps;
+  const seen = keptMap.drawn(seed);
+  // Let the column, the filters and the compass paint before the first frame is composed.
   requestAnimationFrame(() => {
+    if (mine !== maps) return;
+    if (seen || reduceMotion()) compass.clear();
+    else compass.turn(seed);
     setTimeout(() => {
-      const seen = keptMap.drawn(seed);
+      if (mine !== maps) return;
       keptMap.keep(seed);
-      playOpening(map, {
+      opening = playOpening(map, {
         indexer,
         state: { themes: [], media: [], status: [] },
         seed,
@@ -879,6 +901,7 @@ function playOnce() {
           // A card or a zoom asked for during the opening, or by the URL on
           // arrival, takes effect now the ground is there to move.
           render();
+          compass.settle();
           document.documentElement.dataset.opening = 'rest';
         },
       });
@@ -886,7 +909,36 @@ function playOnce() {
   });
 }
 
-gate.onChange(() => render());
+/** Has "New map" been pressed on this page? Then no address it holds names the map drawn. */
+let redrawn = false;
+
+/**
+ * "New map" (ho-08.67): draw a garden no one has seen, with its opening, over
+ * whatever the map shows, a map still drawing too. The column stays as it is;
+ * an open card's pin stands on the new map when it comes to rest. The zoom
+ * returns to the whole map, and the new garden is the one this visit keeps.
+ */
+function newMap() {
+  opening?.cancel();
+  opening = null;
+  plate = null;
+  pinnedTo = null;
+  zoomedTo = null;
+  redrawn = true;
+  map.removeAttribute('data-arriving');
+  delete document.documentElement.dataset.opening;
+  gate.dropSeed({ zoom: false });
+  seed = carto.reseed();
+  // Under a phone's map the button may be pressed with the map half off the screen.
+  if (window.matchMedia(STACKED).matches) byId('map-frame').scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'nearest' });
+  drawMap();
+}
+
+gate.onChange(() => {
+  // Back, to an entry that names the seed this page arrived with: that map is gone.
+  if (redrawn && gate.currentSeed() !== null) gate.dropSeed();
+  else render();
+});
 render(true);
 showNotice(/** @type {HTMLDialogElement} */ (byId('notice')), { narrow: window.matchMedia(NARROW).matches, storage: () => window.localStorage });
 if (!tableUp || keptMap.drawn(seed)) playOnce();
