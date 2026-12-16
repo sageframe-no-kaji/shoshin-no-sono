@@ -306,7 +306,7 @@
   {
     "ho": "08.67",
     "title": "New map, and the turning compass",
-    "description": "A visitor can ask for another garden, and the compass turns while a map draws itself.",
+    "description": "A visitor can ask for another garden; while a map draws itself the compass turns and a line beneath it tells the story.",
     "created": "2026-12-16",
     "status": "draft",
     "href": "https://github.com/sageframe-no-kaji/shoshin-no-sono/blob/main/ho-process/hos/ho-08.67-new-map.md"

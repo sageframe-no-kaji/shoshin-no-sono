@@ -40,9 +40,9 @@ export const SITE_FILES = Object.freeze([
   ...[
     'archipelago', 'beacon-map', 'bridges', 'card', 'cartographer', 'cartouche-map', 'column', 'compass', 'contour-map', 'contours',
     'emergence', 'explainer', 'explainer-page', 'feature-map', 'field', 'filter', 'filters', 'full-view', 'gate', 'hachure-map', 'hydrology',
-    'indexer', 'kept-map', 'key-map', 'label-map', 'landed', 'main', 'notice', 'opening-player', 'opening-water', 'pin', 'plate',
+    'indexer', 'kept-drawing', 'kept-map', 'key-map', 'label-map', 'landed', 'main', 'notice', 'opening-player', 'opening-water', 'pin', 'plate',
     'playground', 'playground-worker', 'range-map', 'ranges', 'recursive-landscape', 'recursive-landscape-page', 'register',
-    'river-map', 'rose-map', 'settlement-map', 'settlements', 'table', 'table-worker', 'turn', 'water-map', 'zoom',
+    'river-map', 'rose-map', 'settlement-map', 'settlements', 'table', 'table-worker', 'turn', 'unfolding', 'water-map', 'zoom',
   ].map((name) => `src/${name}.js`),
 ]);
 

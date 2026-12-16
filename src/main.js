@@ -43,7 +43,9 @@ import { filtersHtml, anyChip, knownDoors, onMapCount, listedCount, packChips, p
 import { roadsSideHtml, indexSideHtml, indexHtml, shownIds } from './column.js';
 import { cardHtml, cardBarHtml, turnsBack, CARD_HEADING } from './card.js';
 import { createFullView, paintedBy } from './full-view.js';
-import { createKeptMap, seedsAfter } from './kept-map.js';
+import { catalogStamp, createKeptDrawing } from './kept-drawing.js';
+import { createKeptMap, reloaded, seedsAfter } from './kept-map.js';
+import { createUnfolding, risesIn } from './unfolding.js';
 import { createCompass } from './compass.js';
 import { NARROW, showNotice } from './notice.js';
 import { PIN_ID, pinSvg } from './pin.js';
@@ -81,7 +83,7 @@ const zoomNote = byId('zoom-note');
 const map = /** @type {SVGSVGElement} */ (/** @type {unknown} */ (byId('map')));
 const MAP_LABEL = map.getAttribute('aria-label') ?? '';
 
-/** The resting plate, once the opening has come to rest. @type {import('./plate.js').Plate | null} */
+/** The resting map, once the opening has come to rest. @type {import('./kept-drawing.js').RestingMap | null} */
 let plate = null;
 
 const onMap = onMapCount(indexer);
@@ -856,15 +858,22 @@ let opened = false;
 
 /** Turns while a map draws itself (ho-08.67). */
 const compass = createCompass(byId('compass'), paintedBy(clock));
+/** The line beneath the map while it draws. */
+const unfolding = createUnfolding(byId('unfolding'), clock);
+/** The finished map, kept for a return to the page. */
+const keptDrawing = createKeptDrawing(() => window.sessionStorage, catalogStamp(data));
+/** A reload asks for the map to be drawn again; a return does not. */
+const askedAgain = reloaded(performance);
 /** The opening being played, so another map can stop it. @type {ReturnType<typeof playOpening> | null} */
 let opening = null;
 /** Counts the maps asked for, so one that is overtaken before it begins is not drawn. */
 let maps = 0;
 
 /**
- * Play the opening, once in a visit, when the garden is first seen: on arrival, or for a
+ * Play the opening when the garden is first seen: on arrival, or for a
  * visitor who arrives at the Table, as the sheets first turn back from it. A
- * garden drawn before is set at rest on arrival, beneath the Table too.
+ * garden drawn before is set at rest on a return, beneath the Table too, and
+ * drawn again on a reload.
  */
 function playOnce() {
   if (opened) return;
@@ -872,15 +881,44 @@ function playOnce() {
   drawMap();
 }
 
+/** Is this garden to be set at rest, because this visit has drawn it and no one has asked for it again? */
+const atRest = () => keptMap.drawn(seed) && !askedAgain;
+
+/**
+ * The map stands: the page takes it up, and what was asked for while it drew,
+ * or by the URL on arrival (a card, a zoom), takes effect.
+ * @param {import('./kept-drawing.js').RestingMap} rest @param {boolean} seen it did not draw itself, so it fades in
+ */
+function standMap(rest, seen) {
+  map.setAttribute('viewBox', `0 0 ${rest.width} ${rest.height}`);
+  plate = rest;
+  if (seen) map.setAttribute('data-arriving', '');
+  render();
+  document.documentElement.dataset.opening = 'rest';
+}
+
 /** Draw the garden of the seed in force: with its opening, or at rest if this visit has drawn it or motion is reduced. */
-function drawMap() {
+async function drawMap() {
   const mine = ++maps;
-  const seen = keptMap.drawn(seed);
+  const seen = atRest();
+  const kept = seen ? await keptDrawing.find(seed) : null;
+  if (mine !== maps) return;
+  if (kept) {
+    map.innerHTML = kept.svg;
+    standMap(kept, true);
+    return;
+  }
   // Let the column, the filters and the compass paint before the first frame is composed.
   requestAnimationFrame(() => {
     if (mine !== maps) return;
-    if (seen || reduceMotion()) compass.clear();
-    else compass.turn(seed);
+    const still = seen || reduceMotion();
+    if (still) {
+      compass.clear();
+      unfolding.wait();
+    } else {
+      compass.turn(seed);
+      unfolding.begin(risesIn(indexer));
+    }
     setTimeout(() => {
       if (mine !== maps) return;
       keptMap.keep(seed);
@@ -891,18 +929,17 @@ function drawMap() {
         dials: LANDED_TUNERS,
         layers: LANDED_LAYERS,
         writing: true,
-        reducedMotion: reduceMotion() || seen,
+        reducedMotion: still,
         clock,
+        onPhase: (phase) => still || unfolding.phase(phase),
+        onBeat: (step) => unfolding.beat(step),
         onRest: (rest) => {
-          map.setAttribute('viewBox', `0 0 ${rest.width} ${rest.height}`);
-          plate = rest;
-          // A garden already seen did not draw itself: its map fades in now it stands.
-          if (seen) map.setAttribute('data-arriving', '');
-          // A card or a zoom asked for during the opening, or by the URL on
-          // arrival, takes effect now the ground is there to move.
-          render();
+          standMap(rest, seen);
+          if (still) unfolding.clear();
           compass.settle();
-          document.documentElement.dataset.opening = 'rest';
+          // Kept once the page is quiet again, and not at all if another map is asked for first.
+          const drawn = seed;
+          later(() => mine === maps && void keptDrawing.keep(drawn, rest, indexer.works().map((work) => work.id)), 2000);
         },
       });
     }, 0);
@@ -941,6 +978,6 @@ gate.onChange(() => {
 });
 render(true);
 showNotice(/** @type {HTMLDialogElement} */ (byId('notice')), { narrow: window.matchMedia(NARROW).matches, storage: () => window.localStorage });
-if (!tableUp || keptMap.drawn(seed)) playOnce();
+if (!tableUp || atRest()) playOnce();
 
 console.log(`初心の園 — Shoshin no Sono. Indexer ready: ${indexer.works().length} works indexed; seed ${seed}.`);

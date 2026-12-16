@@ -444,6 +444,54 @@ a:hover {
   background: var(--sheet-paper);
 }
 
+/* The line beneath the garden's map while it draws (ho-08.67): in the middle
+   of what the map leaves of the well, which always leaves it a line's height.
+   One line fades out before the next fades in, in the same place. */
+#map-well {
+  --line-room: 2rem;
+  display: flex;
+  flex-direction: column;
+}
+
+#map-well:not([popover]) .map-frame {
+  flex: none;
+  width: min(100cqw, calc((100cqh - var(--line-room)) * 1000 / 620));
+}
+
+.unfolding {
+  flex: 1 0 var(--line-room);
+  display: grid;
+  place-items: center;
+  padding-top: 0.625rem; /* as much as the filters stand below the well, so the line is midway to their rule */
+  font-size: 1.125rem;
+  line-height: 1;
+  font-style: italic;
+  color: var(--faded);
+  white-space: nowrap;
+}
+
+.unfolding span {
+  grid-area: 1 / 1;
+  animation: emgIn 900ms ease 500ms both;
+}
+
+.unfolding span[data-leaving] {
+  animation: lineOut 500ms ease both;
+}
+
+@keyframes lineOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.map-well[popover] .unfolding {
+  display: none;
+}
+
 #map,
 #table-map {
   display: block;
@@ -499,6 +547,11 @@ a:hover {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .unfolding span[data-leaving] {
+    display: none;
+  }
+
+  .unfolding span,
   #map,
   #map *,
   #table-map * {
@@ -1354,7 +1407,8 @@ a:hover {
     container-type: normal;
   }
 
-  .map-frame {
+  .map-frame,
+  #map-well:not([popover]) .map-frame {
     width: 100%;
   }
 

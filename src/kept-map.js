@@ -3,7 +3,8 @@
  * unless someone asks for it"). A visit is the browser's tab, and within it
  * the garden is drawn once. The first arrival draws a new one with its
  * opening; after that an address that names no seed means the garden already
- * drawn, at rest — a reload, the seal, the essay and back. An address that
+ * drawn, at rest — the seal, the essay and back. A reload is someone asking
+ * (Andrew, 16 December): the same garden, drawn again with its opening. An address that
  * names another seed is someone asking for another garden, which then becomes
  * the one kept. So is "New map" (ho-08.67), which asks for one no one has seen.
  *
@@ -25,6 +26,15 @@ export function seedsAfter(kept, roll = () => Math.floor(Math.random() * 0x7ffff
     return seed;
   };
 }
+
+/**
+ * Did the visitor reload the page? A return to it, by a link or by back, is
+ * not a reload. @param {Pick<Performance, 'getEntriesByType'>} performance
+ */
+export const reloaded = (performance) => {
+  const arrival = /** @type {PerformanceNavigationTiming | undefined} */ (performance.getEntriesByType('navigation')[0]);
+  return arrival?.type === 'reload';
+};
 
 /** The session-storage key of the garden last drawn, by its seed. */
 export const MAP_KEY = 'shoshin:map';

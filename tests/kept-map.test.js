@@ -1,6 +1,6 @@
 /** The visitor's map (ho-08.65): within a visit a garden is drawn once, and nothing is kept where storage is refused. */
 import { describe, expect, it } from 'vitest';
-import { createKeptMap, MAP_KEY, openingKey, seedsAfter } from '../src/kept-map.js';
+import { createKeptMap, MAP_KEY, openingKey, reloaded, seedsAfter } from '../src/kept-map.js';
 
 const stub = (/** @type {Record<string, string>} */ held = {}) => ({
   getItem: (/** @type {string} */ k) => held[k] ?? null,
@@ -54,4 +54,11 @@ describe('the seeds a page draws by (ho-08.67)', () => {
     const rolled = seedsAfter(null)();
     expect(Number.isInteger(rolled) && rolled >= 0).toBe(true);
   });
+});
+
+it('a reload is told from an arrival and from a return (ho-08.67)', () => {
+  const page = (/** @type {string[]} */ ...types) => /** @type {any} only the type is read */ ({ getEntriesByType: () => types.map((type) => ({ type })) });
+  expect(reloaded(page('reload'))).toBe(true);
+  for (const type of ['navigate', 'back_forward', 'prerender']) expect(reloaded(page(type))).toBe(false);
+  expect(reloaded(page())).toBe(false);
 });
