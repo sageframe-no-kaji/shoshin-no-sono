@@ -5,16 +5,15 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createIndexer } from '../src/indexer.js';
-import { createUnfolding, LAST_MS, LINES, LINE_MS, lineHtml, risesIn } from '../src/unfolding.js';
+import { beatsIn, createUnfolding, LAST_MS, LINES, LINE_MS, lineHtml } from '../src/unfolding.js';
 
-function stage() {
+function stage(html = '') {
   let now = 0;
   let id = 0;
   /** @type {Array<{ id: number, at: number, fn: () => void }>} */
   let timers = [];
   /** @type {Array<[number, string]>} what was shown, and when */
   const shown = [];
-  let html = '';
   const el = {
     get innerHTML() { return html; },
     set innerHTML(v) {
@@ -43,44 +42,63 @@ function stage() {
 }
 const L = LINES;
 
+/** The catalog's own numbers of beats. */
+const BEATS = { rises: 37, arrivals: 20 };
+
 describe('the line beneath the map', () => {
-  it('tells the opening in order, each line long enough to be read', () => {
-    const s = stage();
-    s.line.begin(4);
-    for (let i = 0; i < 4; i++) { s.pass(2400); s.line.beat({ kind: 'rise' }); }
-    s.line.beat({ kind: 'hold' });
-    s.line.phase('fill');
-    s.pass(1700);
-    s.line.phase('writing');
-    s.pass(15000);
-    s.line.beat({ kind: 'arrive' });
-    s.line.phase('rest');
-    s.pass(LAST_MS);
-    expect(s.lines().map(([, text]) => text)).toEqual([L.world, L.mountains, L.rivers, L.lake, L.roads, L.towns, L.open]);
-    const at = s.lines().map(([t]) => t);
-    for (let i = 1; i < at.length; i++) expect(at[i] - at[i - 1]).toBeGreaterThanOrEqual(LINE_MS);
-    expect(s.shown.at(-1)?.[1]).toBe(''); // and then it is gone
-    expect(s.waiting()).toBe(0);
+  it('tells the drawing in order, in near equal parts, whatever its speed', () => {
+    for (const total of [26000, 60000]) {
+      const s = stage();
+      s.line.begin(BEATS);
+      for (let i = 0; i < 37; i++) { s.line.beat({ kind: 'rise' }); s.pass((total * 0.55) / 37); }
+      s.line.phase('fill');
+      s.line.beat({ kind: 'hold' });
+      s.pass(total * 0.05);
+      s.line.phase('writing');
+      for (let i = 0; i < 20; i++) { s.line.beat({ kind: 'arrive' }); s.pass((total * 0.4) / 20); }
+      s.line.phase('rest');
+      s.pass(LAST_MS);
+      expect(s.lines().map(([, text]) => text)).toEqual([L.world, L.mountains, L.rivers, L.lake, L.roads, L.towns, L.open]);
+      const at = s.lines().map(([t]) => t);
+      for (let i = 1; i < at.length; i++) {
+        expect((at[i] - at[i - 1]) / total, `line ${i} at ${total}`).toBeGreaterThan(0.12);
+        expect((at[i] - at[i - 1]) / total, `line ${i} at ${total}`).toBeLessThan(0.22);
+      }
+      expect(at[3] / total).toBeLessThanOrEqual(0.5); // the lake's, no later than half way
+      expect(s.shown.at(-1)?.[1]).toBe(''); // and then it is gone
+      expect(s.waiting()).toBe(0);
+    }
   });
 
-  it('when the map rests first, the lines still waiting are let go and the last comes next', () => {
+  it('a drawing too quick to read still gives each line its time, and the last comes next when it rests', () => {
     const s = stage();
-    s.line.begin(1);
+    s.line.begin({ rises: 1, arrivals: 1 });
     s.line.beat({ kind: 'rise' });
-    s.line.phase('fill');
+    s.pass(LINE_MS - 1);
+    expect(s.lines()).toHaveLength(1);
+    s.pass(1);
+    expect(s.lines().at(-1)?.[1]).toBe(L.mountains);
     s.line.phase('writing');
-    s.pass(100);
     s.line.phase('rest');
     s.pass(LINE_MS);
-    expect(s.lines().map(([, text]) => text)).toEqual([L.world, L.open]);
+    expect(s.lines().map(([, text]) => text)).toEqual([L.world, L.mountains, L.open]);
+  });
+
+  it('the first line comes with the page, and is left as it stands', () => {
+    const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    expect(page).toContain(`<p class="unfolding" id="unfolding" aria-hidden="true">${lineHtml('', L.world)}</p>`);
+    const s = stage(lineHtml('', L.world));
+    s.line.begin(BEATS);
+    expect(s.shown).toEqual([]);
   });
 
   it('another map begins the telling again, and nothing is left of the one before', () => {
     const s = stage();
-    s.line.begin(2);
+    s.line.begin({ rises: 1, arrivals: 1 });
+    s.line.beat({ kind: 'rise' });
     s.pass(LINE_MS + 10);
-    s.line.begin(2);
-    s.pass(LINE_MS - 1);
+    s.line.begin(BEATS);
+    s.pass(LINE_MS * 3);
     expect(s.lines().map(([, text]) => text)).toEqual([L.world, L.mountains, L.world]);
   });
 
@@ -99,8 +117,9 @@ describe('the line beneath the map', () => {
     expect(lineHtml('a', '')).toBe('<span data-leaving>a</span>');
   });
 
-  it("knows how many beats the real catalog's mountains take", () => {
-    const indexer = createIndexer(JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 'utf8')));
-    expect(risesIn(indexer)).toBeGreaterThan(10);
+  it("knows the real catalog's beats", () => {
+    const { rises, arrivals } = beatsIn(createIndexer(JSON.parse(readFileSync(new URL('../works.json', import.meta.url), 'utf8'))));
+    expect(rises).toBeGreaterThan(10);
+    expect(arrivals).toBeGreaterThan(5);
   });
 });

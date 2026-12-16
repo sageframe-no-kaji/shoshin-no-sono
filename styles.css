@@ -475,6 +475,11 @@ a:hover {
   animation: emgIn 900ms ease 500ms both;
 }
 
+/* The first line comes with the page, and nothing leaves before it. */
+.unfolding span:only-child {
+  animation: emgIn 400ms ease both;
+}
+
 .unfolding span[data-leaving] {
   animation: lineOut 500ms ease both;
 }

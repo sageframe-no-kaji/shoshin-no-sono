@@ -2,9 +2,11 @@
  * The line beneath the map while it draws (ho-08.67; Andrew, 16 December
  * 2026): what the opening is doing, told in order, a line at a time.
  *
- * The opening says where it stands (src/opening-player.js), and a line is
- * asked for at each stage. A line stays long enough to be read, however quick
- * its stage was, so the next one waits for it. When the map comes to rest the
+ * The first line is in the page itself, so it is there as the page loads. The
+ * rest are spread evenly over the drawing, by how much of it is done, so each
+ * has about the same time however fast the browser draws; they keep near what
+ * the map is doing, and need not match it to the beat (Andrew, 16 December). A
+ * line always stays long enough to be read. When the map comes to rest the
  * lines still waiting are let go, and the last one has its turn and fades.
  *
  * The lines are for the eye, as the opening is: the element is hidden from a
@@ -31,8 +33,25 @@ export const LINE_MS = 2800;
 /** How long the last line stands before it fades, ms. By eye. */
 export const LAST_MS = 4500;
 
-/** How many beats the mountains take to rise. @param {Parameters<typeof buildEmergenceTimeline>[0]} indexer */
-export const risesIn = (indexer) => emergencePlan(buildEmergenceTimeline(indexer)).filter((step) => step.kind === 'rise').length;
+/** The lines told while the map draws, in order. Each has an equal part of the drawing. */
+const TOLD = /** @type {const} */ (['world', 'mountains', 'rivers', 'lake', 'roads', 'towns']);
+
+/**
+ * How much of the drawing's time is taken as past when the mountains are all
+ * up, and when the first town is begun: near what Chromium and WebKit take,
+ * and set by eye so the lines have about the same time each.
+ */
+export const MOUNTAINS_UP = 0.55;
+export const TOWNS_BEGIN = 0.64;
+
+/** @typedef {{ rises: number, arrivals: number }} Beats how many beats the mountains take to rise, and the towns to arrive */
+
+/** The beats of a catalog's opening. @param {Parameters<typeof buildEmergenceTimeline>[0]} indexer @returns {Beats} */
+export function beatsIn(indexer) {
+  const plan = emergencePlan(buildEmergenceTimeline(indexer));
+  const count = (/** @type {string} */ kind) => plan.filter((step) => step.kind === kind).length;
+  return { rises: count('rise'), arrivals: count('arrive') };
+}
 
 /**
  * The markup that puts one line in another's place: the one before fades out,
@@ -52,8 +71,12 @@ export function createUnfolding(el, clock) {
   let waiting = [];
   /** @type {unknown} */
   let timer = null;
-  let rises = 0;
+  /** @type {Beats} */
+  let beats = { rises: 0, arrivals: 0 };
   let risen = 0;
+  let arrived = 0;
+  /** How many of the lines have been asked for. */
+  let told = 0;
 
   const stop = () => {
     if (timer !== null) clock.clear(timer);
@@ -88,6 +111,21 @@ export function createUnfolding(el, clock) {
     next();
   };
 
+  /** So much of the drawing is done, from 0 to 1: ask for the lines whose part has come. @param {number} done */
+  const reach = (done) => {
+    while (told < TOLD.length && done >= told / TOLD.length) ask(TOLD[told++]);
+  };
+
+  /** The first line, at once. Where the page came with it, it is left as it stands. */
+  const first = () => {
+    stop();
+    waiting = [];
+    shown = LINES.world;
+    since = clock.now();
+    told = 1;
+    if (el.innerHTML !== lineHtml('', shown)) el.innerHTML = lineHtml('', shown);
+  };
+
   const clear = () => {
     stop();
     waiting = [];
@@ -96,40 +134,32 @@ export function createUnfolding(el, clock) {
   };
 
   return Object.freeze({
-    /** A map begins to draw itself. @param {number} beats how many beats its mountains take to rise */
-    begin(beats) {
-      clear();
-      rises = beats;
+    /** A map begins to draw itself. @param {Beats} its */
+    begin(its) {
+      beats = its;
       risen = 0;
-      show(LINES.world);
-      ask('mountains');
+      arrived = 0;
+      first();
     },
 
     /** The opening has reached a stage. @param {import('./opening-player.js').OpeningPhase} phase */
     phase(phase) {
-      if (phase === 'fill') ask('lake');
-      if (phase === 'writing') {
-        ask('roads');
-        ask('towns');
-      }
+      if (phase === 'fill') reach(MOUNTAINS_UP);
+      if (phase === 'writing') reach(TOWNS_BEGIN);
       if (phase === 'rest' && shown) {
         waiting = [];
         ask('open');
       }
     },
 
-    /** A beat of the opening: the rivers have their line once half the mountains stand. @param {{ kind: string }} step */
+    /** A beat of the opening. @param {{ kind: string }} step */
     beat(step) {
-      if (step.kind !== 'rise') return;
-      risen += 1;
-      if (risen === Math.ceil(rises / 2)) ask('rivers');
+      if (step.kind === 'rise') reach((MOUNTAINS_UP * ++risen) / beats.rises);
+      if (step.kind === 'arrive') reach(TOWNS_BEGIN + ((1 - TOWNS_BEGIN) * ++arrived) / beats.arrivals);
     },
 
     /** A map that will come straight to rest is being worked out: the first line alone, until `clear`. */
-    wait() {
-      clear();
-      show(LINES.world);
-    },
+    wait: first,
 
     clear,
   });

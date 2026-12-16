@@ -45,7 +45,7 @@ import { createFullView, paintedBy } from './full-view.js';
 import { createHeldClock } from './held-clock.js';
 import { catalogStamp, createKeptDrawing, ISLAND_KEY } from './kept-drawing.js';
 import { createKeptMap, reloaded, seedsAfter } from './kept-map.js';
-import { createUnfolding, risesIn } from './unfolding.js';
+import { beatsIn, createUnfolding } from './unfolding.js';
 import { createCompass } from './compass.js';
 import { NARROW, showNotice } from './notice.js';
 import { PIN_ID, pinSvg } from './pin.js';
@@ -939,6 +939,7 @@ async function drawMap() {
   }
   if (kept) {
     map.innerHTML = kept.svg;
+    unfolding.clear();
     standMap(kept, true);
     return;
   }
@@ -951,7 +952,7 @@ async function drawMap() {
       unfolding.wait();
     } else {
       compass.turn(seed);
-      unfolding.begin(risesIn(indexer));
+      unfolding.begin(beatsIn(indexer));
     }
     setTimeout(() => {
       if (mine !== maps) return;
