@@ -13,9 +13,9 @@ This file is the build's living cross-session memory: hot, mutable, and non-cano
 ---
 
 **STATE-SUMMARY**
-- **COMPLETED** — 2026-12-16. Ho-08.67 is live at https://sageframe.net (`db90e9e`), accepted by Andrew without an antagonist review for now: "New map" beneath the map; the compass that turns while a map draws; the line that tells the drawing's story; Garden, About and Cartography in the header, with Door and Search left to the garden; a reload draws the same garden again and a return finds it there; the Table's island builds on the first turn and is kept; the seal in the rose whole. The push rule: a push of notes runs no tests. On 17 December the LinkedIn short of the Algernon essay got its link, at its source in the writing vault and in `works.json`, and the build was tagged `v1.0`.
-- **NEXT** — Ho-09, in a fresh session, which opens with a design talk: what a type or theme chip does to the map (proposed: the works that do not match fade, with no pins), a map that can be clicked, and moving about the map with what it shows at first. The chips are built first.
-- **ACTION ITEMS / BLOCKS** — none. One antagonist review covers ho-08.67 and ho-09 together, after the chips. Wanted from Andrew: a look on a real phone. The rest of what is carried is listed in the K4 under "Where the build stands".
+- **COMPLETED** — 2026-12-17. Ho-09, the chips and the map, is built on the branch `ho-09-chips-and-the-map` (worktree `shoshin-no-sono-ho-09`) and on the preview: with a chip on, mountains that do not match go pale, towns that do not match leave, and a matching work without a name takes one. Reviewed with ho-08.67 by Codex, two passes, three findings, all repaired; the last repair is not reviewed. Ho-08.67 is live (`db90e9e`).
+- **NEXT** — Andrew looks at https://preview.shoshin-no-sono.pages.dev in Safari and accepts ho-09 or not. Then: merge into `main`, push, go live on his word. After it, a talk on a map that can be clicked, and then on moving about the map and what it shows at first; each its own ho.
+- **ACTION ITEMS / BLOCKS** — none. Wanted from Andrew: whether the last repair is accepted as it stands; a look on a real phone. The rest of what is carried is listed in the K4 under "Where the build stands".
 - **PROJECT LIFECYCLE** — `production`
 
 ## How the live site is run (16 December 2026)

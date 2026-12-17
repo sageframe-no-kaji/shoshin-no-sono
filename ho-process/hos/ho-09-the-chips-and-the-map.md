@@ -95,6 +95,8 @@ One session, in its own worktree on the branch `ho-09-chips-and-the-map`, from `
 - **Eight gardens, by eye** (12345, 7, 2026, 1, 42, 99, 314, 5150), each under Craft, Writing and Method, in Chromium. What matches stands out on every one, and the coast, the water and the pale names keep the garden itself. Where a matching mountain stands close to one that does not match, the opening takes in a little of its neighbour's slope. Under Writing one mountain stands, Pink Teaming, and the towns carry the map.
 - **Checked in Chromium and in WebKit,** Safari's engine: every case under "Done means" but Safari's own, with quick presses, a chip pressed while the map draws, and a pin on a town that has left.
 - **How it moves.** In Chromium about 30 frames in the half second. In WebKit on samu, which draws without a graphics card, 13 to 18, beginning about half a second after the press. Safari itself is Andrew's to look at.
+- **Reviewed** with ho-08.67 by Codex, two passes, both Return (`ho-process/reviews/shoshin-ho-08.67-09/`). Three findings, all repaired: a map left just after it settled was lost; letting a chip go kept the zoom; and the repair of the first read the address outside the Gate. The last repair, `c0d5b64`, has not been seen by the reviewer.
+- **Accepted:** not yet. It waits for Andrew's look at the preview in Safari.
 
 ## Surfacings
 
