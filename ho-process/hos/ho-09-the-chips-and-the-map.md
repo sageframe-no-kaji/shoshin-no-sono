@@ -1,0 +1,92 @@
+---
+created: 2026-12-17
+status: draft
+type: ho-document
+project: shoshin-no-sono
+ho: "09"
+kamae: 5
+shape: ha
+title: Chips and the map
+description: A type or theme chip acts on the map; what does not match recedes, and its towns leave.
+builds-on:
+  - ho-process/hos/ho-08.67-new-map.md
+---
+
+# ho-09 — Chips and the map
+
+Andrew, at launch: "Right now the chips do nothing to the map. They should, otherwise why are they there?" On 16 December he compared three treatments drawn on the real map, garden 42, with working chips: [Chips on the map](https://claude.ai/artifact/KA4ec15LEhvx73NdSQwPgE). He chose B: "B is DEFINATELY better … REALLY fucking good".
+
+This ho builds the chips alone. The K4's ho-09 also holds a map that can be clicked, and moving about the map with what it shows at first. Each is proposed as its own ho after this one, and each still needs its talk with Andrew.
+
+**Out of scope.** Pointing at and pressing the map; what shows at rest and on zoom; works without a name when no chip is on; pins for matches; lowering the mountains; any change to the types in the catalog.
+
+## Think
+
+### Decision 1 — What does not match recedes, and its towns leave (Andrew, 16 December).
+
+With a chip on:
+
+| On the map | Matches | Does not match |
+|---|---|---|
+| Mountain or island | as drawn | stays; its ground, name and beacon go pale |
+| Monastery | as drawn | goes pale with its mountain |
+| Town | as drawn | leaves, with its name |
+| Road, trail, bridge | as drawn, when both its ends match | leaves if an end is a town that left; otherwise pale |
+| Ridge line | as drawn, when both its mountains match | pale |
+| Range name | as drawn, when any work in the range matches | pale |
+| Height numerals | — | pale, all of them |
+| Coast, sea, rivers, lakes, the lake's name, key, rose, cartouche | as drawn | as drawn |
+
+Matching is `matchesFilter` (`src/filter.js`), the rule the index uses, so the map and the list agree. With no chip on, the map is exactly as it was.
+
+### Decision 2 — The map is not drawn again.
+
+This keeps Andrew's ruling of 15 December. Lowering the mountains was drawn as C: the coastline changed and matching towns moved. It is set aside.
+
+### Decision 3 — The ground goes pale under a veil of the sheet's paper.
+
+The veil lies over the hachures and contours and under the rivers and the sea, so the water keeps its ink without being cut out. It opens around each matching mountain with a soft edge. Only opacity moves.
+
+The trial's settings are the starting point: 65 on its slider, which is a veil at 0.65 and pale marks at 0.38; openings 1.25 times a mountain's radius; 450 ms. Andrew saw the trial at these and did not rule on the numbers. They are named constants, his to land.
+
+### Decision 4 — A matching work without a name takes one where others have left.
+
+Names already on the map stay where they are. A new name avoids them, the furniture, and the lake's and archipelago's names. A pale name it would cross leaves. In the trial the works still unnamed were at most one under any single chip.
+
+### Decision 5 — Proposed, for Andrew.
+
+- **While the map draws,** a chip turns the column at once, and the map recedes when it comes to rest.
+- **Door chips act on the map too,** by the same rule, because they narrow the same list. The words typed in the search do not.
+- **An open card's pin** stays at full ink, even on a work that has receded or left.
+- **Full view and the zoom** show the map as the chips have it.
+- **With reduced motion** the change is immediate.
+
+## Execute
+
+One session, in its own worktree on the branch `ho-09-chips-and-the-map`, from `main`.
+
+- **The marks name their works.** Towns, names and beacons already do. Roads, trails, bridges, ridge lines, monasteries and range names gain the same in the modules that draw them. The plate gains an empty place for the veil.
+- **A new module, `src/recede.js`,** decides what each mark does, from the works that match, and sets it on the map. The deciding is pure and tested apart from the page. It never reads the URL or the catalog file; `src/main.js` hands it the matching works.
+- **The kept map** (`src/kept-drawing.js`) must also carry what placing a name needs. Its storage key changes, so a map kept by the older code, whose marks do not all name their works, is drawn again rather than used.
+- **The kept map is kept unreceded,** so a return puts the chips in force on it afresh.
+- **The note beside Type** gets back the clause held for this day, "and the map marks them", in words that fit what the map now does.
+
+### Done means
+
+- Every row of Decision 1's table holds for every single chip, for a type with a theme, and for chips that match nothing.
+- Turning every chip off leaves the map as it was drawn.
+- It holds on a map just drawn, on a return, after a reload, after "New map", from an address with chips in it, zoomed, in full view, and on a phone.
+- Apart from the added names of works and the veil's empty place, the plate's markup is unchanged: the plate identities and the opening traces match once those are taken out.
+- The builder has looked at eight gardens, each under Craft, Writing and Method, and recorded what was seen.
+- `npm run test:proofs` is green on the closing revision.
+- Andrew has seen it in Safari on the preview, and the change moves smoothly there.
+
+**Antagonist review: yes.** One review covers ho-08.67 and this ho, as Andrew ruled on 16 December.
+
+## Reflect
+
+*Filled at the close.*
+
+## Surfacings
+
+- **Site lights one island.** Blueprint for Creativity, Alone Together and Maitri Massage have websites but are typed as endeavors only. Andrew, 16 December: leave it for now.
