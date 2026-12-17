@@ -53,7 +53,7 @@ describe("Shodō's card, as on the board", () => {
       'Instrument'.toLowerCase(), 'In development', 'Human/AI Collaboration', 'A search-and-visualization engine', '>More<',
       'Where it goes', 'Live demo', 'shodo.sageframe.net',
       'Related', 'Sutra', 'paired with', 'Thinking Outside the Skull', 'the essay that argues for it',
-      'Themes', 'continuity', 'knowledge', 'Updated 14 December 2026',
+      'Themes', 'human/AI collaboration', 'knowledge', 'sovereignty', 'Updated 14 December 2026',
     ];
     let at = -1;
     for (const m of marks) {
@@ -101,7 +101,7 @@ describe("Shodō's card, as on the board", () => {
   it('presses the theme chips the filters press', () => {
     const on = cardHtml(idx, get('shodo'), { ...OPTS, state: { ...EMPTY, themes: ['knowledge'] } });
     expect(on).toContain('aria-pressed="true" data-category="themes" data-value="knowledge"');
-    expect(on).toContain('aria-pressed="false" data-category="themes" data-value="continuity"');
+    expect(on).toContain('aria-pressed="false" data-category="themes" data-value="sovereignty"');
   });
 });
 
