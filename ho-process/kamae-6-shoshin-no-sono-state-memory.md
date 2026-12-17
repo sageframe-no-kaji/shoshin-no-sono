@@ -13,9 +13,9 @@ This file is the build's living cross-session memory: hot, mutable, and non-cano
 ---
 
 **STATE-SUMMARY**
-- **COMPLETED** — 2026-12-17. Ho-09, the chips and the map, is built on the branch `ho-09-chips-and-the-map` (worktree `shoshin-no-sono-ho-09`) and on the preview: with a chip on, mountains that do not match go pale, towns that do not match leave, and a matching work without a name takes one. Reviewed with ho-08.67 by Codex, two passes, three findings, all repaired; the last repair is not reviewed. Ho-08.67 is live (`db90e9e`).
+- **COMPLETED** — 2026-12-17. Ho-09, the chips and the map, is built on the branch `ho-09-chips-and-the-map` (worktree `shoshin-no-sono-ho-09`) and on the preview: with a chip on, mountains that do not match go pale, towns that do not match leave, and a matching work without a name takes one. Reviewed with ho-08.67 by Codex, two passes, three findings, all repaired; the last repair is not reviewed, nor what Andrew asked for after it (the column's turn, the chips' first frame, the Door label, the new types and themes). Ho-08.67 is live (`db90e9e`).
 - **NEXT** — Andrew looks at https://preview.shoshin-no-sono.pages.dev in Safari and accepts ho-09 or not. Then: merge into `main`, push, go live on his word. After it, a talk on a map that can be clicked, and then on moving about the map and what it shows at first; each its own ho.
-- **ACTION ITEMS / BLOCKS** — none. Wanted from Andrew: whether the last repair is accepted as it stands; a look on a real phone. The rest of what is carried is listed in the K4 under "Where the build stands".
+- **ACTION ITEMS / BLOCKS** — Do not run the Keisaku import until Keisaku's branch `catalog-types` is merged and its export made again: it would take away the types of Constructive Interference and Medium. At the next deploy, check that the card of "I Knew the Exact Day I'd Get Dumber (LinkedIn short)" links to LinkedIn. Wanted from Andrew: whether the last repair is accepted as it stands; a look on a real phone. The rest of what is carried is listed in the K4 under "Where the build stands".
 - **PROJECT LIFECYCLE** — `production`
 
 ## How the live site is run (16 December 2026)

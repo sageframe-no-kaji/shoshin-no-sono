@@ -65,6 +65,24 @@ The trial's count, at most one work still unnamed under any single chip, was gar
 - **Full view and the zoom** show the map as the chips have it. A chip pressed while zoomed, on or off, brings the whole map back, and then the map recedes. "Show all" does the same.
 - **With reduced motion** the change is immediate.
 
+### Decision 6 — The column turns first, and then the map recedes (Andrew, 17 December: "whenever it changes it should have the flip").
+
+A chip pressed on Door turns the column to Search. The turn was lost: the same press set every chip again and changed the whole map, and Safari's engine was still painting when the turn's time was up. Now only what differs among the chips is set, and the map recedes once the column has turned. With the column already on Search it recedes at once.
+
+### Decision 7 — The chips are right from the first frame (Andrew, 17 December).
+
+They stood in four rows until the page's type had arrived, and then in three. They are packed before each painting instead. Beside the column each group keeps the height of three rows, so on a wide window where two are enough there is a little empty space beneath them.
+
+### Decision 8 — What the groups of chips mean (Andrew, 17 December).
+
+A door is the one broad category a work lives in; its type is what kind of thing it is; its themes are what it is about. Chips of one group add to each other, and chips of different groups narrow each other. The doors' chips on Search are named "Door".
+
+- Shodō's themes are human/AI collaboration, knowledge and sovereignty, so every work behind the Human/AI Collaboration door carries that theme.
+- Constructive Interference is typed instrument and writing, and Sageframe on Medium writing. They remain publications, and their cards name their links as before.
+- Aspirational Intelligence has no type until there is more art.
+
+Keisaku holds the same. Shodō's themes are in its own state file; the two types are on Keisaku's branch `catalog-types`, not merged. **Until that is merged and its export made again, an import would take the two types away.**
+
 ## Execute
 
 One session, in its own worktree on the branch `ho-09-chips-and-the-map`, from `main`.
@@ -97,6 +115,7 @@ One session, in its own worktree on the branch `ho-09-chips-and-the-map`, from `
 - **How it moves.** In Chromium about 30 frames in the half second. In WebKit on samu, which draws without a graphics card, 13 to 18, beginning about half a second after the press. Safari itself is Andrew's to look at.
 - **Reviewed** with ho-08.67 by Codex, two passes, both Return (`ho-process/reviews/shoshin-ho-08.67-09/`). Three findings, all repaired: a map left just after it settled was lost; letting a chip go kept the zoom; and the repair of the first read the address outside the Gate. The last repair, `c0d5b64`, has not been seen by the reviewer.
 - **The proofs** are green at `c0d5b64`, the last revision that changes code: 2,163 passed, the 4 held cases skipped, 97.84% of lines.
+- **After the review,** on 17 December: Decisions 6, 7 and 8, built by an Opus builder and checked by the coordinator in Chromium and WebKit. No reviewer has seen them.
 - **Accepted:** not yet. It waits for Andrew's look at the preview in Safari.
 
 ## Surfacings
