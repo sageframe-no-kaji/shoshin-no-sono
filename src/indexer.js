@@ -200,11 +200,13 @@ export function publisherOf(url) {
 
 /**
  * Is this work a piece of writing, rather than the publication that carries
- * it? Constructive Interference and Medium stand in the Writing door and are
- * publications: they have no type.
+ * it? Constructive Interference and Medium are typed writing too (Andrew, 17
+ * December 2026), and are publications: records the catalog holds of itself
+ * (`source_kind` "catalog"), where every piece comes from a source of its
+ * own, an essay or a repository.
  * @param {Work} work @returns {boolean}
  */
-export const isPiece = (work) => (work.type ?? []).includes('writing');
+export const isPiece = (work) => (work.type ?? []).includes('writing') && work.source_kind !== 'catalog';
 
 /**
  * Summits an owner has ruled where the catalog names none (`peak_id` null):

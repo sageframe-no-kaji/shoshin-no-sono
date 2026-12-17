@@ -241,3 +241,15 @@ describe('every card', () => {
     }
   });
 });
+
+describe('a publication typed writing (ho-09)', () => {
+  it('shows its types, and its link keeps the catalog’s words and its whole address', () => {
+    const medium = cardHtml(idx, get('medium-outlet'), OPTS);
+    expect(medium).toContain('<span class="card-kind-text">writing<');
+    expect(medium).toContain('<a class="card-link" href="https://medium.com/@sageframe">Medium</a><span class="leader" aria-hidden="true"></span><span class="row-type">medium.com/@sageframe</span>');
+    const substack = cardHtml(idx, get('constructive-interference'), OPTS);
+    expect(substack).toContain('<span class="card-kind-text">instrument, writing<');
+    expect(substack).toContain('>Substack — Constructive Interference</a>');
+    expect(substack).not.toContain('Read on');
+  });
+});

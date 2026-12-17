@@ -228,6 +228,19 @@ describe('where a writing is published (ho-08.66)', () => {
     expect(label('kanyo')).toEqual(['Live viewer', 'GitHub repo']);
   });
 
+  it('a publication typed writing is not a piece: the catalog holds it of itself', () => {
+    for (const id of ['constructive-interference', 'medium-outlet']) {
+      const w = /** @type {import('../src/indexer.js').Work} */ (real.getWork(id));
+      expect(w.type, id).toContain('writing');
+      expect(isPiece(w), id).toBe(false);
+    }
+    const piece = { type: ['writing'], source_kind: 'essay' };
+    expect(isPiece(/** @type {any} a work's two fields that decide it */ (piece))).toBe(true);
+    expect(isPiece(/** @type {any} */ ({ ...piece, source_kind: 'repo' }))).toBe(true);
+    expect(isPiece(/** @type {any} */ ({ ...piece, source_kind: 'catalog' }))).toBe(false);
+    expect(isPiece(/** @type {any} */ ({ ...piece, type: ['instrument'] }))).toBe(false);
+  });
+
   it('every piece of writing with an address says "Read on"', () => {
     for (const w of real.works().filter(isPiece)) for (const d of real.links(w.id)) expect(d.label, w.id).toMatch(/^Read on \S/);
   });

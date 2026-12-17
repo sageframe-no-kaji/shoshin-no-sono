@@ -2320,7 +2320,10 @@
       },
       "ordinal": 8,
       "door": "writing",
-      "type": [],
+      "type": [
+        "instrument",
+        "writing"
+      ],
       "status_bucket": null,
       "plot": true,
       "sort_order_within_door": 5,
@@ -2376,7 +2379,9 @@
       },
       "ordinal": 9,
       "door": "writing",
-      "type": [],
+      "type": [
+        "writing"
+      ],
       "status_bucket": null,
       "plot": true,
       "sort_order_within_door": 7,
