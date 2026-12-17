@@ -627,7 +627,25 @@ a:hover {
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.375rem;
+  gap: var(--chip-gap);
+}
+
+/* A chip's height and the gap between its rows, which the filters reserve
+   three rows of. */
+:root {
+  --chip-gap: 0.375rem;
+  --chip-row: calc(0.6875rem * 1.5 + 0.3125rem + 2px); /* .chip's type, line, padding and border */
+}
+
+/* Beside the column, each group of chips under the map keeps the room of the
+   three rows it packs into (ho-08.66), whatever the type. Before the page's
+   type arrives the type that stands in may pack into two, and the filters
+   grew by a row as it came (measured at 1728 wide; ho-09). */
+@media (min-width: 1100px) {
+  .filter-group .chips {
+    min-height: calc(3 * var(--chip-row) + 2 * var(--chip-gap));
+    align-content: flex-start; /* the rows keep their height in the room left */
+  }
 }
 
 /* A chip is terracotta, the page's link colour; pressed, it is filled with it

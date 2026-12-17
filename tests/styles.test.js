@@ -127,3 +127,17 @@ it('the masthead’s last line ends where the rule above it does (ho-08.66)', ()
   expect(line).toContain('text-align: right;');
   expect(line).toContain('margin-right: -0.018em;');
 });
+
+it('beside the column the chips keep the room of three rows, measured as a chip is (ho-09)', () => {
+  const chip = css.match(/^\.chip \{([^}]*)\}/m)?.[1] ?? '';
+  const rem = (/** @type {string} */ v) => Number(v.replace('rem', ''));
+  const size = rem(chip.match(/font-size: ([\d.]+rem);/)?.[1] ?? '');
+  const line = Number(chip.match(/line-height: ([\d.]+);/)?.[1]);
+  const pad = (chip.match(/padding: ([^;]+);/)?.[1] ?? '').split(' ').map(rem);
+  const border = Number(chip.match(/border: (\d+)px solid/)?.[1]);
+  // The reserved row is the chip's type on its line, its padding above and below, and its border twice.
+  expect(value('--chip-row')).toBe(`calc(${size}rem * ${line} + ${pad[0] + pad[2]}rem + ${2 * border}px)`);
+  const wide = css.slice(css.indexOf('@media (min-width: 1100px)'));
+  expect(wide).toMatch(/\.filter-group \.chips \{\s*min-height: calc\(3 \* var\(--chip-row\) \+ 2 \* var\(--chip-gap\)\);\s*align-content: flex-start;/);
+  expect(css).toMatch(/^\.chips \{[^}]*gap: var\(--chip-gap\);/m);
+});

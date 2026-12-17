@@ -103,21 +103,15 @@ let filtersKey = '';
 /** The group of chips a phone has open, or null: they start closed. @type {import('./filters.js').FilterGroup | null} */
 let openGroup = null;
 
-/** Whether the type has arrived, so the chips' widths are their own. */
-let typeSet = false;
-
 /**
  * Pack each filter group's chips into the fewest rows (ho-08.59 Decision 8):
  * measure the chips and the row, ask `packChips` for the order, and set the
  * chips in it. They are moved in the document, not only on screen, so the
  * keyboard meets them in the order the eye does; a chip that had focus keeps
  * it. A chip's place in the vocabulary is kept on it (`data-rank`), so every
- * measure starts from the vocabulary order. Until the page's type has
- * arrived the chips stand in that order, so they move at most once, with the
- * type.
+ * measure starts from the vocabulary order.
  */
 const packFilters = () => {
-  if (!typeSet) return;
   for (const group of filtersEl.querySelectorAll('.chips')) {
     // A group a phone has folded has no widths to pack; it is packed as it opens.
     if (!(group instanceof HTMLElement) || group.offsetParent === null) continue;
@@ -137,6 +131,23 @@ const packFilters = () => {
     for (const chip of next) group.append(chip);
     if (focused instanceof HTMLElement && group.contains(focused) && document.activeElement !== focused) focused.focus({ preventScroll: true });
   }
+};
+
+/**
+ * The chips are packed whenever one of them changes its width: as they are
+ * first laid out, as the page's type arrives, and as a phone opens a group.
+ * A ResizeObserver is told of it after the page is laid out and before it is
+ * painted, so no frame shows them unpacked: they were packed only once the
+ * type had loaded, and the first frames showed four rows, in the type that
+ * stands in, and then three (Andrew, 17 December). Packing moves the chips and
+ * changes no chip's width, so it does not call itself again.
+ */
+const chipWidths = new ResizeObserver(() => packFilters());
+
+/** Watch the chips the filters have just been set with. */
+const watchChips = () => {
+  chipWidths.disconnect();
+  for (const chip of filtersEl.querySelectorAll('.chips .chip')) chipWidths.observe(chip);
 };
 
 /**
@@ -194,7 +205,7 @@ const renderFilters = () => {
   const html = filtersHtml(indexer, state, { shown, listed: listedCount(indexer, state), onMap, narrowed }, openGroup);
   if (!refreshFilters(html)) {
     filtersEl.innerHTML = html;
-    packFilters();
+    watchChips();
   }
   if (keep) {
     const { category, value } = keep.dataset;
@@ -723,15 +734,8 @@ const render = (first = false) => {
   }
 };
 
-// The chips are packed once the type has arrived, and again as the window's
-// width changes (Decision 8).
-document.fonts
-  .load('400 11px Spectral')
-  .catch(() => undefined)
-  .then(() => {
-    typeSet = true;
-    packFilters();
-  });
+// The chips are packed again as the window's width changes (Decision 8); as
+// their own widths change, `chipWidths` packs them.
 let packing = false;
 window.addEventListener('resize', () => {
   if (packing) return;
