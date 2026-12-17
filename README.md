@@ -108,7 +108,7 @@ Everything else is read from that field. Contours are traced through it by march
 
 A first visit draws a new map. Within a visit, which is the browser's tab, the garden is the same one: the essay and back, or a turn to the Table, finds it as it was, and a reload draws it again with its opening. *New map* beneath it asks for another. `?seed=` in the address asks for a particular map.
 
-The chips for type, theme and door, and the search, narrow the index. They do not yet change the map; that is the next piece of work.
+The chips for type, theme and door narrow the index, and the map answers them: mountains that do not match go pale, towns that do not match leave with their roads, and a matching work whose name had no room takes one. The land is never drawn again for a chip. Words typed in the search narrow the index alone.
 
 A new work changes the territory. The next first visit shows its peak or its town in context, with the relationships it has to existing works.
 
@@ -151,8 +151,8 @@ Full architectural detail is in [`kamae/kamae-2-shoshin-no-sono-system-design.md
 
 | Built | Next | Later |
 |---|---|---|
-| The catalog: 78 works behind five doors, imported from Keisaku and validated | The chips acting on the map | Authoring: the Steward, the Founder, the Scribe |
-| The map: ranges, contours, hachures, lake, rivers, sea, towns, roads, trails, bridges, the archipelago, and the opening that draws them | A map that can be clicked | The companion essay |
+| The catalog: 78 works behind five doors, imported from Keisaku and validated | A map that can be clicked | Authoring: the Steward, the Founder, the Scribe |
+| The map: ranges, contours, hachures, lake, rivers, sea, towns, roads, trails, bridges, the archipelago, and the opening that draws them; what does not match a chip recedes | Moving about the map, and what it shows at first | The companion essay |
 | The page: two sheets, Five Roads In, the index and its search, cards that turn, the zoom and the pin | | |
 | About the Garden, and the Cartographer's Table | | |
 | The phone, with a notice that the site is made for a desktop | | |
@@ -163,7 +163,7 @@ The architecture leaves room for these without redesign. None are built.
 
 **Visitor-as-Marco-Polo.** The position system supports interactive drag-to-rearrange — the underlying physics is there. Whether to expose the interaction in the UI is deferred. Cost to enable later is small.
 
-**Animation between filter changes.** Once the chips act on the map, a morphing transition between one map and the next could be added without changing the data model or the render pipeline.
+**Animation between filter changes.** The map now fades from one choice of chips to the next. Mountains that rise and sink with the choice were drawn and set aside, because the coast and the towns moved with them.
 
 **Multi-language internationalization.** Sveltia has first-class i18n support; the schema fields can be made multi-locale without restructure. Not built; the path is open.
 
