@@ -10,17 +10,17 @@ It is also not a per-ho document. Each ho gets its own scope at session time via
 
 ---
 
-## Where the build stands — 15 December 2026, launch day
+## Where the build stands — 17 December 2026
 
-**The site is live at https://sageframe.net.** It shipped out of the planned order: the map, the page and the phone went first, and Phase 3, authoring, has not been started. The sections below keep the plan as it was written; this table says what became of each part.
+**The site is live at https://sageframe.net,** since 15 December; ho-08.67 went live on 16 December. It shipped out of the planned order: the map, the page and the phone went first, and Phase 3, authoring, has not been started. The sections below keep the plan as it was written; this table says what became of each part.
 
 | Ho | State |
 |---|---|
 | ho-00 to ho-08, with every inserted ho through ho-08.66 | Done and closed, except the two below |
 | ho-08.5, the verso | Overtaken. The column's index is the gazetteer and the grid is gone from the page. Still wanted from it: the **legend** and the **colophon** |
 | ho-08.6, the survey office | Draft, not started |
-| ho-08.67, New map and the turning compass | Done, 16 December. It grew: the line that tells the drawing's story, Garden, About and Cartography in the header, and places that are there when their sheet turns |
-| **ho-09, interaction** | **Next, the large one.** In part done by ho-08.58 to 08.66 (cards, pin, zoom, Full view, the turns). Left: the chips acting on the map, and a map that can be clicked |
+| ho-08.67, New map and the turning compass | Done and live, 16 December. It grew: the line that tells the drawing's story, Garden, About and Cartography in the header, and places that are there when their sheet turns |
+| **ho-09, interaction** | **Next, the large one.** In part done by ho-08.58 to 08.66 (cards, pin, zoom, Full view, the turns). Left, and opened by one design talk: the chips acting on the map, built first; a map that can be clicked; moving about the map, and what it shows at first |
 | ho-10, 11, 12, 12.5, authoring | Not started. The catalog comes from Keisaku's export, by hand |
 | ho-13, mobile | Met by ho-08.66 in another form: the whole map above the column, and a notice that the site is made for a desktop. Not tried by a builder on a real phone |
 | ho-14, performance and accessibility | Not started. Known: the opening takes about 30 s in Chrome and in WebKit on samu. Safari slows any page served over plain `http://`, so judge it only over `https://` (ho-08.67) |
@@ -29,10 +29,11 @@ It is also not a per-ho document. Each ho gets its own scope at session time via
 
 Carried, each its own small ho when Andrew wants it:
 
-- In Safari some turns are first seen late (ho-08.66, Reflect). A paired film is ready to run: `routes.py pair` in `ho-process/pre-work/ho-08.65/`.
+- In Safari some turns are first seen late (ho-08.66, Reflect). A paired film is ready to run on the Mac: `routes.py pair` in `ho-process/pre-work/ho-08.65/`. Look again over `https://` first: ho-08.67 found that Safari slows plain `http://` pages, and that the garden ran on while it was hidden.
 - 11 to 18 works on a map have no room for their name, and work names can cover a range's name. Best met with ho-09.
 - The map drawn to the shape of its sheet (ruled 14 December).
 - F11, whether a hidden work keeps its river. Issues 1 to 3 on the repository.
+- One antagonist review of ho-08.67 and ho-09 together, after the chips (Andrew, 16 December).
 - The LinkedIn address of "I Knew the Exact Day I'd Get Dumber", wanted from Andrew.
 
 ---
@@ -371,6 +372,8 @@ Inserted 2026-07-11, during the ho-08 era. Every serious map has a back — the 
 **Possible split:** Unlikely — the content composes from existing Indexer queries. If the flip mechanics (Gate `view` key, two-surface page orchestration) turn out to fight the content work, split into ho-08.5-a (the verso surface and content) and ho-08.5-b (the flip and grid retirement).
 
 ### ho-09 — Interaction layer
+
+**Update (2026-12-16, after ho-08.67).** Two things have changed since the note below. A reload now draws the same garden again, and "New map" draws another; a chip still never redraws it. And moving about the map, with what it shows at first and what appears on the way in, joins this ho's design talk (Andrew, 16 December), because the chips, the clicking and the moving all ask how much the map shows, and when. The chips are built first. The kept map (`src/kept-drawing.js`) is the map's own markup, with each mark still naming its work (`data-work`).
 
 **Update (2026-12-15, at launch).** Much of this is built and some of it is ruled otherwise; read what follows through this note. Cards open in the column, not over the map. A filter does **not** redraw the map: within a visit the map is drawn once and never again unless someone asks (Andrew, 15 December). What is left is one piece of work, because both halves need each mark on the map to know which work it belongs to: **the chips act on the map**, and **the map can be clicked**. Today a type or theme chip only turns the column to Search. Andrew: "Right now the chips do nothing to the map. They should, otherwise why are they there?" It opens with a design talk with him: with a chip on, do the other works fade, do the matches take pins, or both; and what pointing at and pressing a mark does. `src/pin.js` and the plate's `workPosition` already place a mark on any drawn work.
 
@@ -754,7 +757,7 @@ ho-08.56 (the plate) → ho-08.57 (the page and the column) → ho-08.58 (the ca
 ho-08.59 to ho-08.66 (three sides, About, Cartography, Safari, the phone) ───► LIVE, 15 December 2026 ★
   │
   ▼
-ho-08.67 (New map, the compass)
+ho-08.67 (New map, the compass, the story, the three places) ───► LIVE, 16 December 2026
   │
   ▼
 ho-09 (interactions, incl. the flip) ───────► v0.2 ★ replan checkpoint
@@ -840,7 +843,7 @@ Lake Coherence holds its shore under filters. Roads and trails bridge crossings 
 
 ## Build record — 2026-12-16 · ho-08.67
 
-- **COMPLETED** — 2026-12-16. Ho-08.67, accepted by Andrew: "New map", the turning compass, the story beneath the map, the three places in the header, the kept maps, and the seal in the rose made whole (its file had been cut off since July). The push rule: a push of notes runs no tests. The map references that differ on samu were taken again there, from the code each was first taken from. The branch `labs` and the recursive landscape's branch and worktree are gone.
+- **COMPLETED** — 2026-12-16. Ho-08.67 is live (`db90e9e`), accepted by Andrew; the full proofs passed on that revision: "New map", the turning compass, the story beneath the map, the three places in the header, the kept maps, and the seal in the rose made whole (its file had been cut off since July). The push rule: a push of notes runs no tests. The map references that differ on samu were taken again there, from the code each was first taken from. The branch `labs` and the recursive landscape's branch and worktree are gone.
 - **NEXT** — ho-09, after a design talk with Andrew: the chips acting on the map, a map that can be clicked, and moving about the map with what it shows at first. The chips come first.
 - **ACTION ITEMS / BLOCKS** — none blocking. One antagonist review covers ho-08.67 and ho-09, after the chips. Carried as listed under "Where the build stands".
 - **PROJECT LIFECYCLE** — production
