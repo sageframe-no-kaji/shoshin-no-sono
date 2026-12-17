@@ -198,13 +198,17 @@ export function roadsSideHtml(indexer) {
 /**
  * The index's side, whole: the three chips, the search holding what was
  * typed, the doors that choose, and the index answering the chips and the
- * search. The top stands still; the index scrolls beneath it.
+ * search. The top stands still; the index scrolls beneath it. The doors'
+ * chips are named "Door" as the chips under the map are named Type and
+ * Theme (ho-09): at the start of their row, so the column loses no height,
+ * and on a phone above them. The group says it to a reader, so the word is
+ * for the eye.
  * @param {Indexer} indexer @param {FilterState} state @param {ColumnView} view
  * @returns {string}
  */
 export function indexSideHtml(indexer, state, view) {
   return `<div class="column-head">${sideChipsHtml('index')}</div>
 ${searchHtml(view.q)}
-<div class="chips door-chips" id="door-chips" role="group" aria-label="Choose doors">${doorChipsHtml(indexer, state.doors)}</div>
+<div class="chips door-chips" id="door-chips" role="group" aria-label="Filter by door"><span class="smallcaps door-label" aria-hidden="true">Door</span>${doorChipsHtml(indexer, state.doors)}</div>
 <div class="index-body" id="index-body"><div class="index" id="index">${indexHtml(indexer, shownIds(indexer, state, view.q), state.doors)}</div></div>`;
 }

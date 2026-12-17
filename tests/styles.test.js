@@ -141,3 +141,9 @@ it('beside the column the chips keep the room of three rows, measured as a chip 
   expect(wide).toMatch(/\.filter-group \.chips \{\s*min-height: calc\(3 \* var\(--chip-row\) \+ 2 \* var\(--chip-gap\)\);\s*align-content: flex-start;/);
   expect(css).toMatch(/^\.chips \{[^}]*gap: var\(--chip-gap\);/m);
 });
+
+it('the doors’ name stands at the start of their row, and on a phone on a line above them (ho-09)', () => {
+  expect(css).toMatch(/^\.door-label \{\s*align-self: center;\s*margin-right: 0\.25rem;\s*\}/m);
+  const phone = css.slice(css.indexOf('@media (max-width: 680px)'));
+  expect(phone).toMatch(/\.door-label \{\s*flex-basis: 100%;\s*margin: 0;\s*\}/);
+});

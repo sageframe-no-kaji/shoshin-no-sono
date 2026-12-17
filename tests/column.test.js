@@ -220,6 +220,15 @@ describe('the two sides, whole (ho-08.59 Decision 1)', () => {
     expect(html).not.toContain('class="road"');
   });
 
+  it('the doors\' chips are named Door, in small caps and not as a chip, and the group says what they do (ho-09)', () => {
+    const html = indexSideHtml(idx, EMPTY, INDEX);
+    const row = html.slice(html.indexOf('id="door-chips"'), html.indexOf('id="index-body"'));
+    expect(row).toContain('role="group" aria-label="Filter by door"><span class="smallcaps door-label" aria-hidden="true">Door</span><button');
+    // The word is not a button, so it can be neither pressed nor taken for the Door side's chip.
+    expect([...row.matchAll(/<button /g)]).toHaveLength(DOORS.length);
+    expect([...row.matchAll(/>Door</g)]).toHaveLength(1);
+  });
+
   it('the search holds what was typed, escaped, and the index answers it', () => {
     const html = indexSideHtml(idx, EMPTY, { side: 'index', q: 'zfs "x' });
     expect(html).toContain('value="zfs &quot;x"');

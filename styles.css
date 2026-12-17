@@ -980,6 +980,13 @@ a:hover {
   border-bottom: 1px solid var(--rule);
 }
 
+/* The doors' name, as Type and Theme name the chips under the map: a word in
+   small caps at the start of the row, not a chip (ho-09). */
+.door-label {
+  align-self: center;
+  margin-right: 0.25rem;
+}
+
 .index-body,
 .table-body {
   position: relative;
@@ -1715,6 +1722,13 @@ a:hover {
   .side-chips .chip {
     padding-inline: 0.4375rem;
     letter-spacing: 0.06em;
+  }
+
+  /* A phone's chips are taller than the word: it stands on a line of its
+     own above them, which costs less than the row it took from them. */
+  .door-label {
+    flex-basis: 100%;
+    margin: 0;
   }
 
   .column-head,
