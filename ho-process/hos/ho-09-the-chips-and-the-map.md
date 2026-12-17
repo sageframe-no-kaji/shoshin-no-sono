@@ -1,6 +1,6 @@
 ---
 created: 2026-12-17
-status: in-progress
+status: complete
 type: ho-document
 project: shoshin-no-sono
 ho: "09"
@@ -114,9 +114,9 @@ One session, in its own worktree on the branch `ho-09-chips-and-the-map`, from `
 - **Checked in Chromium and in WebKit,** Safari's engine: every case under "Done means" but Safari's own, with quick presses, a chip pressed while the map draws, and a pin on a town that has left.
 - **How it moves.** In Chromium about 30 frames in the half second. In WebKit on samu, which draws without a graphics card, 13 to 18, beginning about half a second after the press. Safari itself is Andrew's to look at.
 - **Reviewed** with ho-08.67 by Codex, two passes, both Return (`ho-process/reviews/shoshin-ho-08.67-09/`). Three findings, all repaired: a map left just after it settled was lost; letting a chip go kept the zoom; and the repair of the first read the address outside the Gate. The last repair, `c0d5b64`, has not been seen by the reviewer.
-- **The proofs** are green at `c0d5b64`, the last revision that changes code: 2,163 passed, the 4 held cases skipped, 97.84% of lines.
+- **The proofs** are green at `b8b64d7`, the last revision that changes code or tests: 2,170 passed, the 4 held cases skipped, 97.84% of lines.
 - **After the review,** on 17 December: Decisions 6, 7 and 8, built by an Opus builder and checked by the coordinator in Chromium and WebKit. No reviewer has seen them.
-- **Accepted:** not yet. It waits for Andrew's look at the preview in Safari.
+- **Accepted** by Andrew, 17 December: "push and go live when the tests pass". That takes in the last repair and Decisions 6 to 8 without another review.
 
 ## Surfacings
 

@@ -14,3 +14,7 @@ Both passes are spent. F03 (the repair read the browser's address outside the Ga
 The pinned instructions are ho-system commit `e1bf57dd7dc9cbf4a455291215bbb499342e2b48`, `skills/ho-antagonist-review`; the copy the reviewer read is not kept here, its hashes are.
 
 The full run at `020ecff` was stopped when F03 came in, so there is no `proofs-020ecff.log`. The run that counts is at `c0d5b64`.
+
+### Owner disposition · 2026-12-17
+
+Andrew accepted ho-09 with "push and go live when the tests pass", with no third pass. The reviewer's assessment of pass 2 stands as Return. F03's correction, and what was built after the review (ho-09 Decisions 6 to 8), were not independently reviewed. Proofs green at `b8b64d7`.
