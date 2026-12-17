@@ -20,7 +20,7 @@ It is also not a per-ho document. Each ho gets its own scope at session time via
 | ho-08.5, the verso | Overtaken. The column's index is the gazetteer and the grid is gone from the page. Still wanted from it: the **legend** and the **colophon** |
 | ho-08.6, the survey office | Draft, not started |
 | ho-08.67, New map and the turning compass | Done and live, 16 December. It grew: the line that tells the drawing's story, Garden, About and Cartography in the header, and places that are there when their sheet turns |
-| **ho-09, the chips and the map** | Built, 17 December, and reviewed with ho-08.67; waits for Andrew's look in Safari. The rest of the planned interaction ho, a map that can be clicked, and moving about the map with what it shows at first, are each to be their own ho, after a talk |
+| **ho-09, the chips and the map** | Done and live, 17 December. The rest of the planned interaction ho, a map that can be clicked, and moving about the map with what it shows at first, are each to be their own ho, after a talk |
 | ho-10, 11, 12, 12.5, authoring | Not started. The catalog comes from Keisaku's export, by hand |
 | ho-13, mobile | Met by ho-08.66 in another form: the whole map above the column, and a notice that the site is made for a desktop. Not tried by a builder on a real phone |
 | ho-14, performance and accessibility | Not started. Known: the opening takes about 30 s in Chrome and in WebKit on samu. Safari slows any page served over plain `http://`, so judge it only over `https://` (ho-08.67) |
@@ -848,7 +848,7 @@ Lake Coherence holds its shore under filters. Roads and trails bridge crossings 
 
 ## Build record — 2026-12-17 · ho-09
 
-- **COMPLETED** — 2026-12-17. The chips act on the map, built in one session after a design talk with working drawings: what does not match recedes under a veil of the sheet's paper, and its towns leave. The map is never drawn again for a chip. Codex reviewed ho-08.67 and ho-09 together in two passes; its three findings are repaired, the last without another look.
-- **NEXT** — Andrew's look at the preview in Safari, then the merge, the push and the deploy on his word. Then the talk on a map that can be clicked.
-- **ACTION ITEMS / BLOCKS** — none blocking. Carried as listed under "Where the build stands".
+- **COMPLETED** — 2026-12-17. The chips act on the map, built in one session after a design talk with working drawings: what does not match recedes under a veil of the sheet's paper, and its towns leave. The map is never drawn again for a chip. Codex reviewed ho-08.67 and ho-09 together in two passes; its three findings are repaired, the last without another look. Andrew then asked for the column's turn, the chips right from the first frame, the Door label and new types and themes for three works; with those it went live as `c697e5a`.
+- **NEXT** — A talk with Andrew on a map that can be clicked, then one on moving about the map and what it shows at first.
+- **ACTION ITEMS / BLOCKS** — No Keisaku import until Keisaku's branch `catalog-types` is merged. Otherwise as listed under "Where the build stands".
 - **PROJECT LIFECYCLE** — production
