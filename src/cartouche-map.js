@@ -38,6 +38,9 @@ const ENGLISH = 'The Garden of Beginner’s Mind';
 const TAG1 = 'An epistemology of learning, creation, and craft.';
 const TAG2 = 'The garden has gates on every side.';
 
+/** Where the chop's centre stands, in the cartouche's own 320×200 (ho-09.1: src/seal.js finds the seal there). */
+export const CHOP_CENTRE = Object.freeze({ x: 254, y: 145 });
+
 /**
  * One centred text line in the cartouche's local space (centred on TEXT_CX).
  * @param {number} y @param {number} size @param {number} weight
@@ -113,8 +116,8 @@ export function cartoucheSvg(opts = {}) {
 
   // …and the Sageframe chop drops below the rule at right.
   if (chopHref && chopSize > 0) {
-    const cx = 254 - chopSize / 2;
-    const cy = 145 - chopSize / 2;
+    const cx = CHOP_CENTRE.x - chopSize / 2;
+    const cy = CHOP_CENTRE.y - chopSize / 2;
     g +=
       `<image href="${chopHref}" x="${cx.toFixed(1)}" y="${cy.toFixed(1)}" ` +
       `width="${chopSize}" height="${chopSize}" opacity="0.95" preserveAspectRatio="xMidYMid meet"/>`;

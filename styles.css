@@ -1250,6 +1250,174 @@ a:hover {
   color: var(--faded);
 }
 
+/* ── The seal (ho-09.1): the seals on the map can be pressed, and the column
+   turns to a side that tells what the seal is (src/seal.js). Nothing shows
+   a seal can be pressed but the pointer. ─────────────────────────────── */
+/* No box of its own, so it covers none of the map: the seals are placed on the map's frame. */
+.seal-spots {
+  display: contents;
+}
+
+.seal-spot {
+  position: absolute;
+  min-width: 1.75rem;
+  min-height: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+}
+
+.seal-spot[data-spot='rose'] {
+  border-radius: 50%;
+}
+
+.seal-spot:focus {
+  outline: none;
+}
+
+.seal-spot:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+/* The side: the seal large, then the words, in the card's register. */
+.seal-art {
+  flex: none;
+  padding-top: 0.125rem;
+}
+
+.seal-body .card-title {
+  padding-top: 0.125rem;
+}
+
+.seal-drawing {
+  display: block;
+  height: clamp(7.5rem, calc(100dvh - 41.25rem), 9.5rem);
+  width: auto;
+  aspect-ratio: 164 / 182;
+  margin-inline: auto;
+}
+
+.seal-heading {
+  font-size: 1.875rem;
+}
+
+.seal-intro {
+  margin-top: 0.375rem;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+.seal-runes {
+  margin: 0.4375rem 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.seal-rune {
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr);
+  column-gap: 0.625rem;
+  padding: 0.3125rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.seal-rune:focus {
+  outline: none;
+}
+
+.seal-rune:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+.seal-glyph {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 0.25rem;
+  color: var(--ink-soft);
+  transition: color 180ms ease;
+}
+
+.seal-figure {
+  display: block;
+}
+
+.seal-rune-text {
+  font-size: 0.875rem;
+  line-height: 1.38;
+}
+
+.seal-rune-head {
+  margin-right: 0.25rem;
+}
+
+.seal-rune-name {
+  color: var(--ink-soft);
+}
+
+.seal-dot {
+  color: var(--label);
+}
+
+.seal-sense {
+  font-style: italic;
+  color: var(--faded);
+}
+
+.seal-closing {
+  margin-top: 0.5rem;
+  font-size: 0.9375rem;
+  font-style: italic;
+  line-height: 1.4;
+}
+
+.seal-shoshin {
+  margin-top: auto;
+  padding-top: 0.25rem;
+  font-size: 0.875rem;
+  color: var(--faded);
+}
+
+.seal-shoshin [lang='ja'] {
+  font-family: 'Noto Serif JP', 'Hiragino Mincho ProN', serif;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+/* A rune lit: the seal's red veils every other stroke, and its figure takes
+   the page's terracotta. */
+.seal-veil {
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.seal-side[data-lit='sowilo'] .seal-veil[data-rune='sowilo'],
+.seal-side[data-lit='kenaz'] .seal-veil[data-rune='kenaz'],
+.seal-side[data-lit='tiwaz'] .seal-veil[data-rune='tiwaz'],
+.seal-side[data-lit='nauthiz'] .seal-veil[data-rune='nauthiz'] {
+  opacity: 0.82;
+}
+
+.seal-side[data-lit='sowilo'] .seal-rune[data-rune='sowilo'] .seal-glyph,
+.seal-side[data-lit='kenaz'] .seal-rune[data-rune='kenaz'] .seal-glyph,
+.seal-side[data-lit='tiwaz'] .seal-rune[data-rune='tiwaz'] .seal-glyph,
+.seal-side[data-lit='nauthiz'] .seal-rune[data-rune='nauthiz'] .seal-glyph {
+  color: var(--link);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seal-veil,
+  .seal-glyph {
+    transition: none;
+  }
+}
+
 /* ── The Cartographer's Table (ho-08.64): the instrument's dials, as ho-08.62
    set them, scrolling inside the column as it stands. ─────────────────── */
 .table-body {
