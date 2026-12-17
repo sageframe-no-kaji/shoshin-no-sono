@@ -5,7 +5,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { createTurn, TURN_LIMIT, TURNED_AWAY } from '../src/turn.js';
+import { createTurn, stilled, TURN_LIMIT, TURNED_AWAY } from '../src/turn.js';
 
 /** A sheet of three faces, its turns and its timers run by hand. */
 function page({ reduced = false } = {}) {
@@ -113,4 +113,44 @@ it('the page turns its sheets by this rule alone, and the Table’s map arrives 
 
 it('a face keeps what it carries, so nothing on it shows through its back', () => {
   expect(readFileSync('styles.css', 'utf8').match(/^\.face \{([^}]*)\}/m)?.[1]).toContain('isolation: isolate;');
+});
+
+describe('stilled: when the sheets have stopped moving (ho-09)', () => {
+  /** An element with animations run by hand. */
+  const moving = () => {
+    /** @type {any[]} */
+    const anims = [];
+    const add = () => {
+      /** @type {any} */
+      const a = {};
+      a.finished = new Promise((resolve, reject) => {
+        a.finish = () => resolve(a);
+        a.cancel = () => reject(new Error('cancelled'));
+      });
+      anims.push(a);
+      return a;
+    };
+    return { el: { getAnimations: () => [...anims] }, add };
+  };
+
+  it('is null where nothing moves, and where there is no element', () => {
+    expect(stilled([moving().el, null, undefined])).toBeNull();
+  });
+
+  it('settles only once every movement has finished or been cancelled', async () => {
+    const column = moving();
+    const sheet = moving();
+    const turn = column.add();
+    const other = sheet.add();
+    const still = stilled([column.el, sheet.el]);
+    expect(still).not.toBeNull();
+    let done = false;
+    void still?.then(() => { done = true; });
+    turn.finish();
+    await new Promise((r) => setTimeout(r));
+    expect(done).toBe(false);
+    other.cancel();
+    await new Promise((r) => setTimeout(r));
+    expect(done).toBe(true);
+  });
 });

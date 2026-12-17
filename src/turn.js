@@ -77,3 +77,17 @@ export const createTurn = (sheet, faces, later) => {
     },
   };
 };
+
+/**
+ * When these elements are still: null if none of them is moving now, or else
+ * a promise that settles once everything moving on them has finished or been
+ * cancelled. What waits on it looks again when it settles, since another
+ * movement may have begun meanwhile (ho-09: the map recedes once the column
+ * and the map's sheet have turned).
+ * @param {Array<{ getAnimations: () => Animation[] } | null | undefined>} elements
+ * @returns {Promise<unknown> | null}
+ */
+export const stilled = (elements) => {
+  const moving = elements.flatMap((el) => el?.getAnimations() ?? []);
+  return moving.length === 0 ? null : Promise.allSettled(moving.map((a) => a.finished));
+};

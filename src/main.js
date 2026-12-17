@@ -51,7 +51,7 @@ import { beatsIn, createUnfolding } from './unfolding.js';
 import { createCompass } from './compass.js';
 import { NARROW, showNotice } from './notice.js';
 import { PIN_ID, pinSvg } from './pin.js';
-import { createTurn } from './turn.js';
+import { createTurn, stilled } from './turn.js';
 import { WHOLE, zoomView, viewTransform, zoomLabel } from './zoom.js';
 
 const data = await loadWorks('./works.json');
@@ -140,6 +140,39 @@ const packFilters = () => {
 };
 
 /**
+ * Set the filters already standing as the markup has them, where only what a
+ * press changes differs: which chips are pressed, the count, and the numbers
+ * on a phone's two buttons. Nothing else is set afresh, so the chips keep
+ * their packing and the block keeps its layout. Setting the whole block again
+ * had Safari's engine lay out and paint the whole map, about a third of a
+ * second, while the column began its turn (measured in WebKit).
+ * @param {string} html the filters' markup, from `filtersHtml`
+ * @returns {boolean} whether it was done; false where the filters are not yet there
+ */
+const refreshFilters = (html) => {
+  const chips = filtersEl.querySelectorAll('.chips .chip');
+  if (chips.length === 0) return false;
+  const fresh = document.createElement('template');
+  fresh.innerHTML = html;
+  const twin = (/** @type {string} */ selector) => fresh.content.querySelector(selector);
+  const twins = [...chips].map((chip) =>
+    chip instanceof HTMLElement ? twin(`[data-category="${CSS.escape(chip.dataset.category ?? '')}"][data-value="${CSS.escape(chip.dataset.value ?? '')}"]`) : null,
+  );
+  if (twins.includes(null) || fresh.content.querySelectorAll('.chips .chip').length !== chips.length) return false;
+  chips.forEach((chip, i) => {
+    const pressed = twins[i]?.getAttribute('aria-pressed') ?? 'false';
+    if (chip.getAttribute('aria-pressed') !== pressed) chip.setAttribute('aria-pressed', pressed);
+  });
+  for (const selector of ['.count', '[data-fold="types"]', '[data-fold="themes"]']) {
+    const here = filtersEl.querySelector(selector);
+    const there = twin(selector);
+    if (!here || !there) return false;
+    if (here.innerHTML !== there.innerHTML) here.innerHTML = there.innerHTML;
+  }
+  return true;
+};
+
+/**
  * Re-render the filters when what they show changes — the chips or the
  * search — and only then, so a render that changes nothing of theirs (the
  * opening coming to rest, a card, a zoom) leaves their controls, the focus
@@ -158,8 +191,11 @@ const renderFilters = () => {
   const focused = document.activeElement;
   const keep = focused instanceof HTMLButtonElement && filtersEl.contains(focused) ? focused : null;
   // The count's whole is the listing under this state, so its part cannot exceed it (review F06).
-  filtersEl.innerHTML = filtersHtml(indexer, state, { shown, listed: listedCount(indexer, state), onMap, narrowed }, openGroup);
-  packFilters();
+  const html = filtersHtml(indexer, state, { shown, listed: listedCount(indexer, state), onMap, narrowed }, openGroup);
+  if (!refreshFilters(html)) {
+    filtersEl.innerHTML = html;
+    packFilters();
+  }
   if (keep) {
     const { category, value } = keep.dataset;
     const note = keep.getAttribute('aria-describedby');
@@ -646,6 +682,13 @@ let receded = /** @type {string | null} */ (null);
  * uses. Chips pressed while it draws act when it comes to rest. Words typed
  * in the search do not act on it. Where the same press brings the ground back
  * from a zoom, it comes back first and then recedes.
+ *
+ * Where the same press turns the column or the map's sheet, they turn first
+ * and the map recedes once they have turned. Receding copies the whole map
+ * and changes it, and Safari's engine spends half a second and more painting
+ * that; begun with the turn, the turn's clock ran meanwhile and the column
+ * was seen only at its end (measured in WebKit). What waits reads the chips
+ * again when it acts, so it is never an earlier choice that is set.
  * @param {boolean} [ease] whether the change is seen to happen
  */
 const renderRecede = (ease = true) => {
@@ -654,13 +697,14 @@ const renderRecede = (ease = true) => {
   const ids = anyChip(state) ? indexer.works().filter((work) => drawn(work) && matchesFilter(work, state)).map((work) => work.id) : null;
   const want = ids && ids.join(' ');
   if (want === receded) return;
-  const moving = map.querySelector('#plate-terrain')?.getAnimations() ?? [];
-  if (ease && moving.length > 0) {
-    void Promise.allSettled(moving.map((a) => a.finished)).then(() => renderRecede());
+  const moving = ease ? stilled([turnEl, mapTurnEl, map.querySelector('#plate-terrain')]) : null;
+  if (moving) {
+    void moving.then(() => renderRecede());
     return;
   }
   receded = want;
-  recede.set(plate.marks, ids && new Set(ids), plate, ease && !reduceMotion());
+  // Beneath the Table no one sees it happen.
+  recede.set(plate.marks, ids && new Set(ids), plate, ease && !tableUp && !reduceMotion());
 };
 
 /** @param {boolean} [first] the page's first render */
@@ -669,9 +713,9 @@ const render = (first = false) => {
   renderFilters();
   renderColumn();
   renderZoom();
-  renderRecede();
   renderPin();
   renderSide(first);
+  renderRecede(); // after the side, so a turn it starts is under way and the map waits for it
   // "← Whole map" hides its bar: focus goes to the card's zoom, which is back.
   if (fromZoomBar && zoomBar.hidden) {
     const back = fullView.isOpen() ? byId('full-close') : facing === cardEls[cardFace] ? facing.querySelector('[data-action="zoom"]') : null;
