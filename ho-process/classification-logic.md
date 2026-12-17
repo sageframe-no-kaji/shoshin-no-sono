@@ -61,6 +61,46 @@ None of these is decided.
 7. **Writings with no theme:** both pieces of "I Knew the Exact Day I'd Get Dumber", "You Don't See Yourself in a Lathe", and the essay "Pink Teaming". No theme chip finds them.
 8. **Does the page explain itself?** Nothing on it says that chips of one group add and that groups narrow. The "i" notes beside Type and Theme are the place, and Door has none.
 
+## Relationships to add
+
+Proposed on 17 December 2026, during the talk on a map that can be clicked: 35 of the 78 works had no relationship, so pointing at one of them could mark nothing but itself. None of these is in `works.json` yet. They will move places on the map, so they are their own change.
+
+**Confirmed by Andrew, 17 December:**
+
+| Work | Relationship | To |
+|---|---|---|
+| Keisaku | companion to | Ho System: it reads the Kamae documents and the session summaries |
+| Keisaku | companion to | Jikidō: it serves as a plugin there |
+| sageframe-mcp | companion to | Sageframe Config |
+| Walking the Rhizome (2002) | companion to | Thresholds 26 (2002) |
+| The Notebook Remembers | documents | Shodō: the instrument in the essay is Shodō |
+| You Don't See Yourself in a Lathe | argues for | Shodō |
+
+Keisaku also feeds this whole site. The site is not a work in the catalog, so that has no road.
+
+**Pink Teaming and the Pink Teaming manifesto are two works** (Andrew): "The manifesto is the manifesto. The site is an experience and includes additional writing and the pink reader experience." The manifesto is companion to Pink Teaming. Pink Teaming's own description calls it "The Pink Teaming manifesto", and should say what the site is.
+
+**Kanjō does not descend from Shodō** (Andrew): related in idea, and quite different. No relationship.
+
+**Read from the catalog's own text, not yet answered by Andrew:**
+
+| Work | Relationship | To |
+|---|---|---|
+| Kanyō viewer | companion to | Kanyō |
+| ZFS, Actually | operationalizes | *, Actually |
+| job-search-engine | companion to | Sumi (resume-engine) |
+| Sageframe on Medium | companion to | Constructive Interference |
+| Shodō, Sutra, Voice DNA, Impedance, Destructive Interference | companion to | Constructive Interference |
+| Superposition | operationalizes | Destructive Interference |
+| Sharibako | companion to | Pālana, and Forteller |
+| The Resonance Field | companion to | atmarcus.net |
+| "I Knew the Exact Day I'd Get Dumber", LinkedIn short | companion to | the full essay |
+| The Notebook Remembers | responds to | Thinking Outside the Skull |
+| Three Hours | documents | Kanyō, strength 2 |
+| Ho System | descends from | Sageframe |
+
+Left without a relationship, because none was found in what the catalog says: the Fulbright statement, the Eureka talk, Maitri Massage, Alone Together, Blueprint for Creativity, The Wrong Rand, The Bootstrapper's Catch-22, Everybody Is Making Out with AI, Hanko, Hitoiki, pptx-builder, Sageframe Harness, vine-search, Kanjō.
+
 ## Where it is kept
 
 - **Keisaku is the source:** doors, types and themes come from there in its public export, and `scripts/build-works-next.mjs` brings them in. A change made only in `works.json` is lost at the next import.
