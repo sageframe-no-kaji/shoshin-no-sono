@@ -703,7 +703,8 @@ window.addEventListener('resize', () => {
 /**
  * Press a chip: its value goes on or off in the Gate's filters, and a type or
  * a theme put on turns the column to Search in the same step of history
- * (`pressChip`, src/filters.js), with the list at its top.
+ * (`pressChip`, src/filters.js), with the list at its top. On or off, it brings
+ * back the whole map, where what it does can be seen (ho-09).
  * @param {HTMLButtonElement} chip
  * @returns {boolean} whether the press asks for Search
  */
@@ -712,7 +713,7 @@ const toggleChip = (chip) => {
   if (!value || (category !== 'types' && category !== 'themes' && category !== 'doors')) return false;
   const { values, toSearch } = pressChip(currentFilters()[category] ?? [], category, value);
   const turns = toSearch && facing !== indexEl;
-  gate.setState({ [category]: values }, toSearch ? AT_SEARCH : {});
+  gate.setState({ [category]: values }, toSearch ? AT_SEARCH : { zoom: false });
   if (turns && parts) parts.body.scrollTop = 0;
   return toSearch;
 };
@@ -812,7 +813,7 @@ filtersEl.addEventListener('click', (ev) => {
     return;
   }
   if (target.dataset.action === 'show-all') {
-    gate.setState({ types: [], themes: [], buckets: [], media: [], status: [], doors: [] }, { q: '' });
+    gate.setState({ types: [], themes: [], buckets: [], media: [], status: [], doors: [] }, { q: '', zoom: false });
     // "Show all" goes from the count; focus goes to the search where it shows.
     if (facing === indexEl) parts?.search.focus();
     else if (facing === roadsEl) parts?.searchChip.focus();
@@ -926,6 +927,16 @@ const unfolding = createUnfolding(byId('unfolding'), gardenClock);
 const keptDrawing = createKeptDrawing(() => window.sessionStorage, stamp);
 /** The opening being played, so another map can stop it. @type {ReturnType<typeof playOpening> | null} */
 let opening = null;
+/** The finished map being put away, or null. @type {Promise<void> | null} */
+let keeping = null;
+// A link off the page pressed in that moment waits for it, a second at most.
+document.addEventListener('click', (ev) => {
+  const link = ev.target instanceof Element ? ev.target.closest('a[href]') : null;
+  if (!keeping || !(link instanceof HTMLAnchorElement) || link.target || link.origin !== location.origin || link.pathname === location.pathname) return;
+  if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+  ev.preventDefault();
+  void Promise.race([keeping, new Promise((done) => { later(() => done(undefined), 1000); })]).then(() => location.assign(link.href));
+});
 /** Counts the maps asked for, so one that is overtaken before it begins is not drawn. */
 let maps = 0;
 
@@ -1007,9 +1018,11 @@ async function drawMap() {
           standMap(rest, seen);
           if (still) unfolding.clear();
           compass.settle();
-          // Kept once the page is quiet again, and not at all if another map is asked for first.
-          const drawn = seed;
-          later(() => mine === maps && void keptDrawing.keep(drawn, rest, indexer.works().map((work) => work.id)), 2000);
+          // Kept at once, so that leaving just after it settles finds it on the way back (ho-09).
+          const now = keptDrawing.keep(seed, rest, indexer.works().map((work) => work.id)).then(() => {
+            if (keeping === now) keeping = null;
+          });
+          keeping = now;
         },
       });
     }, 0);

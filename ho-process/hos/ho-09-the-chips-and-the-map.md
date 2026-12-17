@@ -62,7 +62,7 @@ The trial's count, at most one work still unnamed under any single chip, was gar
 - **While the map draws,** a chip turns the column at once, and the map recedes when it comes to rest.
 - **Door chips act on the map too,** by the same rule, because they narrow the same list. The words typed in the search do not.
 - **An open card's pin** stays at full ink, even on a work that has receded or left.
-- **Full view and the zoom** show the map as the chips have it. A chip pressed while zoomed brings the whole map back, as it already did, and then the map recedes.
+- **Full view and the zoom** show the map as the chips have it. A chip pressed while zoomed, on or off, brings the whole map back, and then the map recedes. "Show all" does the same.
 - **With reduced motion** the change is immediate.
 
 ## Execute
@@ -72,6 +72,7 @@ One session, in its own worktree on the branch `ho-09-chips-and-the-map`, from `
 - **The marks name their works.** Towns, names and beacons already do. Roads, trails, bridges, ridge lines, monasteries and range names gain the same in the modules that draw them. The plate gains an empty place for the veil.
 - **A new module, `src/recede.js`,** decides what each mark does, from the works that match, and sets it on the map. The deciding is pure and tested apart from the page. It never reads the URL or the catalog file; `src/main.js` hands it the matching works.
 - **The kept map** (`src/kept-drawing.js`) must also carry what placing a name needs. Its storage key changes, so a map kept by the older code, whose marks do not all name their works, is drawn again rather than used.
+- **The finished map is kept at once,** where ho-08.67 waited two seconds, and a link pressed in that moment waits for it. Leaving just after the map settled lost it (review, F01).
 - **The kept map is kept unreceded,** so a return puts the chips in force on it afresh.
 - **The note beside Type** gets back the clause held for this day, "and the map marks them", in words that fit what the map now does.
 
@@ -89,7 +90,11 @@ One session, in its own worktree on the branch `ho-09-chips-and-the-map`, from `
 
 ## Reflect
 
-*Filled at the close.*
+*Filled by the builder, 17 December.*
+
+- **Eight gardens, by eye** (12345, 7, 2026, 1, 42, 99, 314, 5150), each under Craft, Writing and Method, in Chromium. What matches stands out on every one, and the coast, the water and the pale names keep the garden itself. Where a matching mountain stands close to one that does not match, the opening takes in a little of its neighbour's slope. Under Writing one mountain stands, Pink Teaming, and the towns carry the map.
+- **Checked in Chromium and in WebKit,** Safari's engine: every case under "Done means" but Safari's own, with quick presses, a chip pressed while the map draws, and a pin on a town that has left.
+- **How it moves.** In Chromium about 30 frames in the half second. In WebKit on samu, which draws without a graphics card, 13 to 18, beginning about half a second after the press. Safari itself is Andrew's to look at.
 
 ## Surfacings
 
