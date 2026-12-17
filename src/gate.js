@@ -303,11 +303,12 @@ function serializeURL(state, seed, layers, view, dials) {
  * Minimal structural view of window — what the Gate actually needs, and what
  * tests stub.
  * @typedef {Object} GateWindow
- * @property {{ pathname: string, search: string, href: string }} location
+ * @property {{ pathname: string, search: string, href: string, assign?: (url: string) => void }} location
  * @property {{ pushState: (data: unknown, unused: string, url: string) => void,
  *   replaceState?: (data: unknown, unused: string, url: string) => void, state?: unknown }} history
  *   replaceState is used, where the window has it, for a search as it is typed;
- *   `state` is the current entry's state, where the Gate keeps its visit id
+ *   `state` is the current entry's state, where the Gate keeps its visit id;
+ *   `assign` goes to another page
  * @property {(type: string, cb: () => void) => void} addEventListener
  */
 
@@ -469,6 +470,22 @@ export function createGate(win, portfolio = false) {
     listeners.push(cb);
   }
 
+  /**
+   * Does an address lead to another page of this site (ho-09)? Not to this
+   * page under another choice, and not to anyone else's.
+   * @param {string} href @returns {boolean}
+   */
+  function leadsAway(href) {
+    const here = new URL(win.location.href);
+    const there = new URL(href, here);
+    return there.origin === here.origin && there.pathname !== here.pathname;
+  }
+
+  /** Go to another page, as a link to it would (ho-09). @param {string} href */
+  function leave(href) {
+    win.location.assign?.(href);
+  }
+
   win.addEventListener('popstate', notify);
 
   return Object.freeze({
@@ -486,6 +503,8 @@ export function createGate(win, portfolio = false) {
     setDials,
     setLayers,
     shareableURL,
+    leadsAway,
+    leave,
     onChange,
   });
 }

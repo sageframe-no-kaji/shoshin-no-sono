@@ -932,10 +932,10 @@ let keeping = null;
 // A link off the page pressed in that moment waits for it, a second at most.
 document.addEventListener('click', (ev) => {
   const link = ev.target instanceof Element ? ev.target.closest('a[href]') : null;
-  if (!keeping || !(link instanceof HTMLAnchorElement) || link.target || link.origin !== location.origin || link.pathname === location.pathname) return;
+  if (!keeping || !(link instanceof HTMLAnchorElement) || link.target || !gate.leadsAway(link.href)) return;
   if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
   ev.preventDefault();
-  void Promise.race([keeping, new Promise((done) => { later(() => done(undefined), 1000); })]).then(() => location.assign(link.href));
+  void Promise.race([keeping, new Promise((done) => { later(() => done(undefined), 1000); })]).then(() => gate.leave(link.href));
 });
 /** Counts the maps asked for, so one that is overtaken before it begins is not drawn. */
 let maps = 0;

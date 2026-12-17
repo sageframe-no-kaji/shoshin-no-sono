@@ -623,3 +623,26 @@ describe('a new map takes the seed out of the address (ho-08.67)', () => {
     expect(win.location.search).toBe('?theme=craft');
   });
 });
+
+describe('leaving the page (ho-09)', () => {
+  const at = (/** @type {string} */ href) => {
+    const win = stubWindow('');
+    win.location.href = href;
+    const assign = vi.fn();
+    return { gate: createGate({ ...win, location: { ...win.location, assign } }), assign };
+  };
+
+  it('another page of the site leads away; this one under another choice does not, nor does anyone else\'s', () => {
+    const { gate } = at('https://sageframe.net/index.html?theme=craft');
+    expect(gate.leadsAway('https://sageframe.net/about.html')).toBe(true);
+    expect(gate.leadsAway('about.html')).toBe(true);
+    expect(gate.leadsAway('index.html?table')).toBe(false);
+    expect(gate.leadsAway('https://example.org/about.html')).toBe(false);
+  });
+
+  it('goes where it is told', () => {
+    const { gate, assign } = at('https://sageframe.net/');
+    gate.leave('https://sageframe.net/about.html');
+    expect(assign).toHaveBeenCalledExactlyOnceWith('https://sageframe.net/about.html');
+  });
+});
