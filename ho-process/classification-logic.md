@@ -1,0 +1,68 @@
+---
+created: 2026-12-17
+type: design-note
+project: shoshin-no-sono
+title: How the classification works, and what is still open
+status: living
+---
+
+# How the classification works, and what is still open
+
+From a talk with Andrew on 17 December 2026, at the end of ho-09. It began with one question: Human/AI Collaboration is a door and a theme, "is that a problem?" He had the changes below made, and means to come back: "I can fight with the logic later." This is where that starts.
+
+The counts are of the 74 works the site listed on that day.
+
+## The three questions
+
+| Group | It asks | A work has | Where the chips are |
+|---|---|---|---|
+| **Door** | Which broad category does it live in? | exactly one | in the column, on Search |
+| **Type** | What kind of thing is it? | one, sometimes two; three works have none | under the map |
+| **Theme** | What is it about? | up to three; four writings have none | under the map |
+
+Andrew: "The idea is that the doors are the broad categories of projects."
+
+## How chips combine
+
+- **Chips of one group add.** Craft or Care: 27 works.
+- **Chips of different groups narrow.** Craft and Instrument: 4 works (Kanyō, Destructive Interference, Kiku, audiobook-qc), out of 23 about craft and 11 instruments.
+- The first chip pressed always narrows, because it starts from everything.
+- The map and the index follow the same rule (`src/filter.js`). Words typed in the search narrow the index alone.
+
+## Names that appear twice
+
+| Name | Door | Other group | In both | Why they differ |
+|---|---|---|---|---|
+| Human/AI Collaboration | 8 | theme, 18 | 8 | The door holds what is mainly about it; the theme adds ten works that touch on it, Ho System and Dandori among them |
+| Method | 8 | type, 6 | 2 | The door is Ho System, Dandori, and the guides and structures around them. The type also finds four works behind Human/AI Collaboration: Pink Teaming, Destructive Interference, Superposition, Impedance |
+| Writing | 27 | type, 27 | 26 | The door has Aspirational Intelligence, which has no type. The type has the Pink Teaming manifesto, which lives behind Human/AI Collaboration |
+
+The Human/AI pair now has a rule that can be said in a sentence: every work behind the door carries the theme. Method has no such rule, and is the weakest of the three.
+
+## Ruled on 17 December
+
+- **The door chips stay, in Search only, and are labelled "Door".** Without the label they read as more themes.
+- **The Human/AI Collaboration theme keeps its name.** "Working with AI" was proposed and withdrawn, once Shodō carried the theme and the two lists stopped disagreeing.
+- **Shodō** stays behind the Human/AI Collaboration door, which it leads. Its themes are human/AI collaboration, knowledge and sovereignty; continuity was dropped. It is software too, as Voice DNA and Kiku are: the door says what it is for, and its type, instrument, what it is.
+- **Constructive Interference** is typed instrument and writing, so the capital stays on the map under either. **Sageframe on Medium** is writing. Both remain publications, and not single pieces of writing.
+- **Aspirational Intelligence** has no type. Andrew: it is art, "just weird", and can stay so for now; "more art comes later".
+- **Site** stays as it is. It finds one work, atmarcus.net. Blueprint for Creativity, Alone Together and Maitri Massage have websites too, and are typed endeavor.
+
+## Open
+
+None of these is decided.
+
+1. **Is Shodō software?** Andrew: "shodo is software, not sure why its not there." Behind the Software door it would be one of 28, led by Pālana, and Human/AI Collaboration would need another lead. The wider question is whether a door says what a thing is or what it is for. Software says the first, and Human/AI Collaboration the second.
+2. **Method as a door and as a type.** Rename one, give them a rule as Human/AI has, or let the label be enough.
+3. **Writing as a door and as a type.** Nearly the same list twice. Is the type needed?
+4. **Site as a type.** It finds one work, and a visitor who presses it may expect all four.
+5. **Art.** A type, a theme, or a door, when there is more of it.
+6. **Works with no type:** The Resonance Field, Pink Teaming Reading Instrument, Aspirational Intelligence. No type chip ever finds them, and all but the last may simply be missing one.
+7. **Writings with no theme:** both pieces of "I Knew the Exact Day I'd Get Dumber", "You Don't See Yourself in a Lathe", and the essay "Pink Teaming". No theme chip finds them.
+8. **Does the page explain itself?** Nothing on it says that chips of one group add and that groups narrow. The "i" notes beside Type and Theme are the place, and Door has none.
+
+## Where it is kept
+
+- **Keisaku is the source:** doors, types and themes come from there in its public export, and `scripts/build-works-next.mjs` brings them in. A change made only in `works.json` is lost at the next import.
+- A repository's types and themes are in its own `.keisaku.json` or in Keisaku's `glean.yaml`. A publication's type is in `catalog_types` in `glean.yaml`, which is new and, on 17 December, on Keisaku's branch `catalog-types`, not merged. No import until it is.
+- The rulings that shipped are in `ho-process/hos/ho-09-the-chips-and-the-map.md`, Decision 8.

@@ -29,6 +29,10 @@ This file is the build's living cross-session memory: hot, mutable, and non-cano
 - **Safari.** It is Andrew's browser and it has faults of its own. It runs only on the Mac, where `safaridriver` is refused; WebKit, its engine, runs on samu through Playwright and catches most faults. `ho-process/pre-work/ho-08.65/` holds what works on the Mac: `wk` films a background WebKit view; `real.py` and `routes.py` press with the real mouse, which takes his Mac, so ask first. Look at what is on the frames, not only at their timing.
 - **Links.** Corrected in Keisaku and dropped by the importer where a visitor cannot open them (`metadata/corpus-overlay.json`).
 
+## The logic of doors, types and themes (17 December 2026)
+
+Read [classification-logic.md](classification-logic.md) before changing a door, a type or a theme, or the chips. A door is the one broad category a work lives in, a type is what kind of thing it is, and a theme is what it is about. Chips of one group add; different groups narrow. Every work behind the Human/AI Collaboration door carries that theme. Andrew means to come back to it: eight questions are open there, among them whether Shodō belongs behind Software, Method as both a door and a type, and where art will go.
+
 ## Session 14 navigation decisions
 
 The full record is `ho-process/pre-work/session-14-portfolio-review/decisions.md`. `ho-process/pre-work` is gitignored, so this section is the tracked summary.
