@@ -43,7 +43,7 @@ it('offers the revised essay sections in order and opens the Table from its own 
 
 it('places Guo’s credited figure immediately after the first Murakami paragraph', () => {
   expect(page).toMatch(/<p>In <em>Hard-Boiled Wonderland and the End of the World<\/em>, Haruki Murakami[^<]+<\/p>\s*<figure class="reference-map">/);
-  expect(page).toMatch(/<figcaption>[^\n]+Beidi \(Betty\) Guo[^\n]+https:\/\/www\.guobetty\.com\/end-of-the-world/);
+  expect(page).toMatch(/<figcaption>[^\n]+Beidi Guo[^\n]+https:\/\/www\.guobetty\.com\/end-of-the-world[^\n]+https:\/\/linktr\.ee\/beidi/);
 });
 
 it('the title block takes the whole measure, as the sections do, however little is in it', () => {

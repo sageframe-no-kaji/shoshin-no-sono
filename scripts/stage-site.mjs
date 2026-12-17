@@ -34,7 +34,6 @@ export const SITE_FILES = Object.freeze([
   // pictures
   'sf-chop.png',
   'sf-chop-terra.png',
-  'images/end-of-the-world-map.jpg',
   'images/shared-link.jpg',
   // the modules
   ...[
