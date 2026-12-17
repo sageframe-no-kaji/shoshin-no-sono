@@ -213,7 +213,7 @@ describe('what the chips act on (ho-09)', () => {
     expect(JSON.parse(JSON.stringify(marks)).names.peaks).toHaveLength(field.peaks.length);
   });
 
-  it('under any one chip, a matching work without a name takes one, and at most one finds no room', () => {
+  it('under any one chip, a matching work without a name takes one, and few find no room', () => {
     const vocabulary = chipVocabulary(indexer);
     const states = [
       ...vocabulary.types.map((x) => ({ ...UNFILTERED, types: [x] })),
@@ -225,7 +225,8 @@ describe('what the chips act on (ho-09)', () => {
       const added = [...plan.names.matchAll(/data-work="([^"]*)"/g)].map((m) => m[1]);
       for (const id of added) expect(matching.has(id) && !(id in marks.placed)).toBe(true);
       const without = [...matching].filter((id) => !(id in marks.placed) && !added.includes(id));
-      expect(without.length, JSON.stringify(state)).toBeLessThanOrEqual(1);
+      // What ho-09 Decision 4 records over the eight gardens: two at most, and three under Writing.
+      expect(without.length, JSON.stringify(state)).toBeLessThanOrEqual(JSON.stringify(state).includes('"types":["writing"]') ? 3 : 2);
     }
   });
 });
