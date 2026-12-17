@@ -208,7 +208,8 @@ export function runeHtml(rune) {
 }
 
 /**
- * The whole side: the two chips at the top, the seal, and the words.
+ * The whole side: the two chips at the top, the seal with the heading and
+ * the opening words beside it, the runes, and the closing words.
  * @param {string} [href] the seal's picture @returns {string}
  */
 export function sealSideHtml(href) {
@@ -216,9 +217,11 @@ export function sealSideHtml(href) {
   const s = t.shoshin;
   return `<div class="card-bar">${sideChipsHtml(null)}</div>
 <div class="card-body seal-body">
+<div class="seal-top">
 <div class="seal-art">${sealDrawingSvg(href)}</div>
-<div class="card-title"><h2 class="card-name seal-heading" id="${SEAL_HEADING}" tabindex="-1">${escapeHtml(t.heading)}</h2></div>
+<h2 class="card-name seal-heading" id="${SEAL_HEADING}" tabindex="-1">${escapeHtml(t.heading)}</h2>
 <p class="seal-intro">${escapeHtml(t.intro)}</p>
+</div>
 <ul class="seal-runes" aria-label="The four runes">${t.runes.map(runeHtml).join('')}</ul>
 <p class="seal-closing">${escapeHtml(t.closing)}</p>
 <p class="seal-shoshin"><span lang="ja">${s.native}</span><span class="seal-dot" aria-hidden="true"> · </span><i>${escapeHtml(s.roman)}</i><span class="seal-dot" aria-hidden="true"> · </span>${escapeHtml(s.gloss)}</p>
