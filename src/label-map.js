@@ -39,7 +39,7 @@ export const LABEL_LINE_HEIGHT = 14;
  */
 
 /** @typedef {LabelOpts & { townLabelScale: number, townLabelGap: number }} TownLabelOpts */
-/** @typedef {TownLabelOpts & { peakLabelScale: number, importanceScale: number, obstacles?: {x1:number,y1:number,x2:number,y2:number}[] }} PlaceNameOpts */
+/** @typedef {TownLabelOpts & { peakLabelScale: number, importanceScale: number, obstacles?: {x1:number,y1:number,x2:number,y2:number}[], farther?: boolean }} PlaceNameOpts `farther` tries more places round each mark (ho-09). */
 
 /** The glow filter's id, as the resting plate defines it. */
 export const GLOW_ID = 'lblglow';
@@ -247,11 +247,17 @@ export const townLabelSvg = (t, opts) =>
  * @property {number} cx center x @property {number} top box top y
  * @property {number} w box width @property {number} h box height
  * @property {number} priority higher wins a collision @property {string} svg
+ * @property {string} [id] the work it names
  * @property {{ cx: number, top: number, svg: string }[]} [alts] fallback
  *   placements (same box size) tried in order when the primary collides —
  *   range clustering (session 10) packs members so tightly that above-the-
  *   summit labels systematically collide; a nudged label beats a dropped one.
  */
+
+/** @typedef {{ x1: number, y1: number, x2: number, y2: number }} Box */
+
+/** Do two boxes meet, an edge shared counting? @param {Box} a @param {Box} b */
+export const boxesMeet = (a, b) => !(a.x2 < b.x1 || a.x1 > b.x2 || a.y2 < b.y1 || a.y1 > b.y2);
 
 /**
  * Greedy label placement (ho-07.6): place labels by priority; a label whose
@@ -264,21 +270,27 @@ export const townLabelSvg = (t, opts) =>
  * @param {{x1:number,y1:number,x2:number,y2:number}[]} [obstacles]
  * @returns {string}
  */
-export const placeLabels = (items, obstacles = []) => {
+export const placeLabels = (items, obstacles = []) => setLabels(items, obstacles).map((l) => l.svg).join('');
+
+/**
+ * The same, label by label (ho-09): each one set, in the order it was placed,
+ * with the box it took. `id` is the item's own.
+ * @param {LabelItem[]} items @param {Box[]} [obstacles]
+ * @returns {{ id?: string, svg: string, box: Box }[]}
+ */
+const setLabels = (items, obstacles = []) => {
   const ranked = [...items].sort((a, b) => b.priority - a.priority);
   /** @type {{x1:number,y1:number,x2:number,y2:number}[]} */
   const placed = [...obstacles];
-  let out = '';
+  /** @type {{ id?: string, svg: string, box: Box }[]} */
+  const out = [];
   for (const it of ranked) {
     const candidates = [{ cx: it.cx, top: it.top, svg: it.svg }, ...(it.alts ?? [])];
     for (const c of candidates) {
       const box = { x1: c.cx - it.w / 2, y1: c.top, x2: c.cx + it.w / 2, y2: c.top + it.h };
-      const hit = placed.some(
-        (p) => !(box.x2 < p.x1 || box.x1 > p.x2 || box.y2 < p.y1 || box.y1 > p.y2),
-      );
-      if (hit) continue;
+      if (placed.some((p) => boxesMeet(box, p))) continue;
       placed.push(box);
-      out += c.svg;
+      out.push({ id: it.id, svg: c.svg, box });
       break;
     }
   }
@@ -298,6 +310,17 @@ export const tagWork = (svg, id) => {
 };
 
 /**
+ * Name the works a mark joins (ho-09): a road, a trail, a bridge or a ridge
+ * line goes in a group whose `data-ends` holds its works' ids, a space
+ * between. They come from the mark's own id, where a bar or an arrow parts them.
+ * @param {string} svg @param {string} id @returns {string}
+ */
+export const tagEnds = (svg, id) => (svg ? `<g data-ends="${id.split(/[|→]/).join(' ')}">${svg}</g>` : '');
+
+/** The attribute that names the range a name belongs to, when asked for (ho-09). @param {string | undefined} id */
+const rangeAttr = (id) => (id ? ` data-range="${id}"` : '');
+
+/**
  * A peak as the place-name layer consumes it — position, name, native script,
  * and importance. The page resolves the work via the Indexer (skipping peaks
  * with no catalog entry) before calling in.
@@ -307,11 +330,30 @@ export const tagWork = (svg, id) => {
  */
 
 /**
+ * More places round a mark for a name set late (ho-09): its four corners, then
+ * beyond them above and below. Near enough that the name still reads as its own.
+ * @param {number} x @param {number} y @param {number} dx @param {number} dy @param {number} drop
+ * @returns {[number, number][]}
+ */
+const around = (x, y, dx, dy, drop) => [
+  [x + dx, y - dy + drop], [x - dx, y - dy + drop], [x + dx, y + dy + drop], [x - dx, y + dy + drop],
+  [x, y - 1.5 * dy + drop], [x, y + 1.5 * dy + drop],
+];
+
+/**
  * The collision-checked place-name layer for the resting map: peaks and towns,
  * sized by importance, biggest first.
  * @param {PeakLabelInput[]} peaks @param {TownLabelInput[]} towns @param {PlaceNameOpts} opts
+ * @returns {string}
  */
-export const placeNameLayer = (peaks, towns, opts) => {
+export const placeNameLayer = (peaks, towns, opts) => setPlaceNames(peaks, towns, opts).map((l) => l.svg).join('');
+
+/**
+ * The same, name by name (ho-09): each one set, with its work and its box. What
+ * is not here found no room.
+ * @param {PeakLabelInput[]} peaks @param {TownLabelInput[]} towns @param {PlaceNameOpts} opts
+ */
+export const setPlaceNames = (peaks, towns, opts) => {
   /** @type {LabelItem[]} */
   const items = [];
   // Hachure layer on: SVG filter dilates the text alpha by ~4*glow px;
@@ -336,6 +378,7 @@ export const placeNameLayer = (peaks, towns, opts) => {
     });
     const main = at(p.x, p.y - 12);
     items.push({
+      id: p.id,
       ...main,
       w,
       h: fs + 6 + 2 * peakCardPad,
@@ -344,6 +387,7 @@ export const placeNameLayer = (peaks, towns, opts) => {
         at(p.x, p.y + 14 + fs), // below the beacon
         at(p.x + w / 2 + 14, p.y + fs * 0.35), // off the right flank
         at(p.x - w / 2 - 14, p.y + fs * 0.35), // off the left flank
+        ...(opts.farther ? around(p.x, p.y, w / 2 + 10, fs + 10, fs * 0.35).map(([x, y]) => at(x, y)) : []),
       ],
     });
   }
@@ -370,6 +414,7 @@ export const placeNameLayer = (peaks, towns, opts) => {
     // The capital's name holds its place on the city: it outranks an equal
     // peak, and its fallbacks stay close under the seat, not off the flanks.
     items.push({
+      id: t.id,
       ...at(t.seat.x, mainY),
       w,
       h: boxH,
@@ -380,10 +425,11 @@ export const placeNameLayer = (peaks, towns, opts) => {
             at(t.seat.x, mainY + boxH + 2), // one full label-box lower
             at(t.seat.x - (w / 2 + t.extent + 12), t.seat.y + fs * 0.35),
             at(t.seat.x + (w / 2 + t.extent + 12), t.seat.y + fs * 0.35),
+            ...(opts.farther ? around(t.seat.x, t.seat.y, w / 2 + t.extent * 0.6, t.extent * 0.6 + boxH, fs * 0.35).map(([x, y]) => at(x, y)) : []),
           ],
     });
   }
-  return placeLabels(items, opts.obstacles);
+  return setLabels(items, opts.obstacles);
 };
 
 // ── Range names (session 10) ────────────────────────────────────────────────
@@ -424,7 +470,7 @@ export const splitRangeName = (name) => {
  *   names both the peak and the range).
  */
 
-/** @typedef {LabelOpts & { rangeNameScale: number, rangeNameInk: number }} RangeNameOpts */
+/** @typedef {LabelOpts & { rangeNameScale: number, rangeNameInk: number, works?: boolean }} RangeNameOpts `works` tags each name with its range (ho-09). */
 
 /** Bounding box of a point set. @param {{x:number,y:number}[]} pts */
 const bbox = (pts) => {
@@ -481,7 +527,7 @@ export const rangeNameLayer = (ranges, opts) => {
       const u = bbox([...r.pts, ...r.childPts]);
       const fs = 11.5 * sc;
       out +=
-        `<text x="${((u.x1 + u.x2) / 2).toFixed(1)}" y="${(u.y1 - 44 * sc).toFixed(1)}" text-anchor="middle" ` +
+        `<text${rangeAttr(opts.works ? r.id : undefined)} x="${((u.x1 + u.x2) / 2).toFixed(1)}" y="${(u.y1 - 44 * sc).toFixed(1)}" text-anchor="middle" ` +
         `font-family="Spectral, Georgia, serif" font-size="${fs.toFixed(1)}" fill="${RANGE_GHOST}" ` +
         `opacity="${ink.toFixed(2)}" style="letter-spacing:0.5em;"${haloAttrs(opts, 3 * sc)}>${label}</text>`;
     } else if (r.pts.length > 0 && r.parent != null) {
@@ -495,7 +541,7 @@ export const rangeNameLayer = (ranges, opts) => {
         ? `<tspan dx="${(5 * sc).toFixed(1)}" font-family="${NATIVE_STACK}" font-size="${(fs * 1.1).toFixed(1)}" fill="${RANGE_GHOST}" style="letter-spacing:0.14em;">${native}</tspan>`
         : '';
       out +=
-        `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" font-family="Spectral, Georgia, serif" ` +
+        `<text${rangeAttr(opts.works ? r.id : undefined)} x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" font-family="Spectral, Georgia, serif" ` +
         `font-size="${fs.toFixed(1)}" fill="${RANGE_FAINT}" opacity="${ink.toFixed(2)}" style="letter-spacing:0.22em;"` +
         `${haloAttrs(opts, 3 * sc)}>${label}${nat}</text>`;
     } else if (r.pts.length > 0) {
@@ -513,7 +559,7 @@ export const rangeNameLayer = (ranges, opts) => {
         ? `<tspan font-family="${NATIVE_STACK}" font-size="${(fs * 1.1).toFixed(1)}" fill="${RANGE_GHOST}" style="letter-spacing:0.18em;"> ${native}</tspan>`
         : '';
       out +=
-        `<text font-family="Spectral, Georgia, serif" font-size="${fs.toFixed(1)}" fill="${RANGE_FAINT}" ` +
+        `<text${rangeAttr(opts.works ? r.id : undefined)} font-family="Spectral, Georgia, serif" font-size="${fs.toFixed(1)}" fill="${RANGE_FAINT}" ` +
         `opacity="${ink.toFixed(2)}" style="letter-spacing:0.32em;"${haloAttrs(opts, 3 * sc)}>` +
         `<textPath href="#rgn-${r.id}" startOffset="50%" text-anchor="middle">${label}${nat}</textPath></text>`;
     }
@@ -536,7 +582,8 @@ const NAME_GAP = 4;
  * labels — practitioner, 2026-12-05: an arc next to the islands.)
  * @param {{ name: string, region: { x: number, y: number, w: number, h: number },
  *   islands: { x: number, y: number, reach: number }[] } | null} archipelago
- * @param {RangeNameOpts & { width?: number, height?: number }} opts the plate's size defaults to 1000 × 620
+ * @param {RangeNameOpts & { width?: number, height?: number, range?: string }} opts the plate's size defaults to
+ *   1000 × 620; `range` tags the name with its range (ho-09)
  * @returns {string}
  */
 export const archipelagoNameSvg = (archipelago, opts) => /** @type {string} */ (archipelagoName(archipelago, opts, false));
@@ -585,7 +632,7 @@ const archipelagoName = (archipelago, opts, box) => {
   if (box) return { x1: cx - half, y1: Math.min(y, mid) - fs, x2: cx + half, y2: Math.max(y, mid) + 3 };
   return (
     `<defs><path id="${id}" d="M${(cx - half).toFixed(1)} ${y.toFixed(1)} Q${cx.toFixed(1)} ${mid.toFixed(1)} ${(cx + half).toFixed(1)} ${y.toFixed(1)}"/></defs>` +
-    `<text font-family="Spectral, Georgia, serif" font-size="${fs.toFixed(1)}" fill="${RANGE_FAINT}" ` +
+    `<text${rangeAttr(opts.range)} font-family="Spectral, Georgia, serif" font-size="${fs.toFixed(1)}" fill="${RANGE_FAINT}" ` +
     `opacity="${ink.toFixed(2)}" style="letter-spacing:${ARCHIPELAGO_TRACK}em;"${haloAttrs(opts, 3 * sc)}>` +
     `<textPath href="#${id}" startOffset="50%" text-anchor="middle">${label}</textPath></text>`
   );

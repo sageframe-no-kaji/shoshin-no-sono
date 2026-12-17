@@ -181,7 +181,7 @@ export function createTable({ gate, indexer, worker: makeWorker, clock, reducedM
   };
 
   /** Keep the island for the visit. Nothing on it is looked up, so no place is kept with it. @param {string} svg @param {string} key */
-  const keepIsland = (svg, key) => void kept?.keep(key, { svg, width: 500, height: 310, workPosition: () => null }, []);
+  const keepIsland = (svg, key) => void kept?.keep(key, { svg, width: 500, height: 310, marks: null, workPosition: () => null }, []);
 
   /** Set an island on the sheet. Out of sight its beacons are held, as `stop` holds them. @param {string} svg @param {string} key the values it stands at */
   function lay(svg, key) {

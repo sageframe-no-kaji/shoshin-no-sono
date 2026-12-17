@@ -38,6 +38,8 @@ import { createCartographer, sampled } from './cartographer.js';
 import { LANDED_TUNERS } from './landed.js';
 import { LANDED_LAYERS } from './plate.js';
 import { playOpening } from './opening-player.js';
+import { matchesFilter } from './filter.js';
+import { createRecede } from './recede.js';
 import { filtersHtml, anyChip, knownDoors, onMapCount, listedCount, packChips, pressChip } from './filters.js';
 import { roadsSideHtml, indexSideHtml, indexHtml, shownIds } from './column.js';
 import { cardHtml, cardBarHtml, turnsBack, CARD_HEADING } from './card.js';
@@ -435,6 +437,7 @@ const gardenClock = createHeldClock(clock);
 let heldMarks = [];
 /** Let nothing of the garden's run where no one can see it. @param {boolean} held */
 const holdGarden = (held) => {
+  recede.finish(); // it holds the beacons itself while the map changes
   if (held) {
     gardenClock.hold();
     heldMarks = map.getAnimations({ subtree: true }).filter((a) => a.playState === 'running');
@@ -566,6 +569,7 @@ const renderZoom = () => {
   const want = work?.id ?? null;
   if (plate && want !== zoomedTo) {
     const point = work ? plate.workPosition(work.id) : null;
+    recede.finish();
     drawGround(point ? zoomView(point, { width: plate.width, height: plate.height }) : WHOLE);
     zoomedTo = want;
   }
@@ -631,12 +635,41 @@ const renderPin = () => {
   if (point) map.querySelector('#plate-terrain')?.insertAdjacentHTML('beforeend', pinSvg(point));
 };
 
+// ── The chips on the map (ho-09) ────────────────────────────────────────────
+
+const recede = createRecede(map, { painted: paintedBy(clock) });
+/** The choice the map stands under: its works in one string, or null for none. */
+let receded = /** @type {string | null} */ (null);
+
+/**
+ * Have the map recede to the works the chips choose, by the rule the index
+ * uses. Chips pressed while it draws act when it comes to rest. Words typed
+ * in the search do not act on it. Where the same press brings the ground back
+ * from a zoom, it comes back first and then recedes.
+ * @param {boolean} [ease] whether the change is seen to happen
+ */
+const renderRecede = (ease = true) => {
+  if (!plate?.marks) return;
+  const state = currentFilters();
+  const ids = anyChip(state) ? indexer.works().filter((work) => drawn(work) && matchesFilter(work, state)).map((work) => work.id) : null;
+  const want = ids && ids.join(' ');
+  if (want === receded) return;
+  const moving = map.querySelector('#plate-terrain')?.getAnimations() ?? [];
+  if (ease && moving.length > 0) {
+    void Promise.allSettled(moving.map((a) => a.finished)).then(() => renderRecede());
+    return;
+  }
+  receded = want;
+  recede.set(plate.marks, ids && new Set(ids), plate, ease && !reduceMotion());
+};
+
 /** @param {boolean} [first] the page's first render */
 const render = (first = false) => {
   const fromZoomBar = zoomBar.contains(document.activeElement);
   renderFilters();
   renderColumn();
   renderZoom();
+  renderRecede();
   renderPin();
   renderSide(first);
   // "← Whole map" hides its bar: focus goes to the card's zoom, which is back.
@@ -919,6 +952,8 @@ const atRest = () => keptMap.drawn(seed) && !askedAgain;
 function standMap(rest, seen) {
   map.setAttribute('viewBox', `0 0 ${rest.width} ${rest.height}`);
   plate = rest;
+  receded = null;
+  renderRecede(!seen); // a map set at rest is set as the chips have it
   if (tableUp) holdGarden(true);
   else if (seen) map.setAttribute('data-arriving', '');
   render();
@@ -994,6 +1029,7 @@ function newMap() {
   opening?.cancel();
   opening = null;
   plate = null;
+  recede.finish();
   pinnedTo = null;
   zoomedTo = null;
   redrawn = true;

@@ -1,6 +1,6 @@
 ---
 created: 2026-12-17
-status: draft
+status: in-progress
 type: ho-document
 project: shoshin-no-sono
 ho: "09"
@@ -45,20 +45,24 @@ This keeps Andrew's ruling of 15 December. Lowering the mountains was drawn as C
 
 ### Decision 3 — The ground goes pale under a veil of the sheet's paper.
 
-The veil lies over the hachures and contours and under the rivers and the sea, so the water keeps its ink without being cut out. It opens around each matching mountain with a soft edge. Only opacity moves.
+The veil lies over the hachures and contours and under the rivers and the sea, so the water keeps its ink without being cut out. It opens around each matching mountain with a soft edge; an island's opening keeps to the island.
 
-The trial's settings are the starting point: 65 on its slider, which is a veil at 0.65 and pale marks at 0.38; openings 1.25 times a mountain's radius; 450 ms. Andrew saw the trial at these and did not rule on the numbers. They are named constants, his to land.
+The map changes once, under a copy of how it was, and the copy fades (`src/recede.js`). Easing the marks themselves was built first and taken out: Safari's engine painted the whole drawing again for every frame, two or three in the whole change. The beacons hold their breath while the copy fades, because each breath is a painting too.
+
+The trial's settings are the starting point: 65 on its slider, which is a veil at 0.65 and pale marks at 0.38; openings 1.25 times a mountain's radius; 450 ms. Andrew, 17 December: "65 is correct". The rest are named constants, his to land.
 
 ### Decision 4 — A matching work without a name takes one where others have left.
 
-Names already on the map stay where they are. A new name avoids them, the furniture, and the lake's and archipelago's names. A pale name it would cross leaves. In the trial the works still unnamed were at most one under any single chip.
+Names already on the map stay where they are. A new name avoids them, the furniture, and the lake's and archipelago's names. A pale name it would cross leaves. A name set this way has six more places to try round its mark than one set at rest.
 
-### Decision 5 — Proposed, for Andrew.
+The trial's count, at most one work still unnamed under any single chip, was garden 42's alone. Over the eight gardens of the proofs it is none to two under most chips and up to three under Writing, where 12 to 18 works have no name at rest.
+
+### Decision 5 — Where the chips reach (Andrew, 17 December: "yes", "yes!", "YES!").
 
 - **While the map draws,** a chip turns the column at once, and the map recedes when it comes to rest.
 - **Door chips act on the map too,** by the same rule, because they narrow the same list. The words typed in the search do not.
 - **An open card's pin** stays at full ink, even on a work that has receded or left.
-- **Full view and the zoom** show the map as the chips have it.
+- **Full view and the zoom** show the map as the chips have it. A chip pressed while zoomed brings the whole map back, as it already did, and then the map recedes.
 - **With reduced motion** the change is immediate.
 
 ## Execute

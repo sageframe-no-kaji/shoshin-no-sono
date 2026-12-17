@@ -8,8 +8,9 @@ const stub = (/** @type {Record<string, string>} */ held = {}) => ({
   setItem: (/** @type {string} */ k, /** @type {string} */ v) => { held[k] = v; },
   removeItem: (/** @type {string} */ k) => { delete held[k]; },
 });
+const MARKS = /** @type {any} only its passage is tested, not its shape */ ({ mountains: [{ id: 'palana', x: 12.5, y: 40, reach: 30 }], towns: ['essay'] });
 const map = (/** @type {string} */ svg) => ({
-  svg, width: 1000, height: 620,
+  svg, width: 1000, height: 620, marks: MARKS,
   workPosition: (/** @type {string} */ id) => (id === 'palana' ? { x: 12.5, y: 40 } : null),
 });
 const SVG = `<g id="plate-terrain"><g data-work="palana">初心の園 …</g>${'<path d="M1 2L3 4"/>'.repeat(5000)}</g>`;
@@ -23,6 +24,7 @@ describe('the drawing a visit keeps', () => {
     expect([back?.width, back?.height]).toEqual([1000, 620]);
     expect(back?.workPosition('palana')).toEqual({ x: 12.5, y: 40 });
     expect(back?.workPosition('unseen')).toBeNull();
+    expect(back?.marks).toEqual(MARKS);
     expect(tab.held[DRAWING_KEY].length).toBeLessThan(SVG.length / 10);
   });
 

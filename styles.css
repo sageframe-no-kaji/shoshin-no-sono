@@ -1320,6 +1320,37 @@ a:hover {
   transition: transform 500ms cubic-bezier(0.3, 0.1, 0.2, 1);
 }
 
+/* ── The chips on the map (ho-09): what does not match recedes, and its towns
+   leave (src/recede.js). `!important`, because a beacon's breath is an
+   animation of its opacity, and a name's ink an attribute. ───────────── */
+:root {
+  --veil: 0.65; /* the paper laid over the land that recedes (Andrew, 17 December: "65 is correct") */
+  --pale: 0.38; /* the marks on it: names, beacons, trails, ridge lines */
+}
+
+.pale {
+  opacity: var(--pale) !important;
+}
+
+.gone {
+  opacity: 0 !important;
+}
+
+.veil {
+  opacity: var(--veil);
+}
+
+/* The map as it was, over the map as it is, while it fades: on the sheet's
+   paper, so the one gives way to the other and nothing shows through. */
+#map-before {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--sheet-paper);
+  will-change: opacity;
+}
+
 /* ── The full view (ho-08.66): the well that holds the map is lifted over the
    page, on the sheet's paper, and sizes the map to the window as it does to
    the sheet, less a strip above it for Close. `display` is set here so the

@@ -27,6 +27,7 @@
  */
 
 import { REGISTER } from './register.js';
+import { tagEnds } from './label-map.js';
 import { isWet, isAbove, COAST_FRACTION } from './hydrology.js';
 import { smoothRiver, deltaPath } from './river-map.js';
 import { seaMask } from './water-map.js';
@@ -81,6 +82,7 @@ import { seaMask } from './water-map.js';
  * @property {number} [pierWidth] pier thickness along the route
  * @property {number} [pierWeight] pier outline weight (lighter than the deck)
  * @property {number} [ink] master ink 0–1 (0 hides)
+ * @property {boolean} [works] name on each bridge the two works its route joins (ho-09)
  */
 
 /**
@@ -707,6 +709,7 @@ export function bridgesLayers(bridges, opts = {}) {
   const haloStroke = `stroke="${REGISTER.paper}" stroke-linecap="round" stroke-linejoin="round"`;
   for (const b of bridges) {
     if (b.pts.length < 2) continue;
+    const before = { under: under.length, halo: halo.length, over: over.length };
     const off = b.routeKind === 'trail' ? trailOffset : offset;
     // A pier: two solid blocks, one beyond each deck edge, so it reads as a
     // support passing behind the deck without crossing the road drawn on it.
@@ -768,6 +771,12 @@ export function bridgesLayers(bridges, opts = {}) {
     over +=
       `<path class="bridge-edges" d="${pathD(left)}${pathD(right)}${wings}" fill="none" ${stroke} ` +
       `stroke-width="${weight.toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    if (opts.works) {
+      const tagged = (/** @type {string} */ svg, /** @type {number} */ from) => svg.slice(0, from) + tagEnds(svg.slice(from), b.routeId);
+      under = tagged(under, before.under);
+      halo = tagged(halo, before.halo);
+      over = tagged(over, before.over);
+    }
   }
   if (!over) return { under: '', over: '' };
   const g = (/** @type {string} */ layer, /** @type {string} */ body) =>

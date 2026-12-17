@@ -21,6 +21,7 @@
  */
 
 import { REGISTER } from './register.js';
+import { tagEnds } from './label-map.js';
 
 /** @typedef {import('./field.js').Heightfield} Heightfield */
 
@@ -536,11 +537,16 @@ export function computeRoadRoutes(edges, hf, opts = {}) {
  * double-line per route. `opts.clear` is the road-clearing dial (cream casing
  * beyond the rails).
  * @param {RoadRoute[]} routes
- * @param {{ clear?: number }} [opts]
+ * @param {{ clear?: number, works?: boolean }} [opts] `works` names each road's two towns on it (ho-09)
  * @returns {string}
  */
 export function roadsSvgFromRoutes(routes, opts = {}) {
-  return routes.map((r) => roadPathSvg(pointsToPath(roadDrawnPts(r)), r.strength, opts.clear)).join('');
+  return routes
+    .map((r) => {
+      const svg = roadPathSvg(pointsToPath(roadDrawnPts(r)), r.strength, opts.clear);
+      return opts.works ? tagEnds(svg, r.id) : svg;
+    })
+    .join('');
 }
 
 /**
@@ -577,14 +583,18 @@ export function roadsSvg(edges, hf, opts = {}) {
  * its foot; `startRadius` pulls the origin forward off its summit.
  * @param {TrailEdge[]} edges
  * @param {Heightfield} [hf] heightfield for least-resistance routing
- * @param {RouteOpts & TrailMarkOpts & { switchback?: number, switchbackTight?: number }} [opts]
+ * @param {RouteOpts & TrailMarkOpts & { switchback?: number, switchbackTight?: number, works?: boolean }} [opts]
+ *   `works` names each trail's two works on it (ho-09)
  * @returns {string}
  */
 export function trailsSvg(edges, hf, opts = {}) {
   if (edges.length === 0) return '';
   if (hf) {
     let out = '';
-    for (const r of computeTrailRoutes(edges, hf, opts)) out += railAndRungsSvg(r.pts, opts);
+    for (const r of computeTrailRoutes(edges, hf, opts)) {
+      const svg = railAndRungsSvg(r.pts, opts);
+      out += opts.works ? tagEnds(svg, r.id) : svg;
+    }
     return out;
   }
   /** @type {Map<string, TrailEdge>} */

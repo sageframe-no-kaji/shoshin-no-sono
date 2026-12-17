@@ -99,12 +99,11 @@ export function chipVocabulary(indexer) {
 }
 
 /**
- * What the "i" beside each label says. The Type note's last clause on the
- * board ("and the map marks them") is held back: in this ho a chip does not
- * change the map.
+ * What the "i" beside each label says. The Type note's last clause says what
+ * the chips do to the map (ho-09).
  */
 export const TIPS = Object.freeze({
-  types: 'What kind of thing a work is: an application, an essay, a method. Choose one and the index lists only those works.',
+  types: 'What kind of thing a work is: an application, an essay, a method. Choose one and the index lists only those works, and the rest of the map recedes.',
   themes: 'What a work is about. A work can carry more than one theme, and a theme runs across every door.',
 });
 

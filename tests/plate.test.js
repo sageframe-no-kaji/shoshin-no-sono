@@ -36,6 +36,9 @@ import {
   placeNamesSvg,
   namesLayerSvg,
 } from '../src/plate.js';
+import { matchesFilter } from '../src/filter.js';
+import { chipVocabulary } from '../src/filters.js';
+import { planRecede } from '../src/recede.js';
 import { elevationLabelsSvg } from '../src/label-map.js';
 import { corpusFloorSvg } from '../src/beacon-map.js';
 
@@ -171,6 +174,62 @@ describe('composePlate — groups, works, positions', () => {
   });
 });
 
+describe('what the chips act on (ho-09)', () => {
+  const { svg, marks, field, towns, monasteries, bridges } = plate42;
+  const onMap = new Set([...field.peaks.map((p) => p.id), ...towns.map((x) => x.id)]);
+  const all = (/** @type {RegExp} */ re) => [...svg.matchAll(re)].map((m) => m[1]);
+
+  it('every road, trail, bridge and ridge line names two works on the map', () => {
+    const ends = all(/data-ends="([^"]*)"/g);
+    expect(ends.length).toBeGreaterThan(field.crests.length + 2 * bridges.length);
+    for (const e of ends) {
+      expect(e.split(' ')).toHaveLength(2);
+      for (const id of e.split(' ')) expect(onMap.has(id), e).toBe(true);
+    }
+    for (const c of field.crests) expect(ends).toContain(`${c.aId} ${c.bId}`);
+    for (const b of bridges) expect(ends).toContain(b.routeId.split(/[|→]/).join(' '));
+    // None is drawn without its works: outside the named groups no route is left.
+    const ground = svg.replace(/<defs>[\s\S]*?<\/defs>/g, '');
+    const bare = ground.replace(/<g data-ends="[^"]*">[\s\S]*?<\/g>/g, '');
+    expect(bare).not.toMatch(/class="bridge-/);
+    expect(bare).not.toContain(featuresSvg(indexer, field, towns, LANDED_TUNERS).svg.match(/<path d="([^"]+)" fill="none" stroke="#2B2B2B"/)?.[1]);
+  });
+
+  it('every range name on the map names a range with works on it, the archipelago among them', () => {
+    const ranges = all(/<text data-range="([^"]*)"/g);
+    expect(ranges).toContain(ARCHIPELAGO);
+    for (const id of ranges) expect(marks.ranges[id].some((w) => onMap.has(w)), id).toBe(true);
+  });
+
+  it('a monastery goes with its mountain', () => {
+    expect(monasteries.length).toBeGreaterThan(0);
+    for (const m of monasteries) expect(all(/data-work="([^"]*)" transform/g).filter((id) => id === m.id)).toHaveLength(2);
+  });
+
+  it('carries every drawn work, the names that found room, and survives being kept', () => {
+    expect(new Set([...marks.mountains.map((m) => m.id), ...marks.towns])).toEqual(onMap);
+    const named = new Set(all(/<(?:text|g) data-work="([^"]*)"(?=><text| x=)/g));
+    expect(new Set(Object.keys(marks.placed))).toEqual(named);
+    expect(JSON.parse(JSON.stringify(marks)).names.peaks).toHaveLength(field.peaks.length);
+  });
+
+  it('under any one chip, a matching work without a name takes one, and at most one finds no room', () => {
+    const vocabulary = chipVocabulary(indexer);
+    const states = [
+      ...vocabulary.types.map((x) => ({ ...UNFILTERED, types: [x] })),
+      ...vocabulary.themes.map((x) => ({ ...UNFILTERED, themes: [x] })),
+    ];
+    for (const state of states) {
+      const matching = new Set(indexer.works().filter((w) => onMap.has(w.id) && matchesFilter(w, state)).map((w) => w.id));
+      const plan = planRecede(marks, matching);
+      const added = [...plan.names.matchAll(/data-work="([^"]*)"/g)].map((m) => m[1]);
+      for (const id of added) expect(matching.has(id) && !(id in marks.placed)).toBe(true);
+      const without = [...matching].filter((id) => !(id in marks.placed) && !added.includes(id));
+      expect(without.length, JSON.stringify(state)).toBeLessThanOrEqual(1);
+    }
+  });
+});
+
 describe('the layer functions', () => {
   const t = LANDED_TUNERS;
   const { field, towns, monasteries } = plate42;
@@ -283,7 +342,7 @@ describe('the named groups inside the ground', () => {
 
   it('the names are the lake, the ranges and the places, in that order', () => {
     expect(namesLayerSvg(indexer, field, towns, t, LANDED_LAYERS)).toBe(
-      lakeNameLayerSvg(field, t) + rangeNamesSvg(indexer, field, t, LANDED_LAYERS) + placeNamesSvg(indexer, field, towns, t, LANDED_LAYERS, { works: true }),
+      lakeNameLayerSvg(field, t) + rangeNamesSvg(indexer, field, t, LANDED_LAYERS, { works: true }) + placeNamesSvg(indexer, field, towns, t, LANDED_LAYERS, { works: true }),
     );
   });
 });
@@ -339,6 +398,10 @@ describe('the identity normaliser reads structure, not text (review F07, passes 
     expect(unwrapPlate(wrap('', '<g><line/>'))).toBeNull();
     expect(unwrapPlate(wrap('', '', '<g id="plate-elevations"><text>1</text>'))).toBeNull();
     expect(unwrapPlate(wrap('<text>A</g>'))).toBeNull();
+    // What ho-09 adds goes, and only in the shape it is added in.
+    expect(unwrapPlate(wrap('<text data-range="r">R</text>', '', '<g id="plate-veil"></g><g data-ends="a b"><path d="M0 0"/></g>'))).toBe('<path d="M0 0"/><text>R</text><g/>');
+    expect(unwrapPlate(wrap('', '', '<g id="plate-veil"><rect/></g>'))).toBeNull();
+    expect(unwrapPlate(wrap('', '', '<g data-ends="a b" opacity="0.2"></g>'))).toBeNull();
     expect(unwrapPlate(wrap('<text x="1>A</text>'))).toBeNull();
     expect(unwrapPlate(wrap('<text =1>A</text>'))).toBeNull();
     expect(stripWorkAttributes('<text')).toBeNull();

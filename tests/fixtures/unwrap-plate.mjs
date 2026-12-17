@@ -14,6 +14,9 @@
  *   `#plate-elevations` and `#plate-names` — each only as a direct child of
  *   the terrain group, matched to its own end tag; the names group must be
  *   the terrain's last child, and the elevations group may hold only `<text>`;
+ * - what ho-09 adds: the empty `<g id="plate-veil">`, a direct child of the
+ *   terrain; every `<g data-ends="…">`, whose only attribute that is, with its
+ *   end tag; and the `data-range` attribute;
  * - the `data-work` attribute, only as an attribute of a start tag — never
  *   from text, and never from inside another attribute's quoted value.
  *
@@ -121,8 +124,11 @@ const matchTags = (tokens) => {
 /** Is this token a `<g>` start tag whose only attribute is the given id? @param {Token} t @param {string} id */
 const isWrapper = (t, id) => t.kind === 'start' && t.name === 'g' && !t.selfClosing && t.attrs.length === 1 && t.attrs[0].name === 'id' && t.attrs[0].value === id;
 
+/** The attributes a plate adds to marks that were there before. */
+const ADDED = ['data-work', 'data-range'];
+
 /**
- * The markup with the given tokens dropped and `data-work` removed from every
+ * The markup with the given tokens dropped and the added attributes removed from every
  * remaining start tag; every other byte kept.
  * @param {string} s @param {Token[]} tokens @param {Set<number>} drop
  */
@@ -131,13 +137,13 @@ const rebuild = (s, tokens, drop) => {
   for (let k = 0; k < tokens.length; k++) {
     if (drop.has(k)) continue;
     const t = tokens[k];
-    if (t.kind !== 'start' || !t.attrs.some((a) => a.name === 'data-work')) {
+    if (t.kind !== 'start' || !t.attrs.some((a) => ADDED.includes(a.name))) {
       out += s.slice(t.start, t.end);
       continue;
     }
     let at = t.start;
     for (const a of t.attrs) {
-      if (a.name !== 'data-work') continue;
+      if (!ADDED.includes(a.name)) continue;
       out += s.slice(at, a.start);
       at = a.end;
     }
@@ -190,7 +196,7 @@ export function unwrapPlate(svg) {
     const t = tokens[k];
     if (t.kind !== 'start') continue;
     const id = t.attrs.find((a) => a.name === 'id')?.value;
-    if (id !== 'plate-names' && id !== 'plate-elevations' && id !== 'plate-floor') continue;
+    if (id !== 'plate-names' && id !== 'plate-elevations' && id !== 'plate-floor' && id !== 'plate-veil') continue;
     // Named once, as a bare wrapper, a direct child of the terrain.
     if (id in named || !isWrapper(t, id) || !children.includes(k)) return null;
     named[id] = k;
@@ -203,6 +209,15 @@ export function unwrapPlate(svg) {
       const t = tokens[k];
       if ((t.kind === 'start' || t.kind === 'end') && t.name !== 'text') return null;
     }
+  }
+  const veil = named['plate-veil'];
+  if (veil != null && match.get(veil) !== veil + 1) return null; // it is drawn empty
+  for (let k = 1; k < tokens.length; k++) {
+    const t = tokens[k];
+    if (t.kind !== 'start' || !t.attrs.some((a) => a.name === 'data-ends')) continue;
+    if (t.name !== 'g' || t.selfClosing || t.attrs.length !== 1) return null;
+    drop.add(k);
+    drop.add(/** @type {number} */ (match.get(k)));
   }
   for (const k of Object.values(named)) {
     drop.add(k);

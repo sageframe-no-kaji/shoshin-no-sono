@@ -4,8 +4,8 @@
  * there, and does not wait on an empty sheet while it is worked out again.
  *
  * What is kept is the map's own markup, with every work's mark still naming
- * its work, and beside it where each work stands. So what acts on a map just
- * drawn (the zoom, the pin) acts on a kept one in the same way.
+ * its work, and beside it where each work stands and what the chips need
+ * (`marks`). So what acts on a map just drawn (the zoom, the pin, the chips) acts on a kept one in the same way.
  *
  * One garden is kept, the last, in the tab's session storage beside its seed
  * (src/kept-map.js), and the Cartographer's Table keeps its island the same
@@ -15,15 +15,19 @@
  * kept and the map is worked out as before. Nothing here touches the URL.
  */
 
-/** The session-storage key of the drawing kept. */
-export const DRAWING_KEY = 'shoshin:drawing';
+/**
+ * The session-storage key of the drawing kept. It took a new name at ho-09,
+ * when a map began to name all its marks: one kept by the older code is not used.
+ */
+export const DRAWING_KEY = 'shoshin:drawing-2';
 
 /** The session-storage key of the Table's island. */
 export const ISLAND_KEY = 'shoshin:island';
 
 /**
  * A map at rest: what the page needs of a plate, drawn or kept.
- * @typedef {Pick<import('./plate.js').Plate, 'svg' | 'width' | 'height' | 'workPosition'>} RestingMap
+ * @typedef {Pick<import('./plate.js').Plate, 'svg' | 'width' | 'height' | 'workPosition'> & { marks: import('./plate.js').PlateMarks | null }} RestingMap
+ *   `marks` is what the chips act on; the Table's island has none, for no chip reaches it
  */
 
 /** A name for a catalog, by what is in it (FNV-1a over its JSON). @param {unknown} catalog @returns {string} */
@@ -70,7 +74,7 @@ export function createKeptDrawing(storage, stamp, key = DRAWING_KEY) {
         });
         const held = storage();
         held.removeItem(key); // the one before, or there may be no room for both
-        held.setItem(key, JSON.stringify({ seed, stamp, width: map.width, height: map.height, points, svg: toBase64(bytes) }));
+        held.setItem(key, JSON.stringify({ seed, stamp, width: map.width, height: map.height, points, marks: map.marks, svg: toBase64(bytes) }));
       } catch {
         // Refused, or no room: the next return works the map out.
       }
@@ -89,7 +93,7 @@ export function createKeptDrawing(storage, stamp, key = DRAWING_KEY) {
           const at = points.get(id);
           return at ? { ...at } : null;
         };
-        return { svg, width: kept.width, height: kept.height, workPosition };
+        return { svg, width: kept.width, height: kept.height, marks: kept.marks ?? null, workPosition };
       } catch {
         return null;
       }

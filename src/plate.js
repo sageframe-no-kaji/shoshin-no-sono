@@ -15,7 +15,10 @@
  * `#plate-elevations` the iso numerals and `#plate-names` the lake's, ranges'
  * and places' names. The public page's zoom draws the whole ground larger,
  * its letters with it (ho-08.65). Each drawn work's marks — a peak's label and
- * beacon, a town's buildings and label — carry `data-work="<id>"`.
+ * beacon, its monastery, a town's buildings and label — carry
+ * `data-work="<id>"`. What joins two works — a road, a trail, a bridge, a ridge
+ * line — carries `data-ends="<id> <id>"`, and a range's name
+ * `data-range="<id>"`. `#plate-veil` is empty: the chips fill it (ho-09).
  *
  * Pure: no DOM, no URL, no storage, no timers.
  */
@@ -39,6 +42,7 @@ import {
   labelGlowFilter,
   townLabelSvg,
   placeNameLayer,
+  setPlaceNames,
   elevationLabelsSvg,
   rangeNameLayer,
   archipelagoNameSvg,
@@ -215,8 +219,8 @@ export const lakeNameAt = (field, t) => {
 /** Lake Coherence's name, set on its water. @param {CartographyField} field @param {Dials} t @returns {string} */
 export const lakeNameLayerSvg = (field, t) => lakeNameSvg(lakeNameAt(field, t), LAKE_NAME, t.rivers);
 
-/** The drawn ridge crests (session 10). @param {CartographyField} field @param {Dials} t @returns {string} */
-export const crestsSvg = (field, t) => rangeCrestSvg(field.crests, { weight: t.crestWeight, ticks: t.crestTicks, seed: field.seed });
+/** The drawn ridge crests (session 10). `works` names each one's two mountains on it. @param {CartographyField} field @param {Dials} t @param {{ works?: boolean }} [opts] @returns {string} */
+export const crestsSvg = (field, t, opts = {}) => rangeCrestSvg(field.crests, { weight: t.crestWeight, ticks: t.crestTicks, seed: field.seed, ...opts });
 
 /**
  * Per-peak beacon colors — the range color channel (src/range-map.js), mixed
@@ -254,10 +258,13 @@ export const beaconsSvg = (peaks, t, opts = {}) => {
  * bottom to top: the bridges' paper decks, the trails — bare of rungs on a
  * deck — the roads, then the supports, deck edges and wings. Writing off
  * leaves no towns, so no roads or climbs; hiking trails keep their bridges.
+ * `works` names on each the two works it joins (ho-09).
  * @param {Indexer} indexer @param {CartographyField} field @param {CartographyTown[]} towns @param {Dials} t
+ * @param {{ works?: boolean }} [opts]
  * @returns {{ svg: string, bridges: import('./bridges.js').Bridge[] }}
  */
-export const featuresSvg = (indexer, field, towns, t) => {
+export const featuresSvg = (indexer, field, towns, t, opts = {}) => {
+  const { works } = opts;
   const hf = field.heightfield;
   const floor = t.waveThreshold > 0 ? 0.02 * hf.max : undefined;
   const keepOuts = furnitureReserves(t);
@@ -276,7 +283,7 @@ export const featuresSvg = (indexer, field, towns, t) => {
     floor,
     keepOuts,
   };
-  const marks = { weight: t.bridgeWeight, offset: t.bridgeOffset, pierReach: t.pierReach, pierWidth: t.pierWidth };
+  const marks = { weight: t.bridgeWeight, offset: t.bridgeOffset, pierReach: t.pierReach, pierWidth: t.pierWidth, works };
   const casing = casingFor({ roadClear: t.roadClear, trailClear: t.trailClear, trailWeight: t.trailWeight });
   const bridges =
     t.bridges > 0
@@ -307,7 +314,7 @@ export const featuresSvg = (indexer, field, towns, t) => {
   const masked = (/** @type {string} */ svg) => (mask ? `<defs>${mask}</defs><g mask="url(#bridge-casing)">${svg}</g>` : svg);
   const svg =
     under +
-    masked(trailsSvg(trailEdges, hf, { ...trailOpts, ...(bare ? { bare } : {}) }) + roadsSvgFromRoutes(roadRoutes, { clear: t.roadClear })) +
+    masked(trailsSvg(trailEdges, hf, { ...trailOpts, works, ...(bare ? { bare } : {}) }) + roadsSvgFromRoutes(roadRoutes, { clear: t.roadClear, works })) +
     over;
   return { svg, bridges };
 };
@@ -368,16 +375,17 @@ export const townsSvg = (towns, t, opts = {}) => {
 /**
  * The monasteries (ho-08.4): small towns on their mountains, in the towns'
  * ink tinted pink, receding with a filtered mountain. The cloister's wings
- * are drawn at their own size.
- * @param {CartographyMonastery[]} monasteries @param {Dials} t
+ * are drawn at their own size. `works` tags each with its mountain's work id.
+ * @param {CartographyMonastery[]} monasteries @param {Dials} t @param {{ works?: boolean }} [opts]
  * @returns {string}
  */
-export const monasteriesSvg = (monasteries, t) => {
+export const monasteriesSvg = (monasteries, t, opts = {}) => {
   const ink = monasteryInkColor(t.townInk, t.monasteryPink);
   return monasteries
     .map((m) => {
       const g = `<g transform="translate(${m.seat.x.toFixed(1)},${m.seat.y.toFixed(1)})">${settlementSvg(m.blocks, { ink, scale: 1, sep: 0 })}</g>`;
-      return m.match ? g : `<g opacity="0.1">${g}</g>`;
+      const tagged = opts.works ? tagWork(g, m.id) : g;
+      return m.match ? tagged : `<g opacity="0.1">${tagged}</g>`;
     })
     .join('');
 };
@@ -385,13 +393,16 @@ export const monasteriesSvg = (monasteries, t) => {
 /**
  * The monasteries' cream clearings, drawn before every town's buildings so a
  * clearing never paints over a neighbour's building (review F1).
- * @param {CartographyMonastery[]} monasteries @param {Dials} t
+ * @param {CartographyMonastery[]} monasteries @param {Dials} t @param {{ works?: boolean }} [opts]
  * @returns {string}
  */
-export const monasteryClearingsSvg = (monasteries, t) =>
+export const monasteryClearingsSvg = (monasteries, t, opts = {}) =>
   monasteries
     .filter((m) => m.match)
-    .map((m) => `<g transform="translate(${m.seat.x.toFixed(1)},${m.seat.y.toFixed(1)})">${settlementClearingSvg(m.blocks, t.townClear, undefined, 1)}</g>`)
+    .map((m) => {
+      const g = `<g transform="translate(${m.seat.x.toFixed(1)},${m.seat.y.toFixed(1)})">${settlementClearingSvg(m.blocks, t.townClear, undefined, 1)}</g>`;
+      return opts.works ? tagWork(g, m.id) : g;
+    })
     .join('');
 
 // ── Names ───────────────────────────────────────────────────────────────────
@@ -399,11 +410,13 @@ export const monasteryClearingsSvg = (monasteries, t) =>
 /**
  * The range names (session 10): each family with its placed members, plus
  * its children's members so a parent can span its territory. The archipelago
- * is named once, straight, in its own water (ho-08.3).
+ * is named once, straight, in its own water (ho-08.3). `works` tags each name
+ * with its range (ho-09).
  * @param {Indexer} indexer @param {CartographyField} field @param {Dials} t @param {TerrainLayers} layers
+ * @param {{ works?: boolean }} [opts]
  * @returns {string}
  */
-export const rangeNamesSvg = (indexer, field, t, layers) => {
+export const rangeNamesSvg = (indexer, field, t, layers, opts = {}) => {
   if (field.ranges.length === 0) return '';
   /** @type {Map<string, { x: number, y: number }>} */
   const pos = new Map(field.peaks.map((p) => [p.id, { x: p.x, y: p.y }]));
@@ -434,23 +447,32 @@ export const rangeNamesSvg = (indexer, field, t, layers) => {
       memberNames: r.memberIds.map((id) => indexer.getWork(id)?.name ?? ''),
     }))
     .filter((r) => r.pts.length > 0 || r.childPts.length > 0);
-  const nameOpts = rangeNameOpts(t, layers);
+  const nameOpts = { ...rangeNameOpts(t, layers), works: opts.works };
   return (
     rangeNameLayer(field.archipelago ? inputs.filter((r) => r.id !== ARCHIPELAGO) : inputs, nameOpts) +
-    archipelagoNameSvg(field.archipelago, nameOpts)
+    archipelagoNameSvg(field.archipelago, { ...nameOpts, ...(opts.works ? { range: ARCHIPELAGO } : {}) })
   );
 };
 
 /**
- * The collision-checked place-name layer (src/label-map.js): every peak's and
+ * What the place-name layer is set from, the same for one name as for all of
+ * them, so a name that found no room can be tried again (ho-09).
+ * @typedef {Object} PlaceNames
+ * @property {import('./label-map.js').PeakLabelInput[]} peaks
+ * @property {import('./label-map.js').TownLabelInput[]} towns
+ * @property {import('./label-map.js').PlaceNameOpts} opts with the obstacles no name enters
+ */
+
+/**
+ * The inputs of the collision-checked place-name layer (src/label-map.js): every peak's and
  * town's name, resolved through the Indexer. The furniture, the
  * archipelago's name and the lake's name are obstacles no place name enters.
  * `works` tags each label with its work id.
  * @param {Indexer} indexer @param {CartographyField} field @param {CartographyTown[]} towns
  * @param {Dials} t @param {TerrainLayers} layers @param {{ works?: boolean }} [opts]
- * @returns {string}
+ * @returns {PlaceNames}
  */
-export const placeNamesSvg = (indexer, field, towns, t, layers, opts = {}) => {
+export const placeNameInputs = (indexer, field, towns, t, layers, opts = {}) => {
   /** @type {import('./label-map.js').PeakLabelInput[]} */
   const peakInputs = [];
   const islandIds = new Set((field.archipelago?.islands ?? []).map((i) => i.id));
@@ -483,7 +505,18 @@ export const placeNamesSvg = (indexer, field, towns, t, layers, opts = {}) => {
   if (nameBox) obstacles.push(nameBox);
   const lakeBox = lakeNameBox(lakeNameAt(field, t));
   if (lakeBox) obstacles.push(lakeBox);
-  return placeNameLayer(peakInputs, townInputs, { ...nameLayerOpts(t, layers), obstacles });
+  return { peaks: peakInputs, towns: townInputs, opts: { ...nameLayerOpts(t, layers), obstacles } };
+};
+
+/**
+ * The place-name layer itself.
+ * @param {Indexer} indexer @param {CartographyField} field @param {CartographyTown[]} towns
+ * @param {Dials} t @param {TerrainLayers} layers @param {{ works?: boolean }} [opts]
+ * @returns {string}
+ */
+export const placeNamesSvg = (indexer, field, towns, t, layers, opts = {}) => {
+  const names = placeNameInputs(indexer, field, towns, t, layers, opts);
+  return placeNameLayer(names.peaks, names.towns, names.opts);
 };
 
 /**
@@ -495,7 +528,7 @@ export const placeNamesSvg = (indexer, field, towns, t, layers, opts = {}) => {
  */
 export const namesLayerSvg = (indexer, field, towns, t, layers) =>
   lakeNameLayerSvg(field, t) +
-  rangeNamesSvg(indexer, field, t, layers) + // read second, under the work labels
+  rangeNamesSvg(indexer, field, t, layers, { works: true }) + // read second, under the work labels
   placeNamesSvg(indexer, field, towns, t, layers, { works: true });
 
 // ── Furniture ───────────────────────────────────────────────────────────────
@@ -550,6 +583,39 @@ export const furnitureSvg = (field, t) => keySvg(field, t) + roseLayerSvg(field,
  */
 
 /**
+ * What the chips act on (ho-09, src/recede.js): the drawn works by kind, and
+ * the names as they were set. Plain data, so a kept map carries it too.
+ * @typedef {Object} PlateMarks
+ * @property {{ id: string, x: number, y: number, reach: number }[]} mountains the peaks and islands, each with how far its ground goes
+ * @property {string[]} towns
+ * @property {Record<string, string[]>} ranges each range's works on the map, its child ranges' among them
+ * @property {Record<string, import('./label-map.js').Box>} placed the box of each work's name that found room
+ * @property {PlaceNames} names
+ */
+
+/**
+ * @param {Indexer} indexer @param {CartographyField} field @param {CartographyTown[]} towns
+ * @param {Dials} t @param {TerrainLayers} layers
+ * @returns {PlateMarks}
+ */
+const plateMarks = (indexer, field, towns, t, layers) => {
+  const islands = new Map((field.archipelago?.islands ?? []).map((i) => [i.id, i.reach]));
+  const names = placeNameInputs(indexer, field, towns, t, layers, { works: true });
+  /** @type {Record<string, import('./label-map.js').Box>} */
+  const placed = {};
+  for (const { id, box } of setPlaceNames(names.peaks, names.towns, names.opts)) if (id) placed[id] = box;
+  /** A range's works, and those of every range within it. @param {string} id @returns {string[]} */
+  const within = (id) => field.ranges.flatMap((r) => (r.id === id ? r.memberIds : r.parent === id ? within(r.id) : []));
+  return {
+    mountains: field.peaks.map((p) => ({ id: p.id, x: p.x, y: p.y, reach: islands.get(p.id) ?? t.radiusBase + p.importance * t.radiusScale })),
+    towns: towns.map((town) => town.id),
+    ranges: Object.fromEntries(field.ranges.map((r) => [r.id, within(r.id)])),
+    placed,
+    names,
+  };
+};
+
+/**
  * @typedef {Object} Plate
  * @property {string} svg the plate: `<g id="plate-terrain">…</g><g id="plate-furniture">…</g>`
  * @property {number} width the sheet's width, in sheet coordinates
@@ -559,6 +625,7 @@ export const furnitureSvg = (field, t) => keySvg(field, t) + roseLayerSvg(field,
  * @property {CartographyMonastery[]} monasteries
  * @property {CartographySummitException[]} exceptions where the summit rule gave way (ho-08.45)
  * @property {import('./bridges.js').Bridge[]} bridges the bridges drawn
+ * @property {PlateMarks} marks what a chip needs to act on the map (ho-09)
  * @property {(id: string) => { x: number, y: number } | null} workPosition a drawn
  *   work's point in sheet coordinates — a peak's or island's summit, a town's
  *   seat — or null for a work not drawn
@@ -586,20 +653,21 @@ export function composePlate(indexer, state, seed, opts = {}) {
   // Built in draw order, one layer after the next, as the tester always drew it.
   let ground = layers.hachure ? labelGlowFilter(t.labelGlow) : '';
   ground += terrainSvg(hf, t, layers, seed);
+  ground += '<g id="plate-veil"></g>'; // where the chips lay their veil (ho-09): over the land's ink, under all the water
   ground += riversLayerSvg(field, t); // rivers under the sea, so they stop at the coast
   ground += seaLayerSvg(hf, t, seed);
   ground += lakesLayerSvg(field, t); // lakes over the rivers, under the roads and towns
   ground += `<g id="plate-floor">${corpusFloorSvg({ floorMarkerOpacity: t.floorMarkerOpacity })}</g>`;
   // Iso elevation labels sit on iso lines — they read only with the iso layer.
   if (layers.iso) ground += `<g id="plate-elevations">${elevationLabelsSvg(hf, { elevationScale: t.elevationScale })}</g>`;
-  const features = featuresSvg(indexer, field, towns, t);
+  const features = featuresSvg(indexer, field, towns, t, { works: true });
   ground += features.svg;
-  ground += monasteryClearingsSvg(monasteries, t); // under every building
+  ground += monasteryClearingsSvg(monasteries, t, { works: true }); // under every building
   ground += townsSvg(towns, t, { works: true });
-  ground += monasteriesSvg(monasteries, t);
+  ground += monasteriesSvg(monasteries, t, { works: true });
   // The shore always reads: the coast ink re-stroked above the towns.
   ground += coastlineOverlaySvg(hf, { coastWeight: t.coastWeight });
-  ground += crestsSvg(field, t);
+  ground += crestsSvg(field, t, { works: true });
   ground += beaconsSvg(field.peaks, t, { pulse: true, colors: beaconColors(field, t), works: true });
   ground += `<g id="plate-names">${namesLayerSvg(indexer, field, towns, t, layers)}</g>`; // the lake's, ranges' and places' names, on top
   const svg = `<g id="plate-terrain">${ground}</g><g id="plate-furniture">${furnitureSvg(field, t)}</g>`;
@@ -613,5 +681,5 @@ export function composePlate(indexer, state, seed, opts = {}) {
     return at ? { ...at } : null;
   };
 
-  return { svg, width: hf.width, height: hf.height, field, towns, monasteries, exceptions, bridges: features.bridges, workPosition };
+  return { svg, width: hf.width, height: hf.height, field, towns, monasteries, exceptions, bridges: features.bridges, marks: plateMarks(indexer, field, towns, t, layers), workPosition };
 }

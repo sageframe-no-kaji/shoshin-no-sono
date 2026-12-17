@@ -20,6 +20,7 @@
  */
 
 import { REGISTER } from './register.js';
+import { tagEnds } from './label-map.js';
 import { mulberry32, hashSeed } from './field.js';
 import { BEACON_AMBER } from './beacon-map.js';
 
@@ -90,6 +91,7 @@ export const familyBeaconColors = (ranges, mix) => {
  * @property {number} weight Master stroke weight — 0 hides the layer.
  * @property {number} ticks Tick half-length in px — 0 draws no ticks.
  * @property {number} seed Layout seed; bows and tick sides are deterministic from it.
+ * @property {boolean} [works] Name on each crest the two mountains it joins (ho-09).
  */
 
 /**
@@ -136,6 +138,7 @@ export const rangeCrestSvg = (crests, opts) => {
     const mx = (c.ax + c.bx) / 2 + nx;
     const my = (c.ay + c.by) / 2 + ny;
     const w = (g.w * W).toFixed(2);
+    const before = out.length;
     const dash = g.dash ? ` stroke-dasharray="${g.dash}"` : '';
     out +=
       `<path d="M${c.ax.toFixed(1)} ${c.ay.toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${c.bx.toFixed(1)} ${c.by.toFixed(1)}" ` +
@@ -161,6 +164,7 @@ export const rangeCrestSvg = (crests, opts) => {
           `stroke="${REGISTER.ink}" stroke-width="${(0.45 * W).toFixed(2)}" opacity="${(g.op * 0.8).toFixed(2)}"/>`;
       }
     }
+    if (opts.works) out = out.slice(0, before) + tagEnds(out.slice(before), `${c.aId}|${c.bId}`);
   }
   return out;
 };
