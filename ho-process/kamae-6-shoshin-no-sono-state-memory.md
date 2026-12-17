@@ -13,9 +13,9 @@ This file is the build's living cross-session memory: hot, mutable, and non-cano
 ---
 
 **STATE-SUMMARY**
-- **COMPLETED** — 2026-12-16. Ho-08.67 is live at https://sageframe.net (`db90e9e`), accepted by Andrew without an antagonist review for now: "New map" beneath the map; the compass that turns while a map draws; the line that tells the drawing's story; Garden, About and Cartography in the header, with Door and Search left to the garden; a reload draws the same garden again and a return finds it there; the Table's island builds on the first turn and is kept; the seal in the rose whole. The push rule: a push of notes runs no tests.
+- **COMPLETED** — 2026-12-16. Ho-08.67 is live at https://sageframe.net (`db90e9e`), accepted by Andrew without an antagonist review for now: "New map" beneath the map; the compass that turns while a map draws; the line that tells the drawing's story; Garden, About and Cartography in the header, with Door and Search left to the garden; a reload draws the same garden again and a return finds it there; the Table's island builds on the first turn and is kept; the seal in the rose whole. The push rule: a push of notes runs no tests. On 17 December the LinkedIn short of the Algernon essay got its link, at its source in the writing vault and in `works.json`, and the build was tagged `v1.0`.
 - **NEXT** — Ho-09, in a fresh session, which opens with a design talk: what a type or theme chip does to the map (proposed: the works that do not match fade, with no pins), a map that can be clicked, and moving about the map with what it shows at first. The chips are built first.
-- **ACTION ITEMS / BLOCKS** — none. One antagonist review covers ho-08.67 and ho-09 together, after the chips. Wanted from Andrew: the LinkedIn address of "I Knew the Exact Day I'd Get Dumber"; whether to cut the `v1.0` tag; a look on a real phone. The rest of what is carried is listed in the K4 under "Where the build stands".
+- **ACTION ITEMS / BLOCKS** — none. One antagonist review covers ho-08.67 and ho-09 together, after the chips. Wanted from Andrew: a look on a real phone. The rest of what is carried is listed in the K4 under "Where the build stands".
 - **PROJECT LIFECYCLE** — `production`
 
 ## How the live site is run (16 December 2026)

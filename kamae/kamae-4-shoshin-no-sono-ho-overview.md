@@ -25,7 +25,7 @@ It is also not a per-ho document. Each ho gets its own scope at session time via
 | ho-13, mobile | Met by ho-08.66 in another form: the whole map above the column, and a notice that the site is made for a desktop. Not tried by a builder on a real phone |
 | ho-14, performance and accessibility | Not started. Known: the opening takes about 30 s in Chrome and in WebKit on samu. Safari slows any page served over plain `http://`, so judge it only over `https://` (ho-08.67) |
 | ho-15, the companion essay | Not started |
-| ho-16, ship | Done by ho-08.66, as a Cloudflare Worker laid over the older site. The `v1.0` tag has not been cut |
+| ho-16, ship | Done by ho-08.66, as a Cloudflare Worker laid over the older site. Tagged `v1.0` on 17 December, after ho-08.67 |
 
 Carried, each its own small ho when Andrew wants it:
 
@@ -34,7 +34,6 @@ Carried, each its own small ho when Andrew wants it:
 - The map drawn to the shape of its sheet (ruled 14 December).
 - F11, whether a hidden work keeps its river. Issues 1 to 3 on the repository.
 - One antagonist review of ho-08.67 and ho-09 together, after the chips (Andrew, 16 December).
-- The LinkedIn address of "I Knew the Exact Day I'd Get Dumber", wanted from Andrew.
 
 ---
 

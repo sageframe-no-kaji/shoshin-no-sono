@@ -4769,7 +4769,12 @@
       "tags": [],
       "repo": null,
       "license": null,
-      "deployment": [],
+      "deployment": [
+        {
+          "label": "LinkedIn",
+          "url": "https://www.linkedin.com/pulse/i-knew-exact-day-id-get-dumber-moved-andrew-marcus-gylvc/"
+        }
+      ],
       "tech_stack": null,
       "publication_date": "2026-07-16",
       "outlet": "LinkedIn",
