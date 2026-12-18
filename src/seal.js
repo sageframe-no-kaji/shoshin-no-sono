@@ -194,16 +194,20 @@ export function runeFigureSvg(rune) {
 
 /**
  * One rune's entry: its figure, its name, its sound and what the name means,
- * then Andrew's reading. The entry takes focus, so the keyboard can light it.
+ * then Andrew's reading. The name is a button, so the keyboard reaches it
+ * and a reader hears whether its reading is open: where the column is short,
+ * the entries fold to their names and one reading shows at a time (ho-09.1,
+ * Andrew, 18 December), and src/main.js keeps `aria-expanded` to that.
  * @param {Rune} rune @returns {string}
  */
 export function runeHtml(rune) {
   const dot = '<span class="seal-dot" aria-hidden="true"> · </span>';
   return (
-    `<li class="seal-rune" data-rune="${rune.id}" tabindex="0">` +
+    `<li class="seal-rune" data-rune="${rune.id}">` +
     `<span class="seal-glyph">${runeFigureSvg(rune.id)}</span>` +
-    `<p class="seal-rune-text"><span class="seal-rune-head"><span class="smallcaps seal-rune-name">${escapeHtml(rune.name)}</span>${dot}<i>${escapeHtml(rune.sound)}</i>${dot}<span class="seal-sense">${escapeHtml(rune.sense)}</span></span> ` +
-    `${escapeHtml(rune.reading)}</p></li>`
+    `<p class="seal-rune-text"><button type="button" class="seal-rune-head" aria-expanded="true" aria-controls="seal-reading-${rune.id}">` +
+    `<span class="smallcaps seal-rune-name">${escapeHtml(rune.name)}</span>${dot}<i>${escapeHtml(rune.sound)}</i>${dot}<span class="seal-sense">${escapeHtml(rune.sense)}</span></button> ` +
+    `<span class="seal-reading" id="seal-reading-${rune.id}">${escapeHtml(rune.reading)}</span></p></li>`
   );
 }
 

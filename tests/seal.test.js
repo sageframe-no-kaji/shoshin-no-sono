@@ -81,7 +81,9 @@ describe('the drawing and the side', () => {
   it('makes each entry reachable by the keyboard, with its name, sound, sense and reading', () => {
     const rune = SEAL_TEXT.runes[3];
     const html = runeHtml(rune);
-    expect(html).toMatch(/^<li class="seal-rune" data-rune="nauthiz" tabindex="0">/);
+    expect(html).toMatch(/^<li class="seal-rune" data-rune="nauthiz">/);
+    expect(html).toContain('<button type="button" class="seal-rune-head" aria-expanded="true" aria-controls="seal-reading-nauthiz">');
+    expect(html).toContain('<span class="seal-reading" id="seal-reading-nauthiz">');
     expect(html).toContain('>Nauthiz</span>');
     expect(html).toContain('<i>n</i>');
     expect(html).toContain('>need</span>');

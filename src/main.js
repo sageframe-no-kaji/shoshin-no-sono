@@ -1027,12 +1027,26 @@ let runeHovered = null;
 let runeHeld = /** @type {string | null} */ (null);
 /** The entry a target is in, by its rune. @param {EventTarget | null} target */
 const runeOf = (target) => (target instanceof Element ? /** @type {HTMLElement | null} */ (target.closest('.seal-rune'))?.dataset.rune ?? null : null);
-/** Light the rune pointed at, or else the one held: its strokes stand out of the seal. */
+const runeList = /** @type {HTMLElement} */ (sealEl.querySelector('.seal-runes'));
+const runeHeads = /** @type {HTMLElement[]} */ ([...sealEl.querySelectorAll('.seal-rune-head')]);
+/**
+ * Light the rune pointed at, or else the one held: its strokes stand out of
+ * the seal. Where the column is short and the runes fold (styles.css sets
+ * --folded), its reading is the one open, and with none chosen Sowilo's is;
+ * each name's `aria-expanded` says whether its reading shows.
+ */
 const lightRune = () => {
   const rune = runeHovered ?? runeHeld;
   if (rune) sealEl.dataset.lit = rune;
   else delete sealEl.dataset.lit;
+  const open = rune ?? 'sowilo';
+  sealEl.dataset.open = open;
+  const folded = getComputedStyle(runeList).getPropertyValue('--folded').trim() === '1';
+  for (const head of runeHeads) head.setAttribute('aria-expanded', String(!folded || runeOf(head) === open));
 };
+lightRune();
+// The column's height decides whether the runes fold, so it is read again as it changes.
+new ResizeObserver(() => lightRune()).observe(/** @type {HTMLElement} */ (sealEl.querySelector('.seal-body')));
 sealEl.addEventListener('pointerover', (ev) => {
   if (ev.pointerType !== 'mouse') return; // a touch lights by its tap, below
   runeHovered = runeOf(ev.target);
@@ -1053,6 +1067,13 @@ sealEl.addEventListener('focusout', (ev) => {
 sealEl.addEventListener('click', (ev) => {
   runeHeld = runeOf(ev.target);
   lightRune();
+});
+// The arrows walk the four names, as Tab does.
+runeList.addEventListener('keydown', (ev) => {
+  const at = runeHeads.indexOf(/** @type {HTMLElement} */ (ev.target));
+  if (at < 0 || (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp')) return;
+  ev.preventDefault();
+  runeHeads[(at + (ev.key === 'ArrowDown' ? 1 : runeHeads.length - 1)) % runeHeads.length].focus();
 });
 
 zoomBar.addEventListener('click', (ev) => {

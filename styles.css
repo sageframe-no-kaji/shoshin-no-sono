@@ -1338,14 +1338,6 @@ a:hover {
   border-bottom: 1px solid var(--rule);
 }
 
-.seal-rune:focus {
-  outline: none;
-}
-
-.seal-rune:focus-visible {
-  outline: 2px solid var(--link);
-  outline-offset: 2px;
-}
 
 .seal-glyph {
   display: flex;
@@ -1368,8 +1360,25 @@ a:hover {
   line-height: 1.38;
 }
 
+/* The name reads as part of the line; it is a button for the keyboard. */
 .seal-rune-head {
-  margin-right: 0.25rem;
+  margin: 0 0.25rem 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+
+.seal-rune-head:focus {
+  outline: none;
+}
+
+.seal-rune-head:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
 }
 
 .seal-rune-name {
@@ -1402,6 +1411,124 @@ a:hover {
   font-family: 'Noto Serif JP', 'Hiragino Mincho ProN', serif;
   font-weight: 500;
   color: var(--ink-soft);
+}
+
+/* A short column (Andrew, 18 December: his window is under 600 px tall):
+   each rune folds to its one line, and one reading shows at a time, in a
+   place of its own beneath the four, the one pointed at, focused or tapped,
+   or else Sowilo's. The readings all stand in that one place, the others
+   hidden, so it is as tall as the longest: changing which is open moves
+   nothing, and nothing moves under the pointer. src/main.js reads --folded. */
+@container (max-height: 460px) {
+  .seal-runes {
+    --folded: 1;
+    display: grid;
+    grid-template-columns: 1.5rem minmax(0, 1fr);
+    column-gap: 0;
+  }
+
+  .seal-rune,
+  .seal-rune-text {
+    display: contents;
+  }
+
+  .seal-rune > .seal-glyph,
+  .seal-rune-head {
+    grid-column: 1;
+    padding-block: calc(0.25 * var(--u));
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .seal-rune > .seal-glyph {
+    align-items: center;
+    padding-top: calc(0.25 * var(--u));
+  }
+
+  .seal-rune-head {
+    grid-column: 2;
+    margin: 0;
+    padding-left: 0.5rem;
+    font-size: max(var(--seal-floor), calc(0.875 * var(--u)));
+    line-height: 1.38;
+    cursor: pointer;
+  }
+
+  .seal-figure {
+    max-height: 1.125rem;
+  }
+
+  .seal-rune:nth-child(1) > .seal-glyph,
+  .seal-rune:nth-child(1) .seal-rune-head {
+    grid-row: 1;
+  }
+
+  .seal-rune:nth-child(2) > .seal-glyph,
+  .seal-rune:nth-child(2) .seal-rune-head {
+    grid-row: 2;
+  }
+
+  .seal-rune:nth-child(3) > .seal-glyph,
+  .seal-rune:nth-child(3) .seal-rune-head {
+    grid-row: 3;
+  }
+
+  .seal-rune:nth-child(4) > .seal-glyph,
+  .seal-rune:nth-child(4) .seal-rune-head {
+    grid-row: 4;
+  }
+
+  .seal-reading {
+    grid-row: 5;
+    grid-column: 2;
+    padding: calc(0.25 * var(--u)) 0 0 0.5rem;
+    font-size: max(var(--seal-floor), calc(0.875 * var(--u)));
+    line-height: 1.38;
+    visibility: hidden;
+  }
+
+  .seal-side[data-open='sowilo'] .seal-rune[data-rune='sowilo'] .seal-reading,
+  .seal-side[data-open='kenaz'] .seal-rune[data-rune='kenaz'] .seal-reading,
+  .seal-side[data-open='tiwaz'] .seal-rune[data-rune='tiwaz'] .seal-reading,
+  .seal-side[data-open='nauthiz'] .seal-rune[data-rune='nauthiz'] .seal-reading {
+    visibility: visible;
+  }
+
+  .seal-side[data-open='sowilo'] .seal-rune[data-rune='sowilo'] .seal-rune-name,
+  .seal-side[data-open='kenaz'] .seal-rune[data-rune='kenaz'] .seal-rune-name,
+  .seal-side[data-open='tiwaz'] .seal-rune[data-rune='tiwaz'] .seal-rune-name,
+  .seal-side[data-open='nauthiz'] .seal-rune[data-rune='nauthiz'] .seal-rune-name {
+    color: var(--link);
+  }
+}
+
+/* Shorter still, the opening words give way last: they stop at the line the
+   column can hold, a line fewer at each step, so the runes and the closing
+   words stay whole. Nothing is shortened where there is room. */
+@container (max-height: 365px) {
+  .seal-intro {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 6;
+    overflow: hidden;
+  }
+}
+
+@container (max-height: 345px) {
+  .seal-intro {
+    -webkit-line-clamp: 5;
+  }
+}
+
+@container (max-height: 325px) {
+  .seal-intro {
+    -webkit-line-clamp: 4;
+  }
+}
+
+@container (max-height: 305px) {
+  .seal-intro {
+    -webkit-line-clamp: 3;
+  }
 }
 
 /* A rune lit: the seal's red veils every other stroke, and its figure takes
