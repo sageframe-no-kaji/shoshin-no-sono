@@ -56,3 +56,16 @@ it('marks only the selected work’s type and theme values', () => {
   expect(marksChip(selected, 'types', 'craft')).toBe(false);
   expect(marksChip(null, 'themes', 'craft')).toBe(false);
 });
+
+it('freezes the paper during a drag and lets the same target be pointed at afterwards', () => {
+  vi.useFakeTimers();
+  const show = vi.fn();
+  const pointer = createPointing(show);
+  pointer.point(line);
+  pointer.pause();
+  vi.runAllTimers();
+  expect(show).not.toHaveBeenCalled();
+  pointer.point(line);
+  vi.runAllTimers();
+  expect(show).toHaveBeenCalledWith(line);
+});

@@ -142,6 +142,7 @@ export function createMapPaper(map, plate, indexer) {
     if (current || next) hold();
     if (current) {
       leaving = current;
+      for (const layer of leaving.layers) layer.setAttribute('data-leaving', '');
       for (const label of leaving.layers.flatMap((layer) => [...layer.querySelectorAll('[data-map-paper-name]')])) {
         label.setAttribute('pointer-events', 'none');
       }

@@ -182,7 +182,7 @@ describe('classified browse and shared URLs', () => {
   });
   it("keeps both companion routes: the work's own site and its family's (review F01)", () => {
     const tool = /** @type {import('../src/indexer.js').Work} */ (idx.getWork('tool'));
-    const card = cardHtml(idx, tool, { onMap: false, zoomed: false, state: parseState('') });
+    const card = cardHtml(idx, tool, { onMap: false, state: parseState('') });
     expect(card).toContain('href="https://example.org/site"');
     expect(card).toContain('href="https://example.org/family"');
   });

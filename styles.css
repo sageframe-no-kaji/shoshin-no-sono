@@ -448,7 +448,7 @@ a:hover {
    of what the map leaves of the well, which always leaves it a line's height.
    One line fades out before the next fades in, in the same place. */
 #map-well {
-  --line-room: 2rem;
+  --line-room: 56px;
   display: flex;
   flex-direction: column;
 }
@@ -1116,16 +1116,7 @@ a:hover {
   font-size: 0.875rem;
 }
 
-.card-zoom,
-.card-shown {
-  margin-left: auto;
-}
-
-.card-shown {
-  font-size: 0.875rem;
-  font-style: italic;
-  color: var(--faded);
-}
+.card-glass { margin-left: auto; }
 
 .card-body {
   flex: 1 1 auto;
@@ -1655,16 +1646,8 @@ a:hover {
   font: inherit;
 }
 
-/* ── The zoom (ho-08.58 Decision 3, ho-08.65 Decision 3): the ground moves and
-   grows, eased, its names with it; the furniture stays. ──────────────── */
 .map-frame {
   position: relative;
-}
-
-#plate-terrain {
-  transform-origin: 0 0;
-  transform-box: view-box;
-  transition: transform 500ms cubic-bezier(0.3, 0.1, 0.2, 1);
 }
 
 /* ── The chips on the map (ho-09): what does not match recedes, and its towns
@@ -1748,33 +1731,96 @@ a:hover {
 
 .map-well[popover] .map-frame {
   flex: none;
-  width: min(100cqw, calc((100cqh - 2.25rem) * 1000 / 620));
+  width: min(100cqw, calc((100cqh - 2.25rem - var(--line-room)) * 1000 / 620));
   margin: auto;
 }
 
-.zoom-bar {
-  position: absolute;
-  left: 0.75rem;
-  top: 0.625rem;
-  display: flex;
-  align-items: baseline;
-  gap: 0.75rem;
-  padding: 0.1875rem 0.625rem 0.25rem;
-  background: rgb(253 252 249 / 0.92);
-  border: 1px solid rgb(96 84 66 / 0.3);
-  border-radius: 3px;
-  font-size: 0.875rem;
+/* The reading glass (ho-09.4). Only the three scroll positions change on a drag.
+   The control row takes the place of the line beneath the opening. */
+#glass-row {
+  display: none;
+  width: min(100cqw, calc((100cqh - var(--line-room)) * 1000 / 620));
+  margin: 10px auto 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  flex: none;
 }
 
-.zoom-note {
-  font-style: italic;
-  color: var(--faded);
+html[data-opening='rest'] #glass-row { display: flex; }
+html[data-opening='rest'] #unfolding { display: none; }
+#map-well[popover] #glass-row {
+  width: min(100cqw, calc((100cqh - 2.25rem - var(--line-room)) * 1000 / 620));
+  margin-bottom: auto;
 }
+#map-well[popover] #map-frame { margin-bottom: 0; }
+#glass-status { color: var(--faded); font-size: 0.8125rem; font-style: italic; }
+#glass-controls, #sliders, #glass-controls label, #loupe, #toggle { display: flex; align-items: center; }
+#glass-controls {
+  --rust: var(--link);
+  max-width: 100%;
+  padding: 0 5px;
+  border-radius: 7px;
+  border: 1px solid #b3a796;
+  box-shadow: 0 1px 2px #5238211f, 0 3px 9px #52382118;
+  background: #fdfbf5;
+  flex: none;
+}
+#glass-controls label { justify-content: space-between; flex-wrap: wrap; width: 84px; font-size: 12px; line-height: 1.2; }
+#glass-controls input { height: 17px; width: 100%; margin: 0; accent-color: var(--link); }
+#sliders { gap: 12px; margin: 0 3px 0 5px; padding-right: 9px; border-right: 1px solid #d7cbbb; }
+#sliders[hidden] { display: none; }
+#toggle, #loupe { justify-content: center; padding: 0; height: 40px; width: 32px; touch-action: manipulation; background: none; border: 0; cursor: pointer; }
+#loupe { color: #493c30; }
+#loupe svg { width: 19px; height: 19px; }
+#loupe:hover { color: var(--rust); }
+#toggle::before { content: ""; width: 27px; height: 15px; border-radius: 12px;
+  background: radial-gradient(circle at 7.5px 50%, #fdfcf9 5px, transparent 5.5px), #81796d; }
+#toggle[aria-checked=true]::before { background: radial-gradient(circle at 19.5px 50%, #fdfcf9 5px, transparent 5.5px), var(--rust); }
+#map-frame { isolation: isolate; }
+/* The live sheet and the glass hold the same still beacon. WebKit would
+   otherwise repaint the terrain beneath every movement of the glass. */
+#map-frame:has(#dome:not([inert])) #map { transform: translateZ(0); }
+#map-frame:has(#dome:not([inert])) #map [style*="emgBeacon"] { animation: none !important; }
+#dome, .aperture, .glass {position:absolute; inset:0; border-radius:50%}
+#dome {will-change:transform; cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-tap-highlight-color:transparent; outline-offset:5px}
+.aperture {overflow:hidden; background:#fbfaf5; transform:translateZ(0); pointer-events:none}
+.aperture.core {inset:4.5%}
+.copy {position:absolute; top:0; left:0; transform-origin:0 0; will-change:transform; max-width:none; display:block}
+.glass {pointer-events:none; transform:translateZ(0);
+  box-shadow: 0 1px 2px #392e20a3, 2px 5px 6px #392e2061, 8px 14px 17px -4px #4b391f59, 14px 23px 32px -8px #5a452a42,
+    inset 0 0 0 1px #343932ae, inset 0 0 0 2px #fffde1ca, inset 0 0 6px 2px #23312f9e;
+  background:
+    radial-gradient(ellipse 18% 7% at 69% 90%,#fffef2ab,transparent 100%),
+    radial-gradient(circle closest-side at 50% 50%, transparent 69%, #eafbf505 75%, #b0d2c131 84%,#4c635c57 89%, #283c36a1 91%, #fffeee9e 92%, #72897f8a 94%, #203328d4 97%, #fffbd594 98%,#252b27a3 100%);
+}
+.glass::before,.glass::after {content:"";position:absolute; pointer-events:none; border-radius:50%}
+.glass::before {inset:2%; transform:rotate(-37deg);
+  background: radial-gradient(ellipse 36% 14% at 48% 12%, #ffffff8c, #fffee635 50%, transparent 100%),
+    radial-gradient(ellipse 30% 8% at 52% 96%,#fff9cc9c, transparent);
+  box-shadow:inset 0 3px 2px -1px #fffef5dc,inset 0 -2px 1px #fffdd9a3,inset 0 11px 13px -8px #ffffffcf}
+.glass::after {inset:6%;transform:rotate(-34deg);
+  background:radial-gradient(ellipse 16% 4.3% at 49% 6%,#fff 16%,#fffef7cf 56%,transparent 100%),
+    radial-gradient(ellipse 5% 2.3% at 30% 12%,#fff 20%,#ffffffe0 55%,transparent 95%);
+  box-shadow:inset 0 4px 1px -2px #fffef9bd, inset 0 -4px 2px -3px #fcfadbcc}
 
-@media (prefers-reduced-motion: reduce) {
-  #plate-terrain {
-    transition: none;
-  }
+.tray,.port {position:absolute; inset:0; overflow:hidden; pointer-events:none; transform:translateZ(0)}
+.desk {position:relative;pointer-events:none;transform:translateZ(0)}
+#dome {pointer-events:auto;background:#fdfcf9}
+.aperture {background:transparent}
+.aperture.core {background:#fdfcf9}
+
+#dome { opacity: 1; transition: opacity 600ms ease-in-out; will-change: opacity, transform; }
+#dome[inert] { opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { #dome { transition: none; } }
+@media (max-width: 1099px) { #map-well:not([popover]) #glass-row { width: 100%; } }
+@media (pointer: coarse), (max-width: 680px) {
+  #glass-controls { padding: 0 3px; }
+  #toggle, #loupe { width: 44px; height: 44px; }
+  #sliders { gap: 8px; padding-right: 6px; margin: 0 1px 0 4px; }
+  #glass-controls label { width: min(72px, 18vw); }
+  #glass-controls input { height: 24px; }
+  #glass-row:has(#sliders:not([hidden])) #glass-status { position: absolute; clip-path: inset(50%); }
 }
 
 /* ── Below about 1100 px the page stacks the map above the column; it is

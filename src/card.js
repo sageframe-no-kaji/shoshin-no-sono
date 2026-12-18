@@ -4,7 +4,7 @@
  * status with the work's door, the short description with "More" for the
  * long, where it goes, the range it is part of, its related works, its themes
  * and when it was last updated. Pure: every function maps the Indexer and a
- * work to an HTML string; src/main.js owns the turn, the focus and the zoom.
+ * work to an HTML string; src/main.js owns the turn, the focus and the reading glass.
  *
  * Typeset in the column's register, as on the board Card-Shodo: rules, small
  * caps, dotted leaders and underlined text links. A part the catalog holds
@@ -14,7 +14,6 @@
 import { escapeHtml } from './filters.js';
 import { isCodeLink, isPiece } from './indexer.js';
 import { sideChipsHtml, typeText } from './column.js';
-import { zoomLabel } from './zoom.js';
 
 /** @typedef {ReturnType<typeof import('./indexer.js').createIndexer>} Indexer */
 /** @typedef {import('./indexer.js').Work} Work */
@@ -23,8 +22,8 @@ import { zoomLabel } from './zoom.js';
 /** The card's heading id: focus moves to it when the card opens. */
 export const CARD_HEADING = 'card-heading';
 
-/** The zoom control's words. */
-export const ZOOM_LABEL = 'Zoom to it on the map';
+/** The glass control's words. */
+export const GLASS_LABEL = 'Show under the glass';
 
 const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -110,17 +109,12 @@ const sectionHtml = (title, rows, cls) =>
 
 /**
  * The card's top bar: the three chips that turn the column, none of them
- * pressed (ho-08.64 Decision 7), and, for a work the map draws, the zoom — a
- * control while the map shows the whole territory, a note while zoomed.
- * @param {{ onMap: boolean, zoomed: boolean }} opts @returns {string}
+ * pressed (ho-08.64 Decision 7), and, for a work the map draws, the reading glass.
+ * @param {{ onMap: boolean }} opts @returns {string}
  */
-export function cardBarHtml({ onMap, zoomed }) {
-  const zoom = !onMap
-    ? ''
-    : zoomed
-      ? `<span class="card-shown">Shown on the map at ${zoomLabel()}</span>`
-      : `<button type="button" class="link card-zoom" data-action="zoom">${ZOOM_LABEL}</button>`;
-  return sideChipsHtml(null) + zoom;
+export function cardBarHtml({ onMap }) {
+  return sideChipsHtml(null) + (onMap
+    ? `<button type="button" class="link card-glass" data-action="glass">${GLASS_LABEL}</button>` : '');
 }
 
 /** What on a card answers a press of its own. */
@@ -256,8 +250,8 @@ export function themesHtml(indexer, work, state) {
 /**
  * The whole card for a work, in Decision 2's order.
  * @param {Indexer} indexer @param {Work} work
- * @param {{ onMap: boolean, zoomed: boolean, state: FilterState }} opts
- *   whether the map draws the work, whether it is zoomed to it, and the
+ * @param {{ onMap: boolean, state: FilterState }} opts
+ *   whether the map draws the work, and the
  *   filters (for the theme chips)
  * @returns {string}
  */

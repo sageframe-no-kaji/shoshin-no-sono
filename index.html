@@ -44,6 +44,9 @@
     <link rel="modulepreload" href="./src/filters.js" />
     <link rel="modulepreload" href="./src/full-view.js" />
     <link rel="modulepreload" href="./src/gate.js" />
+    <link rel="modulepreload" href="./src/glass.js" />
+    <link rel="modulepreload" href="./src/glass-picture.js" />
+    <link rel="modulepreload" href="./src/picture-queue.js" />
     <link rel="modulepreload" href="./src/hachure-map.js" />
     <link rel="modulepreload" href="./src/held-clock.js" />
     <link rel="modulepreload" href="./src/hydrology.js" />
@@ -76,7 +79,7 @@
     <link rel="modulepreload" href="./src/turn.js" />
     <link rel="modulepreload" href="./src/unfolding.js" />
     <link rel="modulepreload" href="./src/water-map.js" />
-    <link rel="modulepreload" href="./src/zoom.js" />
+
   </head>
   <body class="garden">
     <header class="masthead-row">
@@ -122,9 +125,29 @@
                   <button type="button" class="seal-spot" data-spot="rose" aria-label="About the seal"></button>
                   <button type="button" class="seal-spot" data-spot="cartouche" aria-label="About the seal"></button>
                 </div>
-                <div class="zoom-bar" id="zoom-bar" hidden>
-                  <button type="button" class="link" data-action="whole">← Whole map</button>
-                  <span class="zoom-note" id="zoom-note"></span>
+                <div id="dome" inert role="group" tabindex="0" aria-label="Reading glass. Drag or use arrow keys to move, plus or minus to magnify.">
+                  <div class="glass" aria-hidden="true"></div>
+                </div>
+              </div>
+              <div id="glass-row">
+                <span id="glass-status" role="status"></span>
+                <div id="glass-controls" role="group" aria-label="Glass controls">
+                  <div id="sliders" hidden>
+                    <label for="size">Size <output id="diameter" for="size"></output>
+                      <input id="size" aria-label="Diameter as a percentage of map width" type="range" min="10" max="40" step="0.5" value="21.5">
+                    </label>
+                    <label for="power">Zoom <output id="factor" for="power"></output>
+                      <input id="power" aria-label="Glass magnification" type="range" min="1.25" max="4" step="0.25" value="2.25">
+                    </label>
+                  </div>
+                  <button id="loupe" type="button" aria-expanded="false" aria-controls="sliders" title="Show or hide glass settings" aria-label="Glass settings">
+                    <svg width="25" height="25" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true">
+                      <circle cx="11.4" cy="11.4" r="8.7" stroke-width="1.6"/>
+                      <path d="M5.8 10.4a5.8 5.8 0 0 1 4.7-4.6M17.7 17.7l2 2" stroke-width="1.25"/>
+                      <path d="M20 20l5.2 5.2" stroke-width="3.5"/>
+                    </svg>
+                  </button>
+                  <button id="toggle" type="button" role="switch" aria-checked="false" aria-label="Reading glass" aria-controls="dome"></button>
                 </div>
               </div>
               <p class="unfolding" id="unfolding" aria-hidden="true"><span>The world is unfolding…</span></p>

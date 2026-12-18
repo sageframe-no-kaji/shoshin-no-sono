@@ -30,6 +30,10 @@ export function createPointing(show) {
   }
 
   return {
+    pause() {
+      clearTimeout(timer);
+      requested = shown;
+    },
     /** @param {Target | null} target */
     point(target) {
       if (held || requested === targetKey(target)) return;

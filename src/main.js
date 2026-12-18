@@ -11,12 +11,9 @@
  * empty state, at the landed dials and layers, so it is the plate the tester
  * draws at the same seed.
  *
- * Ho-08.58 adds the card and the zoom: a work's name turns the column over to
- * its card (src/card.js), and the card can draw the map's ground at the zoom
- * with the work at the centre (src/zoom.js), the furniture left in place. The
- * selection rides in the URL through the Gate, so back and forward step
- * through cards. Neither a card nor a zoom plays the opening again: it is
- * played once, below, on arrival.
+ * The Gate keeps card selections through Back and Forward. Ho-09.3 adds
+ * direct presses and connected paper. Ho-09.4 keeps the ground still and
+ * brings a reading glass to a work from the card or a second map press.
  *
  * Ho-08.59 gives the column three sides — Five Roads In, the index with its
  * search, and a work's card — and retires the fold. The side rides in the URL
@@ -61,7 +58,9 @@ import { createCompass } from './compass.js';
 import { NARROW, showNotice } from './notice.js';
 import { PIN_ID, pinSvg } from './pin.js';
 import { createTurn, stilled } from './turn.js';
-import { WHOLE, zoomView, viewTransform, zoomLabel } from './zoom.js';
+import { createGlass } from './glass.js';
+import { glassPicture } from './glass-picture.js';
+import { pictureQueue } from './picture-queue.js';
 import { SEAL_HEADING, SEAL_TEXT, sealSideHtml, sealSpots, spotBox } from './seal.js';
 
 const data = await loadWorks('./works.json');
@@ -103,10 +102,7 @@ const tableSheetEl = byId('table-sheet');
 const gardenLink = /** @type {HTMLElement} */ (document.querySelector('.header-links a[href$="index.html"]'));
 const tableLink = /** @type {HTMLElement} */ (document.querySelector('.header-links a[href$="?table"]'));
 const homeLink = /** @type {HTMLElement} */ (document.querySelector('.home'));
-const zoomBar = byId('zoom-bar');
-const zoomNote = byId('zoom-note');
 const map = /** @type {SVGSVGElement} */ (/** @type {unknown} */ (byId('map')));
-const MAP_LABEL = map.getAttribute('aria-label') ?? '';
 
 /** The resting map, once the opening has come to rest. @type {import('./kept-drawing.js').RestingMap | null} */
 let plate = null;
@@ -207,7 +203,7 @@ const refreshFilters = (html) => {
 /**
  * Re-render the filters when what they show changes — the chips or the
  * search — and only then, so a render that changes nothing of theirs (the
- * opening coming to rest, a card, a zoom) leaves their controls, the focus
+ * opening coming to rest, a card) leaves their controls, the focus
  * and an open "i" note exactly as they were (review F04). When they are
  * re-rendered, focus stays on the control that had it: a chip by its
  * category and value, an "i" by the note it describes.
@@ -297,7 +293,7 @@ const reveal = (sheet) => {
   if (window.matchMedia(STACKED).matches) sheet.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' });
 };
 
-/** Honour prefers-reduced-motion: the turn, the zoom and the opening are immediate. */
+/** Honour prefers-reduced-motion: the turn, the glass and the opening are immediate. */
 function reduceMotion() {
   return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
@@ -341,12 +337,6 @@ function keepCard(step) {
  */
 const drawn = (work) => (plate ? plate.workPosition(work.id) != null : sampled(work));
 
-/** Is the map zoomed to the selected work, as the URL has it? */
-const zoomWanted = () => {
-  const work = selected();
-  return work != null && gate.currentView().zoom && drawn(work) ? work : null;
-};
-
 /**
  * The control that opened each visit's side, by the visit — the history
  * entry the Gate names (review F04, pass 2). For a card, the name that opened
@@ -354,7 +344,7 @@ const zoomWanted = () => {
  * target belongs to the visit, not to the work: a work opened twice, from two
  * places, has two openers. A card reached from another card — a related
  * work, a range's summit — inherits the opener of the visit it was reached
- * from, and so does an entry that keeps the same side (a zoom, a chip, the
+ * from, and so does an entry that keeps the same side (a chip, the
  * Table turned over it and back). Back
  * and forward bring a visit back with its entry, so its side closes to its
  * own opener.
@@ -450,7 +440,10 @@ const turnMap = (up, immediate) => {
   mapSheetEl.ariaHidden = String(up);
   tableSheetEl.ariaHidden = String(!up);
   filtersEl.inert = up;
-  zoomBar.inert = up;
+  byId('glass-row').inert = up;
+  glass.measure();
+  if (up) pictures.cancel();
+  else if (hits && dirty) pictures.request();
   sealSpotsEl.inert = up;
   mapTurn.to(up ? tableSheetEl : mapSheetEl, mapAngle, immediate);
 };
@@ -570,7 +563,7 @@ const renderSide = (first) => {
   const was = front;
   const line = selectedLine();
   front = { side: view.seal ? 'seal' : work || line ? 'card' : view.side, work: work?.id ?? null, line: line ? lineKey(line) : null, visit: gate.currentVisit() };
-  // An entry that keeps the side it came from (a zoom, a chip, the Table) keeps its opener.
+  // An entry that keeps the side it came from (a chip, the Table) keeps its opener.
   if (front.side === was.side && front.visit && !openers.has(front.visit) && was.visit) {
     const kept = openers.get(was.visit);
     if (kept) openers.set(front.visit, kept);
@@ -622,7 +615,7 @@ const renderSide = (first) => {
 // ── The card (ho-08.58 Decision 2) ─────────────────────────────────────────
 
 /** @param {import('./indexer.js').Work} work */
-const cardOpts = (work) => ({ onMap: drawn(work), zoomed: zoomWanted() != null, state: currentFilters() });
+const cardOpts = (work) => ({ onMap: drawn(work), state: currentFilters() });
 
 const cardHeading = () => /** @type {HTMLElement | null} */ (cardEls[cardFace].querySelector(`#${CARD_HEADING}`));
 const sealHeading = () => /** @type {HTMLElement | null} */ (sealEl.querySelector(`#${SEAL_HEADING}`));
@@ -657,39 +650,9 @@ const refreshCard = (work) => {
     if (chip instanceof HTMLElement) chip.setAttribute('aria-pressed', String(themes.includes(chip.dataset.value ?? '')));
   }
   if (hadFocus) {
-    const next = /** @type {HTMLElement | null} */ (zoomBar.hidden ? bar.querySelector('[data-action="zoom"]') : zoomBar.querySelector('button'));
+    const next = /** @type {HTMLElement | null} */ (bar.querySelector('[data-action="glass"]') ?? bar.querySelector('button'));
     next?.focus({ preventScroll: true });
   }
-};
-
-// ── The zoom (ho-08.58 Decision 3, ho-08.65 Decision 3) ───────────────────────
-
-/** The work the ground is drawn at, or null for the whole map. */
-let zoomedTo = /** @type {string | null} */ (null);
-
-/**
- * Draw the ground under a view: one transform of `#plate-terrain`, everything
- * in it growing together (ho-08.65 Decision 3). styles.css eases it, or moves
- * it at once where motion is reduced. `#plate-furniture` is never touched.
- * @param {import('./zoom.js').TerrainView} view
- */
-const drawGround = (view) => {
-  const terrain = map.querySelector('#plate-terrain');
-  if (terrain instanceof SVGGElement) terrain.style.transform = viewTransform(view);
-};
-
-const renderZoom = () => {
-  const work = zoomWanted();
-  const want = work?.id ?? null;
-  if (plate && want !== zoomedTo) {
-    const point = work ? plate.workPosition(work.id) : null;
-    recede.finish();
-    drawGround(point ? zoomView(point, { width: plate.width, height: plate.height }) : WHOLE);
-    zoomedTo = want;
-  }
-  zoomBar.hidden = !(plate && work);
-  zoomNote.textContent = work ? `${zoomLabel()} · ${work.name}` : '';
-  map.setAttribute('aria-label', plate && work ? `The map, drawn at ${zoomLabel()} around ${work.name}` : MAP_LABEL);
 };
 
 // ── The full view (ho-08.66) ────────────────────────────────────────────────
@@ -735,15 +698,15 @@ window.addEventListener('pagereveal', (/** @type {any} TypeScript's DOM types do
 let pinnedTo = /** @type {string | null} */ (null);
 
 /**
- * Stand the pin on the work whose card is open, if the map draws it, zoomed or
- * not. It is set last in the ground, so it moves and grows with the land. A
- * card opened during the opening gets its pin when the map comes to rest.
+ * Stand the pin on the work whose card is open, if the map draws it. A card
+ * opened during the opening gets its pin when the map comes to rest.
  */
 const renderPin = () => {
   if (!plate) return;
   const id = selected()?.id ?? null;
   if (id === pinnedTo) return;
   pinnedTo = id;
+  inkChanged();
   map.querySelector(`#${PIN_ID}`)?.remove();
   const point = id ? plate.workPosition(id) : null;
   if (point) map.querySelector('#plate-terrain')?.insertAdjacentHTML('beforeend', pinSvg(point));
@@ -758,8 +721,7 @@ let receded = /** @type {string | null} */ (null);
 /**
  * Have the map recede to the works the chips choose, by the rule the index
  * uses. Chips pressed while it draws act when it comes to rest. Words typed
- * in the search do not act on it. Where the same press brings the ground back
- * from a zoom, it comes back first and then recedes.
+ * in the search do not act on it.
  *
  * Where the same press turns the column or the map's sheet, they turn first
  * and the map recedes once they have turned. Receding copies the whole map
@@ -795,6 +757,7 @@ const pointing = createPointing((target) => {
   const ease = !reduceMotion() && !tableUp;
   if (target) paper?.render(target, { ease });
   else paper?.fade({ ease });
+  if (hits) inkChanged();
 });
 
 /** @returns {MapTarget | null} */
@@ -807,9 +770,13 @@ function refreshTargets() {
   if (!hits) return;
   hits.render();
   pointing.hold(heldTarget(), true);
+  pictures.invalidate();
+  if (!tableUp) pictures.request();
 }
 
 function releaseDrawing() {
+  pictures.invalidate();
+  pendingWork = null;
   hits?.remove();
   paper?.remove();
   hits = paper = null;
@@ -826,8 +793,11 @@ function pressMap(target) {
     if (selected() || selectedLine() || gate.currentView().seal) gate.setView({ work: null, seal: false, zoom: false });
     return;
   }
-  if (target.kind === 'work' && front.side === 'card' && front.work === target.id) return;
   if (target.kind === 'ends' && front.side === 'card' && front.line === lineKey(target)) return;
+  if (target.kind === 'work' && front.side === 'card' && front.work === target.id) {
+    bringGlass(target.id);
+    return;
+  }
   openingLine = target.kind === 'ends' ? target : null;
   gate.setView({ work: target.kind === 'work' ? target.id : null, seal: false, zoom: false });
   if (!fullView.isOpen()) reveal(turnEl);
@@ -840,15 +810,16 @@ map.addEventListener('pointerleave', () => pointing.point(null));
 map.addEventListener('click', (ev) => {
   if (hits) pressMap(hits.atTarget(ev.target));
 });
-new ResizeObserver(() => hits?.render()).observe(map);
+new ResizeObserver(() => {
+  hits?.render();
+  glass.measure();
+}).observe(map);
 document.fonts.addEventListener('loadingdone', refreshTargets);
 
 /** @param {boolean} [first] the page's first render */
 const render = (first = false) => {
-  const fromZoomBar = zoomBar.contains(document.activeElement);
   renderFilters();
   renderColumn();
-  renderZoom();
   renderPin();
   sealSpotsEl.hidden = !plate; // the seals can be pressed only while the map is at rest
   renderSide(first);
@@ -862,12 +833,94 @@ const render = (first = false) => {
     if (marked) chip.setAttribute('aria-description', 'Belongs to the selected work');
     else chip.removeAttribute('aria-description');
   }
-  // "← Whole map" hides its bar: focus goes to the card's zoom, which is back.
-  if (fromZoomBar && zoomBar.hidden) {
-    const back = fullView.isOpen() ? byId('full-close') : facing === cardEls[cardFace] ? facing.querySelector('[data-action="zoom"]') : null;
-    if (back instanceof HTMLElement) back.focus({ preventScroll: true });
-  }
+  // Old shared links still name the work. Honour the old zoom request
+  // once per visit by bringing up the glass.
+  const zoomVisit = work && gate.currentView().zoom ? gate.currentVisit() ?? 'arrival' : null;
+  if (zoomVisit && zoomVisit !== lastZoomVisit && work) bringGlass(work.id);
+  lastZoomVisit = zoomVisit;
+  if (pendingWork && work?.id !== pendingWork) pendingWork = null;
 };
+
+// The glass reads the same SVG points as an ordinary press.
+const glassStatus = byId('glass-status');
+const dome = byId('dome');
+const glass = createGlass({
+  frame: byId('map-frame'), dome,
+  size: /** @type {HTMLInputElement} */ (byId('size')),
+  power: /** @type {HTMLInputElement} */ (byId('power')),
+  diameter: /** @type {HTMLOutputElement} */ (byId('diameter')),
+  factor: /** @type {HTMLOutputElement} */ (byId('factor')),
+  loupe: /** @type {HTMLButtonElement} */ (byId('loupe')),
+  sliders: byId('sliders'),
+  toggle: /** @type {HTMLButtonElement} */ (byId('toggle')),
+  press: (x, y) => { if (hits) pressMap(hits.atPoint(x, y)); },
+  point: (x, y) => pointing.point(x == null || y == null ? null : hits?.atPoint(x, y) ?? null),
+  enabled: () => !tableUp && !!plate,
+});
+
+dome.addEventListener('pointerdown', () => {
+  pointing.pause();
+  if (dirty) pictures.request();
+});
+let ready = false;
+let dirty = true;
+function inkChanged() {
+  dirty = true;
+  if (glass.isOn() && !tableUp) pictures.request();
+  else pictures.cancel();
+}
+const pictures = pictureQueue({
+  capture: async (signal) => {
+    await document.fonts.ready;
+    return glassPicture(map, signal);
+  },
+  busy: () => glass.isDragging() || tableUp,
+  display: (canvas) => {
+    glass.setPicture(canvas);
+    ready = true;
+    dirty = false;
+    glassStatus.textContent = '';
+  },
+  release: (canvas) => { canvas.width = canvas.height = 0; },
+  clear: () => {
+    ready = false;
+    dirty = true;
+    glass.clear();
+    glassStatus.textContent = glass.isOn() ? 'Preparing glass…' : '';
+  },
+  failed: (error) => {
+    console.warn('Reading glass unavailable', error);
+    glassStatus.textContent = 'Glass unavailable. Try again.';
+  },
+});
+
+function requestGlass() {
+  if (!glass.isOn()) {
+    glassStatus.textContent = '';
+    return;
+  }
+  if (!ready) glassStatus.textContent = 'Preparing glass…';
+  if (hits && dirty && !tableUp) pictures.request();
+}
+byId('toggle').addEventListener('click', requestGlass);
+byId('loupe').addEventListener('click', requestGlass);
+
+/** @type {string | null} */
+let pendingWork = null;
+/** @type {string | null} */
+let lastZoomVisit = null;
+/** @param {string} id */
+function bringGlass(id) {
+  if (!plate) {
+    pendingWork = id;
+    return;
+  }
+  pendingWork = null;
+  const point = plate.workPosition(id);
+  if (!point) return;
+  glass.showAt(point.x / plate.width, point.y / plate.height);
+  requestGlass();
+}
 
 // The chips are packed again as the window's width changes (Decision 8); as
 // their own widths change, `chipWidths` packs them.
@@ -1059,22 +1112,18 @@ for (const el of cardEls) {
     }
     const action = target.dataset.action;
     if (action === 'let-go') closeCard();
-    else if (action === 'zoom') {
-      gate.setView({ zoom: true });
+    else if (action === 'glass') {
+      const work = selected();
+      if (work) bringGlass(work.id);
       reveal(mapTurnEl);
-    }
-    else if (action === 'more') {
+    } else if (action === 'more') {
       const long = el.querySelector('#card-long');
       if (!(long instanceof HTMLElement)) return;
       long.hidden = !long.hidden;
       target.setAttribute('aria-expanded', String(!long.hidden));
       target.textContent = long.hidden ? 'More' : 'Less';
     } else if (target.dataset.open) {
-      // A related work, or the range's summit: the column turns over to its
-      // card, which inherits this one's opener, and the map follows it if it
-      // was zoomed and the map draws it.
-      const next = indexer.getWork(target.dataset.open);
-      gate.setView({ work: target.dataset.open, zoom: gate.currentView().zoom && next != null && drawn(next) });
+      gate.setView({ work: target.dataset.open, zoom: false });
     } else if (target.dataset.category && toggleChip(target)) parts?.search.focus({ preventScroll: true });
   });
 }
@@ -1182,11 +1231,6 @@ runeList.addEventListener('keydown', (ev) => {
   runeHeads[(at + (ev.key === 'ArrowDown' ? 1 : runeHeads.length - 1)) % runeHeads.length].focus();
 });
 
-zoomBar.addEventListener('click', (ev) => {
-  const target = ev.target instanceof Element ? ev.target.closest('button') : null;
-  if (target instanceof HTMLButtonElement && target.dataset.action === 'whole') gate.setView({ zoom: false });
-});
-
 indexEl.addEventListener('input', (ev) => {
   if (ev.target instanceof HTMLInputElement && ev.target.id === 'q') {
     gate.setView({ q: ev.target.value }, { replace: true });
@@ -1253,6 +1297,8 @@ function standMap(rest, seen) {
   else if (seen) map.setAttribute('data-arriving', '');
   render();
   document.documentElement.dataset.opening = 'rest';
+  glass.measure();
+  if (pendingWork) bringGlass(pendingWork);
   // The Table's island, if it was built before, so that it is there for the turn.
   later(() => void theTable().prepare(), 1000);
 }
@@ -1321,8 +1367,8 @@ let redrawn = false;
 /**
  * "New map" (ho-08.67): draw a garden no one has seen, with its opening, over
  * whatever the map shows, a map still drawing too. The column stays as it is;
- * an open card's pin stands on the new map when it comes to rest. The zoom
- * returns to the whole map, and the new garden is the one this visit keeps.
+ * an open card's pin stands on the new map when it comes to rest. The new
+ * garden is the one this visit keeps.
  */
 function newMap() {
   releaseDrawing();
@@ -1331,7 +1377,6 @@ function newMap() {
   plate = null;
   recede.finish();
   pinnedTo = null;
-  zoomedTo = null;
   redrawn = true;
   map.removeAttribute('data-arriving');
   delete document.documentElement.dataset.opening;
@@ -1344,7 +1389,7 @@ function newMap() {
 
 /**
  * Put away what the map shows or is drawing, for another garden or for none:
- * its opening, the compass, the line beneath it, the pin and the zoom.
+ * its opening, the compass, the line beneath it, the pin and the glass picture.
  */
 function clearMap() {
   releaseDrawing();
@@ -1356,7 +1401,6 @@ function clearMap() {
   plate = null;
   recede.finish();
   pinnedTo = null;
-  zoomedTo = null;
   map.removeAttribute('data-arriving');
   delete document.documentElement.dataset.opening;
 }

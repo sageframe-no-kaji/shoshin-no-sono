@@ -38,10 +38,10 @@ export const SITE_FILES = Object.freeze([
   // the modules
   ...[
     'archipelago', 'beacon-map', 'bridges', 'card', 'cartographer', 'cartouche-map', 'column', 'compass', 'contour-map', 'contours',
-    'emergence', 'essay-worker', 'explainer', 'explainer-page', 'feature-map', 'field', 'filter', 'filters', 'full-view', 'gate', 'hachure-map', 'held-clock', 'hydrology',
-    'indexer', 'kept-drawing', 'kept-map', 'key-map', 'label-map', 'landed', 'line-card', 'main', 'map-hits', 'map-paper', 'notice', 'opening-player', 'opening-water', 'pin', 'plate', 'pointing',
+    'emergence', 'essay-worker', 'explainer', 'explainer-page', 'feature-map', 'field', 'filter', 'filters', 'full-view', 'gate', 'glass', 'glass-picture', 'hachure-map', 'held-clock', 'hydrology',
+    'indexer', 'kept-drawing', 'kept-map', 'key-map', 'label-map', 'landed', 'line-card', 'main', 'map-hits', 'map-paper', 'notice', 'opening-player', 'opening-water', 'picture-queue', 'pin', 'plate', 'pointing',
     'playground', 'playground-worker', 'range-map', 'ranges', 'recede', 'recursive-landscape', 'recursive-landscape-page', 'register',
-    'river-map', 'rose-map', 'seal', 'settlement-map', 'settlements', 'table', 'table-worker', 'turn', 'unfolding', 'water-map', 'zoom',
+    'river-map', 'rose-map', 'seal', 'settlement-map', 'settlements', 'table', 'table-worker', 'turn', 'unfolding', 'water-map',
   ].map((name) => `src/${name}.js`),
 ]);
 

@@ -6,7 +6,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { RULED_SUMMITS, createIndexer, isPiece } from '../src/indexer.js';
 import {
-  CARD_HEADING, ZOOM_LABEL, longDate, publishedText, destination, statusText, cardBarHtml, turnsBack, titleHtml, kindHtml,
+  CARD_HEADING, GLASS_LABEL, longDate, publishedText, destination, statusText, cardBarHtml, turnsBack, titleHtml, kindHtml,
   descriptionHtml, linksHtml, rangeHtml, relatedHtml, themesHtml, cardHtml,
 } from '../src/card.js';
 import { sideChipsHtml } from '../src/column.js';
@@ -19,7 +19,7 @@ const get = (id) => {
   if (!w) throw new Error(`no work ${id}`);
   return w;
 };
-const OPTS = { onMap: true, zoomed: false, state: EMPTY };
+const OPTS = { onMap: true, state: EMPTY };
 
 describe('dates, destinations and status', () => {
   it('reads a catalog date in words', () => {
@@ -49,7 +49,7 @@ describe("Shodō's card, as on the board", () => {
 
   it('reads in the order Decision 2 gives', () => {
     const marks = [
-      '>Door<', '>Search<', ZOOM_LABEL, `id="${CARD_HEADING}"`, '書道', 'The Way of Writing', 'A map to the library of your AI universe.',
+      '>Door<', '>Search<', GLASS_LABEL, `id="${CARD_HEADING}"`, '書道', 'The Way of Writing', 'A map to the library of your AI universe.',
       'Instrument'.toLowerCase(), 'In development', 'Human/AI Collaboration', 'A search-and-visualization engine', '>More<',
       'Where it goes', 'Live demo', 'shodo.sageframe.net',
       'Related', 'Sutra', 'paired with', 'Thinking Outside the Skull', 'the essay that argues for it',
@@ -106,12 +106,10 @@ describe("Shodō's card, as on the board", () => {
 });
 
 describe('the bar', () => {
-  it('offers the zoom for a work on the map, notes it while zoomed, and has none off the map', () => {
-    expect(cardBarHtml({ onMap: true, zoomed: false })).toContain(`data-action="zoom">${ZOOM_LABEL}</button>`);
-    expect(cardBarHtml({ onMap: true, zoomed: true })).toContain('Shown on the map at 2×');
-    expect(cardBarHtml({ onMap: true, zoomed: true })).not.toContain('data-action="zoom"');
-    const off = cardBarHtml({ onMap: false, zoomed: false });
-    expect(off).not.toContain('zoom');
+  it('offers the glass only for a work on the map', () => {
+    expect(cardBarHtml({ onMap: true })).toContain(`data-action="glass">${GLASS_LABEL}</button>`);
+    const off = cardBarHtml({ onMap: false });
+    expect(off).not.toContain('glass');
     expect(off).toBe(sideChipsHtml(null));
   });
 
@@ -147,7 +145,7 @@ describe('a part the catalog holds nothing for is left out', () => {
   const small = createIndexer(/** @type {any} */ ({ works: [bare], doors: [] }));
 
   it('no Japanese name, hero, door, description, links, range, relations or themes', () => {
-    const html = cardHtml(small, bare, { onMap: false, zoomed: false, state: EMPTY });
+    const html = cardHtml(small, bare, { onMap: false, state: EMPTY });
     expect(titleHtml(bare)).toBe(`<div class="card-title"><h2 class="card-name" id="${CARD_HEADING}" tabindex="-1">Bare &lt;b&gt;</h2></div>`);
     expect(html).not.toContain('card-hero');
     expect(html).not.toContain('card-door');
