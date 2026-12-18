@@ -61,13 +61,16 @@ export function createKeptDrawing(storage, stamp, key = DRAWING_KEY) {
   return Object.freeze({
     /**
      * Keep a map. @param {number | string} seed what names it: a garden's seed, an island's dials @param {RestingMap} map @param {string[]} ids every work that may be on it
+     * @param {() => boolean} [wanted] asked once it is compressed, just before it is put away: is it
+     *   still the one to keep? A page brought back from the browser's cache may finish a save the
+     *   visit has since moved past (ho-09.2), and it must not land on the newer drawing.
      * @returns {Promise<void>}
      */
-    async keep(seed, map, ids) {
+    async keep(seed, map, ids, wanted = () => true) {
       const mine = ++latest;
       try {
         const bytes = new Uint8Array(await (await pass(map.svg, new CompressionStream('gzip'))).arrayBuffer());
-        if (mine !== latest) return;
+        if (mine !== latest || !wanted()) return;
         const points = ids.flatMap((id) => {
           const at = map.workPosition(id);
           return at ? [[id, at.x, at.y]] : [];

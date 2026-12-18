@@ -8,34 +8,62 @@
  * refresh should build a new map!"): it does what "New map" (ho-08.67) does,
  * a garden no one has seen, with its opening, which becomes the one kept. An
  * address that names a seed is someone asking for that garden, on a reload
- * too, and it then becomes the one kept.
+ * too, and it then becomes the one kept. A garden rolled for an address that
+ * names none is kept from the moment it is chosen, before it is drawn, so
+ * that a visitor who reloads at the Table and goes by About to the garden
+ * finds it there, with its opening still to come.
  *
  * The visit is the tab's session storage. Where storage is refused nothing is
  * kept, and every load is a first arrival. Nothing here touches the URL.
  */
 
+/** The seeds a roll can give, from 0 up to this, as the Gate's `?seed=` carries them. */
+const SEEDS = 0x7fffffff;
+
 /**
- * The seeds a page draws by, for the Cartographer to ask for: the garden kept,
- * if there is one, and after it, each time, a new one ("New map", ho-08.67).
- * @param {number | null} kept @param {() => number} [roll]
- * @returns {() => number}
+ * The seeds a page draws by, for the Cartographer to ask for (ho-08.67,
+ * ho-09.2). The first is the garden the visit keeps, on a return; on a first
+ * arrival or a reload it is a new one, never the garden just before it. After
+ * it, each time, a new one ("New map"), unless the page has been told which
+ * garden comes next (`resume`).
+ * @param {number | null} kept the garden this visit keeps, if any
+ * @param {boolean} reload whether the page was reloaded
+ * @param {() => number} [roll]
  */
-export function seedsAfter(kept, roll = () => Math.floor(Math.random() * 0x7fffffff)) {
-  let next = kept;
-  return () => {
-    const seed = next ?? roll();
-    next = null;
-    return seed;
-  };
+export function seedsFor(kept, reload, roll = () => Math.floor(Math.random() * SEEDS)) {
+  /** @type {number | null} */
+  let next = reload ? null : kept;
+  /** The garden a new seed must not repeat: on a reload, the one before it. @type {number | null} */
+  let before = kept;
+  return Object.freeze({
+    /** @returns {number} */
+    next() {
+      const queued = next;
+      const avoid = before;
+      next = null;
+      before = null;
+      if (queued != null) return queued;
+      const seed = roll();
+      return seed === avoid ? (seed + 1) % SEEDS : seed;
+    },
+    /** The next seed asked for is this one. @param {number} seed */
+    resume(seed) {
+      next = seed;
+    },
+  });
 }
 
 /**
- * The garden kept for this page, for an address that names no seed: the one
- * the visit has drawn, or none on a reload (ho-09.2), so that a new one is
- * rolled. @param {{ seed(): number | null }} kept @param {boolean} reload
- * @returns {number | null}
+ * A page the browser brings back whole from its cache, by back or forward,
+ * shows the garden it showed when it was left. If the visit has chosen
+ * another since, by a reload or "New map" on another page, that one is shown
+ * instead, unless the page's address names its own (ho-09.2).
+ * @param {number | null} kept the garden the visit keeps now
+ * @param {number} shown the garden the page shows
+ * @param {boolean} named whether the page's address names a seed
+ * @returns {number | null} the garden to show instead, or null for none
  */
-export const keptFor = (kept, reload) => (reload ? null : kept.seed());
+export const supersededBy = (kept, shown, named) => (named || kept === null || kept === shown ? null : kept);
 
 /**
  * Did the visitor reload the page? A return to it, by a link or by back, is
@@ -75,6 +103,19 @@ export function createKeptMap(storage) {
 
     /** Has this visit drawn this garden already? Then it comes straight to rest. @param {number} seed */
     drawn: (seed) => read(openingKey(seed)) === '1',
+
+    /**
+     * This garden is chosen, and is the one kept, though it has not been
+     * drawn: its opening is still to come, wherever it is first seen.
+     * @param {number} seed
+     */
+    choose(seed) {
+      try {
+        storage().setItem(MAP_KEY, String(seed));
+      } catch {
+        // Storage refused: nothing is kept.
+      }
+    },
 
     /** This garden is being drawn: its opening is spent, and it is the one kept. @param {number} seed */
     keep(seed) {

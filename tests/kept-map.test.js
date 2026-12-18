@@ -1,6 +1,6 @@
 /** The visitor's map (ho-08.65): within a visit a garden is drawn once, a reload draws a new one (ho-09.2), and nothing is kept where storage is refused. */
 import { describe, expect, it } from 'vitest';
-import { createKeptMap, keptFor, MAP_KEY, openingKey, reloaded, seedsAfter } from '../src/kept-map.js';
+import { createKeptMap, MAP_KEY, openingKey, reloaded, seedsFor, supersededBy } from '../src/kept-map.js';
 
 const stub = (/** @type {Record<string, string>} */ held = {}) => ({
   getItem: (/** @type {string} */ k) => held[k] ?? null,
@@ -42,44 +42,86 @@ describe("the visitor's map", () => {
   });
 });
 
-describe('the garden kept for a page (ho-09.2)', () => {
-  it('is the one drawn for a return, by a link or by back and forward', () => {
-    const tab = stub();
-    createKeptMap(() => tab).keep(42);
-    expect(keptFor(createKeptMap(() => tab), false)).toBe(42);
+describe('the seeds a page draws by (ho-08.67, ho-09.2)', () => {
+  it('on a return, are the garden kept, once, and then a new one each time', () => {
+    let n = 100;
+    const seeds = seedsFor(0, false, () => ++n);
+    expect([seeds.next(), seeds.next(), seeds.next()]).toEqual([0, 101, 102]);
   });
 
-  it('is none on a reload, so that a new one is drawn, which becomes the one kept', () => {
+  it('on a reload, are a new one from the first, which the page then keeps', () => {
     const tab = stub();
     createKeptMap(() => tab).keep(42);
     const reload = createKeptMap(() => tab);
     let n = 100;
-    const next = seedsAfter(keptFor(reload, true), () => ++n);
-    const drawn = next();
+    const seeds = seedsFor(reload.seed(), true, () => ++n);
+    const drawn = seeds.next();
     expect(drawn).toBe(101);
     reload.keep(drawn);
-    expect(keptFor(createKeptMap(() => tab), false)).toBe(101);
-    expect(seedsAfter(keptFor(createKeptMap(() => tab), true), () => ++n)()).toBe(102);
+    const back = createKeptMap(() => tab);
+    expect(seedsFor(back.seed(), false, () => ++n).next()).toBe(101);
+    expect(seedsFor(back.seed(), true, () => ++n).next()).toBe(102);
   });
 
-  it('is none on every load where storage is refused', () => {
-    const refused = createKeptMap(() => { throw new Error('refused'); });
-    refused.keep(42);
-    for (const reload of [false, true]) expect(keptFor(refused, reload)).toBeNull();
-  });
-});
-
-describe('the seeds a page draws by (ho-08.67)', () => {
-  it('are the garden kept, once, and then a new one each time', () => {
-    let n = 100;
-    const next = seedsAfter(0, () => ++n);
-    expect([next(), next(), next()]).toEqual([0, 101, 102]);
+  it('on a reload, are never the garden just before it, though the roll repeat it', () => {
+    expect(seedsFor(42, true, () => 42).next()).not.toBe(42);
+    expect(seedsFor(0x7ffffffe, true, () => 0x7ffffffe).next()).toBe(0);
+    const rolls = [7, 7];
+    const seeds = seedsFor(42, true, () => /** @type {number} */ (rolls.shift()));
+    expect([seeds.next(), seeds.next()]).toEqual([7, 7]); // only the first is held to it; "New map" is as it was
   });
 
   it('are new from the first where no garden is kept, and the seeds the URL can carry', () => {
-    expect(seedsAfter(null, () => 5)()).toBe(5);
-    const rolled = seedsAfter(null)();
-    expect(Number.isInteger(rolled) && rolled >= 0).toBe(true);
+    expect(seedsFor(null, false, () => 5).next()).toBe(5);
+    expect(seedsFor(null, true, () => 5).next()).toBe(5);
+    const rolled = seedsFor(null, false).next();
+    expect(Number.isInteger(rolled) && rolled >= 0 && rolled < 0x7fffffff).toBe(true);
+  });
+
+  it('give the garden the page is told of next, and then go on rolling', () => {
+    let n = 100;
+    const seeds = seedsFor(null, true, () => ++n);
+    expect(seeds.next()).toBe(101);
+    seeds.resume(42);
+    expect([seeds.next(), seeds.next()]).toEqual([42, 102]);
+  });
+
+  it('are none kept, and every one new, where storage is refused', () => {
+    const refused = createKeptMap(() => { throw new Error('refused'); });
+    refused.keep(42);
+    let n = 100;
+    for (const reload of [false, true]) expect(seedsFor(refused.seed(), reload, () => ++n).next()).toBeGreaterThan(100);
+  });
+});
+
+describe('a garden chosen before it is drawn (ho-09.2)', () => {
+  it('is the one kept, with its opening still to come', () => {
+    const tab = stub();
+    const kept = createKeptMap(() => tab);
+    kept.keep(42);
+    kept.choose(7);
+    const via = createKeptMap(() => tab);
+    expect(via.seed()).toBe(7);
+    expect(via.drawn(7)).toBe(false);
+    expect(via.drawn(42)).toBe(true);
+  });
+
+  it('does no harm where storage is refused', () => {
+    const refused = createKeptMap(() => { throw new Error('refused'); });
+    expect(() => refused.choose(7)).not.toThrow();
+    expect(refused.seed()).toBeNull();
+  });
+});
+
+describe('a page brought back from the browser\'s cache (ho-09.2)', () => {
+  it('shows the garden the visit has chosen since it was left', () => {
+    expect(supersededBy(7, 42, false)).toBe(7);
+  });
+
+  it('keeps its own where that is still the one kept, where nothing is kept, or where its address names it', () => {
+    expect(supersededBy(42, 42, false)).toBeNull();
+    expect(supersededBy(null, 42, false)).toBeNull();
+    expect(supersededBy(7, 42, true)).toBeNull();
   });
 });
 
