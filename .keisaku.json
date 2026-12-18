@@ -33,7 +33,7 @@
       "tech_stack": "JavaScript",
       "created": "2026-05-18",
       "last_updated": "2026-12-11",
-      "conceived": "2026-05-18",
+      "conceived": "2025-10-06",
       "short_description": "The public catalog of the Sageframe body of work — a procedurally generated interference cartography at sageframe.net that renders every project as one navigable territory and routes visitors to each work's canonical home.",
       "substantive_description": [
         "初心の園, the Garden of Beginner's Mind, is where a scatter of software, methodology, writing, and websites becomes legible as a single body of work. It reads works.json — the hand-maintained catalog — and draws it as terrain: works rise as peaks, essays settle as towns that populate by publication date, and typed relationships become cartographic features — ridges for lineage, trails for validation, roads for written reference. Every filter produces a fresh survey of the same data: same territory, different drawing, each one honest. The architecture is always-link — the catalog never republishes content, it routes to canonical homes, and adding a work updates the territory immediately, so the next visitor meets it as a new peak in proper topographic context. It is the public projection of the body of work: the map that argues, by drawing the relationships, that these are one project rather than scattered efforts.",
