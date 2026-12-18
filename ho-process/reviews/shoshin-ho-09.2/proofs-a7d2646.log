@@ -1,0 +1,82 @@
+
+> test:proofs
+> vitest run --coverage
+
+
+ RUN  v4.1.12 /Users/atmarcus/Vaults/sageframe-no-kaji-dev/shoshin-no-sono-ho-09.2
+      Coverage enabled with v8
+
+Failed to parse file:///Users/atmarcus/Vaults/sageframe-no-kaji-dev/shoshin-no-sono-ho-09.2/scripts/serve.py. Excluding it from coverage.
+ Error [RolldownError]: Parse failed with 2 errors:
+Unterminated string
+1: """The development server: static files at :8788, never cached.
+     ^
+2: 
+3: The site is no-build ESM — the browser fetches each module in src/ on itsExpected a semicolon or an implicit semicolon after a statement, but found none
+1: """The development server: static files at :8788, never cached.
+     ^
+2: 
+3: The site is no-build ESM — the browser fetches each module in src/ on its
+    at error (file:///Users/atmarcus/Vaults/sageframe-no-kaji-dev/shoshin-no-sono-ho-09.2/node_modules/rolldown/dist/shared/logs-BmjKpAoD.mjs:192:24)
+    at normalizeParseError (file:///Users/atmarcus/Vaults/sageframe-no-kaji-dev/shoshin-no-sono-ho-09.2/node_modules/rolldown/dist/parse-ast-index.mjs:25:9)
+    at wrap (file:///Users/atmarcus/Vaults/sageframe-no-kaji-dev/shoshin-no-sono-ho-09.2/node_modules/rolldown/dist/parse-ast-index.mjs:5:39)
+    at parseAstAsync (file:///Users/atmarcus/Vaults/sageframe-no-kaji-dev/shoshin-no-sono-ho-09.2/node_modules/rolldown/dist/parse-ast-index.mjs:54:9)
+    at async V8CoverageProvider.remapCoverage (file:///Users/atmarcus/Vaults/sageframe-no-kaji-dev/shoshin-no-sono-ho-09.2/node_modules/@vitest/coverage-v8/dist/provider.js:133:10)
+    at async file:///Users/atmarcus/Vaults/sageframe-no-kaji-dev/shoshin-no-sono-ho-09.2/node_modules/@vitest/coverage-v8/dist/provider.js:119:23
+    at async Promise.all (index 1)
+    at async V8CoverageProvider.getCoverageMapForUncoveredFiles (file:///Users/atmarcus/Vaults/sageframe-no-kaji-dev/shoshin-no-sono-ho-09.2/node_modules/@vitest/coverage-v8/dist/provider.js:109:4)
+    at async V8CoverageProvider.generateCoverage (file:///Users/atmarcus/Vaults/sageframe-no-kaji-dev/shoshin-no-sono-ho-09.2/node_modules/@vitest/coverage-v8/dist/provider.js:56:29)
+    at async file:///Users/atmarcus/Vaults/sageframe-no-kaji-dev/shoshin-no-sono-ho-09.2/node_modules/vitest/dist/chunks/cli-api.B0Pz1_R7.js:13671:23 {
+  code: 'PARSE_ERROR',
+  id: undefined,
+  pos: 2
+}
+
+ Test Files  69 passed (69)
+      Tests  2189 passed | 4 skipped (2193)
+   Start at  01:59:56
+   Duration  1388.72s (transform 4.31s, setup 0ms, import 629.06s, tests 4785.78s, environment 9ms)
+
+ % Coverage report from v8
+-------------------|---------|----------|---------|---------|-------------------
+File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
+-------------------|---------|----------|---------|---------|-------------------
+All files          |   97.15 |    93.33 |   97.79 |   97.86 |                   
+ scripts           |   74.93 |    80.25 |   72.11 |   76.17 |                   
+  ...-timeline.mjs |   95.23 |    94.44 |     100 |   94.11 | 34                
+  ...orks-next.mjs |   99.71 |    95.71 |     100 |     100 | ...70,679,686,717 
+  ...ttlements.mjs |       0 |        0 |       0 |       0 | 35-260            
+  ...ate-works.mjs |   98.94 |    96.73 |   91.66 |   98.78 | 260,275           
+ src               |   99.06 |    95.56 |   99.77 |   99.72 |                   
+  archipelago.js   |     100 |    94.02 |     100 |     100 | 303,420           
+  bridges.js       |    99.8 |    99.63 |     100 |     100 | 401               
+  cartographer.js  |   98.34 |    94.97 |   99.32 |   99.03 | ...2171,2247,2642 
+  feature-map.js   |   99.03 |    92.56 |     100 |     100 | ...48,698,711,720 
+  field.js         |   99.45 |    96.49 |     100 |     100 | 291,428           
+  filters.js       |     100 |    98.55 |     100 |     100 | 23                
+  full-view.js     |   98.64 |    96.66 |     100 |     100 | 83                
+  held-clock.js    |   97.82 |    95.45 |     100 |     100 | 32                
+  hydrology.js     |   98.44 |    95.83 |     100 |   99.66 | 975,1156-1157     
+  indexer.js       |     100 |    96.29 |     100 |     100 | ...89,630,669-674 
+  kept-drawing.js  |     100 |    93.75 |     100 |     100 | 96                
+  label-map.js     |   99.38 |    96.35 |     100 |     100 | ...40-544,744-745 
+  ...ing-player.js |   98.99 |    91.86 |     100 |     100 | ...07,424,448-453 
+  plate.js         |   99.53 |       92 |     100 |   99.45 | 437               
+  range-map.js     |     100 |    96.87 |     100 |     100 | 159               
+  ranges.js        |   99.49 |    93.28 |     100 |     100 | ...88-214,306,344 
+  recede.js        |     100 |    95.12 |     100 |     100 | 62,190            
+  ...-landscape.js |   99.26 |    86.66 |     100 |     100 | ...38,151,174-175 
+  relief-map.js    |   98.24 |    89.42 |     100 |   99.15 | 568-573           
+  river-map.js     |     100 |    97.05 |     100 |     100 | 75                
+  rose-map.js      |     100 |    94.11 |     100 |     100 | 92,222            
+  settlements.js   |   99.26 |    95.48 |     100 |     100 | ...80,419,499,709 
+  table.js         |   96.51 |    92.24 |   97.72 |     100 | ...34,242,265,296 
+  water-map.js     |   99.68 |    95.76 |     100 |     100 | ...87,420,468-478 
+-------------------|---------|----------|---------|---------|-------------------
+
+=============================== Coverage summary ===============================
+Statements   : 97.15% ( 9265/9536 )
+Branches     : 93.33% ( 5115/5480 )
+Functions    : 97.79% ( 1421/1453 )
+Lines        : 97.86% ( 7639/7806 )
+================================================================================
