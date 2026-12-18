@@ -12,8 +12,9 @@
  * The `seed` param (activated in ho-05 for the cartography layout) is a
  * parallel channel: it lives alongside the filter grammar rather than inside
  * FilterState, so the filter round-trip stays the catalog's contract.
- * `?seed=N` reproduces a layout; no seed means the Cartographer rolls a fresh
- * one per load. The Gate preserves an existing seed across filter changes so a
+ * `?seed=N` reproduces a layout, on a reload too; no seed means the garden
+ * the visit keeps, or a fresh one on a first arrival and on every reload
+ * (src/kept-map.js, ho-09.2). The Gate preserves an existing seed across filter changes so a
  * shared `?seed=N&theme=craft` door survives chip toggles; nothing in ho-05
  * writes a seed into the URL (exposing/locking the seed is deferred polish).
  * "New map" (ho-08.67) takes the seed out, since it names the map before.
@@ -102,7 +103,7 @@ export function serializeState(state) {
 
 /**
  * Parse the cartography layout seed. Missing, empty, or non-integer values
- * yield null (the Cartographer then rolls an ephemeral seed → novel layout).
+ * yield null (the page then draws the garden the visit keeps, or rolls a new one).
  * @param {string} search
  * @returns {number | null}
  */

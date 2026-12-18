@@ -3,10 +3,12 @@
  * unless someone asks for it"). A visit is the browser's tab, and within it
  * the garden is drawn once. The first arrival draws a new one with its
  * opening; after that an address that names no seed means the garden already
- * drawn, at rest — the seal, the essay and back. A reload is someone asking
- * (Andrew, 16 December): the same garden, drawn again with its opening. An address that
- * names another seed is someone asking for another garden, which then becomes
- * the one kept. So is "New map" (ho-08.67), which asks for one no one has seen.
+ * drawn, at rest — the seal, the essay and back, by a link or by back and
+ * forward. A reload is someone asking (ho-09.2; Andrew, 18 December: "A hard
+ * refresh should build a new map!"): it does what "New map" (ho-08.67) does,
+ * a garden no one has seen, with its opening, which becomes the one kept. An
+ * address that names a seed is someone asking for that garden, on a reload
+ * too, and it then becomes the one kept.
  *
  * The visit is the tab's session storage. Where storage is refused nothing is
  * kept, and every load is a first arrival. Nothing here touches the URL.
@@ -26,6 +28,14 @@ export function seedsAfter(kept, roll = () => Math.floor(Math.random() * 0x7ffff
     return seed;
   };
 }
+
+/**
+ * The garden kept for this page, for an address that names no seed: the one
+ * the visit has drawn, or none on a reload (ho-09.2), so that a new one is
+ * rolled. @param {{ seed(): number | null }} kept @param {boolean} reload
+ * @returns {number | null}
+ */
+export const keptFor = (kept, reload) => (reload ? null : kept.seed());
 
 /**
  * Did the visitor reload the page? A return to it, by a link or by back, is

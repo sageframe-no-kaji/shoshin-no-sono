@@ -1,6 +1,6 @@
-/** The visitor's map (ho-08.65): within a visit a garden is drawn once, and nothing is kept where storage is refused. */
+/** The visitor's map (ho-08.65): within a visit a garden is drawn once, a reload draws a new one (ho-09.2), and nothing is kept where storage is refused. */
 import { describe, expect, it } from 'vitest';
-import { createKeptMap, MAP_KEY, openingKey, reloaded, seedsAfter } from '../src/kept-map.js';
+import { createKeptMap, keptFor, MAP_KEY, openingKey, reloaded, seedsAfter } from '../src/kept-map.js';
 
 const stub = (/** @type {Record<string, string>} */ held = {}) => ({
   getItem: (/** @type {string} */ k) => held[k] ?? null,
@@ -14,9 +14,9 @@ describe("the visitor's map", () => {
     expect(first.seed()).toBeNull();
     expect(first.drawn(42)).toBe(false);
     first.keep(42);
-    const reload = createKeptMap(() => tab);
-    expect(reload.seed()).toBe(42);
-    expect(reload.drawn(42)).toBe(true);
+    const back = createKeptMap(() => tab);
+    expect(back.seed()).toBe(42);
+    expect(back.drawn(42)).toBe(true);
   });
 
   it('another seed asked for is drawn, and becomes the one kept; the first is not drawn again', () => {
@@ -39,6 +39,33 @@ describe("the visitor's map", () => {
     expect(() => kept.keep(42)).not.toThrow();
     expect(kept.seed()).toBeNull();
     expect(kept.drawn(42)).toBe(false);
+  });
+});
+
+describe('the garden kept for a page (ho-09.2)', () => {
+  it('is the one drawn for a return, by a link or by back and forward', () => {
+    const tab = stub();
+    createKeptMap(() => tab).keep(42);
+    expect(keptFor(createKeptMap(() => tab), false)).toBe(42);
+  });
+
+  it('is none on a reload, so that a new one is drawn, which becomes the one kept', () => {
+    const tab = stub();
+    createKeptMap(() => tab).keep(42);
+    const reload = createKeptMap(() => tab);
+    let n = 100;
+    const next = seedsAfter(keptFor(reload, true), () => ++n);
+    const drawn = next();
+    expect(drawn).toBe(101);
+    reload.keep(drawn);
+    expect(keptFor(createKeptMap(() => tab), false)).toBe(101);
+    expect(seedsAfter(keptFor(createKeptMap(() => tab), true), () => ++n)()).toBe(102);
+  });
+
+  it('is none on every load where storage is refused', () => {
+    const refused = createKeptMap(() => { throw new Error('refused'); });
+    refused.keep(42);
+    for (const reload of [false, true]) expect(keptFor(refused, reload)).toBeNull();
   });
 });
 

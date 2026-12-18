@@ -51,7 +51,7 @@ import { cardHtml, cardBarHtml, turnsBack, CARD_HEADING } from './card.js';
 import { createFullView, paintedBy } from './full-view.js';
 import { createHeldClock } from './held-clock.js';
 import { catalogStamp, createKeptDrawing, ISLAND_KEY } from './kept-drawing.js';
-import { createKeptMap, reloaded, seedsAfter } from './kept-map.js';
+import { createKeptMap, keptFor, reloaded, seedsAfter } from './kept-map.js';
 import { beatsIn, createUnfolding } from './unfolding.js';
 import { createCompass } from './compass.js';
 import { NARROW, showNotice } from './notice.js';
@@ -65,11 +65,13 @@ const indexer = createIndexer(data);
 const gate = createGate(window, !!indexer.portfolio);
 /**
  * Within a visit the garden is drawn once (src/kept-map.js): an address that
- * names no seed means the garden this tab has drawn already, if it has.
+ * names no seed means the garden this tab has drawn already, if it has. A
+ * reload asks for a new one (ho-09.2), and for the Table's island again; a
+ * return does not.
  */
+const askedAgain = reloaded(performance);
 const keptMap = createKeptMap(() => window.sessionStorage);
-const kept = keptMap.seed();
-const carto = createCartographer(indexer, gate, { randomSeed: seedsAfter(kept) });
+const carto = createCartographer(indexer, gate, { randomSeed: seedsAfter(keptFor(keptMap, askedAgain)) });
 window.indexer = indexer;
 
 /** @param {string} id @returns {HTMLElement} */
@@ -456,9 +458,6 @@ let table = null;
 
 /** The catalog's name, for what is kept of it. */
 const stamp = catalogStamp(data);
-
-/** A reload asks for what is on the page to be drawn again; a return does not. */
-const askedAgain = reloaded(performance);
 
 /** The Table's island, kept for the visit. After a reload the first turn to it builds it again. */
 const island = createKeptDrawing(() => window.sessionStorage, stamp, ISLAND_KEY);
@@ -1116,8 +1115,8 @@ let maps = 0;
 /**
  * Play the opening when the garden is first seen: on arrival, or for a
  * visitor who arrives at the Table, as the sheets first turn back from it. A
- * garden drawn before is set at rest on a return, beneath the Table too, and
- * drawn again on a reload.
+ * garden drawn before is set at rest on a return, beneath the Table too. A
+ * reload brings a new garden, or the one its address names, with its opening.
  */
 function playOnce() {
   if (opened) return;
@@ -1125,7 +1124,7 @@ function playOnce() {
   drawMap();
 }
 
-/** Is this garden to be set at rest, because this visit has drawn it and no one has asked for it again? */
+/** Is this garden to be set at rest, because this visit has drawn it and this is no reload? */
 const atRest = () => keptMap.drawn(seed) && !askedAgain;
 
 /**
