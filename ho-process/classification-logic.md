@@ -74,9 +74,9 @@ Proposed on 17 December 2026, during the talk on a map that can be clicked: 35 o
 | sageframe-mcp | companion to | Sageframe Config |
 | Walking the Rhizome (2002) | companion to | Thresholds 26 (2002) |
 | The Notebook Remembers | documents | Shodō: the instrument in the essay is Shodō |
-| You Don't See Yourself in a Lathe | argues for | Shodō |
+| You Don't See Yourself in a Lathe | argues for | Sageframe Harness. Not Shodō: the piece is "pure human/AI collaboration" (Andrew, 18 December) |
 
-Keisaku also feeds this whole site. The site is not a work in the catalog, so that has no road.
+**This site should be a work in the catalog** (Andrew, 18 December: "I think"), deeply related to Keisaku, which feeds it, and to Ho System, under which it was built. Proposed: Keisaku companion to Shoshin no Sono, and Shoshin no Sono validates Ho System, as Kanyō, Hōzō and m4Bookmaker do. Still to settle: its door, type and themes, and its entry in Keisaku.
 
 **Pink Teaming and the Pink Teaming manifesto are two works** (Andrew): "The manifesto is the manifesto. The site is an experience and includes additional writing and the pink reader experience." The manifesto is companion to Pink Teaming. Pink Teaming's own description calls it "The Pink Teaming manifesto", and should say what the site is.
 
@@ -99,7 +99,7 @@ Keisaku also feeds this whole site. The site is not a work in the catalog, so th
 | Three Hours | documents | Kanyō, strength 2 |
 | Ho System | descends from | Sageframe |
 
-Left without a relationship, because none was found in what the catalog says: the Fulbright statement, the Eureka talk, Maitri Massage, Alone Together, Blueprint for Creativity, The Wrong Rand, The Bootstrapper's Catch-22, Everybody Is Making Out with AI, Hanko, Hitoiki, pptx-builder, Sageframe Harness, vine-search, Kanjō.
+Left without a relationship, because none was found in what the catalog says: the Fulbright statement, the Eureka talk, Maitri Massage, Alone Together, Blueprint for Creativity, The Wrong Rand, The Bootstrapper's Catch-22, Everybody Is Making Out with AI, Hanko, Hitoiki, pptx-builder, vine-search, Kanjō.
 
 ## Where it is kept
 
