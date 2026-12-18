@@ -1416,7 +1416,7 @@ a:hover {
 /* A short column (Andrew, 18 December: his window is under 600 px tall):
    each rune folds to its one line, and one reading shows at a time, in a
    place of its own beneath the four, the one pointed at, focused or tapped,
-   or else Sowilo's. The readings all stand in that one place, the others
+   or else the first's. The readings all stand in that one place, the others
    hidden, so it is as tall as the longest: changing which is open moves
    nothing, and nothing moves under the pointer. src/main.js reads --folded. */
 @container (max-height: 460px) {

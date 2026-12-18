@@ -19,14 +19,15 @@ const allWords = () => [
 
 describe('the words', () => {
   it('name the four runes in the order the side gives them', () => {
-    expect(SEAL_TEXT.runes.map((r) => `${r.char} ${r.name} ${r.sound}`)).toEqual(['ᛋ Sowilo s', 'ᚲ Kenaz k', 'ᛏ Tiwaz t', 'ᚾ Nauthiz n']);
+    expect(SEAL_TEXT.runes.map((r) => `${r.char} ${r.name} ${r.sound}`)).toEqual(['ᛏ Tiwaz t', 'ᚾ Nauthiz n', 'ᚲ Kenaz k', 'ᛋ Sowilo s']);
     expect(SEAL_TEXT.heading).toBe('A bind rune');
     expect(SEAL_TEXT.shoshin.native).toBe('初心');
   });
 
   it('use typographic apostrophes only', () => {
     for (const words of allWords()) expect(words).not.toMatch(/['"]/);
-    expect(SEAL_TEXT.closing).toBe('I didn’t choose these four. They’re the four I would have chosen.');
+    expect(SEAL_TEXT.closing).toBe('I didn’t choose these four, but they are the four I would have chosen.');
+    expect(SEAL_TEXT.runes[0].reading).toContain('the wolf’s mouth');
   });
 });
 
@@ -79,7 +80,7 @@ describe('the drawing and the side', () => {
   });
 
   it('makes each entry reachable by the keyboard, with its name, sound, sense and reading', () => {
-    const rune = SEAL_TEXT.runes[3];
+    const rune = SEAL_TEXT.runes[1];
     const html = runeHtml(rune);
     expect(html).toMatch(/^<li class="seal-rune" data-rune="nauthiz">/);
     expect(html).toContain('<button type="button" class="seal-rune-head" aria-expanded="true" aria-controls="seal-reading-nauthiz">');
@@ -87,7 +88,7 @@ describe('the drawing and the side', () => {
     expect(html).toContain('>Nauthiz</span>');
     expect(html).toContain('<i>n</i>');
     expect(html).toContain('>need</span>');
-    expect(html).toContain('Necessity and constraint, the hard thing that can’t be argued with.');
+    expect(html).toContain('Read as the need-fire, rubbed from two sticks in winter because without it you die. What is essential.');
   });
 
   it('is the two chips, none pressed, the seal, a heading that takes focus, and every word', () => {

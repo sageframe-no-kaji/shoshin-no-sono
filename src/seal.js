@@ -37,23 +37,23 @@ export const SEAL_LABEL = 'About the seal';
  */
 
 /**
- * Every word the side says, in the order it says them (Andrew, 17 December
- * 2026; his to edit). Apostrophes are typographic.
+ * Every word the side says, in the order it says them (Andrew, 18 December
+ * 2026; his to edit). The meanings are the runes' usual ones; the readings
+ * his friend gave are marked as hers. Apostrophes are typographic.
  */
 export const SEAL_TEXT = Object.freeze({
   heading: 'A bind rune',
   intro:
-    'I drew this mark by feel, as a single rune of my own. Later someone pointed out that it holds four old ones. ' +
-    'Runes are the letters of the oldest Germanic alphabet, and each has a name that is also a word. ' +
-    'A bind rune joins several on one stem, the way a monogram joins initials.',
+    'I drew this mark early in my Sageframe work, by intuition. I meant it to look like a rune, but I had no real knowledge of runes and no intent behind it. ' +
+    'A friend later found four old ones bound in it. A bind rune joins several on one stem, the way a monogram joins initials.',
   /** @type {ReadonlyArray<Rune>} */
   runes: Object.freeze([
-    { id: 'sowilo', char: 'ᛋ', name: 'Sowilo', sound: 's', sense: 'the sun', reading: 'Light that shows things as they are. For me: clarity, and not looking away.' },
-    { id: 'kenaz', char: 'ᚲ', name: 'Kenaz', sound: 'k', sense: 'the torch', reading: 'Fire that is carried and put to use, like a forge. For me: craft, knowledge used to make something.' },
-    { id: 'tiwaz', char: 'ᛏ', name: 'Tiwaz', sound: 't', sense: 'the god Tyr', reading: 'The rune of the god of law and oaths. It points upward. For me: judgment, and standing by what is true when it costs something.' },
-    { id: 'nauthiz', char: 'ᚾ', name: 'Nauthiz', sound: 'n', sense: 'need', reading: 'Necessity and constraint, the hard thing that can’t be argued with. For me: the limits that strip away what isn’t needed.' },
+    { id: 'tiwaz', char: 'ᛏ', name: 'Tiwaz', sound: 't', sense: 'the god Tyr', reading: 'The main rune, the arrow. Tyr put his hand in the wolf’s mouth as a pledge, and lost it. Justice, and bearing the cost of standing by what is true.' },
+    { id: 'nauthiz', char: 'ᚾ', name: 'Nauthiz', sound: 'n', sense: 'need', reading: 'Read as the need-fire, rubbed from two sticks in winter because without it you die. What is essential.' },
+    { id: 'kenaz', char: 'ᚲ', name: 'Kenaz', sound: 'k', sense: 'the torch', reading: 'Knowledge and craft. My friend’s reading: the fire a gathering forms around, a community of ideas.' },
+    { id: 'sowilo', char: 'ᛋ', name: 'Sowilo', sound: 's', sense: 'the sun', reading: 'Light and guidance. My friend saw a spinning spiral.' },
   ]),
-  closing: 'I didn’t choose these four. They’re the four I would have chosen.',
+  closing: 'I didn’t choose these four, but they are the four I would have chosen.',
   shoshin: { native: '初心', roman: 'shoshin', gloss: 'beginner’s mind' },
 });
 

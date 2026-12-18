@@ -58,7 +58,7 @@ import { NARROW, showNotice } from './notice.js';
 import { PIN_ID, pinSvg } from './pin.js';
 import { createTurn, stilled } from './turn.js';
 import { WHOLE, zoomView, viewTransform, zoomLabel } from './zoom.js';
-import { SEAL_HEADING, sealSideHtml, sealSpots, spotBox } from './seal.js';
+import { SEAL_HEADING, SEAL_TEXT, sealSideHtml, sealSpots, spotBox } from './seal.js';
 
 const data = await loadWorks('./works.json');
 const indexer = createIndexer(data);
@@ -1032,14 +1032,14 @@ const runeHeads = /** @type {HTMLElement[]} */ ([...sealEl.querySelectorAll('.se
 /**
  * Light the rune pointed at, or else the one held: its strokes stand out of
  * the seal. Where the column is short and the runes fold (styles.css sets
- * --folded), its reading is the one open, and with none chosen Sowilo's is;
+ * --folded), its reading is the one open, and with none chosen the first's is;
  * each name's `aria-expanded` says whether its reading shows.
  */
 const lightRune = () => {
   const rune = runeHovered ?? runeHeld;
   if (rune) sealEl.dataset.lit = rune;
   else delete sealEl.dataset.lit;
-  const open = rune ?? 'sowilo';
+  const open = rune ?? SEAL_TEXT.runes[0].id;
   sealEl.dataset.open = open;
   const folded = getComputedStyle(runeList).getPropertyValue('--folded').trim() === '1';
   for (const head of runeHeads) head.setAttribute('aria-expanded', String(!folded || runeOf(head) === open));
