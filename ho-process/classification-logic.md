@@ -76,7 +76,7 @@ Proposed on 17 December 2026, during the talk on a map that can be clicked: 35 o
 | The Notebook Remembers | documents | Shodō: the instrument in the essay is Shodō |
 | You Don't See Yourself in a Lathe | argues for | Sageframe Harness. Not Shodō: the piece is "pure human/AI collaboration" (Andrew, 18 December) |
 
-**This site should be a work in the catalog** (Andrew, 18 December: "I think"), deeply related to Keisaku, which feeds it, and to Ho System, under which it was built. Proposed: Keisaku companion to Shoshin no Sono, and Shoshin no Sono validates Ho System, as Kanyō, Hōzō and m4Bookmaker do. Still to settle: its door, type and themes, and its entry in Keisaku.
+**This site should be a work in the catalog** (Andrew, 18 December: "I think"), deeply related to Keisaku, which feeds it, and to Ho System, under which it was built. Proposed: Keisaku companion to Shoshin no Sono, and Shoshin no Sono validates Ho System, as Kanyō, Hōzō and m4Bookmaker do. It already has a record: `.keisaku.json` in this repository (themes knowledge and attention, importance 6) and an entry in `metadata/corpus-overlay.json`. It is not in `works.json`; what leaves it out has not been looked for. Still to settle: its door and type.
 
 **Pink Teaming and the Pink Teaming manifesto are two works** (Andrew): "The manifesto is the manifesto. The site is an experience and includes additional writing and the pink reader experience." The manifesto is companion to Pink Teaming. Pink Teaming's own description calls it "The Pink Teaming manifesto", and should say what the site is.
 
