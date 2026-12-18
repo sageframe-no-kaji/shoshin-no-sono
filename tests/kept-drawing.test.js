@@ -45,6 +45,18 @@ describe('the drawing a visit keeps', () => {
     expect((await kept.find(2))?.svg).toBe(SVG);
   });
 
+  it('is not put away once it is no longer wanted, and the newer is left as it was (ho-09.2)', async () => {
+    const tab = stub();
+    await createKeptDrawing(() => tab, 'a').keep(2, map(SVG), []);
+    let current = 1;
+    const stale = createKeptDrawing(() => tab, 'a').keep(1, map('<g/>'), [], () => current === 1);
+    current = 2; // the visit moves on while the older drawing is being compressed
+    await stale;
+    const kept = createKeptDrawing(() => tab, 'a');
+    expect(await kept.find(1)).toBeNull();
+    expect((await kept.find(2))?.svg).toBe(SVG);
+  });
+
   it('is none, and does no harm, where storage is refused, full, empty or spoiled', async () => {
     const refused = createKeptDrawing(() => { throw new Error('refused'); }, 'a');
     await refused.keep(1, map(SVG), []);

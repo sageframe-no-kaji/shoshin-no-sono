@@ -106,7 +106,7 @@ The map is computed in the browser from the catalog and a seed. Works that belon
 
 Everything else is read from that field. Contours are traced through it by marching squares, and short hachure strokes follow its fall. The sea covers the lowest ground. A lake fills a basin, and rivers run downhill to the lake or the sea. Each piece of writing is a town, grown building by building near the works it documents. Roads join companion writings, trails lead from a writing to what it is about, and both bridge the water they cross. The Endeavors stand offshore as an archipelago. The result is SVG, in a pen-and-ink register.
 
-A first visit draws a new map. Within a visit, which is the browser's tab, the garden is the same one: the essay and back, or a turn to the Table, finds it as it was, and a reload draws it again with its opening. *New map* beneath it asks for another. `?seed=` in the address asks for a particular map.
+A first visit draws a new map. Within a visit, which is the browser's tab, the garden is the same one: the essay and back, or a turn to the Table, finds it as it was, by a link or by the back and forward buttons. A reload draws a new map with its opening, and so does *New map* beneath it; the new one is then the garden the visit keeps. `?seed=` in the address asks for a particular map, and a reload of that address draws the same one.
 
 The chips for type, theme and door narrow the index, and the map answers them: mountains that do not match go pale, towns that do not match leave with their roads, and a matching work whose name had no room takes one. The land is never drawn again for a chip. Words typed in the search narrow the index alone.
 
