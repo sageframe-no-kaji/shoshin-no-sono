@@ -80,7 +80,7 @@ Proposed on 17 December 2026, during the talk on a map that can be clicked: 35 o
 
 **It was conceived on 6 October 2025** (Andrew, 18 December: "It's October, 100%"), when it was first named. The record said 18 May 2026.
 
-**The name of the new type and door is open** (Andrew, 18 December). It will hold this site, photography, architecture, performance and more, and it will be a door as well as a type. "Art is too poofy, craft is too crunchy", and Craft is already a theme. Proposed and not answered: the door Studio, and the type piece, after his own "as much of an art piece as anything else".
+**The name of the new type and door is open** (Andrew, 18 December). It will hold this site, photography, architecture, performance and more, and it will be a door as well as a type. "Art is too poofy, craft is too crunchy", and Craft is already a theme. **Ruled, 18 December: the door is Studio and the type is piece** ("Studio and Piece are great"), after his own "as much of an art piece as anything else". Not built: a new door and a new type are changes to Keisaku, to the import and to the page. This site goes behind Studio as a piece. Proposed with it and not answered: Aspirational Intelligence moves from Writing to Studio, as a piece.
 
 **Pink Teaming and the Pink Teaming manifesto are two works** (Andrew): "The manifesto is the manifesto. The site is an experience and includes additional writing and the pink reader experience." The manifesto is companion to Pink Teaming. Pink Teaming's own description calls it "The Pink Teaming manifesto", and should say what the site is.
 
