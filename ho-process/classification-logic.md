@@ -86,7 +86,7 @@ Proposed on 17 December 2026, during the talk on a map that can be clicked: 35 o
 
 **Kanjō does not descend from Shodō** (Andrew): related in idea, and quite different. No relationship.
 
-**Read from the catalog's own text. Andrew, 18 December: "I need to revisit."**
+**Read from the catalog's own text. Approved by Andrew, 18 December ("they are all correct"), all but one:** Shodō is not companion to Constructive Interference: "I don't think that is true in the way I think about it any more." Shodō's card still calls it "a core instrument of the Constructive Interference program", and should be looked at.
 
 | Work | Relationship | To |
 |---|---|---|
@@ -94,7 +94,7 @@ Proposed on 17 December 2026, during the talk on a map that can be clicked: 35 o
 | ZFS, Actually | operationalizes | *, Actually |
 | job-search-engine | companion to | Sumi (resume-engine) |
 | Sageframe on Medium | companion to | Constructive Interference |
-| Shodō, Sutra, Voice DNA, Impedance, Destructive Interference | companion to | Constructive Interference |
+| Sutra, Voice DNA, Impedance, Destructive Interference | companion to | Constructive Interference |
 | Superposition | operationalizes | Destructive Interference |
 | Sharibako | companion to | Pālana, and Forteller |
 | The Resonance Field | companion to | atmarcus.net |
