@@ -1,6 +1,6 @@
 /** The visitor's map (ho-08.65): within a visit a garden is drawn once, a reload draws a new one (ho-09.2), and nothing is kept where storage is refused. */
 import { describe, expect, it } from 'vitest';
-import { createKeptMap, MAP_KEY, openingKey, reloaded, seedsFor, supersededBy } from '../src/kept-map.js';
+import { createKeptMap, MAP_KEY, openingKey, reloaded, restored, seedsFor, supersededBy } from '../src/kept-map.js';
 
 const stub = (/** @type {Record<string, string>} */ held = {}) => ({
   getItem: (/** @type {string} */ k) => held[k] ?? null,
@@ -122,6 +122,37 @@ describe('a page brought back from the browser\'s cache (ho-09.2)', () => {
     expect(supersededBy(42, 42, false)).toBeNull();
     expect(supersededBy(null, 42, false)).toBeNull();
     expect(supersededBy(7, 42, true)).toBeNull();
+  });
+});
+
+describe('what a page brought back from the cache does (ho-09.2, review pass 2)', () => {
+  const page = (/** @type {Partial<Parameters<typeof restored>[0]>} */ over = {}) => ({
+    kept: 42, shown: 42, named: false, begun: true, settled: true, tableUp: false, drawn: () => true, ...over,
+  });
+
+  it('stays as it is where its own garden is settled, or nothing is drawn yet', () => {
+    expect(restored(page())).toEqual({ act: 'stay', seed: 42 });
+    expect(restored(page({ begun: false, settled: false }))).toEqual({ act: 'stay', seed: 42 });
+  });
+
+  it('settles its own garden where it was left half drawn (F04), named or not', () => {
+    expect(restored(page({ settled: false }))).toEqual({ act: 'settle', seed: 42 });
+    expect(restored(page({ settled: false, named: true, kept: 7 }))).toEqual({ act: 'settle', seed: 42 });
+  });
+
+  it('keeps the garden its address names', () => {
+    expect(restored(page({ kept: 7, named: true }))).toEqual({ act: 'stay', seed: 42 });
+  });
+
+  it('draws the garden chosen since: at rest or with its opening, where it can be seen', () => {
+    expect(restored(page({ kept: 7 }))).toEqual({ act: 'draw', seed: 7 });
+    expect(restored(page({ kept: 7, drawn: () => false }))).toEqual({ act: 'draw', seed: 7 });
+    expect(restored(page({ kept: 7, tableUp: true }))).toEqual({ act: 'draw', seed: 7 });
+  });
+
+  it('waits, its opening unspent, where the Table covers a garden chosen since and not yet seen (F05)', () => {
+    expect(restored(page({ kept: 7, tableUp: true, drawn: (seed) => seed !== 7 }))).toEqual({ act: 'wait', seed: 7 });
+    expect(restored(page({ kept: 7, tableUp: true, begun: false, settled: false }))).toEqual({ act: 'wait', seed: 7 });
   });
 });
 

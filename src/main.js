@@ -51,7 +51,7 @@ import { cardHtml, cardBarHtml, turnsBack, CARD_HEADING } from './card.js';
 import { createFullView, paintedBy } from './full-view.js';
 import { createHeldClock } from './held-clock.js';
 import { catalogStamp, createKeptDrawing, ISLAND_KEY } from './kept-drawing.js';
-import { createKeptMap, reloaded, seedsFor, supersededBy } from './kept-map.js';
+import { createKeptMap, reloaded, restored, seedsFor } from './kept-map.js';
 import { beatsIn, createUnfolding } from './unfolding.js';
 import { createCompass } from './compass.js';
 import { NARROW, showNotice } from './notice.js';
@@ -1236,31 +1236,65 @@ function newMap() {
 }
 
 /**
- * The browser brings this page back whole from its cache, by back or forward
- * (ho-09.2). If the visit has chosen another garden since, by a reload or
- * "New map" on another page, the page shows that one, at rest if it has been
- * drawn and with its opening if not; what this page had begun of its own
- * garden, an opening or its keeping, does not land. An address that names a
- * seed keeps its garden. The page does not reload itself.
+ * Put away what the map shows or is drawing, for another garden or for none:
+ * its opening, the compass, the line beneath it, the pin and the zoom.
  */
-window.addEventListener('pageshow', (ev) => {
-  if (!ev.persisted) return;
-  askedAgain = false;
-  const now = supersededBy(keptMap.seed(), seed, gate.currentSeed() !== null);
-  if (now === null) return;
+function clearMap() {
   maps++;
   opening?.cancel();
   opening = null;
-  seeds.resume(now);
-  seed = carto.reseed();
-  if (!opened) return; // not yet drawn here: drawn when it is first seen
   compass.clear();
+  unfolding.clear();
   plate = null;
   recede.finish();
   pinnedTo = null;
   zoomedTo = null;
   map.removeAttribute('data-arriving');
   delete document.documentElement.dataset.opening;
+}
+
+/**
+ * The browser brings this page back whole from its cache, by back or forward
+ * (ho-09.2). It is a return, whatever brought it the first time, and it shows
+ * what `restored` (src/kept-map.js) says: the garden the visit keeps, at rest
+ * once it has been drawn, its opening still to come while it has not, and an
+ * address that names a seed keeps its garden. What this page had begun of an
+ * older garden, an opening or its keeping, does not land. The page does not
+ * reload itself.
+ */
+window.addEventListener('pageshow', (ev) => {
+  if (!ev.persisted) return;
+  askedAgain = false;
+  const then = restored({
+    kept: keptMap.seed(),
+    shown: seed,
+    named: gate.currentSeed() !== null,
+    begun: opened,
+    settled: plate !== null,
+    tableUp,
+    drawn: keptMap.drawn,
+  });
+  if (then.act === 'stay') return;
+  if (then.act === 'settle') {
+    // Its own garden, half drawn: if it has come to rest on another page since, set it so.
+    const mine = maps;
+    void keptDrawing.find(seed).then((kept) => {
+      if (!kept || mine !== maps || plate) return;
+      clearMap();
+      map.innerHTML = kept.svg;
+      standMap(kept, true);
+    });
+    return;
+  }
+  if (opened) clearMap();
+  seeds.resume(then.seed);
+  seed = carto.reseed();
+  if (then.act === 'wait') {
+    // An unseen garden beneath the Table: nothing drawn now, its opening kept for when it is first seen.
+    if (opened) map.innerHTML = '';
+    opened = false;
+    return;
+  }
   drawMap();
 });
 

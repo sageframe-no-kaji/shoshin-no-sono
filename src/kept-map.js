@@ -66,6 +66,34 @@ export function seedsFor(kept, reload, roll = () => Math.floor(Math.random() * S
 export const supersededBy = (kept, shown, named) => (named || kept === null || kept === shown ? null : kept);
 
 /**
+ * What a page brought back whole from the browser's cache does (ho-09.2,
+ * review passes 1 and 2), for the page to carry out:
+ *
+ * - `stay`: it shows its own garden, settled, or has drawn nothing yet.
+ * - `settle`: it shows its own garden half drawn. If that garden has come to
+ *   rest since, on another page of the visit, the finished drawing is set at
+ *   rest and the old opening stopped; if not, the opening goes on.
+ * - `wait`: the visit has chosen another garden, no one has seen it yet, and
+ *   the Table covers it. Whatever this page drew is put away and nothing is
+ *   drawn, so that the garden's opening plays when it is first seen, here or
+ *   on another page.
+ * - `draw`: the visit has chosen another garden, and the page draws it: at
+ *   rest if it has been drawn before, with its opening if not.
+ *
+ * @param {{ kept: number | null, shown: number, named: boolean, begun: boolean, settled: boolean, tableUp: boolean, drawn: (seed: number) => boolean }} page
+ *   `kept` the garden the visit keeps now; `shown` the page's own; `named` whether its address names a
+ *   seed; `begun` whether it began to draw; `settled` whether its drawing came to rest; `tableUp`
+ *   whether the Table covers the garden; `drawn` whether the visit has drawn a garden
+ * @returns {{ act: 'stay' | 'settle' | 'wait' | 'draw', seed: number }} what to do, and the garden it shows
+ */
+export function restored({ kept, shown, named, begun, settled, tableUp, drawn }) {
+  const now = supersededBy(kept, shown, named);
+  if (now === null) return { act: begun && !settled ? 'settle' : 'stay', seed: shown };
+  if (!begun || (tableUp && !drawn(now))) return { act: 'wait', seed: now };
+  return { act: 'draw', seed: now };
+}
+
+/**
  * Did the visitor reload the page? A return to it, by a link or by back, is
  * not a reload. @param {Pick<Performance, 'getEntriesByType'>} performance
  */
