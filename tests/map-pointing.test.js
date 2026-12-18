@@ -1,0 +1,370 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createMapHits } from '../src/map-hits.js';
+import { createMapPaper } from '../src/map-paper.js';
+
+/** Minimal SVG stand-in. Its geometry and paint order are explicit in the fixture. */
+class Mark {
+  /** @param {string} localName @param {Record<string, string>} attrs @param {Mark[]} children */
+  constructor(localName, attrs = {}, children = []) {
+    this.localName = localName;
+    this.attrs = { ...attrs };
+    /** @type {Mark[]} */
+    this.children = [];
+    /** @type {Mark | null} */
+    this.parentElement = null;
+    this.style = { animation: attrs.style ?? '' };
+    this.classList = {
+      contains: (/** @type {string} */ name) => (this.attrs.class ?? '').split(' ').includes(name),
+      /** @param {string[]} names */
+      remove: (...names) => {
+        this.attrs.class = (this.attrs.class ?? '').split(' ').filter((c) => !names.includes(c)).join(' ');
+      },
+    };
+    this.append(...children);
+    /** @type {Mark[]} */
+    this.pointStack = [];
+    this.ownerDocument = {
+      createElementNS: (/** @type {string} */ _ns, /** @type {string} */ tag) => new Mark(tag),
+      defaultView: { getComputedStyle: () => ({ opacity: '0.5' }) },
+      elementsFromPoint: () => this.pointStack,
+    };
+    this.status = fakeFade();
+    this.animate = vi.fn(() => this.status);
+    /** @type {ReturnType<typeof beacon>[]} */
+    this.beats = [];
+    /** @type {{ inverse: () => { multiply: () => object } } | null} */
+    this.screen = { inverse: () => ({ multiply: () => ({}) }) };
+    this.box = { x: 10, y: 20, width: 30, height: 12 };
+    this.innerHTML = '';
+    this.extraHtml = '';
+  }
+
+  get id() { return this.attrs.id ?? ''; }
+  get parentNode() { return this.parentElement; }
+  /** @returns {Mark | null} */
+  get nextElementSibling() { return this.sibling(1); }
+  /** @returns {Mark | null} */
+  get previousElementSibling() { return this.sibling(-1); }
+
+  /** @param {number} delta @returns {Mark | null} */
+  sibling(delta) {
+    const row = this.parentNode?.children;
+    return row ? row[row.indexOf(this) + delta] ?? null : null;
+  }
+
+  /** @param {string} name */
+  getAttribute(name) { return this.attrs[name] ?? null; }
+  /** @param {string} name */
+  hasAttribute(name) { return name in this.attrs; }
+  /** @param {string} name @param {string} value */
+  setAttribute(name, value) { this.attrs[name] = value; }
+  /** @param {string} name */
+  removeAttribute(name) { delete this.attrs[name]; }
+  getScreenCTM() { return this.screen; }
+  getBBox() { return this.box; }
+  getAnimations() { return this.beats; }
+
+  /** @param {number} index @param {Mark} child */
+  insert(index, child) {
+    child.remove();
+    child.parentElement = this;
+    this.children.splice(index, 0, child);
+  }
+  /** @param {Mark[]} children */
+  append(...children) { for (const child of children) this.insert(this.children.length, child); }
+  /** @param {Mark} child */
+  prepend(child) { this.insert(0, child); }
+  /** @param {Mark} child */
+  after(child) {
+    child.remove();
+    this.parentNode?.insert(this.parentNode.children.indexOf(this) + 1, child);
+  }
+  /** @param {Mark} child */
+  before(child) {
+    child.remove();
+    this.parentNode?.insert(this.parentNode.children.indexOf(this), child);
+  }
+  remove() {
+    if (this.parentNode) this.parentNode.children = this.parentNode.children.filter((c) => c !== this);
+    this.parentElement = null;
+  }
+  /** @param {Mark[]} children */
+  replaceChildren(...children) {
+    for (const child of [...this.children]) child.remove();
+    this.append(...children);
+  }
+  /** @returns {Mark} */
+  cloneNode() {
+    return new Mark(this.localName, this.attrs, this.children.map((child) => child.cloneNode()));
+  }
+  /** @param {Mark} el @returns {boolean} */
+  contains(el) { return this === el || this.children.some((child) => child.contains(el)); }
+
+  /** @param {string} selectors @returns {boolean} */
+  matches(selectors) {
+    return selectors.split(', ').some((selector) => {
+      if (selector === '*') return true;
+      if (selector.startsWith('#') && !selector.includes(' ')) return this.id === selector.slice(1);
+      if (selector.startsWith('.')) return this.classList.contains(selector.slice(1));
+      const required = /^\[([^\]]+)\](\.gone)?(?::not\((.+) \*\))?$/.exec(selector);
+      if (required) {
+        const [, attr, gone, except] = required;
+        return this.hasAttribute(attr) && (!gone || this.classList.contains('gone')) && (!except || !this.closest(except));
+      }
+      if (selector === ':scope > #plate-floor ~ path') return this.localName === 'path' && this.parentNode?.id === 'plate-terrain';
+      if (selector === '#plate-names > .lake-name') return this.parentNode?.id === 'plate-names' && this.classList.contains('lake-name');
+      return selector === this.localName;
+    });
+  }
+  /** @param {string} selector @returns {Mark | null} */
+  closest(selector) { return this.matches(selector) ? this : this.parentNode?.closest(selector) ?? null; }
+  /** @param {string} selector @returns {Mark[]} */
+  querySelectorAll(selector) { return this.children.flatMap((c) => [...(c.matches(selector) ? [c] : []), ...c.querySelectorAll(selector)]); }
+  /** @param {string} selector */
+  querySelector(selector) {
+    if (selector === 'mask' && this.innerHTML.includes('<mask') && !this.children.some((c) => c.localName === 'mask')) {
+      const mask = new Mark('mask');
+      this.append(mask);
+      return mask;
+    }
+    return this.querySelectorAll(selector)[0] ?? null;
+  }
+  /** @param {string} _where @param {string} html */
+  insertAdjacentHTML(_where, html) { this.extraHtml += html; }
+}
+
+function fakeFade() {
+  /** @type {() => void} */
+  let settle = () => {};
+  const finished = new Promise((resolve) => { settle = () => resolve(undefined); });
+  return { finished, settle, cancel: vi.fn(() => settle()) };
+}
+
+function beacon(animationName = 'emgBeacon', playState = 'running') {
+  return {
+    animationName, playState,
+    pause() { this.playState = 'paused'; },
+    play() { this.playState = 'running'; },
+  };
+}
+
+function fixture() {
+  vi.stubGlobal('Element', Mark);
+  vi.stubGlobal('SVGElement', Mark);
+  vi.stubGlobal('DOMPoint', class {
+    constructor(x = 0, y = 0) { this.x = x; this.y = y; }
+    matrixTransform() { return { x: this.x + 2, y: this.y - 3 }; }
+  });
+
+  const chip = new Mark('g', { class: 'veil' });
+  const veil = new Mark('g', { id: 'plate-veil' }, [chip]);
+  const water = new Mark('g', { opacity: '0.5' }, [new Mark('path', { d: 'M0,30 L90,30', fill: 'none', stroke: 'blue' })]);
+  const rise = new Mark('path', { d: 'M0,0 L30,30' });
+  const floor = new Mark('g', { id: 'plate-floor' });
+  const ridge = new Mark('g', { 'data-ends': 'beta alpha', class: 'pale' }, [
+    new Mark('path', { d: 'M5,6 Q20,20 45,6' }),
+    new Mark('line', { x1: '20', x2: '26', y1: '13', y2: '19' }),
+  ]);
+  const trail = new Mark('g', { 'data-ends': 'beta alpha', class: 'pale' }, [
+    new Mark('path', { d: 'M5,15 L45,15' }), new Mark('path', { d: 'M6,16 L7,17' }),
+  ]);
+  const routes = new Mark('g', { mask: 'url(#bridge-casing)' }, [trail]);
+  const bridge = new Mark('g', { class: 'bridges', opacity: '0.6' }, [
+    new Mark('g', { 'data-ends': 'alpha beta' }, [new Mark('path', { d: 'M9,11 L40,11' })]),
+  ]);
+  const vanished = new Mark('g', { 'data-ends': 'village alpha', class: 'gone' }, [new Mark('path', { d: 'M0,9 L90,9' })]);
+  const village = new Mark('g', { 'data-work': 'village', class: 'gone' }, [new Mark('path')]);
+  const standing = new Mark('g', { 'data-work': 'standing' }, [new Mark('path')]);
+  const peak = new Mark('g', { 'data-work': 'alpha', class: 'pale', style: 'emgBeacon 2800ms' }, [new Mark('circle')]);
+  const alphaName = new Mark('text', { 'data-work': 'alpha', class: 'gone', id: 'named-alpha' });
+  const betaName = new Mark('text', { 'data-work': 'beta' });
+  const lakeName = new Mark('text', { class: 'lake-name' });
+  const labels = new Mark('g', { id: 'plate-names' }, [lakeName, alphaName, betaName]);
+  const pin = new Mark('g', { id: 'plate-pin' });
+  const terrain = new Mark('g', { id: 'plate-terrain' }, [rise, veil, water, floor, routes, bridge, vanished, standing, village, ridge, peak, labels, pin]);
+  const key = new Mark('g', { id: 'plate-furniture' });
+  const map = new Mark('svg', {}, [terrain, key]);
+
+  /** @type {Record<string, { x: number, y: number }>} */
+  const points = { alpha: { x: 5, y: 6 }, beta: { x: 45, y: 6 }, solo: { x: 85, y: 15 }, village: { x: 30, y: 9 }, standing: { x: 30, y: 40 } };
+  /** @type {import('../src/plate.js').PlateMarks} */
+  const marks = {
+    mountains: [{ id: 'alpha', ...points.alpha, reach: 20 }, { id: 'beta', ...points.beta, reach: 12 }, { id: 'solo', ...points.solo, reach: 10 }],
+    towns: ['village', 'standing'],
+    ranges: {},
+    placed: {},
+    names: {
+      peaks: [], towns: [],
+      opts: { labelRed: 0, labelGlow: 0, hachure: true, peakLabelScale: 1, importanceScale: 1, townLabelScale: 1, townLabelGap: 1 },
+    },
+  };
+  const plate = { marks, width: 100, height: 60, workPosition: (/** @type {string} */ id) => points[id] ?? null };
+  /** @type {ReturnType<ReturnType<typeof import('../src/indexer.js').createIndexer>['related']>} */
+  const connections = [
+    { work: /** @type {import('../src/indexer.js').Work} */ ({ id: 'beta' }), relation: 'validates', type: 'validates' },
+    { work: /** @type {import('../src/indexer.js').Work} */ ({ id: 'village' }), relation: 'described by', type: 'documents' },
+    { work: /** @type {import('../src/indexer.js').Work} */ ({ id: 'absent' }), relation: 'validates', type: 'validates' },
+  ];
+  const indexer = { related: (/** @type {string} */ id) => id === 'alpha' ? connections : [] };
+  // The stand-in implements the SVG calls used by these controllers.
+  const svg = /** @type {SVGSVGElement} */ (/** @type {unknown} */ (map));
+  const target = (/** @type {Mark} */ mark) => /** @type {EventTarget} */ (/** @type {unknown} */ (mark));
+  return { map, terrain, veil, chip, water, floor, alphaName, labels, svg, plate, indexer, pin, peak, ridge, key, target };
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('map hits', () => {
+  it('sets slope, line, and place hit areas in paint order and shares the target result with glass', () => {
+    const { map, terrain, veil, water, key, svg, plate, target } = fixture();
+    const hits = createMapHits(svg, plate);
+    hits.render();
+    const [slopes, places, names] = terrain.querySelectorAll('[data-map-hits]');
+    expect(veil.nextElementSibling).toBe(slopes);
+    expect(slopes.nextElementSibling).toBe(water);
+    const slope = slopes.children[0];
+    expect(slope.getAttribute('r')).toBe('20');
+    expect(hits.atTarget(target(slope))).toEqual({ kind: 'work', id: 'alpha' });
+    const [trail, , bridge, crest, tick] = places.querySelectorAll('[data-hit-ends]');
+    for (const hit of [trail, bridge, crest, tick]) {
+      expect(hit.getAttribute('vector-effect')).toBe('non-scaling-stroke');
+      expect(hit.getAttribute('stroke-width')).toBe('12');
+      expect(hits.atTarget(target(hit))).toEqual({ kind: 'ends', key: 'alpha beta', ridge: hit === crest || hit === tick });
+    }
+    expect(tick.getAttribute('x2')).toBe('26');
+    expect(names.children.map((el) => el.getAttribute('data-hit-work'))).toEqual(['beta']);
+    expect(names.children[0].getAttribute('x')).toBe('10.5');
+    expect(places.querySelectorAll('[data-hit-work]').every((el) => el.getAttribute('data-hit-work') !== 'village')).toBe(true);
+    expect(hits.atTarget(target(new Mark('g')))).toBeNull();
+    expect(hits.atTarget(null)).toBeNull();
+    map.pointStack = [new Mark('div'), tick, slope];
+    expect(hits.atPoint(50, 80)).toEqual(hits.atTarget(target(tick)));
+    map.pointStack = [key, slope];
+    expect(hits.atPoint(50, 80)).toBeNull();
+    map.pointStack = [];
+    expect(hits.atPoint(50, 80)).toBeNull();
+    hits.render();
+    expect(terrain.querySelectorAll('[data-map-hits]')).toHaveLength(3);
+    hits.remove();
+    expect(terrain.querySelectorAll('[data-map-hits]')).toHaveLength(0);
+  });
+
+  it('skips an incomplete route and marks with no measured bounds', () => {
+    const { terrain, labels, svg, plate } = fixture();
+    const noScreen = new Mark('text', { 'data-work': 'beta' });
+    const zero = new Mark('text', { 'data-work': 'solo' });
+    noScreen.screen = null;
+    zero.box.width = 0;
+    labels.append(noScreen, zero);
+    terrain.append(new Mark('g', { 'data-ends': 'alpha' }));
+    terrain.append(new Mark('g', { 'data-ends': 'standing village' }, [new Mark('path', { d: 'M0,5 L90,5' })]));
+    const hits = createMapHits(svg, plate);
+    hits.render();
+    expect(terrain.querySelectorAll('[data-hit-ends]')).toHaveLength(5);
+    expect(labels.nextElementSibling?.children.map((el) => el.getAttribute('data-hit-work'))).toEqual(['beta']);
+  });
+
+  it('leaves an undrawn plate empty', () => {
+    const { map, svg, plate, indexer } = fixture();
+    const missing = { ...plate, marks: null };
+    const hits = createMapHits(svg, missing);
+    hits.render();
+    const paper = createMapPaper(svg, missing, indexer);
+    paper.render({ kind: 'work', id: 'alpha' });
+    paper.remove();
+    expect(map.querySelector('[data-map-hits], [data-map-paper]')).toBeNull();
+  });
+});
+
+describe('connected paper', () => {
+  it('preserves water, restores pale ink and slopes, and leaves chip-removed towns out', () => {
+    const { terrain, veil, alphaName, pin, peak, svg, plate, indexer } = fixture();
+    const paper = createMapPaper(svg, plate, indexer);
+    paper.render({ kind: 'work', id: 'alpha' }, { ease: false });
+    const [slopes, ink] = terrain.querySelectorAll('[data-map-paper]');
+    expect(veil.nextElementSibling).toBe(slopes);
+    expect(ink.nextElementSibling).toBe(pin);
+    expect(slopes.innerHTML).toContain('cx="5" cy="6" r="25"');
+    expect(slopes.innerHTML).toContain('cx="45" cy="6" r="15"');
+    expect(ink.innerHTML).toContain('cx="5.0" cy="6.0" r="25.0"');
+    expect(ink.innerHTML).not.toContain('cx="30');
+    const mask = ink.querySelector('mask');
+    expect(mask?.extraHtml).toMatch(/<use href="#map-paper-\d+-water"\/>/);
+    const support = terrain.querySelector('[data-map-paper-support]');
+    expect(support?.children[0].children[0].children[0].getAttribute('stroke')).toBe('#000');
+    expect(support?.children[0].children.some((m) => m.classList.contains('lake-name'))).toBe(true);
+    expect(ink.children.some((m) => m.getAttribute('mask') === 'url(#bridge-casing)')).toBe(true);
+    expect(ink.children.some((m) => m.getAttribute('opacity') === '0.6')).toBe(true);
+    expect(ink.querySelectorAll('[data-map-paper-name]').map((m) => m.getAttribute('data-map-paper-name'))).toEqual(['alpha', 'beta']);
+    expect(ink.querySelector('#named-alpha')).toBeNull();
+    expect(alphaName.getAttribute('class')).toBe('gone');
+    expect(peak.getAttribute('class')).toBe('pale');
+    expect(peak.style.animation).toBe('emgBeacon 2800ms');
+    paper.render({ kind: 'work', id: 'village' }, { ease: false });
+    expect(terrain.querySelector('[data-map-paper]')).toBeNull();
+    paper.remove();
+    expect(terrain.querySelector('[data-map-paper-support]')).toBeNull();
+  });
+
+  it('keeps the paper off a lone work and lights just the chosen line kind', () => {
+    const { chip, terrain, svg, plate, indexer } = fixture();
+    chip.remove();
+    const paper = createMapPaper(svg, plate, indexer);
+    paper.render({ kind: 'work', id: 'solo' }, { ease: false });
+    expect(terrain.querySelector('[data-map-paper]')?.innerHTML).toBe('');
+    paper.render({ kind: 'ends', ridge: true, key: 'alpha beta' }, { ease: false });
+    const ink = terrain.querySelector('[data-map-paper]');
+    expect(ink?.querySelectorAll('line')).toHaveLength(1);
+    expect(ink?.querySelectorAll('path')).toHaveLength(1);
+    paper.render({ kind: 'ends', ridge: false, key: 'alpha beta' }, { ease: false });
+    expect(terrain.querySelector('[data-map-paper]')?.querySelectorAll('path')).toHaveLength(3);
+    paper.fade({ ease: false });
+    expect(terrain.querySelector('[data-map-paper]')).toBeNull();
+  });
+
+  it('opens around a town seat without a mountain, even without a pin', () => {
+    const { terrain, pin, svg, plate } = fixture();
+    pin.remove();
+    const town = /** @type {import('../src/indexer.js').Work} */ ({ id: 'standing' });
+    const paper = createMapPaper(svg, plate, { related: () => [{ work: town, relation: 'companion', type: 'companion_to' }] });
+    paper.render({ kind: 'work', id: 'alpha' }, { ease: false });
+    const ink = terrain.children.at(-1);
+    expect(ink?.getAttribute('data-map-paper')).toBe('ink');
+    expect(ink?.innerHTML).toContain('cx="30.0" cy="40.0" r="18.0"');
+  });
+
+  it('holds running beacons over both fades, releases on completion, and cleans up on interruption', async () => {
+    const { chip, terrain, svg, plate, indexer } = fixture();
+    chip.remove();
+    const moving = beacon();
+    const alreadyPaused = beacon('emgBeacon', 'paused');
+    const other = beacon('another animation');
+    terrain.beats = [moving, alreadyPaused, other];
+    const paper = createMapPaper(svg, plate, indexer);
+    paper.render({ kind: 'work', id: 'alpha' });
+    const first = terrain.querySelector('[data-map-paper]');
+    expect(moving.playState).toBe('paused');
+    expect(other.playState).toBe('running');
+
+    paper.render({ kind: 'ends', ridge: true, key: 'alpha beta' });
+    const [leaving, arriving] = terrain.querySelectorAll('[data-map-paper]');
+    expect(leaving).toBe(first);
+    expect(leaving.querySelector('[data-map-paper-name]')?.getAttribute('pointer-events')).toBe('none');
+    expect(leaving.animate).toHaveBeenLastCalledWith([{ opacity: '0.5' }, { opacity: 0 }], expect.anything());
+    leaving.status.settle();
+    arriving.status.settle();
+    await vi.waitFor(() => expect(terrain.querySelectorAll('[data-map-paper]')).toHaveLength(1));
+    expect(moving.playState).toBe('running');
+    expect(alreadyPaused.playState).toBe('paused');
+
+    paper.fade();
+    expect(moving.playState).toBe('paused');
+    paper.finish();
+    expect(moving.playState).toBe('running');
+    expect(terrain.querySelectorAll('[data-map-paper]')).toHaveLength(0);
+    paper.render({ kind: 'work', id: 'solo' });
+    paper.remove();
+    expect(moving.playState).toBe('running');
+    expect(terrain.querySelectorAll('[data-map-paper]')).toHaveLength(0);
+  });
+});

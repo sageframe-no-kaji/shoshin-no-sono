@@ -51,8 +51,10 @@ it('the frame that turns ignores the pointer and its faces answer it', () => {
   const rule = (selector) => css.match(new RegExp(`^\\${selector} \\{([^}]*)\\}`, 'm'))?.[1] ?? '';
   expect(rule('.turn-inner')).toContain('pointer-events: none;');
   expect(rule('.face')).toContain('pointer-events: auto;');
-  // Nothing else sets them, so no later rule can turn a face dead again.
-  expect(css.match(/pointer-events:/g)).toHaveLength(2);
+  // The fading copy and its old hit areas must never answer a press.
+  expect(css).toMatch(/#plate-pin,\s*#plate-veil,\s*#map-before,\s*#map-before \* \{\s*pointer-events: none;/);
+  const rules = [...css.matchAll(/([^{}]+)\{[^{}]*pointer-events:[^{}]*\}/g)];
+  expect(rules.filter(([, selector]) => /\.(?:turn-inner|face)\b/.test(selector))).toHaveLength(2);
 });
 
 it('the way to About the Garden is the turn to Cartography, and only where motion is welcome', () => {

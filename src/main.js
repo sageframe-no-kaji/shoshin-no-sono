@@ -36,6 +36,10 @@
  * lies over everything, and closes back to it.
  */
 import { createIndexer, loadWorks } from './indexer.js';
+import { createMapHits } from './map-hits.js';
+import { createMapPaper } from './map-paper.js';
+import { createPointing, lineKey, marksChip } from './pointing.js';
+import { lineCardHtml } from './line-card.js';
 import { createPlaygroundIndexer } from './playground.js';
 import { createTable, TABLE_HEADING } from './table.js';
 import { createGate } from './gate.js';
@@ -308,6 +312,16 @@ const selected = () => {
   return (id && indexer.getWork(id)) || null;
 };
 
+/** @typedef {import('./map-hits.js').MapTarget} MapTarget */
+/** @typedef {Extract<MapTarget, {kind:'ends'}>} Line */
+// A line belongs to a particular drawing. Keep it with its history visit
+// on this page, without creating a public work address for a pair.
+/** @type {Map<string, Line>} */
+const lines = new Map();
+/** @type {Line | null} */
+let openingLine = null;
+const selectedLine = () => lines.get(gate.currentVisit() ?? '') ?? null;
+
 /**
  * Does the map draw this work? The resting plate knows; before it rests, the
  * Cartographer's own rule for what the map samples answers.
@@ -358,9 +372,9 @@ const faceOf = (side) => (side === 'roads' ? roadsEl : side === 'index' ? indexE
  * What stands on the front of the column: the side, the work whose card it
  * is, and the visit that shows it. While the Table is up this is what waits
  * beneath it.
- * @type {{ side: Front, work: string | null, visit: string | null }}
+ * @type {{ side: Front, work: string | null, line: string | null, visit: string | null }}
  */
-let front = { side: 'roads', work: null, visit: null };
+let front = { side: 'roads', work: null, line: null, visit: null };
 
 /** Are the sheets turned to the Table? */
 let tableUp = false;
@@ -499,6 +513,7 @@ const gardenClock = createHeldClock(clock);
 let heldMarks = [];
 /** Let nothing of the garden's run where no one can see it. @param {boolean} held */
 const holdGarden = (held) => {
+  paper?.finish();
   recede.finish(); // it holds the beacons itself while the map changes
   if (held) {
     gardenClock.hold();
@@ -541,7 +556,8 @@ const renderSide = (first) => {
   const view = gate.currentView();
   const work = selected();
   const was = front;
-  front = { side: view.seal ? 'seal' : work ? 'card' : view.side, work: work?.id ?? null, visit: gate.currentVisit() };
+  const line = selectedLine();
+  front = { side: view.seal ? 'seal' : work || line ? 'card' : view.side, work: work?.id ?? null, line: line ? lineKey(line) : null, visit: gate.currentVisit() };
   // An entry that keeps the side it came from (a zoom, a chip, the Table) keeps its opener.
   if (front.side === was.side && front.visit && !openers.has(front.visit) && was.visit) {
     const kept = openers.get(was.visit);
@@ -549,9 +565,10 @@ const renderSide = (first) => {
   }
   const active = document.activeElement;
   const hadFocus = active == null || active === document.body || facing.contains(active);
-  const another = work != null && work.id !== was.work;
-  if (another) setCard(work);
+  const another = work ? work.id !== was.work : line != null && front.line !== was.line;
+  if (work && another) setCard(cardHtml(indexer, work, cardOpts(work)), work.name);
   else if (work) refreshCard(work);
+  else if (line && another) setCard(lineCardHtml(indexer, line.key, line.ridge), line.ridge ? 'Range' : 'Relationship');
 
   if (view.table !== tableUp) {
     fullView.close(true); // back or forward, pressed in full view: the sheets turn with the map in its place
@@ -602,15 +619,15 @@ const sealHeading = () => /** @type {HTMLElement | null} */ (sealEl.querySelecto
  * Set a work's card on a card face. While a card shows, its own face is left
  * as it is, to be turned away, and the new card is set on the other; the one
  * turned away gives up its ids, so each is in the page once.
- * @param {import('./indexer.js').Work} work
+ * @param {string} html @param {string} label
  */
-const setCard = (work) => {
+const setCard = (html, label) => {
   if (facing === cardEls[cardFace]) {
     for (const el of facing.querySelectorAll('[id]')) el.removeAttribute('id');
     cardFace = 1 - cardFace;
   }
-  cardEls[cardFace].innerHTML = cardHtml(indexer, work, cardOpts(work));
-  cardEls[cardFace].setAttribute('aria-label', work.name);
+  cardEls[cardFace].innerHTML = html;
+  cardEls[cardFace].setAttribute('aria-label', label);
 };
 
 /**
@@ -753,8 +770,65 @@ const renderRecede = (ease = true) => {
   }
   receded = want;
   // Beneath the Table no one sees it happen.
+  paper?.finish();
   recede.set(plate.marks, ids && new Set(ids), plate, ease && !tableUp && !reduceMotion());
+  refreshTargets();
 };
+
+/** @type {ReturnType<typeof createMapHits> | null} */
+let hits = null;
+/** @type {ReturnType<typeof createMapPaper> | null} */
+let paper = null;
+const pointing = createPointing((target) => {
+  const ease = !reduceMotion() && !tableUp;
+  if (target) paper?.render(target, { ease });
+  else paper?.fade({ ease });
+});
+
+/** @returns {MapTarget | null} */
+const heldTarget = () => {
+  const work = selected();
+  return work && plate?.workPosition(work.id) ? { kind: 'work', id: work.id } : selectedLine();
+};
+
+function refreshTargets() {
+  if (!hits) return;
+  hits.render();
+  pointing.hold(heldTarget(), true);
+}
+
+function releaseDrawing() {
+  hits?.remove();
+  paper?.remove();
+  hits = paper = null;
+  pointing.hold(null);
+  lines.clear();
+}
+
+/** The same entry point for a press on the sheet and through the glass.
+ * @param {MapTarget | null} target */
+function pressMap(target) {
+  if (!plate || tableUp) return;
+  if (!target) {
+    pointing.hold(null);
+    if (selected() || selectedLine() || gate.currentView().seal) gate.setView({ work: null, seal: false, zoom: false });
+    return;
+  }
+  if (target.kind === 'work' && front.side === 'card' && front.work === target.id) return;
+  openingLine = target.kind === 'ends' ? target : null;
+  gate.setView({ work: target.kind === 'work' ? target.id : null, seal: false, zoom: false });
+  if (!fullView.isOpen()) reveal(turnEl);
+}
+
+map.addEventListener('pointermove', (ev) => {
+  if (ev.pointerType !== 'touch' && !ev.buttons && hits) pointing.point(hits.atTarget(ev.target));
+});
+map.addEventListener('pointerleave', () => pointing.point(null));
+map.addEventListener('click', (ev) => {
+  if (hits) pressMap(hits.atTarget(ev.target));
+});
+new ResizeObserver(() => hits?.render()).observe(map);
+document.fonts.addEventListener('loadingdone', refreshTargets);
 
 /** @param {boolean} [first] the page's first render */
 const render = (first = false) => {
@@ -766,6 +840,15 @@ const render = (first = false) => {
   sealSpotsEl.hidden = !plate; // the seals can be pressed only while the map is at rest
   renderSide(first);
   renderRecede(); // after the side, so a turn it starts is under way and the map waits for it
+  pointing.hold(heldTarget());
+  const work = selected();
+  for (const chip of filtersEl.querySelectorAll('button[data-category]')) {
+    if (!(chip instanceof HTMLButtonElement)) continue;
+    const marked = marksChip(work, chip.dataset.category, chip.dataset.value);
+    chip.toggleAttribute('data-marked', marked);
+    if (marked) chip.setAttribute('aria-description', 'Belongs to the selected work');
+    else chip.removeAttribute('aria-description');
+  }
   // "← Whole map" hides its bar: focus goes to the card's zoom, which is back.
   if (fromZoomBar && zoomBar.hidden) {
     const back = fullView.isOpen() ? byId('full-close') : facing === cardEls[cardFace] ? facing.querySelector('[data-action="zoom"]') : null;
@@ -813,7 +896,7 @@ const AT_SEARCH = { side: /** @type {const} */ ('index'), work: null, zoom: fals
 /** Turn to a view, if it is not the one showing: pressing a pressed chip is no step in history. @param {typeof AT_DOOR | typeof AT_SEARCH} view */
 const turnTo = (view) => {
   const now = gate.currentView();
-  const same = view.side === now.side && !now.work && !now.zoom && !now.seal && !now.table && (!('q' in view) || now.q.trim() === '');
+  const same = view.side === now.side && !now.work && !selectedLine() && !now.zoom && !now.seal && !now.table && (!('q' in view) || now.q.trim() === '');
   if (!same) gate.setView(view);
 };
 
@@ -961,7 +1044,8 @@ for (const el of cardEls) {
       return;
     }
     const action = target.dataset.action;
-    if (action === 'zoom') {
+    if (action === 'let-go') closeCard();
+    else if (action === 'zoom') {
       gate.setView({ zoom: true });
       reveal(mapTurnEl);
     }
@@ -986,7 +1070,8 @@ for (const el of cardEls) {
 // In full view it closes that, and the card beneath stays as it is.
 document.addEventListener('keydown', (ev) => {
   if (ev.key === 'Escape' && fullView.isOpen()) {
-    fullView.close();
+    if (heldTarget()) pressMap(null);
+    else fullView.close();
     return;
   }
   if (ev.key === 'Escape' && facing === sealEl) {
@@ -994,7 +1079,9 @@ document.addEventListener('keydown', (ev) => {
     gate.setView({ seal: false });
     return;
   }
-  if (ev.key !== 'Escape' || facing !== cardEls[cardFace]) return;
+  if (ev.key !== 'Escape') return;
+  pointing.hold(null);
+  if (facing !== cardEls[cardFace]) return;
   // Taken back to the card first, focus then goes where a closing card sends it.
   if (!facing.contains(document.activeElement)) cardHeading()?.focus({ preventScroll: true });
   closeCard();
@@ -1143,6 +1230,11 @@ function standMap(rest, seen) {
   plate = rest;
   receded = null;
   renderRecede(!seen); // a map set at rest is set as the chips have it
+  if (rest.marks) {
+    hits = createMapHits(map, rest);
+    paper = createMapPaper(map, rest, indexer);
+    refreshTargets();
+  }
   if (tableUp) holdGarden(true);
   else if (seen) map.setAttribute('data-arriving', '');
   render();
@@ -1219,6 +1311,7 @@ let redrawn = false;
  * returns to the whole map, and the new garden is the one this visit keeps.
  */
 function newMap() {
+  releaseDrawing();
   opening?.cancel();
   opening = null;
   plate = null;
@@ -1240,6 +1333,7 @@ function newMap() {
  * its opening, the compass, the line beneath it, the pin and the zoom.
  */
 function clearMap() {
+  releaseDrawing();
   maps++;
   opening?.cancel();
   opening = null;
@@ -1299,6 +1393,9 @@ window.addEventListener('pageshow', (ev) => {
 });
 
 gate.onChange(() => {
+  const visit = gate.currentVisit();
+  if (openingLine && visit) lines.set(visit, openingLine);
+  openingLine = null;
   // Back, to an entry that names the seed this page arrived with: that map is gone.
   if (redrawn && gate.currentSeed() !== null) gate.dropSeed();
   else render();

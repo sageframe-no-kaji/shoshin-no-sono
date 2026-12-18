@@ -1,0 +1,164 @@
+/**
+ * Hit geometry for the resting plate. Invisible SVG shares the terrain's
+ * transform, so mouse, touch and the glass all use the same draw order.
+ */
+
+/** @typedef {{ kind: 'work', id: string } | { kind: 'ends', key: string, ridge: boolean }} MapTarget */
+/** @typedef {Pick<import('./kept-drawing.js').RestingMap, 'marks' | 'workPosition'>} HitPlate */
+const SVG = 'http://www.w3.org/2000/svg';
+const HIT_PX = 12;
+const PAD = 1.5;
+
+/** @param {string} a @param {string} b */
+export const pairKey = (a, b) => [a, b].sort().join(' ');
+
+/** @param {Element} mark */
+const hasGone = (mark) => mark.classList.contains('gone');
+
+/** A chip removes towns at their buildings. Names can also leave on their own.
+ * @param {Element} terrain @param {ReadonlySet<string>} towns
+ */
+export function goneTowns(terrain, towns) {
+  return new Set([...terrain.querySelectorAll('[data-work].gone:not(#plate-names *)')]
+    .map((mark) => mark.getAttribute('data-work') ?? '')
+    .filter((id) => towns.has(id)));
+}
+
+/**
+ * The tagged parts of each line, in plate order. A crest's spine is one path
+ * with optional line ticks. Roads and trails have multiple paths, and decks
+ * and their edges have a dedicated bridge layer.
+ * @param {Element} terrain
+ */
+export function mapJoins(terrain) {
+  return [...terrain.querySelectorAll('[data-ends]')].flatMap((mark) => {
+    const [a, b] = (mark.getAttribute('data-ends') ?? '').split(' ');
+    if (!a || !b) return [];
+    const paths = [...mark.querySelectorAll('path, line')];
+    const ridge = !mark.closest('.bridges') && paths.filter((part) => part.localName === 'path').length === 1;
+    return [{ key: pairKey(a, b), ridge, mark, paths }];
+  });
+}
+
+/** @param {SVGSVGElement} map @param {string} tag @param {Record<string, string | number>} attrs */
+const svg = (map, tag, attrs) => {
+  const el = map.ownerDocument.createElementNS(SVG, tag);
+  for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, String(value));
+  return el;
+};
+
+/**
+ * Bounding rectangle in terrain units, even under a local translate/scale or
+ * the live zoom. Measure what Safari and Chromium actually set in their fonts.
+ * @param {SVGGraphicsElement} part @param {DOMMatrix} ground
+ */
+function bounds(part, ground) {
+  const matrix = part.getScreenCTM();
+  if (!matrix) return null;
+  const relative = ground.multiply(matrix);
+  const { x, y, width, height } = part.getBBox();
+  if (!(width > 0 && height > 0)) return null;
+  const points = [{ x, y }, { x: x + width, y }, { x, y: y + height }, { x: x + width, y: y + height }]
+    .map((point) => new DOMPoint(point.x, point.y).matrixTransform(relative));
+  const left = Math.min(...points.map((p) => p.x));
+  const top = Math.min(...points.map((p) => p.y));
+  return {
+    x: left - PAD, y: top - PAD,
+    width: Math.max(...points.map((p) => p.x)) - left + 2 * PAD,
+    height: Math.max(...points.map((p) => p.y)) - top + 2 * PAD,
+  };
+}
+
+/** @param {SVGSVGElement} map @param {HitPlate} plate */
+export function createMapHits(map, plate) {
+  const marks = plate.marks;
+  const towns = new Set(marks?.towns);
+  const slopes = svg(map, 'g', { 'data-map-hits': 'slopes', 'aria-hidden': 'true' });
+  const places = svg(map, 'g', { 'data-map-hits': 'places', 'aria-hidden': 'true' });
+  const names = svg(map, 'g', { 'data-map-hits': 'names', 'aria-hidden': 'true' });
+
+  /** @param {string} tag @param {string} id @param {Record<string, string | number>} geometry */
+  const workHit = (tag, id, geometry) =>
+    svg(map, tag, { ...geometry, 'data-hit-work': id, fill: 'transparent', 'pointer-events': 'all' });
+
+  function render() {
+    const terrain = /** @type {SVGGElement | null} */ (map.querySelector('#plate-terrain'));
+    const veil = terrain?.querySelector('#plate-veil');
+    const labels = terrain?.querySelector('#plate-names');
+    const screen = terrain?.getScreenCTM();
+    if (!marks || !terrain || !veil || !labels || !screen) return;
+    const gone = goneTowns(terrain, towns);
+    const ground = screen.inverse();
+    const joins = mapJoins(terrain);
+
+    slopes.replaceChildren(...[...marks.mountains].sort((a, b) => b.reach - a.reach)
+      .map(({ id, x, y, reach }) => workHit('circle', id, { cx: x, cy: y, r: reach })));
+    places.replaceChildren();
+    names.replaceChildren();
+
+    // They follow the routes' paint order, and work marks and names sit above
+    // them. Land hit discs go below the water, which can take an empty press.
+    for (const { key, ridge, mark, paths } of joins) {
+      if (hasGone(mark) || key.split(' ').some((id) => gone.has(id))) continue;
+      for (const path of paths) {
+        const hit = svg(map, path.localName, {
+          'data-hit-ends': key, 'data-hit-ridge': String(ridge),
+          fill: 'none', stroke: 'transparent', 'stroke-width': HIT_PX,
+          'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+          'vector-effect': 'non-scaling-stroke', 'pointer-events': 'stroke',
+        });
+        for (const name of ['d', 'x1', 'x2', 'y1', 'y2']) {
+          const value = path.getAttribute(name);
+          if (value !== null) hit.setAttribute(name, value);
+        }
+        places.append(hit);
+      }
+    }
+
+    for (const mark of terrain.querySelectorAll('[data-work]')) {
+      const id = mark.getAttribute('data-work') ?? '';
+      if (hasGone(mark) || gone.has(id) || !plate.workPosition(id)) continue;
+      const label = labels.contains(mark);
+      // Town blocks sit apart, with roads between them.
+      const parts = towns.has(id) && !label ? [...mark.children] : [mark];
+      for (const part of parts) {
+        const box = bounds(/** @type {SVGGraphicsElement} */ (part), ground);
+        if (box) (label ? names : places).append(workHit('rect', id, box));
+      }
+    }
+    for (const id of [...marks.towns, ...marks.mountains.map((m) => m.id)]) {
+      const point = plate.workPosition(id);
+      if (point && !gone.has(id)) places.append(workHit('circle', id, { cx: point.x, cy: point.y, r: towns.has(id) ? 7 : 9 }));
+    }
+    veil.after(slopes);
+    labels.before(places);
+    labels.after(names);
+  }
+
+  /** @param {EventTarget | null} target @returns {MapTarget | null} */
+  function atTarget(target) {
+    if (!(target instanceof Element) || !map.contains(target)) return null;
+    const mark = target.closest('[data-hit-work], [data-hit-ends], [data-map-paper-name]');
+    const id = mark?.getAttribute('data-hit-work') ?? mark?.getAttribute('data-map-paper-name');
+    if (id) return { kind: 'work', id };
+    const key = mark?.getAttribute('data-hit-ends');
+    return key ? { kind: 'ends', key, ridge: mark?.getAttribute('data-hit-ridge') === 'true' } : null;
+  }
+
+  return Object.freeze({
+    render,
+    atTarget,
+    /** @param {number} clientX @param {number} clientY */
+    atPoint(clientX, clientY) {
+      // Glass chrome may be above the map. Once we reach its paint, preserve
+      // the same hit/empty result as a pointer on the ordinary map.
+      const target = map.ownerDocument.elementsFromPoint(clientX, clientY).find((el) => map.contains(el));
+      return atTarget(target ?? null);
+    },
+    remove() {
+      slopes.remove();
+      places.remove();
+      names.remove();
+    },
+  });
+}
