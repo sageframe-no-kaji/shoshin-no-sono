@@ -35,6 +35,7 @@ class Mark {
     /** @type {{ inverse: () => { multiply: () => object } } | null} */
     this.screen = { inverse: () => ({ multiply: () => ({}) }) };
     this.box = { x: 10, y: 20, width: 30, height: 12 };
+    this.length = 0;
     this.innerHTML = '';
     this.extraHtml = '';
   }
@@ -62,6 +63,9 @@ class Mark {
   removeAttribute(name) { delete this.attrs[name]; }
   getScreenCTM() { return this.screen; }
   getBBox() { return this.box; }
+  getTotalLength() { return this.length; }
+  /** @param {number} distance */
+  getPointAtLength(distance) { return { x: 5 + distance, y: 6 + distance * (40 - distance) / 80 }; }
   getAnimations() { return this.beats; }
 
   /** @param {number} index @param {Mark} child */
@@ -165,6 +169,7 @@ function fixture() {
     new Mark('path', { d: 'M5,6 Q20,20 45,6' }),
     new Mark('line', { x1: '20', x2: '26', y1: '13', y2: '19' }),
   ]);
+  ridge.children[0].length = 40;
   const trail = new Mark('g', { 'data-ends': 'beta alpha', class: 'pale' }, [
     new Mark('path', { d: 'M5,15 L45,15' }), new Mark('path', { d: 'M6,16 L7,17' }),
   ]);
@@ -232,7 +237,7 @@ describe('map hits', () => {
       expect(hits.atTarget(target(hit))).toEqual({ kind: 'ends', key: 'alpha beta', ridge: hit === crest || hit === tick });
     }
     expect(tick.getAttribute('x2')).toBe('26');
-    expect(names.children.map((el) => el.getAttribute('data-hit-work'))).toEqual(['beta']);
+    expect(names.querySelectorAll('[data-hit-work]').map((el) => el.getAttribute('data-hit-work'))).toEqual(['beta']);
     expect(names.children[0].getAttribute('x')).toBe('10.5');
     expect(places.querySelectorAll('[data-hit-work]').every((el) => el.getAttribute('data-hit-work') !== 'village')).toBe(true);
     expect(hits.atTarget(target(new Mark('g')))).toBeNull();
@@ -249,6 +254,34 @@ describe('map hits', () => {
     expect(terrain.querySelectorAll('[data-map-hits]')).toHaveLength(0);
   });
 
+  it('raises only the curving ridge middle and preserves name priority over work marks', () => {
+    const { map, terrain, svg, plate, target } = fixture();
+    const hits = createMapHits(svg, plate);
+    hits.render();
+    const [, places, names] = terrain.querySelectorAll('[data-map-hits]');
+    const [name, middle] = names.children;
+    const broad = places.querySelectorAll('[data-hit-ends]').find((el) => el.getAttribute('data-hit-ridge') === 'true');
+    const summit = places.children.find((el) => el.localName === 'circle' && el.getAttribute('data-hit-work') === 'alpha');
+    const building = places.children.find((el) => el.localName === 'rect' && el.getAttribute('data-hit-work') === 'standing');
+    expect(broad).toBeDefined();
+    expect(summit).toBeDefined();
+    expect(building).toBeDefined();
+    expect(middle.getAttribute('stroke-width')).toBe('6');
+    expect(middle.getAttribute('stroke-linecap')).toBe('butt');
+    expect(middle.getAttribute('vector-effect')).toBe('non-scaling-stroke');
+    expect(middle.getAttribute('d')).toBe('M17.00 10.20L21.00 10.80L25.00 11.00L29.00 10.80L33.00 10.20');
+
+    const inPaintOrder = terrain.querySelectorAll('[data-map-hits]').flatMap((layer) => layer.children);
+    const atOverlap = (/** @type {(Mark | undefined)[]} */ candidates) => {
+      map.pointStack = inPaintOrder.filter((hit) => candidates.includes(hit)).reverse();
+      return hits.atPoint(0, 0);
+    };
+    expect(atOverlap([name, middle, broad])).toEqual({ kind: 'ends', key: 'alpha beta', ridge: true });
+    expect(atOverlap([name, broad, building])).toEqual({ kind: 'work', id: 'beta' });
+    expect(atOverlap([broad, summit])).toEqual({ kind: 'work', id: 'alpha' });
+    expect(atOverlap([broad])).toEqual(hits.atTarget(target(middle)));
+  });
+
   it('skips an incomplete route and marks with no measured bounds', () => {
     const { terrain, labels, svg, plate } = fixture();
     const noScreen = new Mark('text', { 'data-work': 'beta' });
@@ -260,8 +293,8 @@ describe('map hits', () => {
     terrain.append(new Mark('g', { 'data-ends': 'standing village' }, [new Mark('path', { d: 'M0,5 L90,5' })]));
     const hits = createMapHits(svg, plate);
     hits.render();
-    expect(terrain.querySelectorAll('[data-hit-ends]')).toHaveLength(5);
-    expect(labels.nextElementSibling?.children.map((el) => el.getAttribute('data-hit-work'))).toEqual(['beta']);
+    expect(terrain.querySelectorAll('[data-hit-ends]')).toHaveLength(6);
+    expect(labels.nextElementSibling?.querySelectorAll('[data-hit-work]').map((el) => el.getAttribute('data-hit-work'))).toEqual(['beta']);
   });
 
   it('leaves an undrawn plate empty', () => {
@@ -306,12 +339,40 @@ describe('connected paper', () => {
     expect(terrain.querySelector('[data-map-paper-support]')).toBeNull();
   });
 
-  it('keeps the paper off a lone work and lights just the chosen line kind', () => {
+  it('copies a chip-placed name once at the position the chip chose', () => {
+    const { labels, terrain, svg, plate, indexer } = fixture();
+    labels.querySelectorAll('[data-work]').find((label) => label.getAttribute('data-work') === 'beta')?.remove();
+    const chipName = new Mark('text', { 'data-work': 'beta', x: '41', y: '37' });
+    labels.append(new Mark('g', { class: 'new-names' }, [chipName]));
+    plate.marks.names.peaks.push({ id: 'beta', name: 'Beta', native: null, x: 45, y: 6, importance: 4 });
+
+    const paper = createMapPaper(svg, plate, indexer);
+    paper.render({ kind: 'work', id: 'alpha' }, { ease: false });
+    const [, ink] = terrain.querySelectorAll('[data-map-paper]');
+    const copies = ink.querySelectorAll('[data-map-paper-name]').filter((label) => label.getAttribute('data-map-paper-name') === 'beta');
+    expect(copies).toHaveLength(1);
+    expect(copies[0].attrs).toMatchObject({ x: '41', y: '37' });
+    expect(ink.children.some((child) => child.innerHTML.includes('data-work="beta"'))).toBe(false);
+  });
+
+  it('rings the centre of a lone work without laying paper over anything', () => {
+    const { chip, terrain, veil, pin, svg, plate, indexer } = fixture();
+    const paper = createMapPaper(svg, plate, indexer);
+    paper.render({ kind: 'work', id: 'solo' }, { ease: false });
+    const layers = terrain.querySelectorAll('[data-map-paper]');
+    expect(layers).toHaveLength(1);
+    const [ink] = layers;
+    const ring = ink.querySelectorAll('circle').find((circle) => circle.getAttribute('stroke') === '#2B2B2B');
+    expect(ring?.attrs).toMatchObject({ cx: '85', cy: '15', fill: 'none' });
+    expect(ink.innerHTML).toBe('');
+    expect(ink.nextElementSibling).toBe(pin);
+    expect(chip.parentNode).toBe(veil);
+  });
+
+  it('lights just the chosen line kind', () => {
     const { chip, terrain, svg, plate, indexer } = fixture();
     chip.remove();
     const paper = createMapPaper(svg, plate, indexer);
-    paper.render({ kind: 'work', id: 'solo' }, { ease: false });
-    expect(terrain.querySelector('[data-map-paper]')?.innerHTML).toBe('');
     paper.render({ kind: 'ends', ridge: true, key: 'alpha beta' }, { ease: false });
     const ink = terrain.querySelector('[data-map-paper]');
     expect(ink?.querySelectorAll('line')).toHaveLength(1);

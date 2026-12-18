@@ -1690,6 +1690,7 @@ a:hover {
 /* The map as it was, over the map as it is, while it fades: on the sheet's
    paper, so the one gives way to the other and nothing shows through. */
 #plate-pin,
+#plate-elevations,
 #plate-veil,
 #map-before,
 #map-before * {

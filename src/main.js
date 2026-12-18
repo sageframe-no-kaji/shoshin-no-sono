@@ -322,6 +322,18 @@ const lines = new Map();
 let openingLine = null;
 const selectedLine = () => lines.get(gate.currentVisit() ?? '') ?? null;
 
+// Carry a relationship across the same steps that keep a work card open.
+// The Gate notifies synchronously. Back and Forward read their own entries.
+/** @param {() => void} step */
+function keepCard(step) {
+  openingLine = selectedLine();
+  try {
+    step();
+  } finally {
+    openingLine = null;
+  }
+}
+
 /**
  * Does the map draw this work? The resting plate knows; before it rests, the
  * Cartographer's own rule for what the map samples answers.
@@ -815,6 +827,7 @@ function pressMap(target) {
     return;
   }
   if (target.kind === 'work' && front.side === 'card' && front.work === target.id) return;
+  if (target.kind === 'ends' && front.side === 'card' && front.line === lineKey(target)) return;
   openingLine = target.kind === 'ends' ? target : null;
   gate.setView({ work: target.kind === 'work' ? target.id : null, seal: false, zoom: false });
   if (!fullView.isOpen()) reveal(turnEl);
@@ -883,7 +896,8 @@ const toggleChip = (chip) => {
   if (!value || (category !== 'types' && category !== 'themes' && category !== 'doors')) return false;
   const { values, toSearch } = pressChip(currentFilters()[category] ?? [], category, value);
   const turns = toSearch && facing !== indexEl;
-  gate.setState({ [category]: values }, toSearch ? AT_SEARCH : { zoom: false });
+  if (toSearch) gate.setState({ [category]: values }, AT_SEARCH);
+  else keepCard(() => gate.setState({ [category]: values }, { zoom: false }));
   if (turns && parts) parts.body.scrollTop = 0;
   return toSearch;
 };
@@ -900,7 +914,7 @@ const turnTo = (view) => {
   if (!same) gate.setView(view);
 };
 
-const openTable = () => gate.openTable(table?.values() ?? null);
+const openTable = () => keepCard(() => gate.openTable(table?.values() ?? null));
 
 /**
  * The two chips (ho-08.64 Decision 7), the same on every side. Search puts
@@ -947,7 +961,7 @@ tableLink.addEventListener('click', (ev) => {
 gardenLink.addEventListener('click', (ev) => {
   if (!plain(ev)) return;
   ev.preventDefault();
-  if (tableUp) gate.setView({ table: false });
+  if (tableUp) keepCard(() => gate.setView({ table: false }));
 });
 homeLink.addEventListener('click', (ev) => {
   if (!plain(ev)) return;
@@ -988,7 +1002,7 @@ filtersEl.addEventListener('click', (ev) => {
     return;
   }
   if (target.dataset.action === 'show-all') {
-    gate.setState({ types: [], themes: [], buckets: [], media: [], status: [], doors: [] }, { q: '', zoom: false });
+    keepCard(() => gate.setState({ types: [], themes: [], buckets: [], media: [], status: [], doors: [] }, { q: '', zoom: false }));
     // "Show all" goes from the count; focus goes to the search where it shows.
     if (facing === indexEl) parts?.search.focus();
     else if (facing === roadsEl) parts?.searchChip.focus();
@@ -1067,7 +1081,7 @@ for (const el of cardEls) {
 
 // Escape turns a card back wherever focus is: after the Table it is on the
 // header's button, and after a press on the card's text it is nowhere.
-// In full view it closes that, and the card beneath stays as it is.
+// In Full view clear the card first. A further Escape closes Full view.
 document.addEventListener('keydown', (ev) => {
   if (ev.key === 'Escape' && fullView.isOpen()) {
     if (heldTarget()) pressMap(null);
@@ -1076,7 +1090,7 @@ document.addEventListener('keydown', (ev) => {
   }
   if (ev.key === 'Escape' && facing === sealEl) {
     if (!facing.contains(document.activeElement)) sealHeading()?.focus({ preventScroll: true });
-    gate.setView({ seal: false });
+    keepCard(() => gate.setView({ seal: false }));
     return;
   }
   if (ev.key !== 'Escape') return;
@@ -1108,7 +1122,7 @@ sealSpotsEl.addEventListener('click', (ev) => {
   if (!(spot instanceof HTMLElement) || !plate) return;
   fullView.close(true);
   if (!gate.currentView().seal) {
-    gate.setView({ seal: true });
+    keepCard(() => gate.setView({ seal: true }));
     remember(spot);
   } else sealHeading()?.focus({ preventScroll: true });
   reveal(turnEl);

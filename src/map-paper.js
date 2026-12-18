@@ -5,6 +5,7 @@
 import { goneTowns, mapJoins, pairKey } from './map-hits.js';
 import { CLEAR, OPENING, planRecede, RECEDE_MS, veilSvg } from './recede.js';
 import { PIN_ID } from './pin.js';
+import { REGISTER } from './register.js';
 
 /** @typedef {import('./map-hits.js').MapTarget} MapTarget */
 /** @typedef {Pick<import('./kept-drawing.js').RestingMap, 'marks' | 'workPosition' | 'width' | 'height'>} PaperPlate */
@@ -188,6 +189,66 @@ export function createMapPaper(map, plate, indexer) {
     return { ...point, r: TOWN_OPENING };
   }
 
+  /** @param {Element} ground @param {SVGGElement} ink @param {SVGGElement[]} layers @param {boolean} ease */
+  function show(ground, ink, layers, ease) {
+    const pin = ground.querySelector(`#${PIN_ID}`);
+    if (pin) pin.before(ink);
+    else ground.append(ink);
+    change({ layers, animations: [] }, ease);
+  }
+
+  /** @param {SVGGElement} ink @param {string} id */
+  function ring(ink, id) {
+    const { x, y } = /** @type {{x: number, y: number}} */ (plate.workPosition(id));
+    for (const [color, width] of [[REGISTER.paper, 3.6], [REGISTER.ink, 1.6]]) {
+      const circle = map.ownerDocument.createElementNS(SVG, 'circle');
+      const attrs = {
+        cx: x, cy: y, r: towns.has(id) ? 8 : 10, fill: 'none',
+        stroke: color, 'stroke-width': width, 'vector-effect': 'non-scaling-stroke',
+      };
+      for (const [attr, value] of Object.entries(attrs)) circle.setAttribute(attr, String(value));
+      ink.append(circle);
+    }
+  }
+
+  /** @param {Element} names @param {SVGGElement} ink @param {import('./plate.js').PlateMarks} marks @param {ReadonlySet<string>} keep */
+  function inkNames(names, ink, marks, keep) {
+    const placed = { ...marks.placed };
+    /** @type {Map<string, Element>} */
+    const live = new Map();
+    // Recede appends the chip's new names to this layer. Keep their exact
+    // positions and reserve their space when setting any still-unnamed works.
+    for (const name of names.querySelectorAll('[data-work]')) {
+      const id = name.getAttribute('data-work') ?? '';
+      if (keep.has(id)) live.set(id, name);
+    }
+
+    /** @param {Element} label @param {string} id */
+    const linkName = (label, id) => {
+      label.setAttribute('data-map-paper-name', id);
+      label.setAttribute('pointer-events', 'all');
+    };
+    const opts = marks.names.opts;
+    const pad = 3 + (opts.hachure ? 3 * opts.labelGlow : 0);
+    for (const [id, name] of live) {
+      const copy = copyMark(name);
+      linkName(copy, id);
+      ink.append(copy);
+      if (!Object.hasOwn(placed, id)) {
+        const { x, y, width, height } = (/** @type {SVGGraphicsElement} */ (name)).getBBox();
+        placed[id] = { x1: x - pad, y1: y - pad, x2: x + width + pad, y2: y + height + pad };
+      }
+    }
+
+    const added = map.ownerDocument.createElementNS(SVG, 'g');
+    added.innerHTML = planRecede({ ...marks, placed }, keep).names;
+    for (const label of added.querySelectorAll('[data-work]')) {
+      linkName(label, label.getAttribute('data-work') ?? '');
+      label.removeAttribute('data-work');
+    }
+    ink.append(added);
+  }
+
   return Object.freeze({
     /** @param {MapTarget} thing */
     render(thing, { ease = true } = {}) {
@@ -198,13 +259,16 @@ export function createMapPaper(map, plate, indexer) {
         return;
       }
       const { keep, lines, paper } = selection;
+      const ink = layer('ink');
+      if (!paper && thing.kind === 'work') {
+        ring(ink, thing.id);
+        show(terrain, ink, [ink], ease);
+        return;
+      }
       const opens = [...keep].map(opening);
       const key = -(++sequence); // veilSvg shares the document with the chips' positive keys
-      const ink = layer('ink');
-      if (paper) {
-        ink.innerHTML = `<g class="veil">${veilSvg(opens, plate, key)}</g>`;
-        ink.querySelector('mask')?.insertAdjacentHTML('beforeend', `<use href="#${prefix}-water"/>`);
-      }
+      ink.innerHTML = `<g class="veil">${veilSvg(opens, plate, key)}</g>`;
+      ink.querySelector('mask')?.insertAdjacentHTML('beforeend', `<use href="#${prefix}-water"/>`);
 
       for (const { mark } of lines) {
         const copy = copyMark(mark);
@@ -223,21 +287,7 @@ export function createMapPaper(map, plate, indexer) {
       for (const mark of terrain.querySelectorAll('[data-work]:not(#plate-names *)')) {
         if (selected(mark)) ink.append(copyMark(mark));
       }
-      for (const name of names.querySelectorAll('[data-work]:not(.new-names *)')) {
-        if (!selected(name)) continue;
-        const copy = copyMark(name);
-        copy.setAttribute('data-map-paper-name', name.getAttribute('data-work') ?? '');
-        copy.setAttribute('pointer-events', 'all');
-        ink.append(copy);
-      }
-      const added = map.ownerDocument.createElementNS(SVG, 'g');
-      added.innerHTML = planRecede(marks, keep).names;
-      for (const label of added.querySelectorAll('[data-work]')) {
-        label.setAttribute('data-map-paper-name', label.getAttribute('data-work') ?? '');
-        label.setAttribute('pointer-events', 'all');
-        label.removeAttribute('data-work');
-      }
-      ink.append(added);
+      inkNames(names, ink, marks, keep);
 
       const layers = [ink];
       // Re-expose connected terrain under a chip's veil. This copy sits under
@@ -257,10 +307,7 @@ export function createMapPaper(map, plate, indexer) {
       }
 
       if (!support.parentNode) terrain.append(support);
-      const pin = terrain.querySelector(`#${PIN_ID}`);
-      if (pin) pin.before(ink);
-      else terrain.append(ink);
-      change({ layers, animations: [] }, ease);
+      show(terrain, ink, layers, ease);
     },
     fade({ ease = true } = {}) { change(null, ease); },
     finish,

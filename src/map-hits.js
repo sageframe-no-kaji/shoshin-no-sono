@@ -7,6 +7,8 @@
 /** @typedef {Pick<import('./kept-drawing.js').RestingMap, 'marks' | 'workPosition'>} HitPlate */
 const SVG = 'http://www.w3.org/2000/svg';
 const HIT_PX = 12;
+const RIDGE_MIDDLE_PX = 6;
+const RIDGE_END_GAP = 12;
 const PAD = 1.5;
 
 /** @param {string} a @param {string} b */
@@ -48,6 +50,24 @@ const svg = (map, tag, attrs) => {
 };
 
 /**
+ * Follow the drawn curve between the summits. The gaps leave the endpoint
+ * hits alone. On a short ridge, leave the middle third available.
+ * @param {SVGPathElement} path
+ */
+function ridgeMiddle(path) {
+  const length = path.getTotalLength();
+  if (!(length > 0)) return '';
+  const gap = Math.min(RIDGE_END_GAP, length / 3);
+  const span = length - 2 * gap;
+  // Crests are shallow curves. A sample every four terrain units follows the ink.
+  const steps = Math.ceil(span / 4);
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const point = path.getPointAtLength(gap + span * i / steps);
+    return `${i === 0 ? 'M' : 'L'}${point.x.toFixed(2)} ${point.y.toFixed(2)}`;
+  }).join('');
+}
+
+/**
  * Bounding rectangle in terrain units, even under a local translate/scale or
  * the live zoom. Measure what Safari and Chromium actually set in their fonts.
  * @param {SVGGraphicsElement} part @param {DOMMatrix} ground
@@ -81,6 +101,14 @@ export function createMapHits(map, plate) {
   const workHit = (tag, id, geometry) =>
     svg(map, tag, { ...geometry, 'data-hit-work': id, fill: 'transparent', 'pointer-events': 'all' });
 
+  /** @param {string} tag @param {string} key @param {boolean} ridge @param {number} width @param {string} cap */
+  const lineHit = (tag, key, ridge, width, cap) => svg(map, tag, {
+    'data-hit-ends': key, 'data-hit-ridge': String(ridge),
+    fill: 'none', stroke: 'transparent', 'stroke-width': width,
+    'stroke-linecap': cap, 'stroke-linejoin': 'round',
+    'vector-effect': 'non-scaling-stroke', 'pointer-events': 'stroke',
+  });
+
   function render() {
     const terrain = /** @type {SVGGElement | null} */ (map.querySelector('#plate-terrain'));
     const veil = terrain?.querySelector('#plate-veil');
@@ -96,22 +124,25 @@ export function createMapHits(map, plate) {
     places.replaceChildren();
     names.replaceChildren();
 
-    // They follow the routes' paint order, and work marks and names sit above
-    // them. Land hit discs go below the water, which can take an empty press.
+    // Broad hits follow the routes' paint order beneath the works and names.
+    const middles = [];
     for (const { key, ridge, mark, paths } of joins) {
       if (hasGone(mark) || key.split(' ').some((id) => gone.has(id))) continue;
       for (const path of paths) {
-        const hit = svg(map, path.localName, {
-          'data-hit-ends': key, 'data-hit-ridge': String(ridge),
-          fill: 'none', stroke: 'transparent', 'stroke-width': HIT_PX,
-          'stroke-linecap': 'round', 'stroke-linejoin': 'round',
-          'vector-effect': 'non-scaling-stroke', 'pointer-events': 'stroke',
-        });
+        const hit = lineHit(path.localName, key, ridge, HIT_PX, 'round');
         for (const name of ['d', 'x1', 'x2', 'y1', 'y2']) {
           const value = path.getAttribute(name);
           if (value !== null) hit.setAttribute(name, value);
         }
         places.append(hit);
+        if (ridge && path.localName === 'path') {
+          const d = ridgeMiddle(/** @type {SVGPathElement} */ (path));
+          if (d) {
+            const middle = lineHit('path', key, true, RIDGE_MIDDLE_PX, 'butt');
+            middle.setAttribute('d', d);
+            middles.push(middle);
+          }
+        }
       }
     }
 
@@ -130,7 +161,10 @@ export function createMapHits(map, plate) {
       const point = plate.workPosition(id);
       if (point && !gone.has(id)) places.append(workHit('circle', id, { cx: point.x, cy: point.y, r: towns.has(id) ? 7 : 9 }));
     }
-    veil.after(slopes);
+    // A padded label can cover the whole broad ridge hit. Give only the
+    // visible middle its own narrow target above that padding.
+    names.append(...middles);
+    veil.after(slopes); // Water can still take an empty press.
     labels.before(places);
     labels.after(names);
   }
