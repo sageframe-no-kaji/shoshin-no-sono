@@ -53,7 +53,8 @@ const CROSS_ANG = 34; // …and rotated, driving the facet near-solid
 const HACH_W = 0.5;
 const HACH_OP = 0.92;
 const EDGE_W = 1.0;
-const HUB_R = 34;
+/** The hub's radius at the rose's full size: the seal in it can be pressed (ho-09.1, src/seal.js). */
+export const HUB_R = 34;
 const CHOP_R = HUB_R - 9; // the chop's half-size inside the hub ring
 const CARVE_SAMPLES = 10; // bezier flank sampling
 

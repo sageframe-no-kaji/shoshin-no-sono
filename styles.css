@@ -1250,6 +1250,315 @@ a:hover {
   color: var(--faded);
 }
 
+/* ── The seal (ho-09.1): the seals on the map can be pressed, and the column
+   turns to a side that tells what the seal is (src/seal.js). Nothing shows
+   a seal can be pressed but the pointer. ─────────────────────────────── */
+/* No box of its own, so it covers none of the map: the seals are placed on the map's frame. */
+.seal-spots {
+  display: contents;
+}
+
+.seal-spot {
+  position: absolute;
+  min-width: 1.75rem;
+  min-height: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+}
+
+.seal-spot[data-spot='rose'] {
+  border-radius: 50%;
+}
+
+.seal-spot:focus {
+  outline: none;
+}
+
+.seal-spot:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+/* The side: the seal at the left of the heading and the opening words, then
+   the runes and the closing words, in the card's register. It never scrolls
+   at a desktop size (Andrew, 17 December: "fit it in one column! no
+   scrolling"): like the roads, every size is as drawn where the side is at
+   least --seal-ref rem tall, and shrinks with its height below that, to a
+   floor no text goes under. */
+.seal-body {
+  container-type: size;
+  --seal-ref: 34;
+  --u: min(1rem, calc(100cqh / var(--seal-ref)));
+  --seal-floor: 13px;
+}
+
+.seal-top {
+  display: flow-root;
+  padding-top: calc(0.5 * var(--u));
+}
+
+.seal-art {
+  float: left;
+  margin: calc(0.25 * var(--u)) calc(0.875 * var(--u)) calc(0.25 * var(--u)) 0;
+}
+
+.seal-drawing {
+  display: block;
+  height: max(6.5rem, calc(9.75 * var(--u)));
+  width: auto;
+  aspect-ratio: 164 / 182;
+}
+
+.seal-heading {
+  font-size: max(1.375rem, calc(1.875 * var(--u)));
+}
+
+.seal-intro {
+  margin-top: calc(0.25 * var(--u));
+  font-size: max(var(--seal-floor), calc(0.9375 * var(--u)));
+  line-height: 1.4;
+}
+
+.seal-runes {
+  margin: calc(0.5 * var(--u)) 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.seal-rune {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr);
+  column-gap: 0.5rem;
+  padding: calc(0.3125 * var(--u)) 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+
+.seal-glyph {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 0.25rem;
+  color: var(--ink-soft);
+  transition: color 180ms ease;
+}
+
+.seal-figure {
+  display: block;
+  height: auto;
+  max-height: calc(1.75 * var(--u));
+  width: auto;
+}
+
+.seal-rune-text {
+  font-size: max(var(--seal-floor), calc(0.875 * var(--u)));
+  line-height: 1.38;
+}
+
+/* The name reads as part of the line; it is a button for the keyboard. */
+.seal-rune-head {
+  margin: 0 0.25rem 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+
+.seal-rune-head:focus {
+  outline: none;
+}
+
+.seal-rune-head:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+.seal-rune-name {
+  color: var(--ink-soft);
+}
+
+.seal-dot {
+  color: var(--label);
+}
+
+.seal-sense {
+  font-style: italic;
+  color: var(--faded);
+}
+
+.seal-closing {
+  margin-top: calc(0.5 * var(--u));
+  font-size: max(var(--seal-floor), calc(0.9375 * var(--u)));
+  font-style: italic;
+  line-height: 1.4;
+}
+
+.seal-shoshin {
+  padding-top: calc(0.25 * var(--u));
+  font-size: max(var(--seal-floor), calc(0.875 * var(--u)));
+  color: var(--faded);
+}
+
+.seal-shoshin [lang='ja'] {
+  font-family: 'Noto Serif JP', 'Hiragino Mincho ProN', serif;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+/* A short column (Andrew, 18 December: his window is under 600 px tall):
+   each rune folds to its one line, and one reading shows at a time, in a
+   place of its own beneath the four, the one pointed at, focused or tapped,
+   or else the first's. The readings all stand in that one place, the others
+   hidden, so it is as tall as the longest: changing which is open moves
+   nothing, and nothing moves under the pointer. src/main.js reads --folded. */
+@container (max-height: 460px) {
+  .seal-runes {
+    --folded: 1;
+    display: grid;
+    grid-template-columns: 1.5rem minmax(0, 1fr);
+    column-gap: 0;
+  }
+
+  .seal-rune,
+  .seal-rune-text {
+    display: contents;
+  }
+
+  .seal-rune > .seal-glyph,
+  .seal-rune-head {
+    grid-column: 1;
+    padding-block: calc(0.25 * var(--u));
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .seal-rune > .seal-glyph {
+    align-items: center;
+    padding-top: calc(0.25 * var(--u));
+  }
+
+  .seal-rune-head {
+    grid-column: 2;
+    margin: 0;
+    padding-left: 0.5rem;
+    font-size: max(var(--seal-floor), calc(0.875 * var(--u)));
+    line-height: 1.38;
+    cursor: pointer;
+  }
+
+  .seal-figure {
+    max-height: 1.125rem;
+  }
+
+  .seal-rune:nth-child(1) > .seal-glyph,
+  .seal-rune:nth-child(1) .seal-rune-head {
+    grid-row: 1;
+  }
+
+  .seal-rune:nth-child(2) > .seal-glyph,
+  .seal-rune:nth-child(2) .seal-rune-head {
+    grid-row: 2;
+  }
+
+  .seal-rune:nth-child(3) > .seal-glyph,
+  .seal-rune:nth-child(3) .seal-rune-head {
+    grid-row: 3;
+  }
+
+  .seal-rune:nth-child(4) > .seal-glyph,
+  .seal-rune:nth-child(4) .seal-rune-head {
+    grid-row: 4;
+  }
+
+  .seal-reading {
+    grid-row: 5;
+    grid-column: 2;
+    padding: calc(0.25 * var(--u)) 0 0 0.5rem;
+    font-size: max(var(--seal-floor), calc(0.875 * var(--u)));
+    line-height: 1.38;
+    visibility: hidden;
+  }
+
+  .seal-side[data-open='sowilo'] .seal-rune[data-rune='sowilo'] .seal-reading,
+  .seal-side[data-open='kenaz'] .seal-rune[data-rune='kenaz'] .seal-reading,
+  .seal-side[data-open='tiwaz'] .seal-rune[data-rune='tiwaz'] .seal-reading,
+  .seal-side[data-open='nauthiz'] .seal-rune[data-rune='nauthiz'] .seal-reading {
+    visibility: visible;
+  }
+
+  .seal-side[data-open='sowilo'] .seal-rune[data-rune='sowilo'] .seal-rune-name,
+  .seal-side[data-open='kenaz'] .seal-rune[data-rune='kenaz'] .seal-rune-name,
+  .seal-side[data-open='tiwaz'] .seal-rune[data-rune='tiwaz'] .seal-rune-name,
+  .seal-side[data-open='nauthiz'] .seal-rune[data-rune='nauthiz'] .seal-rune-name {
+    color: var(--link);
+  }
+}
+
+/* Shorter still, the opening words give way last: they stop at the line the
+   column can hold, a line fewer at each step, so the runes and the closing
+   words stay whole. Nothing is shortened where there is room. */
+@container (max-height: 365px) {
+  .seal-intro {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 6;
+    overflow: hidden;
+  }
+}
+
+@container (max-height: 345px) {
+  .seal-intro {
+    -webkit-line-clamp: 5;
+  }
+}
+
+@container (max-height: 325px) {
+  .seal-intro {
+    -webkit-line-clamp: 4;
+  }
+}
+
+@container (max-height: 305px) {
+  .seal-intro {
+    -webkit-line-clamp: 3;
+  }
+}
+
+/* A rune lit: the seal's red veils every other stroke, and its figure takes
+   the page's terracotta. */
+.seal-veil {
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.seal-side[data-lit='sowilo'] .seal-veil[data-rune='sowilo'],
+.seal-side[data-lit='kenaz'] .seal-veil[data-rune='kenaz'],
+.seal-side[data-lit='tiwaz'] .seal-veil[data-rune='tiwaz'],
+.seal-side[data-lit='nauthiz'] .seal-veil[data-rune='nauthiz'] {
+  opacity: 0.82;
+}
+
+.seal-side[data-lit='sowilo'] .seal-rune[data-rune='sowilo'] .seal-glyph,
+.seal-side[data-lit='kenaz'] .seal-rune[data-rune='kenaz'] .seal-glyph,
+.seal-side[data-lit='tiwaz'] .seal-rune[data-rune='tiwaz'] .seal-glyph,
+.seal-side[data-lit='nauthiz'] .seal-rune[data-rune='nauthiz'] .seal-glyph {
+  color: var(--link);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seal-veil,
+  .seal-glyph {
+    transition: none;
+  }
+}
+
 /* ── The Cartographer's Table (ho-08.64): the instrument's dials, as ho-08.62
    set them, scrolling inside the column as it stands. ─────────────────── */
 .table-body {

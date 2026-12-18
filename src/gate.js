@@ -33,6 +33,11 @@
  * `t.` prefix (`?table&t.seed=11&t.gap=0.3`) so none can be taken for the
  * map's own `seed`. Like the seed they survive every other write, so the
  * Table opens as it was left.
+ *
+ * Ho-09.1 adds the seal (`?seal`, present while the column shows what the
+ * Sageframe seal is) to the view. Like the Table it lies over the column's
+ * other sides, which keep what they say beneath it, so closing it goes back
+ * to the card or the side it covered.
  */
 
 import { DIALS, dialValues } from './playground.js';
@@ -200,18 +205,19 @@ function isTruthy(/** @type {string | null} */ v) {
  * the others, which keep what they say beneath it. `side`, `work`, `zoom` and
  * `table` may be left out where a caller has nothing to say of them; left out
  * they read as the roads, no card, no zoom and no Table. A search implies the index, so
- * a view on the roads carries none: the page clears it on the way back.
- * @typedef {{ side?: Side, q: string, work?: string | null, zoom?: boolean, table?: boolean }} ColumnView
+ * a view on the roads carries none: the page clears it on the way back. And
+ * (ho-09.1) whether the seal's side lies over the column; left out, it does not.
+ * @typedef {{ side?: Side, q: string, work?: string | null, zoom?: boolean, table?: boolean, seal?: boolean }} ColumnView
  */
 
 /**
  * Parse the column's view. `side` is the index for `?side=index`, or for any
- * search, and otherwise the roads; `zoom` and `table` are presence-truthy, as
- * the layer flags are, so `?work=shodo&zoom` zooms and `?table` opens the Table; `q` is the search as typed, trimmed
+ * search, and otherwise the roads; `zoom`, `table` and `seal` are presence-truthy, as
+ * the layer flags are, so `?work=shodo&zoom` zooms, `?table` opens the Table and `?seal` the seal's side; `q` is the search as typed, trimmed
  * of nothing but the URL's encoding; `work` is the id as written, or null
  * when the URL names none. The retired `fold` is not read.
  * @param {string} search
- * @returns {{ side: Side, q: string, work: string | null, zoom: boolean, table: boolean }}
+ * @returns {{ side: Side, q: string, work: string | null, zoom: boolean, table: boolean, seal: boolean }}
  */
 export function parseView(search) {
   const params = new URLSearchParams(search);
@@ -223,14 +229,16 @@ export function parseView(search) {
     work,
     zoom: isTruthy(params.get('zoom')),
     table: isTruthy(params.get('table')),
+    seal: isTruthy(params.get('seal')),
   };
 }
 
 /**
  * The view's URL parts: `side=index` while the index shows (and so with any
  * search), `q` while a search is typed (a search of blanks is none),
- * `work=<id>` while a card is open, a bare `zoom` while the map is zoomed and
- * a bare `table` while the Cartographer's Table is up.
+ * `work=<id>` while a card is open, a bare `zoom` while the map is zoomed, a
+ * bare `seal` while the seal's side shows and a bare `table` while the
+ * Cartographer's Table is up.
  * The roads with no card emit nothing, so the arrival door stays clean.
  * @param {ColumnView} view
  * @returns {string[]}
@@ -243,6 +251,7 @@ export function serializeView(view) {
   if (searched) parts.push(`q=${encodeURIComponent(view.q)}`);
   if (view.work) parts.push(`work=${encodeURIComponent(view.work)}`);
   if (view.zoom) parts.push('zoom');
+  if (view.seal) parts.push('seal');
   if (view.table) parts.push('table');
   return parts;
 }
@@ -350,8 +359,9 @@ export function createGate(win, portfolio = false) {
 
   /**
    * The column's side (ho-08.59) and search (ho-08.57), its card and the
-   * map's zoom (ho-08.58), and whether the Table is up (ho-08.64).
-   * @returns {{ side: Side, q: string, work: string | null, zoom: boolean, table: boolean }}
+   * map's zoom (ho-08.58), whether the Table is up (ho-08.64) and whether the
+   * seal's side shows (ho-09.1).
+   * @returns {{ side: Side, q: string, work: string | null, zoom: boolean, table: boolean, seal: boolean }}
    */
   function currentView() {
     return parseView(win.location.search);

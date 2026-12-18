@@ -21,6 +21,7 @@ It is also not a per-ho document. Each ho gets its own scope at session time via
 | ho-08.6, the survey office | Draft, not started |
 | ho-08.67, New map and the turning compass | Done and live, 16 December. It grew: the line that tells the drawing's story, Garden, About and Cartography in the header, and places that are there when their sheet turns |
 | **ho-09, the chips and the map** | Done and live, 17 December. The rest of the planned interaction ho, a map that can be clicked, and moving about the map with what it shows at first, are each to be their own ho, after a talk |
+| ho-09.1, the seal | Done and live, 18 December: the seal on the map opens "A bind rune" in the column |
 | ho-10, 11, 12, 12.5, authoring | Not started. The catalog comes from Keisaku's export, by hand |
 | ho-13, mobile | Met by ho-08.66 in another form: the whole map above the column, and a notice that the site is made for a desktop. Not tried by a builder on a real phone |
 | ho-14, performance and accessibility | Not started. Known: the opening takes about 30 s in Chrome and in WebKit on samu. Safari slows any page served over plain `http://`, so judge it only over `https://` (ho-08.67) |

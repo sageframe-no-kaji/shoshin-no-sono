@@ -29,6 +29,11 @@
  * faces wait beneath, untouched. The instrument is made on the first turn,
  * draws once the sheets have turned, and is stopped on every turn back. A card opened from a card now turns too, and a
  * press on a blank part of a card turns it back.
+ *
+ * Ho-09.1 adds the seal: a press on the seal on the map, at the rose's hub or
+ * in the cartouche, turns the column to a side that tells what the seal is
+ * (src/seal.js). It lies over the side or the card it covers, as the Table
+ * lies over everything, and closes back to it.
  */
 import { createIndexer, loadWorks } from './indexer.js';
 import { createPlaygroundIndexer } from './playground.js';
@@ -53,6 +58,7 @@ import { NARROW, showNotice } from './notice.js';
 import { PIN_ID, pinSvg } from './pin.js';
 import { createTurn, stilled } from './turn.js';
 import { WHOLE, zoomView, viewTransform, zoomLabel } from './zoom.js';
+import { SEAL_HEADING, SEAL_TEXT, sealSideHtml, sealSpots, spotBox } from './seal.js';
 
 const data = await loadWorks('./works.json');
 const indexer = createIndexer(data);
@@ -74,6 +80,9 @@ const indexEl = byId('index-side');
 const tableEl = byId('table-side');
 /** A card turns over to a card, so there are two faces to carry one. */
 const cardEls = [byId('card'), byId('card-next')];
+/** The seal's side (ho-09.1), and the two seals on the map that turn to it. */
+const sealEl = byId('seal-side');
+const sealSpotsEl = byId('seal-spots');
 const turnEl = byId('turn');
 const mapTurnEl = byId('map-turn');
 const mapSheetEl = byId('map-sheet');
@@ -327,15 +336,15 @@ const remember = (control) => {
 
 // ── The sides and the turn (ho-08.59 Decision 1, ho-08.64 Decisions 3 and 9a) ──
 
-/** @typedef {'roads' | 'index' | 'card'} Front */
+/** @typedef {'roads' | 'index' | 'card' | 'seal'} Front */
 /** The column's front sides, in the order the sheet turns forward through them; the Table is past them all. */
-const FRONT_ORDER = /** @type {Front[]} */ (['roads', 'index', 'card']);
+const FRONT_ORDER = /** @type {Front[]} */ (['roads', 'index', 'card', 'seal']);
 
 /** Which of the two card faces carries the card. */
 let cardFace = 0;
 
 /** The element that carries a front side. @param {Front} side */
-const faceOf = (side) => (side === 'roads' ? roadsEl : side === 'index' ? indexEl : cardEls[cardFace]);
+const faceOf = (side) => (side === 'roads' ? roadsEl : side === 'index' ? indexEl : side === 'seal' ? sealEl : cardEls[cardFace]);
 
 /**
  * What stands on the front of the column: the side, the work whose card it
@@ -354,7 +363,7 @@ let angle = 0;
 let mapAngle = 0;
 
 /** The column's faces, and the two sheets' turns (src/turn.js): a face turned away cannot be seen while no turn runs. */
-const columnFaces = [roadsEl, indexEl, ...cardEls, tableEl];
+const columnFaces = [roadsEl, indexEl, ...cardEls, sealEl, tableEl];
 const later = (/** @type {() => void} */ fn, /** @type {number} */ ms) => setTimeout(fn, ms);
 const columnTurn = createTurn(turnEl, columnFaces, later);
 const mapTurn = createTurn(mapTurnEl, [mapSheetEl, tableSheetEl], later);
@@ -408,6 +417,7 @@ const turnMap = (up, immediate) => {
   tableSheetEl.ariaHidden = String(!up);
   filtersEl.inert = up;
   zoomBar.inert = up;
+  sealSpotsEl.inert = up;
   mapTurn.to(up ? tableSheetEl : mapSheetEl, mapAngle, immediate);
 };
 
@@ -499,7 +509,21 @@ const holdGarden = (held) => {
 // ── The sides, as the URL has them ─────────────────────────────────────────
 
 /**
- * Show the side the URL names: the Table while it is up; else the card when
+ * Where focus returns when the seal's side closes (ho-09.1): the seal on the
+ * map that opened it, if it can still be pressed; else the start of the side
+ * the column went back to.
+ * @param {string | null} visit the visit that showed the seal
+ * @returns {HTMLElement | null}
+ */
+const sealReturn = (visit) => {
+  const opener = visit ? openers.get(visit) : undefined;
+  if (opener?.isConnected && opener.offsetParent !== null && !opener.closest('[inert]')) return opener;
+  return front.side === 'card' ? cardHeading() : front.side === 'index' ? parts?.search ?? null : parts?.roadsHeading ?? null;
+};
+
+/**
+ * Show the side the URL names: the Table while it is up; else the seal's
+ * side when it is open (ho-09.1); else the card when
  * it selects a work the catalog holds; else the roads or the index. When the
  * turn takes focus with it — focus was on the side turned away — it lands on
  * the arriving side: a card's name, a closing card's opener, the index's
@@ -512,7 +536,7 @@ const renderSide = (first) => {
   const view = gate.currentView();
   const work = selected();
   const was = front;
-  front = { side: work ? 'card' : view.side, work: work?.id ?? null, visit: gate.currentVisit() };
+  front = { side: view.seal ? 'seal' : work ? 'card' : view.side, work: work?.id ?? null, visit: gate.currentVisit() };
   // An entry that keeps the side it came from (a zoom, a chip, the Table) keeps its opener.
   if (front.side === was.side && front.visit && !openers.has(front.visit) && was.visit) {
     const kept = openers.get(was.visit);
@@ -538,14 +562,22 @@ const renderSide = (first) => {
     if (!first && tableUp) reveal(mapTurnEl);
     return;
   }
-  if (tableUp || (front.side === was.side && !another)) return;
+  // A card set beneath the seal's side waits there, unturned, until the seal closes.
+  const turnsCard = another && front.side === 'card';
+  if (tableUp || (front.side === was.side && !turnsCard)) return;
   turnColumn(faceOf(front.side), FRONT_ORDER.indexOf(front.side) >= FRONT_ORDER.indexOf(was.side), first);
-  if (another) {
+  if (turnsCard) {
     cardHeading()?.focus({ preventScroll: true });
     return;
   }
+  if (front.side === 'seal') {
+    if (!first) sealHeading()?.focus({ preventScroll: true });
+    return;
+  }
   if (first || !hadFocus) return;
-  const target = was.work
+  const target = was.side === 'seal'
+    ? sealReturn(was.visit)
+    : was.work
     ? returnTarget(was.work, was.visit)
     : front.side === 'roads'
       ? standing(was.visit ? openers.get(was.visit) : undefined) ?? parts?.roadsHeading
@@ -559,6 +591,7 @@ const renderSide = (first) => {
 const cardOpts = (work) => ({ onMap: drawn(work), zoomed: zoomWanted() != null, state: currentFilters() });
 
 const cardHeading = () => /** @type {HTMLElement | null} */ (cardEls[cardFace].querySelector(`#${CARD_HEADING}`));
+const sealHeading = () => /** @type {HTMLElement | null} */ (sealEl.querySelector(`#${SEAL_HEADING}`));
 
 /**
  * Set a work's card on a card face. While a card shows, its own face is left
@@ -725,6 +758,7 @@ const render = (first = false) => {
   renderColumn();
   renderZoom();
   renderPin();
+  sealSpotsEl.hidden = !plate; // the seals can be pressed only while the map is at rest
   renderSide(first);
   renderRecede(); // after the side, so a turn it starts is under way and the map waits for it
   // "← Whole map" hides its bar: focus goes to the card's zoom, which is back.
@@ -766,15 +800,15 @@ const toggleChip = (chip) => {
   return toSearch;
 };
 
-/** The column on Door, at rest: no search, no card, no zoom, no Table. */
-const AT_DOOR = { side: /** @type {const} */ ('roads'), q: '', work: null, zoom: false, table: false };
+/** The column on Door, at rest: no search, no card, no zoom, no seal, no Table. */
+const AT_DOOR = { side: /** @type {const} */ ('roads'), q: '', work: null, zoom: false, seal: false, table: false };
 /** The column on Search, with the search as it stands. */
-const AT_SEARCH = { side: /** @type {const} */ ('index'), work: null, zoom: false, table: false };
+const AT_SEARCH = { side: /** @type {const} */ ('index'), work: null, zoom: false, seal: false, table: false };
 
 /** Turn to a view, if it is not the one showing: pressing a pressed chip is no step in history. @param {typeof AT_DOOR | typeof AT_SEARCH} view */
 const turnTo = (view) => {
   const now = gate.currentView();
-  const same = view.side === now.side && !now.work && !now.zoom && !now.table && (!('q' in view) || now.q.trim() === '');
+  const same = view.side === now.side && !now.work && !now.zoom && !now.seal && !now.table && (!('q' in view) || now.q.trim() === '');
   if (!same) gate.setView(view);
 };
 
@@ -792,6 +826,7 @@ const onSideChip = (ev) => {
   const chip = ev.target instanceof Element ? ev.target.closest('[data-side]') : null;
   if (!(chip instanceof HTMLElement) || !parts) return false;
   const fromRoads = facing === roadsEl;
+  const fromSeal = facing === sealEl;
   if (chip.dataset.side === 'index') {
     turnTo(AT_SEARCH);
     if (fromRoads) {
@@ -799,10 +834,14 @@ const onSideChip = (ev) => {
       parts.body.scrollTop = 0;
     }
     parts.search.focus({ preventScroll: true });
-  } else turnTo(AT_DOOR);
+  } else {
+    turnTo(AT_DOOR);
+    // From the seal, Door is a way on, not back: focus starts the roads, not at the seal on the map.
+    if (fromSeal) parts.roadsHeading.focus({ preventScroll: true });
+  }
   return true;
 };
-for (const el of [roadsEl, indexEl, ...cardEls]) el.addEventListener('click', onSideChip);
+for (const el of [roadsEl, indexEl, ...cardEls, sealEl]) el.addEventListener('click', onSideChip);
 
 /** A press the page answers itself, where a modified one is the browser's (a new tab). @param {MouseEvent} ev */
 const plain = (ev) => !(ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey);
@@ -878,7 +917,7 @@ const onColumnClick = (ev) => {
   const target = ev.target instanceof Element ? ev.target.closest('button') : null;
   if (!(target instanceof HTMLButtonElement) || !parts) return;
   if (target.dataset.open) {
-    gate.setView({ work: target.dataset.open, zoom: false });
+    gate.setView({ work: target.dataset.open, zoom: false, seal: false });
     remember(target);
   } else if (target.dataset.see) {
     // "See all": the index, with this door chosen and focus on its heading (Decision 8).
@@ -945,10 +984,96 @@ document.addEventListener('keydown', (ev) => {
     fullView.close();
     return;
   }
+  if (ev.key === 'Escape' && facing === sealEl) {
+    if (!facing.contains(document.activeElement)) sealHeading()?.focus({ preventScroll: true });
+    gate.setView({ seal: false });
+    return;
+  }
   if (ev.key !== 'Escape' || facing !== cardEls[cardFace]) return;
   // Taken back to the card first, focus then goes where a closing card sends it.
   if (!facing.contains(document.activeElement)) cardHeading()?.focus({ preventScroll: true });
   closeCard();
+});
+
+// ── The seal (ho-09.1) ─────────────────────────────────────────────────────
+
+sealEl.innerHTML = sealSideHtml();
+for (const spot of sealSpots()) {
+  const button = sealSpotsEl.querySelector(`[data-spot="${spot.spot}"]`);
+  if (button instanceof HTMLElement) Object.assign(button.style, spotBox(spot));
+}
+// A seal whose piece of furniture is not on the plate has nothing to stand on.
+for (const button of sealSpotsEl.querySelectorAll('.seal-spot')) {
+  if (button instanceof HTMLElement && !button.style.left) button.remove();
+}
+
+/**
+ * A press on a seal on the map: the column turns to the seal's side, from
+ * full view too, and on a phone is brought up under the map.
+ */
+sealSpotsEl.addEventListener('click', (ev) => {
+  const spot = ev.target instanceof Element ? ev.target.closest('.seal-spot') : null;
+  if (!(spot instanceof HTMLElement) || !plate) return;
+  fullView.close(true);
+  if (!gate.currentView().seal) {
+    gate.setView({ seal: true });
+    remember(spot);
+  } else sealHeading()?.focus({ preventScroll: true });
+  reveal(turnEl);
+});
+
+/** The rune the pointer is over, and the one focused or tapped. @type {string | null} */
+let runeHovered = null;
+let runeHeld = /** @type {string | null} */ (null);
+/** The entry a target is in, by its rune. @param {EventTarget | null} target */
+const runeOf = (target) => (target instanceof Element ? /** @type {HTMLElement | null} */ (target.closest('.seal-rune'))?.dataset.rune ?? null : null);
+const runeList = /** @type {HTMLElement} */ (sealEl.querySelector('.seal-runes'));
+const runeHeads = /** @type {HTMLElement[]} */ ([...sealEl.querySelectorAll('.seal-rune-head')]);
+/**
+ * Light the rune pointed at, or else the one held: its strokes stand out of
+ * the seal. Where the column is short and the runes fold (styles.css sets
+ * --folded), its reading is the one open, and with none chosen the first's is;
+ * each name's `aria-expanded` says whether its reading shows.
+ */
+const lightRune = () => {
+  const rune = runeHovered ?? runeHeld;
+  if (rune) sealEl.dataset.lit = rune;
+  else delete sealEl.dataset.lit;
+  const open = rune ?? SEAL_TEXT.runes[0].id;
+  sealEl.dataset.open = open;
+  const folded = getComputedStyle(runeList).getPropertyValue('--folded').trim() === '1';
+  for (const head of runeHeads) head.setAttribute('aria-expanded', String(!folded || runeOf(head) === open));
+};
+lightRune();
+// The column's height decides whether the runes fold, so it is read again as it changes.
+new ResizeObserver(() => lightRune()).observe(/** @type {HTMLElement} */ (sealEl.querySelector('.seal-body')));
+sealEl.addEventListener('pointerover', (ev) => {
+  if (ev.pointerType !== 'mouse') return; // a touch lights by its tap, below
+  runeHovered = runeOf(ev.target);
+  lightRune();
+});
+sealEl.addEventListener('pointerleave', () => {
+  runeHovered = null;
+  lightRune();
+});
+sealEl.addEventListener('focusin', (ev) => {
+  runeHeld = runeOf(ev.target);
+  lightRune();
+});
+sealEl.addEventListener('focusout', (ev) => {
+  if (runeOf(ev.relatedTarget) == null) runeHeld = null;
+  lightRune();
+});
+sealEl.addEventListener('click', (ev) => {
+  runeHeld = runeOf(ev.target);
+  lightRune();
+});
+// The arrows walk the four names, as Tab does.
+runeList.addEventListener('keydown', (ev) => {
+  const at = runeHeads.indexOf(/** @type {HTMLElement} */ (ev.target));
+  if (at < 0 || (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp')) return;
+  ev.preventDefault();
+  runeHeads[(at + (ev.key === 'ArrowDown' ? 1 : runeHeads.length - 1)) % runeHeads.length].focus();
 });
 
 zoomBar.addEventListener('click', (ev) => {

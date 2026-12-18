@@ -13,7 +13,7 @@ This file is the build's living cross-session memory: hot, mutable, and non-cano
 ---
 
 **STATE-SUMMARY**
-- **COMPLETED** — 2026-12-17. Ho-09, the chips and the map, is live at https://sageframe.net (`c697e5a`), accepted by Andrew: with a chip on, mountains that do not match go pale, towns that do not match leave, and a matching work without a name takes one; the column turns first and the map follows; the chips are right from the first frame; the doors' chips on Search are named. Reviewed with ho-08.67 by Codex in two passes; the last repair, and Decisions 6 to 8, were accepted without another look.
+- **COMPLETED** — 2026-12-18. Ho-09.1, the seal, is live: pressing the Sageframe seal on the map (the rose's centre, the cartouche) turns the column to "A bind rune", which tells the four runes a friend found in the mark (`?seal`). On 17 December ho-09, the chips and the map, went live, and Beidi Guo's map on About now comes from her own address, by her permission, with her credits.
 - **NEXT** — A talk with Andrew on a map that can be clicked: what pointing at and pressing a mountain, a town or a road does. Then one on moving about the map and what it shows at first. Each is its own ho.
 - **ACTION ITEMS / BLOCKS** — Do not run the Keisaku import until Keisaku's branch `catalog-types` (worktree `keisaku-catalog-types`) is merged and its export made again: it would take away the types of Constructive Interference and Medium. Whatever runs the old Keisaku must be restarted at that merge. Wanted from Andrew: his word on that merge; a look on a real phone. The rest of what is carried is listed in the K4 under "Where the build stands".
 - **PROJECT LIFECYCLE** — `production`

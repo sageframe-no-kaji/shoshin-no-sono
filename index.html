@@ -65,6 +65,7 @@
     <link rel="modulepreload" href="./src/register.js" />
     <link rel="modulepreload" href="./src/river-map.js" />
     <link rel="modulepreload" href="./src/rose-map.js" />
+    <link rel="modulepreload" href="./src/seal.js" />
     <link rel="modulepreload" href="./src/settlement-map.js" />
     <link rel="modulepreload" href="./src/settlements.js" />
     <link rel="modulepreload" href="./src/table.js" />
@@ -113,6 +114,10 @@
                   aria-label="The whole territory of the Sageframe body of work, drawn as a contour and hachure map"
                 ></svg>
                 <div class="compass" id="compass" aria-hidden="true" hidden></div>
+                <div class="seal-spots" id="seal-spots" hidden>
+                  <button type="button" class="seal-spot" data-spot="rose" aria-label="About the seal"></button>
+                  <button type="button" class="seal-spot" data-spot="cartouche" aria-label="About the seal"></button>
+                </div>
                 <div class="zoom-bar" id="zoom-bar" hidden>
                   <button type="button" class="link" data-action="whole">← Whole map</button>
                   <span class="zoom-note" id="zoom-note"></span>
@@ -140,6 +145,7 @@
           <section class="sheet face column index-side" id="index-side" aria-label="The index" inert></section>
           <section class="sheet face card" id="card" aria-label="A work" inert></section>
           <section class="sheet face card" id="card-next" aria-label="A work" inert></section>
+          <section class="sheet face card seal-side" id="seal-side" aria-label="About the seal" inert></section>
           <section class="sheet face column table-side" id="table-side" aria-labelledby="table-heading" inert></section>
         </div>
       </div>
