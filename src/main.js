@@ -1193,18 +1193,19 @@ for (const button of sealSpotsEl.querySelectorAll('.seal-spot')) {
 }
 
 /**
- * A press on a seal on the map: the column turns to the seal's side, from
- * full view too, and on a phone is brought up under the map.
+ * Both map seals toggle the same side. Preserve the work or relationship
+ * beneath it, as Escape does. Only opening needs to bring the column up.
  */
 sealSpotsEl.addEventListener('click', (ev) => {
   const spot = ev.target instanceof Element ? ev.target.closest('.seal-spot') : null;
   if (!(spot instanceof HTMLElement) || !plate) return;
   fullView.close(true);
-  if (!gate.currentView().seal) {
-    keepCard(() => gate.setView({ seal: true }));
+  const opening = !gate.currentView().seal;
+  keepCard(() => gate.setView({ seal: opening }));
+  if (opening) {
     remember(spot);
-  } else sealHeading()?.focus({ preventScroll: true });
-  reveal(turnEl);
+    reveal(turnEl);
+  }
 });
 
 /** The rune the pointer is over, and the one focused or tapped. @type {string | null} */
