@@ -23,17 +23,30 @@ class Mark {
     this.append(...children);
     /** @type {Mark[]} */
     this.pointStack = [];
+    /** @type {Mark[]} */
+    this.intersections = [];
+    this.getIntersectionList = vi.fn(() => this.intersections);
     this.ownerDocument = {
       createElementNS: (/** @type {string} */ _ns, /** @type {string} */ tag) => new Mark(tag),
-      defaultView: { getComputedStyle: () => ({ opacity: '0.5' }) },
+      documentElement: { clientWidth: 1000, clientHeight: 700 },
+      defaultView: { getComputedStyle: (/** @type {Mark} */ mark) => ({
+        display: mark.attrs.display ?? 'inline',
+        fill: mark.attrs.fill ?? 'black',
+        opacity: mark.attrs.opacity ?? '0.5',
+        pointerEvents: mark.attrs['pointer-events'] ?? 'auto',
+        stroke: mark.attrs.stroke ?? 'none',
+        visibility: mark.attrs.visibility ?? 'visible',
+      }) },
       elementsFromPoint: () => this.pointStack,
     };
     this.status = fakeFade();
     this.animate = vi.fn(() => this.status);
     /** @type {ReturnType<typeof beacon>[]} */
     this.beats = [];
-    /** @type {{ inverse: () => { multiply: () => object } } | null} */
+    /** @type {{ inverse: () => { multiply: () => object, dx?: number, dy?: number } } | null} */
     this.screen = { inverse: () => ({ multiply: () => ({}) }) };
+    this.isPointInFill = vi.fn(() => true);
+    this.isPointInStroke = vi.fn(() => true);
     this.box = { x: 10, y: 20, width: 30, height: 12 };
     this.length = 0;
     this.innerHTML = '';
@@ -63,6 +76,8 @@ class Mark {
   removeAttribute(name) { delete this.attrs[name]; }
   getScreenCTM() { return this.screen; }
   getBBox() { return this.box; }
+  getBoundingClientRect() { return { left: 30, top: -180, width: 560, height: 400 }; }
+  createSVGRect() { return { x: 0, y: 0, width: 0, height: 0 }; }
   getTotalLength() { return this.length; }
   /** @param {number} distance */
   getPointAtLength(distance) { return { x: 5 + distance, y: 6 + distance * (40 - distance) / 80 }; }
@@ -155,9 +170,16 @@ function beacon(animationName = 'emgBeacon', playState = 'running') {
 function fixture() {
   vi.stubGlobal('Element', Mark);
   vi.stubGlobal('SVGElement', Mark);
+  vi.stubGlobal('SVGGeometryElement', class {
+    /** @param {unknown} mark */
+    static [Symbol.hasInstance](mark) {
+      return mark instanceof Mark && ['path', 'rect', 'circle', 'line'].includes(mark.localName);
+    }
+  });
   vi.stubGlobal('DOMPoint', class {
     constructor(x = 0, y = 0) { this.x = x; this.y = y; }
-    matrixTransform() { return { x: this.x + 2, y: this.y - 3 }; }
+    /** @param {{ dx?: number, dy?: number }} matrix */
+    matrixTransform(matrix) { return { x: this.x + (matrix.dx ?? 2), y: this.y + (matrix.dy ?? -3) }; }
   });
 
   const chip = new Mark('g', { class: 'veil' });
@@ -280,6 +302,88 @@ describe('map hits', () => {
     expect(atOverlap([name, broad, building])).toEqual({ kind: 'work', id: 'beta' });
     expect(atOverlap([broad, summit])).toEqual({ kind: 'work', id: 'alpha' });
     expect(atOverlap([broad])).toEqual(hits.atTarget(target(middle)));
+  });
+
+  it('queries offscreen points in local CSS pixels and keeps the top active name', () => {
+    const { map, terrain, svg, plate } = fixture();
+    const hits = createMapHits(svg, plate);
+    hits.render();
+    const [, places, names] = terrain.querySelectorAll('[data-map-hits]');
+    const town = places.querySelectorAll('[data-hit-work]').find((mark) => mark.getAttribute('data-hit-work') === 'standing');
+    if (!town) throw new Error('Missing fixture town hit');
+    const paperName = new Mark('text', { 'data-map-paper-name': 'alpha', 'pointer-events': 'all' });
+    const leaving = new Mark('g', { 'data-leaving': '' }, [
+      new Mark('text', { 'data-map-paper-name': 'beta', 'pointer-events': 'all' }),
+    ]);
+    const hidden = new Mark('g', { class: 'gone' }, [
+      new Mark('text', { 'data-map-paper-name': 'village' }),
+    ]);
+    const decoration = new Mark('text');
+    terrain.append(paperName, leaving, hidden, decoration);
+    map.intersections = [town, names.children[0], paperName, leaving.children[0], hidden.children[0], decoration];
+    expect(hits.atPoint(74, -3)).toEqual({ kind: 'work', id: 'alpha' });
+    expect(map.getIntersectionList).toHaveBeenCalledExactlyOnceWith({
+      x: 43.99, y: 176.99, width: 0.02, height: 0.02,
+    }, null);
+
+    map.pointStack = [town];
+    expect(hits.atPoint(74, 3)).toEqual({ kind: 'work', id: 'standing' });
+    expect(map.getIntersectionList).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses offscreen paint order for line hits, water, and furniture', () => {
+    const { map, terrain, water, key, svg, plate } = fixture();
+    const hits = createMapHits(svg, plate);
+    hits.render();
+    const [slopes, places] = terrain.querySelectorAll('[data-map-hits]');
+    const ridge = places.children.find((part) => part.getAttribute('data-hit-ridge') === 'true');
+    if (!ridge) throw new Error('Missing fixture ridge hit');
+    const slope = slopes.children[0];
+    const keyText = new Mark('text');
+    const elevation = new Mark('text', { 'pointer-events': 'none' });
+    key.append(keyText);
+    terrain.append(elevation);
+    map.intersections = [slope, water.children[0], ridge, elevation];
+    expect(hits.atPoint(74, -3)).toEqual({ kind: 'ends', key: 'alpha beta', ridge: true });
+    map.intersections = [slope, water.children[0], elevation];
+    expect(hits.atPoint(74, -3)).toBeNull();
+    map.intersections = [slope, ridge, keyText];
+    expect(hits.atPoint(74, -3)).toBeNull();
+  });
+
+  it('rejects offscreen water whose bounds overlap the point outside its painted geometry', () => {
+    const { map, terrain, water, svg, plate } = fixture();
+    const hits = createMapHits(svg, plate);
+    hits.render();
+    const [, places] = terrain.querySelectorAll('[data-map-hits]');
+    const work = places.children.find((part) => part.localName === 'circle' && part.getAttribute('data-hit-work') === 'alpha');
+    if (!work) throw new Error('Missing fixture work hit');
+    const stroke = water.children[0];
+    const fill = new Mark('path', { fill: 'blue', stroke: 'none' });
+    water.append(fill);
+    stroke.screen = { inverse: () => ({ multiply: () => ({}), dx: -32, dy: 180 }) };
+    stroke.isPointInStroke.mockReturnValue(false);
+    fill.isPointInFill.mockReturnValue(false);
+    map.intersections = [work, stroke, fill];
+
+    expect(hits.atPoint(74, -3)).toEqual({ kind: 'work', id: 'alpha' });
+    expect(stroke.isPointInStroke).toHaveBeenCalledExactlyOnceWith({ x: 42, y: 177 });
+    expect(stroke.isPointInFill).not.toHaveBeenCalled();
+    expect(fill.isPointInFill).toHaveBeenCalledExactlyOnceWith({ x: 76, y: -6 });
+    expect(fill.isPointInStroke).not.toHaveBeenCalled();
+
+    fill.isPointInFill.mockReturnValue(true);
+    expect(hits.atPoint(74, -3)).toBeNull();
+  });
+
+  it('distinguishes empty offscreen ground from unavailable hit testing', () => {
+    const { map, svg, plate } = fixture();
+    const hits = createMapHits(svg, plate);
+    expect(hits.atPoint(74, -3)).toBeUndefined();
+    hits.render();
+    expect(hits.atPoint(74, -3)).toBeNull();
+    map.getIntersectionList.mockImplementation(() => { throw new Error('Unavailable'); });
+    expect(hits.atPoint(74, -3)).toBeUndefined();
   });
 
   it('skips an incomplete route and marks with no measured bounds', () => {

@@ -1780,8 +1780,9 @@ html[data-opening='rest'] #unfolding { display: none; }
 #map-frame { isolation: isolate; }
 /* The live sheet and the glass hold the same still beacon. WebKit would
    otherwise repaint the terrain beneath every movement of the glass. */
-#map-frame:has(#dome:not([inert])) #map { transform: translateZ(0); }
-#map-frame:has(#dome:not([inert])) #map [style*="emgBeacon"] { animation: none !important; }
+#map-well:has(#toggle[aria-checked=true]) #map { transform: translateZ(0); }
+#map-well:has(#toggle[aria-checked=true]) #map-frame [style*="emgBeacon"],
+#map-frame:has(#map-before) [style*="emgBeacon"] { animation-play-state: paused !important; }
 #dome, .aperture, .glass {position:absolute; inset:0; border-radius:50%}
 #dome {will-change:transform; cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-tap-highlight-color:transparent; outline-offset:5px}
 .aperture {overflow:hidden; background:#fbfaf5; transform:translateZ(0); pointer-events:none}
@@ -1812,6 +1813,8 @@ html[data-opening='rest'] #unfolding { display: none; }
 
 #dome { opacity: 1; transition: opacity 600ms ease-in-out; will-change: opacity, transform; }
 #dome[inert] { opacity: 0; pointer-events: none; }
+/* A replacement has no ink to fade. The visitor's switch still fades both ways. */
+#dome[data-preparing] { transition: none; }
 @media (prefers-reduced-motion: reduce) { #dome { transition: none; } }
 @media (max-width: 1099px) { #map-well:not([popover]) #glass-row { width: 100%; } }
 @media (pointer: coarse), (max-width: 680px) {

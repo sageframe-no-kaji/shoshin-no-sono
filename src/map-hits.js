@@ -89,6 +89,26 @@ function bounds(part, ground) {
   };
 }
 
+/**
+ * Some SVG intersections only establish that the point is inside the
+ * element's bounds. Confirm the paint in that element's own coordinates.
+ * @param {SVGGeometryElement} shape
+ * @param {CSSStyleDeclaration} style
+ * @param {DOMPoint} clientPoint
+ * @returns {boolean | undefined}
+ */
+function paintedAt(shape, style, clientPoint) {
+  const events = style.pointerEvents.toLowerCase();
+  const fill = style.fill !== 'none' && events !== 'stroke' && events !== 'visiblestroke';
+  const stroke = style.stroke !== 'none' && events !== 'fill' && events !== 'visiblefill';
+  if (!fill && !stroke) return false;
+  const matrix = shape.getScreenCTM();
+  if (!matrix) return undefined;
+  const local = clientPoint.matrixTransform(matrix.inverse());
+  if (!Number.isFinite(local.x) || !Number.isFinite(local.y)) return undefined;
+  return (fill && shape.isPointInFill(local)) || (stroke && shape.isPointInStroke(local));
+}
+
 /** @param {SVGSVGElement} map @param {HitPlate} plate */
 export function createMapHits(map, plate) {
   const marks = plate.marks;
@@ -179,11 +199,65 @@ export function createMapHits(map, plate) {
     return key ? { kind: 'ends', key, ridge: mark?.getAttribute('data-hit-ridge') === 'true' } : null;
   }
 
+  /**
+   * SVG intersections also work beyond the viewport. The engines take this
+   * rectangle in CSS pixels relative to the SVG, in the plate's paint order.
+   * @param {number} clientX @param {number} clientY
+   * @returns {MapTarget | null | undefined}
+   */
+  function offscreenTarget(clientX, clientY) {
+    const view = map.ownerDocument.defaultView;
+    if (!view || !map.contains(slopes) || !map.getIntersectionList || !map.createSVGRect) return undefined;
+    const box = map.getBoundingClientRect();
+    if (!box.width || !box.height) return undefined;
+    const x = clientX - box.left;
+    const y = clientY - box.top;
+    if (x < 0 || y < 0 || x >= box.width || y >= box.height) return null;
+
+    let hits;
+    try {
+      const rect = map.createSVGRect();
+      rect.x = x - 0.01;
+      rect.y = y - 0.01;
+      rect.width = rect.height = 0.02;
+      hits = map.getIntersectionList(rect, null);
+    } catch {
+      return undefined;
+    }
+
+    const clientPoint = new DOMPoint(clientX, clientY);
+    for (let i = hits.length - 1; i >= 0; i--) {
+      const hit = hits[i];
+      if (!map.contains(hit) || hit.closest('.gone, [hidden], [data-leaving]')) continue;
+      const style = view.getComputedStyle(hit);
+      if (style.pointerEvents === 'none' || style.visibility !== 'visible' || style.display === 'none' || style.opacity === '0') continue;
+      const target = atTarget(hit);
+      if (hit instanceof SVGGeometryElement) {
+        const painted = paintedAt(hit, style, clientPoint);
+        if (painted === undefined) return undefined;
+        if (painted) return target;
+      } else if (target || hit.closest('#plate-furniture, .lake-name')) {
+        // Keep active name text and the furniture's text. Discard ordinary
+        // decorative text that WebKit can include above the real hits.
+        return target;
+      }
+    }
+    return null;
+  }
+
   return Object.freeze({
     render,
     atTarget,
-    /** @param {number} clientX @param {number} clientY */
+    /**
+     * @param {number} clientX @param {number} clientY
+     * @returns {MapTarget | null | undefined} Undefined when the lookup is unavailable.
+     */
     atPoint(clientX, clientY) {
+      if (!Number.isFinite(clientX) || !Number.isFinite(clientY)) return undefined;
+      const { clientWidth, clientHeight } = map.ownerDocument.documentElement;
+      if (clientX < 0 || clientY < 0 || clientX >= clientWidth || clientY >= clientHeight) {
+        return offscreenTarget(clientX, clientY);
+      }
       // Glass chrome may be above the map. Once we reach its paint, preserve
       // the same hit/empty result as a pointer on the ordinary map.
       const target = map.ownerDocument.elementsFromPoint(clientX, clientY).find((el) => map.contains(el));

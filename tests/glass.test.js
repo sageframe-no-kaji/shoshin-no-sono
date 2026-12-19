@@ -243,6 +243,27 @@ describe('the reading glass', () => {
     expect(f.press).toHaveBeenCalledTimes(1);
   });
 
+  it('cancels the follow-up touch activation only for touches on the glass', () => {
+    const f = fixture();
+    f.glass.showAt(0.5, 0.5);
+    f.picture();
+    const touch = { pointerType: 'touch' };
+    pointer(f.dome, 'pointerdown', 501, 351, touch);
+    pointer(f.dome, 'pointerup', 501, 351, touch);
+    expect(f.press).toHaveBeenCalledExactlyOnceWith(501, 351);
+
+    const touchEnd = new Event('touchend', { cancelable: true, bubbles: true });
+    f.dome.dispatchEvent(touchEnd);
+    expect(touchEnd.defaultPrevented).toBe(true);
+    expect(f.press).toHaveBeenCalledTimes(1);
+
+    for (const type of ['touchmove', 'touchend']) {
+      const onSheet = new Event(type, { cancelable: true, bubbles: true });
+      f.frame.dispatchEvent(onSheet);
+      expect(onSheet.defaultPrevented).toBe(false);
+    }
+  });
+
   it('coalesces drag moves into three scrolls, keeps the grab offset and clears hover on release', () => {
     const f = fixture({ scale: 2 });
     f.glass.showAt(0.5, 0.5);

@@ -367,6 +367,8 @@ export function createGlass({ frame, dome, size, power, diameter, factor, loupe,
   dome.addEventListener('pointerleave', (event) => {
     if (!grip && event.pointerType !== 'touch' && active()) clearPoint();
   });
+  // Opening a card can scroll it under the finger before the follow-up click.
+  dome.addEventListener('touchend', (event) => event.preventDefault(), { passive: false });
   // Pointer up owns activation, even when the browser sends a click after a drag.
   dome.addEventListener('click', (event) => event.stopPropagation());
 

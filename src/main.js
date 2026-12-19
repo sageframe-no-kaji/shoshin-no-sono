@@ -833,11 +833,9 @@ const render = (first = false) => {
     if (marked) chip.setAttribute('aria-description', 'Belongs to the selected work');
     else chip.removeAttribute('aria-description');
   }
-  // Old shared links still name the work. Honour the old zoom request
-  // once per visit by bringing up the glass.
-  const zoomVisit = work && gate.currentView().zoom ? gate.currentVisit() ?? 'arrival' : null;
-  if (zoomVisit && zoomVisit !== lastZoomVisit && work) bringGlass(work.id);
-  lastZoomVisit = zoomVisit;
+  // A legacy zoom link asks once on arrival. Visits to the seal and the
+  // Table preserve its address while the visitor controls the switch.
+  if (first && work && gate.currentView().zoom) bringGlass(work.id);
   if (pendingWork && work?.id !== pendingWork) pendingWork = null;
 };
 
@@ -853,8 +851,14 @@ const glass = createGlass({
   loupe: /** @type {HTMLButtonElement} */ (byId('loupe')),
   sliders: byId('sliders'),
   toggle: /** @type {HTMLButtonElement} */ (byId('toggle')),
-  press: (x, y) => { if (hits) pressMap(hits.atPoint(x, y)); },
-  point: (x, y) => pointing.point(x == null || y == null ? null : hits?.atPoint(x, y) ?? null),
+  press: (x, y) => {
+    const target = hits?.atPoint(x, y);
+    if (target !== undefined) pressMap(target);
+  },
+  point: (x, y) => {
+    const target = x == null || y == null ? null : hits?.atPoint(x, y);
+    if (target !== undefined) pointing.point(target);
+  },
   enabled: () => !tableUp && !!plate,
 });
 
@@ -877,6 +881,7 @@ const pictures = pictureQueue({
   busy: () => glass.isDragging() || tableUp,
   display: (canvas) => {
     glass.setPicture(canvas);
+    delete dome.dataset.preparing;
     ready = true;
     dirty = false;
     glassStatus.textContent = '';
@@ -885,6 +890,7 @@ const pictures = pictureQueue({
   clear: () => {
     ready = false;
     dirty = true;
+    dome.dataset.preparing = '';
     glass.clear();
     glassStatus.textContent = glass.isOn() ? 'Preparing glass…' : '';
   },
@@ -907,8 +913,6 @@ byId('loupe').addEventListener('click', requestGlass);
 
 /** @type {string | null} */
 let pendingWork = null;
-/** @type {string | null} */
-let lastZoomVisit = null;
 /** @param {string} id */
 function bringGlass(id) {
   if (!plate) {
@@ -920,6 +924,17 @@ function bringGlass(id) {
   if (!point) return;
   glass.showAt(point.x / plate.width, point.y / plate.height);
   requestGlass();
+  // A landscape phone can show only part of the stacked sheet. Scroll the
+  // page itself. Scrolling the dome into view also shifts its internal tray.
+  if (!tableUp && !fullView.isOpen() && window.matchMedia(STACKED).matches) {
+    const box = dome.getBoundingClientRect();
+    if (box.top < 0 || box.bottom > window.innerHeight) {
+      window.scrollBy({
+        top: box.top + (box.height - window.innerHeight) / 2,
+        behavior: reduceMotion() ? 'auto' : 'smooth',
+      });
+    }
+  }
 }
 
 // The chips are packed again as the window's width changes (Decision 8); as
@@ -1115,7 +1130,7 @@ for (const el of cardEls) {
     else if (action === 'glass') {
       const work = selected();
       if (work) bringGlass(work.id);
-      reveal(mapTurnEl);
+      if (!plate) reveal(mapTurnEl);
     } else if (action === 'more') {
       const long = el.querySelector('#card-long');
       if (!(long instanceof HTMLElement)) return;
