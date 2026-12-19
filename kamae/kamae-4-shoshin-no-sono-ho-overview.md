@@ -10,7 +10,7 @@ It is also not a per-ho document. Each ho gets its own scope at session time via
 
 ---
 
-## Where the build stands — 17 December 2026
+## Where the build stands — 19 December 2026
 
 **The site is live at https://sageframe.net,** since 15 December; ho-08.67 went live on 16 December. It shipped out of the planned order: the map, the page and the phone went first, and Phase 3, authoring, has not been started. The sections below keep the plan as it was written; this table says what became of each part.
 
@@ -21,7 +21,8 @@ It is also not a per-ho document. Each ho gets its own scope at session time via
 | ho-08.6, the survey office | Draft, not started |
 | ho-08.67, New map and the turning compass | Done and live, 16 December. It grew: the line that tells the drawing's story, Garden, About and Cartography in the header, and places that are there when their sheet turns |
 | **ho-09, the chips and the map** | Done and live, 17 December. The rest of the planned interaction ho, a map that can be clicked, and moving about the map with what it shows at first, are each to be their own ho, after a talk |
-| ho-09.3, clicking the map | Designed with Andrew on 17 and 18 December, a draft, not built: pointing lays paper over what is not connected, pressing opens the card. It wants its build plan approved |
+| ho-09.4, the glass | Live 19 December. A second press brings the glass to a work. Review ended Incomplete after three passes. |
+| ho-09.3, clicking the map | Live 19 December. Press a work or a line for its card. Selecting a work with no relationships leaves one opening. One review pass remains. |
 | ho-09.2, a reload draws a new map | Done and live, 18 December. It answers ho-08.67's Decision 5 |
 | ho-09.1, the seal | Done and live, 18 December: the seal on the map opens "A bind rune" in the column |
 | ho-10, 11, 12, 12.5, authoring | Not started. The catalog comes from Keisaku's export, by hand |
@@ -861,4 +862,11 @@ Lake Coherence holds its shore under filters. Roads and trails bridge crossings 
 - **COMPLETED** — 2026-12-18. Any reload draws a garden no one has seen, and moving about the site keeps the map; an address that names a garden still draws it. Built by an Opus builder in its own worktree. Codex reviewed it in two passes, both Return: five findings in all, every one about a page the browser brings back from its cache or a reload behind the Table, all repaired. Andrew chose the last repair without a third pass, and accepted it from the preview.
 - **NEXT** — The build plan for ho-09.3, clicking the map, for Andrew's approval. The talk on moving about the map is ho-09.4, in a session of its own.
 - **ACTION ITEMS / BLOCKS** — No Keisaku import until Keisaku's branch `catalog-types` is merged. The 23 relationships Andrew approved (`ho-process/classification-logic.md`) are not in the catalog; he has put them off. Otherwise as listed under "Where the build stands".
+- **PROJECT LIFECYCLE** — production
+
+## Build record — 2026-12-19 · ho-09.3 and ho-09.4 deployment
+
+- **COMPLETED** — Andrew authorized the release of clicking and the glass. Main at `a0020d5` includes the seal toggle and the Hitoiki repair. The full proof passed with four skips and 98% line coverage. All 70 staged files matched main. Chromium and Playwright WebKit exercised the live map, the two ways to open the glass, both seals, Back and Forward, Escape and Full view. The private paths returned 404.
+- **NEXT** — Decide how overlapping routes should respond before the last clicking review.
+- **ACTION ITEMS / BLOCKS** — Both hos remain open for formal acceptance. The third glass review confirmed both prior repairs and ended Incomplete. The later seal toggle and Hitoiki change have browser and test evidence only.
 - **PROJECT LIFECYCLE** — production
