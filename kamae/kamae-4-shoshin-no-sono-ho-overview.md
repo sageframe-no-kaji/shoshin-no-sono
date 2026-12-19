@@ -12,6 +12,8 @@ It is also not a per-ho document. Each ho gets its own scope at session time via
 
 ## Where the build stands — 19 December 2026
 
+**At the next session** — On 19 December Andrew stopped closeout because he had yet to inspect the live release. Both hos are deployed and open. His earlier request to close them is withdrawn. Before moving the project forward, ask Andrew “After looking at [live garden 42](https://sageframe.net/?seed=42), do you fully accept ho-09.3 (clicking the map) and ho-09.4 (the glass) as deployed and want to close both now, or should either stay open?” Wait for his explicit answer. Close only the hos he accepts for closeout.
+
 **The site is live at https://sageframe.net,** since 15 December; ho-08.67 went live on 16 December. It shipped out of the planned order: the map, the page and the phone went first, and Phase 3, authoring, has not been started. The sections below keep the plan as it was written; this table says what became of each part.
 
 | Ho | State |
@@ -21,8 +23,8 @@ It is also not a per-ho document. Each ho gets its own scope at session time via
 | ho-08.6, the survey office | Draft, not started |
 | ho-08.67, New map and the turning compass | Done and live, 16 December. It grew: the line that tells the drawing's story, Garden, About and Cartography in the header, and places that are there when their sheet turns |
 | **ho-09, the chips and the map** | Done and live, 17 December. The rest of the planned interaction ho, a map that can be clicked, and moving about the map with what it shows at first, are each to be their own ho, after a talk |
-| ho-09.4, the glass | Live 19 December. A second press brings the glass to a work. Review ended Incomplete after three passes. |
-| ho-09.3, clicking the map | Live 19 December. Press a work or a line for its card. Selecting a work with no relationships leaves one opening. One review pass remains. |
+| ho-09.4, the glass | Live 19 December. Awaiting Andrew’s acceptance. A second press brings the glass to a work. Review ended Incomplete after three passes. |
+| ho-09.3, clicking the map | Live 19 December. Awaiting Andrew’s acceptance. Press a work or a line for its card. Selecting a work with no relationships leaves one opening. One review pass remains. |
 | ho-09.2, a reload draws a new map | Done and live, 18 December. It answers ho-08.67's Decision 5 |
 | ho-09.1, the seal | Done and live, 18 December: the seal on the map opens "A bind rune" in the column |
 | ho-10, 11, 12, 12.5, authoring | Not started. The catalog comes from Keisaku's export, by hand |
@@ -867,6 +869,6 @@ Lake Coherence holds its shore under filters. Roads and trails bridge crossings 
 ## Build record — 2026-12-19 · ho-09.3 and ho-09.4 deployment
 
 - **COMPLETED** — Andrew authorized the release of clicking and the glass. Main at `a0020d5` includes the seal toggle and the Hitoiki repair. The full proof passed with four skips and 98% line coverage. All 70 staged files matched main. Chromium and Playwright WebKit exercised the live map, the two ways to open the glass, both seals, Back and Forward, Escape and Full view. The private paths returned 404.
-- **NEXT** — Decide how overlapping routes should respond before the last clicking review.
-- **ACTION ITEMS / BLOCKS** — Both hos remain open for formal acceptance. The third glass review confirmed both prior repairs and ended Incomplete. The later seal toggle and Hitoiki change have browser and test evidence only.
+- **NEXT** — Ask Andrew for full acceptance and closeout of both deployed hos before moving forward. See “Where the build stands” above.
+- **ACTION ITEMS / BLOCKS** — BLOCKED: Andrew paused closeout pending his own look at the live release. The clicking review has one pass available and overlapping routes remain a question. The third glass review confirmed both prior repairs and ended Incomplete. The later seal toggle and Hitoiki change have browser and test evidence only.
 - **PROJECT LIFECYCLE** — production
