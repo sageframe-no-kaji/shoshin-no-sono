@@ -793,7 +793,7 @@ let hits = null;
 let paper = null;
 const pointing = createPointing((target) => {
   const ease = !reduceMotion() && !tableUp;
-  if (target) paper?.render(target, { ease });
+  if (target) paper?.render(target, { ease, held: selected() !== null });
   else paper?.fade({ ease });
 });
 
@@ -853,7 +853,8 @@ const render = (first = false) => {
   sealSpotsEl.hidden = !plate; // the seals can be pressed only while the map is at rest
   renderSide(first);
   renderRecede(); // after the side, so a turn it starts is under way and the map waits for it
-  pointing.hold(heldTarget());
+  // Only a lone work changes appearance when a hover becomes a selection.
+  pointing.hold(heldTarget(), paper?.ringOnly);
   const work = selected();
   for (const chip of filtersEl.querySelectorAll('button[data-category]')) {
     if (!(chip instanceof HTMLButtonElement)) continue;
