@@ -484,7 +484,7 @@ describe('connected paper', () => {
     expect(ink.children.some((child) => child.innerHTML.includes('data-work="beta"'))).toBe(false);
   });
 
-  it('rings the centre of a lone work without laying paper over anything', () => {
+  it('rings the centre of a lone work on hover without laying paper over anything', () => {
     const { chip, terrain, veil, pin, svg, plate, indexer } = fixture();
     const paper = createMapPaper(svg, plate, indexer);
     paper.render({ kind: 'work', id: 'solo' }, { ease: false });
@@ -496,6 +496,24 @@ describe('connected paper', () => {
     expect(ink.innerHTML).toBe('');
     expect(ink.nextElementSibling).toBe(pin);
     expect(chip.parentNode).toBe(veil);
+  });
+
+  it.each([
+    ['solo', 'cx="85.0" cy="15.0" r="12.5"'],
+    ['standing', 'cx="30.0" cy="40.0" r="18.0"'],
+  ])('leaves just one opening when selecting the isolated work %s', (id, opening) => {
+    const { chip, terrain, svg, plate, indexer } = fixture();
+    chip.remove();
+    const paper = createMapPaper(svg, plate, indexer);
+    paper.render({ kind: 'work', id }, { ease: false });
+    expect(paper.ringOnly).toBe(true);
+    paper.render({ kind: 'work', id }, { ease: false, held: true });
+    expect(paper.ringOnly).toBe(false);
+    const ink = terrain.querySelector('[data-map-paper]');
+    expect(ink?.innerHTML).toContain(opening);
+    expect(ink?.innerHTML.match(/<circle /g)).toHaveLength(1);
+    expect(ink?.querySelectorAll('line')).toHaveLength(0);
+    expect(ink?.querySelectorAll('path')).toHaveLength(id === 'standing' ? 1 : 0);
   });
 
   it('lights just the chosen line kind', () => {

@@ -10,7 +10,7 @@ import { REGISTER } from './register.js';
 /** @typedef {import('./map-hits.js').MapTarget} MapTarget */
 /** @typedef {Pick<import('./kept-drawing.js').RestingMap, 'marks' | 'workPosition' | 'width' | 'height'>} PaperPlate */
 /** @typedef {{ x: number, y: number, r: number }} Opening */
-/** @typedef {{ layers: SVGGElement[], animations: Animation[] }} Paper */
+/** @typedef {{ layers: SVGGElement[], animations: Animation[], ringOnly: boolean }} Paper */
 
 const SVG = 'http://www.w3.org/2000/svg';
 const TOWN_OPENING = 18;
@@ -163,7 +163,7 @@ export function createMapPaper(map, plate, indexer) {
     const keys = new Set(thing.kind === 'work' ? neighbours.map((id) => pairKey(id, thing.id)) : [thing.key]);
     const lines = joins.filter(({ key, ridge, mark }) =>
       keys.has(key) && !mark.classList.contains('gone') && (thing.kind === 'work' || thing.ridge === ridge));
-    return { keep, lines, paper: thing.kind === 'ends' || related.length > 0 };
+    return { keep, lines, isolated: thing.kind === 'work' && related.length === 0 };
   }
 
   /** @param {string} id @returns {Opening} */
@@ -175,11 +175,11 @@ export function createMapPaper(map, plate, indexer) {
   }
 
   /** @param {Element} ground @param {SVGGElement} ink @param {SVGGElement[]} layers @param {boolean} ease */
-  function show(ground, ink, layers, ease) {
+  function show(ground, ink, layers, ease, ringOnly = false) {
     const pin = ground.querySelector(`#${PIN_ID}`);
     if (pin) pin.before(ink);
     else ground.append(ink);
-    change({ layers, animations: [] }, ease);
+    change({ layers, animations: [], ringOnly }, ease);
   }
 
   /** @param {SVGGElement} ink @param {string} id */
@@ -235,19 +235,20 @@ export function createMapPaper(map, plate, indexer) {
   }
 
   return Object.freeze({
+    get ringOnly() { return current?.ringOnly ?? false; },
     /** @param {MapTarget} thing */
-    render(thing, { ease = true } = {}) {
+    render(thing, { ease = true, held = false } = {}) {
       if (!terrain || !veil || !names || !marks) return;
       const selection = connected(thing, goneTowns(terrain, towns));
       if (!selection) {
         change(null, ease);
         return;
       }
-      const { keep, lines, paper } = selection;
+      const { keep, lines, isolated } = selection;
       const ink = layer('ink');
-      if (!paper && thing.kind === 'work') {
+      if (isolated && !held && thing.kind === 'work') {
         ring(ink, thing.id);
-        show(terrain, ink, [ink], ease);
+        show(terrain, ink, [ink], ease, true);
         return;
       }
       const opens = [...keep].map(opening);
