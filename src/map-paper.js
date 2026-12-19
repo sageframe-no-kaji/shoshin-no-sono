@@ -83,23 +83,7 @@ export function createMapPaper(map, plate, indexer) {
   let current = null;
   /** @type {Paper | null} */
   let leaving = null;
-  /** @type {Animation[]} */
-  let held = [];
   let version = 0;
-
-  function release() {
-    for (const beat of held) beat.play();
-    held = [];
-  }
-
-  function hold() {
-    for (const beat of terrain?.getAnimations({ subtree: true }) ?? []) {
-      if ('animationName' in beat && beat.animationName === 'emgBeacon' && beat.playState === 'running') {
-        beat.pause();
-        held.push(beat);
-      }
-    }
-  }
 
   /** @param {Paper | null} paper */
   function discard(paper) {
@@ -114,7 +98,7 @@ export function createMapPaper(map, plate, indexer) {
     leaving = null;
     for (const animation of current?.animations ?? []) animation.cancel();
     if (current) current.animations = [];
-    release();
+    terrain?.removeAttribute('data-hold-beacons');
   }
 
   /** @param {Paper | null} next @param {boolean} ease */
@@ -125,7 +109,7 @@ export function createMapPaper(map, plate, indexer) {
     if (!ease) {
       discard(current);
       current = next;
-      release();
+      terrain?.removeAttribute('data-hold-beacons');
       return;
     }
 
@@ -139,7 +123,7 @@ export function createMapPaper(map, plate, indexer) {
       ));
     };
 
-    if (current || next) hold();
+    if (current || next) terrain?.setAttribute('data-hold-beacons', '');
     if (current) {
       leaving = current;
       for (const layer of leaving.layers) layer.setAttribute('data-leaving', '');

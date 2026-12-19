@@ -76,6 +76,38 @@ function characters(text) {
 
 /** @typedef {{ color: string, width: number }} Halo */
 
+/** @param {CSSStyleDeclaration} paint */
+const glyphFont = (paint) => `${paint.fontStyle} ${paint.fontWeight} ${paint.fontSize} ${paint.fontFamily}`;
+
+/**
+ * Both the lake and the range labels are centred on their paths. When a
+ * name overruns the arc, Safari can number only the characters that fit.
+ * Match those positions to the run with the most nearly equal overhangs.
+ * Balance the ink by advance width, since even one end may change script.
+ * @param {ReturnType<typeof characters>} chars
+ * @param {number} count
+ * @param {CanvasRenderingContext2D} context
+ */
+function visibleOnArc(chars, count, context) {
+  const prefix = [0];
+  for (const { char, element } of chars) {
+    const paint = getComputedStyle(element);
+    context.font = glyphFont(paint);
+    const spacing = Number.parseFloat(paint.letterSpacing) || 0;
+    prefix.push(prefix[prefix.length - 1] + context.measureText(char).width + spacing);
+  }
+  let first = 0;
+  let best = Infinity;
+  for (let i = 0; i + count <= chars.length; i++) {
+    const difference = Math.abs(prefix[i] - (prefix[chars.length] - prefix[i + count]));
+    if (difference < best) {
+      best = difference;
+      first = i;
+    }
+  }
+  return chars.slice(first, first + count);
+}
+
 /**
  * Lay the individual glyphs exactly where SVG set them, including rotated
  * range names and mixed-font spans. Paint the halo before any of the ink.
@@ -91,8 +123,9 @@ function paintLabel(live, copy, layout, canvas, scale, halo) {
     return;
   }
 
-  const chars = characters(live);
-  if (chars.length !== count || chars.some(({ char }) => char.length !== 1)) {
+  let chars = characters(live);
+  const clippedArc = chars.length > count && live.querySelector('textPath');
+  if ((!clippedArc && chars.length !== count) || chars.some(({ char }) => char.length !== 1)) {
     throw new Error(`Could not match the glass glyphs for "${live.textContent}": ${chars.length}/${count}`);
   }
 
@@ -108,6 +141,7 @@ function paintLabel(live, copy, layout, canvas, scale, halo) {
   canvas.height = Math.ceil((box.y + box.height + pad - y) * scale);
   const context = canvas.getContext('2d');
   if (!context) throw new Error('A 2D canvas is required for the glass.');
+  if (clippedArc) chars = visibleOnArc(chars, count, context);
   context.scale(scale, scale);
   context.translate(-x, -y);
   context.lineJoin = 'round';
@@ -125,7 +159,7 @@ function paintLabel(live, copy, layout, canvas, scale, halo) {
     const { x, y } = layout.getStartPositionOfChar(i);
     return [{
       char, x, y, angle: layout.getRotationOfChar(i) * Math.PI / 180,
-      font: `${paint.fontStyle} ${paint.fontWeight} ${paint.fontSize} ${paint.fontFamily}`,
+      font: glyphFont(paint),
       fill: paint.fill, fillOpacity: Number(paint.fillOpacity),
       stroke: useHalo ? halo.color : paint.stroke,
       strokeOpacity: Number(paint.strokeOpacity),

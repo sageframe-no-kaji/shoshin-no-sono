@@ -13,6 +13,10 @@ import { CORPUS_FLOOR } from './emergence.js';
 /** The signal-fire beacon hue (brand Amber — flame, NOT the reserved terracotta). */
 export const BEACON_AMBER = '#D4952A';
 
+/** @param {Animation} animation */
+export const isBeaconAnimation = (animation) =>
+  'animationName' in animation && animation.animationName === 'emgBeacon';
+
 /** Horizon-annotation grey for the corpus-floor marker — deliberately NOT a
  * register color; a warm faded grey so the horizon reads as a marginal note. */
 const HORIZON_GREY = '#9A958B';

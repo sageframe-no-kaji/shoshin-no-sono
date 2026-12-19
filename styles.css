@@ -1778,10 +1778,13 @@ html[data-opening='rest'] #unfolding { display: none; }
   background: radial-gradient(circle at 7.5px 50%, #fdfcf9 5px, transparent 5.5px), #81796d; }
 #toggle[aria-checked=true]::before { background: radial-gradient(circle at 19.5px 50%, #fdfcf9 5px, transparent 5.5px), var(--rust); }
 #map-frame { isolation: isolate; }
-/* The live sheet and the glass hold the same still beacon. WebKit would
-   otherwise repaint the terrain beneath every movement of the glass. */
+/* A second press calls the glass without selecting the sheet's lettering. */
+#map, #map text { -webkit-user-select: none; user-select: none; }
+/* All holds compose through CSS. Calling pause() or play() on a beacon
+   animation gives script control over later animation-play-state changes. */
 #map-well:has(#toggle[aria-checked=true]) #map { transform: translateZ(0); }
 #map-well:has(#toggle[aria-checked=true]) #map-frame [style*="emgBeacon"],
+#map-frame [data-hold-beacons] [style*="emgBeacon"],
 #map-frame:has(#map-before) [style*="emgBeacon"] { animation-play-state: paused !important; }
 #dome, .aperture, .glass {position:absolute; inset:0; border-radius:50%}
 #dome {will-change:transform; cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-tap-highlight-color:transparent; outline-offset:5px}

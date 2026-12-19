@@ -13,6 +13,7 @@
  */
 import { boxesMeet, setPlaceNames } from './label-map.js';
 import { REGISTER } from './register.js';
+import { isBeaconAnimation } from './beacon-map.js';
 
 /** @typedef {import('./plate.js').PlateMarks} PlateMarks */
 /** How a mark stands: as drawn, pale, or gone. @typedef {'' | 'pale' | 'gone'} Standing */
@@ -121,7 +122,7 @@ const EASING = 'ease';
 export function createRecede(map, { painted }) {
   /** The copies still fading, the newest first. @type {Element[]} */
   let copies = [];
-  /** The map's own beats, held while a copy fades. @type {Animation[]} */
+  /** Other animations held while a copy fades. CSS holds the beacons. @type {Animation[]} */
   let held = [];
   let key = 0;
 
@@ -144,12 +145,14 @@ export function createRecede(map, { painted }) {
     map.after(copy); // over the map, and under a copy that has not done fading
     const beats = copy.getAnimations({ subtree: true });
     map.getAnimations({ subtree: true }).forEach((beat, i) => {
-      if (beat.playState === 'running') {
+      if (!isBeaconAnimation(beat) && beat.playState === 'running') {
         beat.pause();
         held.push(beat);
       }
-      beats[i]?.pause();
-      if (beats[i]) beats[i].currentTime = beat.currentTime; // as bright in the copy
+      const twin = beats[i];
+      if (!twin) return;
+      if (!isBeaconAnimation(twin)) twin.pause();
+      twin.currentTime = beat.currentTime; // as bright in the copy
     });
     copies.unshift(copy);
     for (const old of copies.slice(2)) drop(old);

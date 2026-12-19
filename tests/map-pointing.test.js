@@ -351,6 +351,24 @@ describe('map hits', () => {
     expect(hits.atPoint(74, -3)).toBeNull();
   });
 
+  it('ignores SVG resources returned by offscreen intersection testing above a slope', () => {
+    const { map, terrain, water, svg, plate } = fixture();
+    const hits = createMapHits(svg, plate);
+    hits.render();
+    const slope = terrain.querySelectorAll('[data-map-hits]')[0].children[0];
+    const casing = new Mark('rect');
+    const paper = new Mark('rect');
+    terrain.append(new Mark('defs', {}, [new Mark('mask', {}, [casing])]),
+      new Mark('mask', {}, [paper]));
+    map.intersections = [slope, casing, paper];
+    expect(hits.atPoint(74, -3)).toEqual({ kind: 'work', id: 'alpha' });
+    expect(casing.isPointInFill).not.toHaveBeenCalled();
+    expect(paper.isPointInFill).not.toHaveBeenCalled();
+
+    map.intersections = [slope, water.children[0], casing, paper];
+    expect(hits.atPoint(74, -3)).toBeNull();
+  });
+
   it('rejects offscreen water whose bounds overlap the point outside its painted geometry', () => {
     const { map, terrain, water, svg, plate } = fixture();
     const hits = createMapHits(svg, plate);
@@ -498,7 +516,7 @@ describe('connected paper', () => {
     expect(ink?.innerHTML).toContain('cx="30.0" cy="40.0" r="18.0"');
   });
 
-  it('holds running beacons over both fades, releases on completion, and cleans up on interruption', async () => {
+  it('holds beacons through CSS over both fades and releases on completion or interruption', async () => {
     const { chip, terrain, svg, plate, indexer } = fixture();
     chip.remove();
     const moving = beacon();
@@ -508,28 +526,35 @@ describe('connected paper', () => {
     const paper = createMapPaper(svg, plate, indexer);
     paper.render({ kind: 'work', id: 'alpha' });
     const first = terrain.querySelector('[data-map-paper]');
-    expect(moving.playState).toBe('paused');
+    expect(terrain.hasAttribute('data-hold-beacons')).toBe(true);
+    expect(moving.playState).toBe('running'); // the stand-in does not apply CSS
     expect(other.playState).toBe('running');
 
     paper.render({ kind: 'ends', ridge: true, key: 'alpha beta' });
     const [leaving, arriving] = terrain.querySelectorAll('[data-map-paper]');
+    expect(terrain.hasAttribute('data-hold-beacons')).toBe(true);
     expect(leaving).toBe(first);
     expect(leaving.querySelector('[data-map-paper-name]')?.getAttribute('pointer-events')).toBe('none');
     expect(leaving.animate).toHaveBeenLastCalledWith([{ opacity: '0.5' }, { opacity: 0 }], expect.anything());
     leaving.status.settle();
     arriving.status.settle();
     await vi.waitFor(() => expect(terrain.querySelectorAll('[data-map-paper]')).toHaveLength(1));
+    expect(terrain.hasAttribute('data-hold-beacons')).toBe(false);
     expect(moving.playState).toBe('running');
     expect(alreadyPaused.playState).toBe('paused');
 
     paper.fade();
-    expect(moving.playState).toBe('paused');
+    expect(terrain.hasAttribute('data-hold-beacons')).toBe(true);
     paper.finish();
-    expect(moving.playState).toBe('running');
+    expect(terrain.hasAttribute('data-hold-beacons')).toBe(false);
     expect(terrain.querySelectorAll('[data-map-paper]')).toHaveLength(0);
     paper.render({ kind: 'work', id: 'solo' });
     paper.remove();
-    expect(moving.playState).toBe('running');
+    expect(terrain.hasAttribute('data-hold-beacons')).toBe(false);
     expect(terrain.querySelectorAll('[data-map-paper]')).toHaveLength(0);
+
+    paper.render({ kind: 'work', id: 'solo' });
+    paper.fade({ ease: false });
+    expect(terrain.hasAttribute('data-hold-beacons')).toBe(false);
   });
 });

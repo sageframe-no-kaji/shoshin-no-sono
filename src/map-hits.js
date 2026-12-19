@@ -228,7 +228,9 @@ export function createMapHits(map, plate) {
     const clientPoint = new DOMPoint(clientX, clientY);
     for (let i = hits.length - 1; i >= 0; i--) {
       const hit = hits[i];
-      if (!map.contains(hit) || hit.closest('.gone, [hidden], [data-leaving]')) continue;
+      // WebKit can return resource geometry, including the bridge mask's
+      // sheet-sized rectangle, even though it cannot take a pointer hit.
+      if (!map.contains(hit) || hit.closest('defs, mask, clipPath, pattern, marker, symbol, .gone, [hidden], [data-leaving]')) continue;
       const style = view.getComputedStyle(hit);
       if (style.pointerEvents === 'none' || style.visibility !== 'visible' || style.display === 'none' || style.opacity === '0') continue;
       const target = atTarget(hit);

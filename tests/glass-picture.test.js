@@ -108,6 +108,7 @@ function makeCanvas() {
     font: '', lineJoin: '', strokeStyle: '', fillStyle: '', globalAlpha: 1,
     save: vi.fn(), restore: vi.fn(), scale: vi.fn(), translate: vi.fn(), rotate: vi.fn(),
     drawImage: vi.fn(),
+    measureText: vi.fn((/** @type {string} */ char) => ({ width: char === 'W' ? 25 : 5 })),
     strokeText(/** @type {string} */ char) {
       glyphs.push({ phase: 'stroke', char, font: this.font, color: this.strokeStyle, alpha: this.globalAlpha });
     },
@@ -298,6 +299,25 @@ describe('glass picture', () => {
     await expect(glassPicture(svg)).resolves.toBe(canvas);
     expect(serialize.mock.calls[0][0].querySelector('text')).toBeNull();
     expect(canvas.glyphs.filter((glyph) => glyph.phase === 'fill').map((glyph) => glyph.char)).toEqual(['A', 'r', '行', 'L', 'L']);
+  });
+
+  it.each([
+    ['CONSTRUCTIVE INTERFERENCE', 11, 'CTIVEINTER'],
+    ['WABCDE', 2, 'AB'],
+  ])('matches the visible part of the centred arc %s when Safari counts only visible characters', async (name, count, expected) => {
+    const { map, svg, canvas } = fixture();
+    const label = text(name);
+    label.count = count;
+    const arc = new Mark('textPath', { startOffset: '50%', 'text-anchor': 'middle' });
+    label.children.push(arc);
+    label.runs[0].parentElement = arc;
+    label.getStartPositionOfChar = (i) => {
+      if (i >= count) throw new Error('No position on this arc');
+      return { x: 10 + i * 5, y: 24 };
+    };
+    map.prepend(label);
+    await expect(glassPicture(svg)).resolves.toBe(canvas);
+    expect(canvas.glyphs.slice(0, expected.length).map(g => g.char).join('')).toBe(expected);
   });
 
   it('cleans up after bad glyph metrics or an unavailable canvas context', async () => {

@@ -34,6 +34,7 @@
  */
 import { createIndexer, loadWorks } from './indexer.js';
 import { createMapHits } from './map-hits.js';
+import { isBeaconAnimation } from './beacon-map.js';
 import { createMapPaper } from './map-paper.js';
 import { createPointing, lineKey, marksChip } from './pointing.js';
 import { lineCardHtml } from './line-card.js';
@@ -520,9 +521,10 @@ let heldMarks = [];
 const holdGarden = (held) => {
   paper?.finish();
   recede.finish(); // it holds the beacons itself while the map changes
+  map.toggleAttribute('data-hold-beacons', held);
   if (held) {
     gardenClock.hold();
-    heldMarks = map.getAnimations({ subtree: true }).filter((a) => a.playState === 'running');
+    heldMarks = map.getAnimations({ subtree: true }).filter((a) => !isBeaconAnimation(a) && a.playState === 'running');
     for (const a of heldMarks) a.pause();
   } else {
     for (const a of heldMarks) a.play();
@@ -818,6 +820,15 @@ document.fonts.addEventListener('loadingdone', refreshTargets);
 
 /** @param {boolean} [first] the page's first render */
 const render = (first = false) => {
+  const work = selected();
+  // Card-to-card navigation keeps the glass available. Leaving the work
+  // cards (including Back or a press on paper) ends only a card's request.
+  if (cardOpenedGlass && !work) {
+    cardOpenedGlass = false;
+    glass.dismiss();
+    pictures.cancel();
+    glassStatus.textContent = '';
+  }
   renderFilters();
   renderColumn();
   renderPin();
@@ -825,7 +836,6 @@ const render = (first = false) => {
   renderSide(first);
   renderRecede(); // after the side, so a turn it starts is under way and the map waits for it
   pointing.hold(heldTarget());
-  const work = selected();
   for (const chip of filtersEl.querySelectorAll('button[data-category]')) {
     if (!(chip instanceof HTMLButtonElement)) continue;
     const marked = marksChip(work, chip.dataset.category, chip.dataset.value);
@@ -836,13 +846,15 @@ const render = (first = false) => {
   // A legacy zoom link asks once on arrival. Visits to the seal and the
   // Table preserve its address while the visitor controls the switch.
   if (first && work && gate.currentView().zoom) bringGlass(work.id);
-  if (pendingWork && work?.id !== pendingWork) pendingWork = null;
+  if (pendingWork && work?.id !== pendingWork.id) pendingWork = null;
 };
 
 // The glass reads the same SVG points as an ordinary press.
 const glassStatus = byId('glass-status');
 const dome = byId('dome');
+let cardOpenedGlass = false;
 const glass = createGlass({
+  onManualChange: () => { cardOpenedGlass = false; },
   frame: byId('map-frame'), dome,
   size: /** @type {HTMLInputElement} */ (byId('size')),
   power: /** @type {HTMLInputElement} */ (byId('power')),
@@ -878,7 +890,7 @@ const pictures = pictureQueue({
     await document.fonts.ready;
     return glassPicture(map, signal);
   },
-  busy: () => glass.isDragging() || tableUp,
+  busy: () => glass.isDragging() || glass.isGliding() || tableUp,
   display: (canvas) => {
     glass.setPicture(canvas);
     delete dome.dataset.preparing;
@@ -896,7 +908,7 @@ const pictures = pictureQueue({
   },
   failed: (error) => {
     console.warn('Reading glass unavailable', error);
-    glassStatus.textContent = 'Glass unavailable. Try again.';
+    if (glass.isOn()) glassStatus.textContent = 'Glass unavailable. Try again.';
   },
 });
 
@@ -911,26 +923,29 @@ function requestGlass() {
 byId('toggle').addEventListener('click', requestGlass);
 byId('loupe').addEventListener('click', requestGlass);
 
-/** @type {string | null} */
+/** @type {{id: string, fromCard: boolean} | null} */
 let pendingWork = null;
-/** @param {string} id */
-function bringGlass(id) {
+/** @param {string} id @param {boolean} [fromCard] */
+function bringGlass(id, fromCard = false) {
   if (!plate) {
-    pendingWork = id;
+    pendingWork = { id, fromCard };
     return;
   }
   pendingWork = null;
   const point = plate.workPosition(id);
   if (!point) return;
+  if (!glass.isOn()) cardOpenedGlass = fromCard;
   glass.showAt(point.x / plate.width, point.y / plate.height);
   requestGlass();
   // A landscape phone can show only part of the stacked sheet. Scroll the
   // page itself. Scrolling the dome into view also shifts its internal tray.
   if (!tableUp && !fullView.isOpen() && window.matchMedia(STACKED).matches) {
-    const box = dome.getBoundingClientRect();
-    if (box.top < 0 || box.bottom > window.innerHeight) {
+    const frame = byId('map-frame').getBoundingClientRect();
+    const centre = frame.top + frame.height * point.y / plate.height;
+    const radius = dome.getBoundingClientRect().height / 2;
+    if (centre - radius < 0 || centre + radius > window.innerHeight) {
       window.scrollBy({
-        top: box.top + (box.height - window.innerHeight) / 2,
+        top: centre - window.innerHeight / 2,
         behavior: reduceMotion() ? 'auto' : 'smooth',
       });
     }
@@ -1129,7 +1144,7 @@ for (const el of cardEls) {
     if (action === 'let-go') closeCard();
     else if (action === 'glass') {
       const work = selected();
-      if (work) bringGlass(work.id);
+      if (work) bringGlass(work.id, true);
       if (!plate) reveal(mapTurnEl);
     } else if (action === 'more') {
       const long = el.querySelector('#card-long');
@@ -1313,7 +1328,7 @@ function standMap(rest, seen) {
   render();
   document.documentElement.dataset.opening = 'rest';
   glass.measure();
-  if (pendingWork) bringGlass(pendingWork);
+  if (pendingWork) bringGlass(pendingWork.id, pendingWork.fromCard);
   // The Table's island, if it was built before, so that it is there for the turn.
   later(() => void theTable().prepare(), 1000);
 }

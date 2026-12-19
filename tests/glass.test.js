@@ -67,18 +67,22 @@ class ElementStub extends EventTarget {
 
 function clock() {
   let next = 0;
+  const motion = { matches: false };
   /** @type {Map<number, FrameRequestCallback>} */
   const pending = new Map();
   return {
     pending,
+    motion,
+    matchMedia: vi.fn(() => motion),
     /** @param {FrameRequestCallback} callback */
     requestAnimationFrame(callback) { pending.set(++next, callback); return next; },
     /** @param {number} id */
     cancelAnimationFrame(id) { pending.delete(id); },
-    paint() {
+    /** @param {number} time */
+    paint(time = 0) {
       const callbacks = [...pending.values()];
       pending.clear();
-      for (const callback of callbacks) callback(0);
+      for (const callback of callbacks) callback(time);
     },
   };
 }
@@ -105,9 +109,10 @@ function fixture({ width = 800, height = 600, scale = 1 } = {}) {
   const press = vi.fn();
   const point = vi.fn();
   const enabled = vi.fn(() => true);
+  const onManualChange = vi.fn();
   const glass = createGlass(/** @type {Parameters<typeof createGlass>[0]} */ (
     /** @type {unknown} Same element interface, with deterministic geometry and scrolling. */ (
-      { ...elements, press, point, enabled })
+      { ...elements, press, point, enabled, onManualChange })
   ));
   const tray = frame.children[0];
   const desk = tray.children[0];
@@ -124,7 +129,7 @@ function fixture({ width = 800, height = 600, scale = 1 } = {}) {
     return raster;
   }
 
-  return { ...elements, press, point, enabled, glass, view, tray, desk, apertures, ports, copies, picture };
+  return { ...elements, press, point, enabled, onManualChange, glass, view, tray, desk, apertures, ports, copies, picture };
 }
 
 /** @param {ElementStub} el @param {string} type @param {number} x @param {number} y @param {Partial<PointerEvent>} [details] */
@@ -221,6 +226,126 @@ describe('the reading glass', () => {
     f.size.value = '36';
     f.size.dispatchEvent(new Event('input'));
     expect(f.size.max).toBe('40');
+  });
+
+  it('eases a visible glass between works using only the three scroll surfaces', () => {
+    const f = fixture();
+    f.picture();
+    f.glass.showAt(0.25, 0.25);
+    expect(f.tray.scrollTo).toHaveBeenLastCalledWith(600, 450);
+    expect(f.glass.isGliding()).toBe(false);
+    f.glass.showAt(0.75, 0.75);
+    expect(f.glass.isGliding()).toBe(true);
+    expect(f.glass.isDragging()).toBe(false);
+    expect(f.tray.scrollTo).toHaveBeenLastCalledWith(600, 450);
+    f.frame.getBoundingClientRect.mockClear();
+    f.view.paint(100);
+    f.view.paint(200);
+    expect(f.tray.scrollTo).toHaveBeenLastCalledWith(537, 403);
+    f.view.paint(300);
+    expect(f.tray.scrollTo).toHaveBeenLastCalledWith(400, 300);
+    expect(f.ports[0].scrollTo).toHaveBeenLastCalledWith(670, 502.5);
+    expect(f.ports[1].scrollTo).toHaveBeenLastCalledWith(908, 683);
+    f.view.paint(400);
+    expect(f.tray.scrollTo).toHaveBeenLastCalledWith(262, 197);
+    f.view.paint(500);
+    expect(f.tray.scrollTo).toHaveBeenLastCalledWith(200, 150);
+    expect(f.glass.isGliding()).toBe(false);
+    expect(f.view.pending.size).toBe(0);
+    expect(f.frame.getBoundingClientRect).not.toHaveBeenCalled();
+    for (const copy of f.copies) expect(copy.context.drawImage).toHaveBeenCalledTimes(1);
+  });
+
+  it('retargets from the current centre and hands that position to the grip', () => {
+    const f = fixture();
+    f.picture();
+    f.glass.showAt(0.25, 0.5);
+    f.glass.showAt(0.75, 0.5);
+    f.view.paint(0);
+    f.view.paint(200);
+    f.glass.showAt(0.75, 1);
+    expect(f.view.pending.size).toBe(1);
+    f.view.paint(210);
+    expect(f.tray.scrollTo).toHaveBeenLastCalledWith(400, 300);
+    f.view.paint(410);
+    expect(f.tray.scrollTo).toHaveBeenLastCalledWith(300, 150);
+
+    pointer(f.dome, 'pointerdown', 601, 501);
+    expect(f.glass.isGliding()).toBe(false);
+    expect(f.glass.isDragging()).toBe(true);
+    expect(f.view.pending.size).toBe(0);
+    pointer(f.dome, 'pointermove', 621, 511, { buttons: 1 });
+    f.view.paint(430);
+    expect(f.tray.scrollTo).toHaveBeenLastCalledWith(280, 140);
+    pointer(f.dome, 'pointerup', 621, 511);
+    f.view.paint(900);
+    expect(f.tray.scrollTo).toHaveBeenLastCalledWith(280, 140);
+    expect(f.press).not.toHaveBeenCalled();
+  });
+
+  /** @type {[string, (f: ReturnType<typeof fixture>) => void, number][]} */
+  const interruptions = [
+    ['clear', (f) => f.glass.clear(), 400],
+    ['dismiss', (f) => f.glass.dismiss(), 400],
+    ['resize', (f) => { f.frame.clientWidth = 900; f.glass.measure(); }, 450],
+    ['hide', (f) => { f.enabled.mockReturnValue(false); f.glass.measure(); }, 400],
+    ['arrow', (f) => key(f.dome, 'ArrowRight'), 395],
+    ['slider', (f) => f.size.dispatchEvent(new Event('input')), 400],
+  ];
+
+  it.each(interruptions)('cancels the glide on %s', (_action, interrupt, left) => {
+    const f = fixture();
+    f.picture();
+    f.glass.showAt(0.25, 0.5);
+    f.glass.showAt(0.75, 0.5);
+    f.view.paint(0);
+    f.view.paint(200);
+    interrupt(f);
+    expect(f.glass.isGliding()).toBe(false);
+    expect(f.view.pending.size).toBe(0);
+    f.view.paint(500);
+    expect(f.tray.scrollTo).toHaveBeenLastCalledWith(left, 300);
+  });
+
+  it('moves immediately with reduced motion, including when the preference changes during a glide', () => {
+    const f = fixture();
+    f.picture();
+    f.glass.showAt(0.25, 0.5);
+    f.view.motion.matches = true;
+    f.glass.showAt(0.75, 0.5);
+    expect(f.tray.scrollTo).toHaveBeenLastCalledWith(200, 300);
+    expect(f.view.pending.size).toBe(0);
+    expect(f.view.matchMedia).toHaveBeenCalledWith('(prefers-reduced-motion: reduce)');
+    f.view.motion.matches = false;
+    f.glass.showAt(0.25, 0.5);
+    expect(f.view.pending.size).toBe(1);
+    f.view.motion.matches = true;
+    f.view.paint(100);
+    expect(f.tray.scrollTo).toHaveBeenLastCalledWith(600, 300);
+    expect(f.view.pending.size).toBe(0);
+  });
+
+  it('reports only manual switch changes, including opening from the loupe', () => {
+    const f = fixture();
+    f.picture();
+    f.glass.showAt(0.25, 0.5);
+    expect(f.glass.isOn()).toBe(true);
+    f.glass.dismiss();
+    expect(f.glass.isOn()).toBe(false);
+    expect(f.dome.inert).toBe(true);
+    expect(f.sliders.hidden).toBe(true);
+    expect(f.toggle.attributes.get('aria-checked')).toBe('false');
+    expect(f.point).toHaveBeenCalledExactlyOnceWith(null, null);
+    expect(f.onManualChange).not.toHaveBeenCalled();
+
+    click(f.loupe);
+    click(f.loupe);
+    click(f.toggle);
+    click(f.toggle);
+    f.enabled.mockReturnValue(false);
+    f.glass.measure();
+    click(f.toggle);
+    expect(f.onManualChange.mock.calls).toEqual([[true], [false], [true]]);
   });
 
   it('corrects hover and touch taps for magnification on a scaled, bordered frame', () => {

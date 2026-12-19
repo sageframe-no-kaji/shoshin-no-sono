@@ -3,7 +3,7 @@
  * and how it is set on the map. A small stand-in for the element holds the
  * marks; the real plate's are proved in tests/plate.test.js.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createRecede, OPENING, planRecede, veilSvg } from '../src/recede.js';
 import { setPlaceNames } from '../src/label-map.js';
@@ -150,7 +150,7 @@ const animation = () => {
   const finished = /** @type {Promise<void>} */ (new Promise((yes, no) => { end = () => yes(); fail = () => no(new Error('cancelled')); }));
   return { finished, end: () => end(), fail: () => fail(), currentTime: 0 };
 };
-const stage = () => {
+const stage = (animationName = 'other') => {
   const beacon = new El({ 'data-work': 'tall' });
   const houses = new El({ 'data-work': 'essay' });
   const trail = new El({ 'data-ends': 'essay tall' });
@@ -161,9 +161,9 @@ const stage = () => {
   const names = new El({ id: 'plate-names' }, [name, range]);
   const map = new El({ id: 'map', role: 'img' }, [new El({ id: 'plate-terrain' }, [veil, heights, trail, houses, beacon, names])]);
   const frame = new El({}, [map]);
-  /** The copies made, each with how the beacon stood in it, its breath and its fade. @type {{ el: El, beacon: string, beat: { currentTime: number, pause: () => void }, fade: ReturnType<typeof animation> | null }[]} */
+  /** The copies made, each with how the beacon stood in it, its breath and its fade. @type {{ el: El, beacon: string, beat: { animationName: string, currentTime: number, pause: () => void }, fade: ReturnType<typeof animation> | null }[]} */
   const copies = [];
-  const breath = { currentTime: 1234, playState: 'running', pause: () => { breath.playState = 'paused'; }, play: () => { breath.playState = 'running'; } };
+  const breath = { animationName, currentTime: 1234, playState: 'running', pause: () => { breath.playState = 'paused'; }, play: () => { breath.playState = 'running'; } };
   const still = { currentTime: 9, playState: 'paused', pause: () => undefined, play: () => { still.playState = 'running'; } };
   /** @type {any} what the module asks of the map, over the stand-in */
   const mapEl = Object.assign(map, {
@@ -172,7 +172,7 @@ const stage = () => {
     cloneNode: () => {
       const el = new El({ id: 'map', role: 'img' });
       /** @type {(typeof copies)[number]} */
-      const copy = { el, beacon: stands(beacon), beat: { currentTime: 0, pause: () => undefined }, fade: null };
+      const copy = { el, beacon: stands(beacon), beat: { animationName, currentTime: 0, pause: vi.fn() }, fade: null };
       copies.push(copy);
       return Object.assign(el, {
         setAttribute: (/** @type {string} */ k, /** @type {string} */ v) => { el.attrs[k] = v; },
@@ -223,6 +223,16 @@ describe('setting it on the map', () => {
     await settled();
     expect(s.frame.children).toHaveLength(1);
     expect([s.breath.playState, s.still.playState]).toEqual(['running', 'paused']); // only what it held goes on
+  });
+
+  it('matches the copied beacon phase without taking playback control from CSS', () => {
+    const s = stage('emgBeacon');
+    s.recede.set(marks, new Set(['lone']), sheet, true);
+    const [copy] = s.copies;
+    expect(copy.beat.currentTime).toBe(s.breath.currentTime);
+    expect(copy.beat.pause).not.toHaveBeenCalled();
+    expect(s.breath.playState).toBe('running'); // the stand-in does not apply CSS
+    s.recede.finish();
   });
 
   it('a chip pressed while a copy fades lays the next beneath it, and no more than two stand', async () => {

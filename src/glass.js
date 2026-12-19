@@ -4,6 +4,7 @@ const WIDE = 650;
 const GRIP = 5;
 const CORE_INSET = 0.045;
 const RIM_POWER = 0.54;
+const GLIDE_MS = 400;
 
 /** @param {number} value @param {number} max */
 const clamp = (value, max) => Math.max(0, Math.min(value, max));
@@ -110,6 +111,7 @@ function mount(dome) {
  * @property {(clientX: number, clientY: number) => void} press Press at corrected sheet client coordinates.
  * @property {(clientX: number | null, clientY: number | null) => void} point Point at corrected sheet client coordinates, or clear.
  * @property {() => boolean} enabled Whether the current view allows the glass.
+ * @property {(on: boolean) => void} [onManualChange] Receives switch changes from the toggle or loupe.
  */
 
 /**
@@ -127,9 +129,12 @@ function mount(dome) {
  */
 
 /** @param {GlassOpts} opts */
-export function createGlass({ frame, dome, size, power, diameter, factor, loupe, sliders, toggle, press, point, enabled }) {
+export function createGlass({
+  frame, dome, size, power, diameter, factor, loupe, sliders, toggle, press, point, enabled, onManualChange,
+}) {
   const win = frame.ownerDocument.defaultView;
   if (!win) throw new Error('The reading glass needs a browser window');
+  const reducedMotion = win.matchMedia?.('(prefers-reduced-motion: reduce)');
   dome.inert = true;
   const lens = mount(dome);
   dome.hidden = false;
@@ -150,7 +155,9 @@ export function createGlass({ frame, dome, size, power, diameter, factor, loupe,
   /** @type {Grip | null} */
   let grip = null;
   /** @type {number | null} */
-  let animation = null;
+  let dragFrame = null;
+  /** @type {number | null} */
+  let glideFrame = null;
 
   const active = () => on && ready && width > 0 && height > 0 && enabled();
 
@@ -161,9 +168,14 @@ export function createGlass({ frame, dome, size, power, diameter, factor, loupe,
   }
 
   function stopGrip() {
-    if (animation !== null) win?.cancelAnimationFrame(animation);
-    animation = null;
+    if (dragFrame !== null) win?.cancelAnimationFrame(dragFrame);
+    dragFrame = null;
     grip = null;
+  }
+
+  function stopGlide() {
+    if (glideFrame !== null) win?.cancelAnimationFrame(glideFrame);
+    glideFrame = null;
   }
 
   function reflect() {
@@ -175,7 +187,10 @@ export function createGlass({ frame, dome, size, power, diameter, factor, loupe,
     sliders.hidden = !on || !expanded || !available;
     toggle.setAttribute('aria-checked', String(on));
     loupe.setAttribute('aria-expanded', String(!sliders.hidden));
-    if (!visible) stopGrip();
+    if (!visible) {
+      stopGrip();
+      stopGlide();
+    }
   }
 
   function move() {
@@ -191,7 +206,38 @@ export function createGlass({ frame, dome, size, power, diameter, factor, loupe,
     move();
   }
 
+  /** @param {number} targetX @param {number} targetY Normalized centre. */
+  function glideTo(targetX, targetY) {
+    const startX = anchorX;
+    const startY = anchorY;
+    /** @type {number | null} */
+    let started = null;
+
+    /** @param {number} now */
+    function step(now) {
+      glideFrame = null;
+      if (!active()) return;
+      started ??= now;
+      const progress = reducedMotion?.matches ? 1 : Math.min((now - started) / GLIDE_MS, 1);
+      if (progress === 1) {
+        anchorX = targetX;
+        anchorY = targetY;
+        move();
+        return;
+      }
+      // Smoothstep gives the lens a gentle start and stop.
+      const eased = progress * progress * (3 - 2 * progress);
+      anchorX = startX + (targetX - startX) * eased;
+      anchorY = startY + (targetY - startY) * eased;
+      move();
+      glideFrame = win?.requestAnimationFrame(step) ?? null;
+    }
+
+    glideFrame = win?.requestAnimationFrame(step) ?? null;
+  }
+
   function adjust() {
+    stopGlide();
     size.max = width < WIDE || Number(size.value) > 40 ? '54' : '40';
     diameter.value = `${size.value}%`;
     factor.value = `${power.value}×`;
@@ -226,12 +272,14 @@ export function createGlass({ frame, dome, size, power, diameter, factor, loupe,
     if (wasVisible && dome.inert) clearPoint();
   }
 
-  /** @param {boolean} next */
-  function switchTo(next) {
+  /** @param {boolean} next @param {boolean} manual */
+  function switchTo(next, manual = false) {
+    if (next === on) return;
     on = next;
     expanded = next;
     reflect();
     if (!on) clearPoint();
+    if (manual) onManualChange?.(next);
   }
 
   /** @param {HTMLCanvasElement} source The caller may release the raster after this returns. */
@@ -248,12 +296,22 @@ export function createGlass({ frame, dome, size, power, diameter, factor, loupe,
   function showAt(nextX, nextY) {
     if (!Number.isFinite(nextX) || !Number.isFinite(nextY)) return;
     stopGrip();
-    anchorX = clamp(nextX, 1);
-    anchorY = clamp(nextY, 1);
+    stopGlide();
+    const targetX = clamp(nextX, 1);
+    const targetY = clamp(nextY, 1);
+    const moves = x !== Math.round(width * targetX) || y !== Math.round(height * targetY);
+    if (moves && !dome.inert && active() && !reducedMotion?.matches) {
+      glideTo(targetX, targetY);
+      return;
+    }
+    anchorX = targetX;
+    anchorY = targetY;
     if (width && height) move();
     if (on) reflect();
     else switchTo(true);
   }
+
+  const dismiss = () => switchTo(false);
 
   function clear() {
     const wasVisible = !dome.inert;
@@ -306,6 +364,7 @@ export function createGlass({ frame, dome, size, power, diameter, factor, loupe,
     if (!active() || grip || !event.isPrimary || event.button !== 0) return;
     const geometry = clientGeometry();
     if (!geometry) return;
+    stopGlide();
     event.preventDefault();
     dome.focus({ preventScroll: true });
     dome.setPointerCapture(event.pointerId);
@@ -322,9 +381,9 @@ export function createGlass({ frame, dome, size, power, diameter, factor, loupe,
     if (grip) {
       if (event.pointerId !== grip.id) return;
       steer(grip, event);
-      if (grip.dragged && animation === null) {
-        animation = win.requestAnimationFrame(() => {
-          animation = null;
+      if (grip.dragged && dragFrame === null) {
+        dragFrame = win.requestAnimationFrame(() => {
+          dragFrame = null;
           if (grip && active()) place(grip.x, grip.y);
         });
       }
@@ -376,14 +435,14 @@ export function createGlass({ frame, dome, size, power, diameter, factor, loupe,
   power.addEventListener('input', adjust);
   loupe.addEventListener('click', () => {
     if (!enabled()) return;
-    if (!on) switchTo(true);
+    if (!on) switchTo(true, true);
     else {
       expanded = !expanded;
       reflect();
     }
   });
   toggle.addEventListener('click', () => {
-    if (enabled()) switchTo(!on);
+    if (enabled()) switchTo(!on, true);
   });
 
   /** @param {KeyboardEvent} event */
@@ -415,10 +474,16 @@ export function createGlass({ frame, dome, size, power, diameter, factor, loupe,
       default: return;
     }
     event.preventDefault();
-    if (key.startsWith('Arrow')) clearPoint();
+    if (key.startsWith('Arrow')) {
+      stopGlide();
+      clearPoint();
+    }
   }
   for (const control of [dome, size, power, loupe, toggle]) control.addEventListener('keydown', keys);
 
   measure();
-  return { setPicture, showAt, clear, isOn: () => on, isDragging: () => grip !== null, measure };
+  return {
+    setPicture, showAt, dismiss, clear, measure,
+    isOn: () => on, isDragging: () => grip !== null, isGliding: () => glideFrame !== null,
+  };
 }
