@@ -99,8 +99,10 @@ function bounds(part, ground) {
  */
 function paintedAt(shape, style, clientPoint) {
   const events = style.pointerEvents.toLowerCase();
-  const fill = style.fill !== 'none' && events !== 'stroke' && events !== 'visiblestroke';
-  const stroke = style.stroke !== 'none' && events !== 'fill' && events !== 'visiblefill';
+  // The work targets explicitly take their entire geometry, including
+  // the half-stroke at the edge of a slope even with no stroke paint.
+  const fill = events === 'all' || (style.fill !== 'none' && events !== 'stroke' && events !== 'visiblestroke');
+  const stroke = events === 'all' || (style.stroke !== 'none' && events !== 'fill' && events !== 'visiblefill');
   if (!fill && !stroke) return false;
   const matrix = shape.getScreenCTM();
   if (!matrix) return undefined;

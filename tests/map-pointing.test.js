@@ -365,6 +365,13 @@ describe('map hits', () => {
     expect(casing.isPointInFill).not.toHaveBeenCalled();
     expect(paper.isPointInFill).not.toHaveBeenCalled();
 
+    // A slope accepts its outline too, even though it has no visible stroke.
+    slope.isPointInFill.mockReturnValue(false);
+    expect(hits.atPoint(74, -3)).toEqual({ kind: 'work', id: 'alpha' });
+    expect(slope.isPointInStroke).toHaveBeenCalled();
+    slope.isPointInStroke.mockReturnValue(false);
+    expect(hits.atPoint(74, -3)).toBeNull();
+    slope.isPointInFill.mockReturnValue(true);
     map.intersections = [slope, water.children[0], casing, paper];
     expect(hits.atPoint(74, -3)).toBeNull();
   });
